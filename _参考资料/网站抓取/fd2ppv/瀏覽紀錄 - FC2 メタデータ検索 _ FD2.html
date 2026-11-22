@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="zh-tw">
+<head>
+<title>瀏覽紀錄 - FC2 メタデータ検索 | FD2</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="initial-scale=1,user-scalable=0, maximum-scale=1">
+<meta name="description" content="">
+<meta name="keywords" content="">
+<link rel="canonical" href="https://fd2ppv.cc/history">
+<link rel="icon" type="image/x-icon" href="/image/favicons/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="/image/favicons/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/image/favicons/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/image/favicons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/image/favicons/android-chrome-192x192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600&display=swap">
+<link rel="stylesheet" type="text/css" href="/css/common.min.css?v=11191" media="all"/>
+<link rel="stylesheet" type="text/css" href="/css/zh-tw.css?v=4" media="all"/>
+<link rel="stylesheet" type="text/css" href="/css/style.min.css?v=1119" media="all"/>
+<script src="/js/zh-tw.min.js?v=0905"></script>
+<script src="/js/common.min.js?v=1022"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YGF3M7RSZR"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YGF3M7RSZR', {
+    'page_title': window.location.pathname
+  });
+</script>
+</head>
+<body class="">
+
+<div id="container">
+<script>
+if(window.self !== window.top){
+  document.body.classList.add("inFrame");
+  window.top.document.querySelector("#popup-dialog .loading").classList.remove("active");
+  if(window.top.location.href !== location.href) window.top.postMessage({type: 'UPDATE_TOP_URL',url: location.href}, '*');
+}
+</script>
+
+<div id="mainHeader">
+  <div class="section-top">
+    <div class="inner">
+    
+    <a href="/"><img src="/image/logo2.png" id="logo" alt="FD2 wiki"/></a>
+
+    <div class="search-top">
+        <form method="get" action="/search/"><input type="text" name="keyword" placeholder="搜尋..."  value=""/><button>搜尋</button></form>
+        <span>Ctrl K</span>
+    </div>
+
+    <div class="flex tools-top">
+
+      <div class="dropdown">
+          <button class="btn btn-secondary" title="顯示模式" onclick="this.classList.toggle('open')"><i class="icon icon-layout" style="transform: scale(1.2);"></i><i class="icon icon-expand_more"></i></button>
+            <div class="dropdown-contents">
+              <ul id="setTheme">
+                <li class="active"><span onclick="setTheme(this,'')">標準顯示</span></li>
+                <li class=""><span onclick="setTheme(this,'wide')">寬版顯示</span></li>
+                <li class=""><span onclick="setTheme(this,'extra')">超寬顯示</span></li>
+              </ul>
+            </div>
+            <div class="dropdown-backdrop" onclick="this.parentNode.querySelector('button').classList.toggle('open')"></div>
+          </div>
+       <div class="dropdown">
+          <button class="btn btn-secondary" onclick="this.classList.toggle('open')"><i class="icon icon-globe" style="transform: scale(1.2);"></i> ZH<i class="icon icon-expand_more"></i></button>
+            <div class="dropdown-contents">
+              <ul>
+                <li class="" onclick="setFetch(this)" data-url="language" data-lang="ja"><span>日本語</span></li>
+                <li class="active" onclick="setFetch(this)" data-url="language" data-lang="zh-tw"><span>中文</span></li>
+                <li class="" onclick="setFetch(this)" data-url="language" data-lang="ko"><span>한국어</span></li>
+                <li class="" onclick="setFetch(this)" data-url="language" data-lang="en"><span>English</span></li>
+              </ul>
+            </div>
+            <div class="dropdown-backdrop" onclick="this.parentNode.querySelector('button').classList.toggle('open')"></div>
+          </div>
+
+ 
+    <div class="auth-right">
+      <div class="dropdown">
+          <button class="btn" onclick="this.classList.toggle('open')"><span class="text-rank0"><i class="icon icon-person"></i></span><span class="badge">48</span></button>
+            <div class="dropdown-contents">
+              <ul>
+                <li class=""><a href="/my/notifications"><i class="icon icon-circle_notifications"></i>通知<span class="badge">48</span></a></li>
+	            <li class=""><a href="/my/profile"><i class="icon icon-account_box"></i>個人檔案</a></li>
+	            <li class=""><a href="/my/follow"><i class="icon icon-bookmark"></i>我的追蹤</a></li>
+	            <li class=""><a href="/my/favorites"><i class="icon icon-favorite"></i>我的收藏</a></li>
+	            <li class=""><a href="/my/comments"><i class="icon icon-message"></i>我的留言(參與討論的留言)</a></li>
+	            <li class=""><a href="/my/history"><i class="icon icon-edit"></i>我的編輯紀錄</a></li>
+	            <li><a href="#" onclick="setFetch(this)" data-url="logout"><i class="icon icon-logout"></i>登出</a></li>
+              </ul>
+            </div>
+            <div class="dropdown-backdrop" onclick="this.parentNode.querySelector('button').classList.toggle('open')"></div>
+          </div>
+    </div>
+    </div>
+  </div>
+  </div>
+
+
+  <div class="section-bottom">
+    <div class="inner">
+        <div class="nav-links">
+          <a href="/" class="">作品</a>
+          <a href="/actresses" class="">藝術家</a>
+          <a href="/channels" class="">賣家</a>
+          <a href="/tags/articles/" class="">標籤</a>
+          <a href="/ranking" class="">會員貢獻榜</a>
+          <a href="/trending" class="">其他人也在看</a>
+          <a href="/history" class="active">瀏覽紀錄</a>
+          <a href="/comments" class="">留言</a>
+         
+        </div>
+        
+      </div>
+    </div>
+</div>
+
+<div id="mobile-bar">
+  <div class="inner">
+    <i class="icon icon-menu" onclick="showDialog('mobile-nav')"></i>
+    <span><form method="get" action="/search/"><input  type="text" name="keyword" placeholder="搜尋..."  value=""/> <button class="btn btn-primary" type="submit"><i class="icon icon-search" style="transform: scale(1.2)"></i></button></form></span>
+    <i class="icon icon-person" onclick="showDialog('user-nav')"></i><span class="badge">48</span>
+  </div>
+</div>
+
+
+<div id="user-nav" class="dialog-overlay hidden">
+  <div class="navi">
+    <div class="content"><ul><li><span>您好 Reess！</span></li>
+		 <li><a href="/my/notifications" class=""><i class="icon icon-circle_notifications"></i> 通知<span class="badge">48</span></a></li>
+		 <li><a href="/my/profile" class=""><i class="icon icon-account_box"></i> 個人檔案</a></li>
+     <li><a href="/my/follow" class=""><i class="icon icon-bookmark"></i> 我的追蹤(藝術家)</a></li>
+     <li><a href="/my/favorites" class=""><i class="icon icon-favorite"></i> 我的收藏</a></li>
+     <li><a href="/my/comments" class=""><i class="icon icon-message"></i> 我的留言</a></li>
+     <li><a href="/my/history" class=""><i class="icon icon-edit"></i> 我的編輯紀錄</a></li>
+     <li><a href="#" onclick="setFetch(this)" data-url="logout"><i class="icon icon-logout"></i> 登出</a></li></ul></div>
+    <div class="backdrop" onclick="closeDialog(this)"><span class="close"><i class="icon icon-clear"></i></span></div>
+  </div>
+</div>
+
+<div id="mobile-nav" class="dialog-overlay hidden">
+  <div class="navi">
+    <div class="content">
+      <ul>
+      <li><a href="/" class="">所有作品</a></li>
+      <li><a href="/actresses" class="">所有藝術家</a></li>
+      <li><a href="/channels" class="">所有賣家</a></li>
+      <li><a href="/tags/articles/" class="">標籤</a></li>
+      <li><a href="/ranking" class="">會員貢獻榜</a></li>
+      <li><a href="/trending" class="">其他人也在看</a></li>
+      <li><a href="/history" class="active">瀏覽紀錄</a></li>
+        <li class="">
+          <span onclick="this.parentNode.classList.toggle('open')">留言<i class="icon icon-expand_more"></i></span>
+          <ul>
+            <li><a href="/comments/" class="">作品</a></li>
+            <li><a href="/comments/?tab=artist" class="">藝術家</a></li>
+            <li><a href="/comments/?tab=channels" class="">賣家</a></li>
+            <li><a href="/comments/?tab=guestbook" class="">留言版</a></li>
+          </ul>
+        </li>
+        <li>
+          <span onclick="this.parentNode.classList.toggle('open')">Language<i class="icon icon-expand_more"></i></span>
+          <ul>
+            <li onclick="setFetch(this)" data-lang="zh-tw" data-url="language"><span>中文</span></li>
+            <li onclick="setFetch(this)" data-lang="ja" data-url="language"><span>日本語</span></li>
+            <li onclick="setFetch(this)" data-lang="ko" data-url="language"><span>한국어</span></li>
+            <li onclick="setFetch(this)" data-lang="en" data-url="language"><span>English</span></li>
+          </ul>
+        </li>
+      </ul>
+  </div>
+  <div class="backdrop" onclick="closeDialog(this)"><span class="close"><i class="icon icon-clear"></i></span></div>
+  </div>
+</div>
+
+<script>
+  function setTheme(el,value){
+    const d = document.body.classList;
+    d.remove("wide");
+    d.remove("extra");
+    if(value){
+      setCookie('theme',value, 8640);
+      d.add(value);
+    }else{
+      document.cookie = "theme=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+    }
+    document.getElementById("setTheme").querySelectorAll("li").forEach((el)=>{
+        el.classList.remove('active');
+    })
+    el.parentNode.classList.add('active');
+    gtag('event', 'switch_theme', {event_category: 'button',event_label: 'header',value: value});
+  }
+</script>
+<div id="main">
+  <header>
+  <h1>瀏覽紀錄</h1>
+</header>
+  
+  <div class="tab-container">
+    <span class="tab-btn active">作品</span>
+    <a href="?tab=actresses" class="tab-btn">藝術家</a>
+    <a href="?tab=channels" class="tab-btn">賣家</a>
+  </div>
+
+
+    <div class="alert"></div>
+
+    <div class="artist-list" id="artist-list">
+
+      
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free0" title="分類"></i></div>
+        <div class="float float-right float-icons"></div>
+
+        <a href="/articles/5012323" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2647/6b0151212061a217.webp
+https://xximgs.cc/uploads/2647/6b01512131daf357.webp
+https://xximgs.cc/uploads/2647/6b015121392a8929.webp
+https://xximgs.cc/uploads/2647/6b0151213f80f87.webp
+https://xximgs.cc/uploads/2647/6b01512145feb813.webp
+https://xximgs.cc/uploads/2647/6b0151214ba68933.webp
+https://xximgs.cc/uploads/2647/6b01512151b1d23.webp
+https://xximgs.cc/uploads/2647/6b01512158592720.webp
+https://xximgs.cc/uploads/2647/6b0151215edf2131.webp
+https://xximgs.cc/uploads/2647/6b015121656a6382.webp
+https://xximgs.cc/uploads/2647/6b0151216b77c846.webp
+https://storage202000.contents.fc2.com/file/393/39269224/1795247172.86.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/5012323" onclick="iframeCall(event,this)">5012323</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="5012323" data-success="已複製作品編號 : 5012323"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"></div>
+          <div class="artist-content"><a href="/articles/5012323" onclick="iframeCall(event,this)">【在庫限り】”合計2時間超え” 『素人巨乳美女10名まとめ』 中出しありプライベート秘蔵ハメ撮り映像。※なくなり次第終了</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2026-11-21</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/blowjob" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>口交</a><a href="/tags/articles/creampie" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>内射 / 中出</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="QWRQMGJCdHp5YS9FbkNUVFkxUVJnZz09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="QWRQMGJCdHp5YS9FbkNUVFkxUVJnZz09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="QWRQMGJCdHp5YS9FbkNUVFkxUVJnZz09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">21</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free0" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free0" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/5012439" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2647/6b0219a6a209c558.webp
+https://xximgs.cc/uploads/2647/6b0219a6b1c3a833.webp
+https://xximgs.cc/uploads/2647/6b0219a6b9f07214.webp
+https://xximgs.cc/uploads/2647/6b0219a6c0364771.webp
+https://xximgs.cc/uploads/2647/6b0219a6c7c2b245.webp
+https://xximgs.cc/uploads/2647/6b0219a6d14a1548.webp
+https://xximgs.cc/uploads/2647/6b0219a6d7d1b66.webp
+https://contents-thumbnail2.fc2.com/w276/storage202000.contents.fc2.com/file/377/37690698/1795273778.88.png</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/5012439" onclick="iframeCall(event,this)">5012439</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="5012439" data-success="已複製作品編號 : 5012439"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/3211" onclick="iframeCall(event,this)"><img src="/upload/avatar/2508/68bc49feb8a82111.webp" class="artist-avatar" alt="もなみ鈴" title="もなみ鈴"><h4>もなみ鈴</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/5012439" onclick="iframeCall(event,this)">[OLM-198E]元アスリート妻２６歳　鍛え上げられた腹筋に下半身、抜群のプロポーションを時間いっぱい堪能し大量射精まで全部が見どころの一部始終。</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2026-11-21</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/blowjob" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>口交</a><a href="/tags/articles/creampie" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>内射 / 中出</a><a href="/tags/articles/facial" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>颜射</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="Ry9CMk9XUzR0dUhvRERkTU5xTEdBZz09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="Ry9CMk9XUzR0dUhvRERkTU5xTEdBZz09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="Ry9CMk9XUzR0dUhvRERkTU5xTEdBZz09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">8</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free0" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i></div>
+
+        <a href="/articles/5012572" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2647/6b027c73a90f1506.webp
+https://xximgs.cc/uploads/2647/6b027c74a3b05765.webp
+https://xximgs.cc/uploads/2647/6b027c74b48f9694.webp
+https://xximgs.cc/uploads/2647/6b027c74bc84e314.webp
+https://xximgs.cc/uploads/2647/6b027c74c3e29831.webp
+https://xximgs.cc/uploads/2647/6b027c74d84fb46.webp
+https://xximgs.cc/uploads/2647/6b027c74df8af568.webp
+https://xximgs.cc/uploads/2647/6b027c74f2ba5151.webp
+https://xximgs.cc/uploads/2647/6b027c75070f9852.webp
+https://xximgs.cc/uploads/2647/6b027c7510224740.webp
+https://xximgs.cc/uploads/2647/6b027c7517817320.webp
+https://contents-thumbnail2.fc2.com/w276/storage202000.contents.fc2.com/file/411/41077125/1795286171.05.png</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/5012572" onclick="iframeCall(event,this)">5012572</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="5012572" data-success="已複製作品編號 : 5012572"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"></div>
+          <div class="artist-content"><a href="/articles/5012572" onclick="iframeCall(event,this)">無【11/28まで1700円】大量潮吹きの長身モデル美女が絶頂中にこっそり中出し│彼氏持ちみおちゃんへ黙って膣奥に大量遺伝子注入種付け※特典4K高画質＆潮吹きオナニー</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2026-11-22</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/creampie" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>内射 / 中出</a><a href="/tags/articles/squirt" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>潮吹</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="eDhJMzBROFNFSHpVOVpLQkhiRktFZz09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="eDhJMzBROFNFSHpVOVpLQkhiRktFZz09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="eDhJMzBROFNFSHpVOVpLQkhiRktFZz09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">21</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i><i class="icon icon-new color_free1" title="原創性"></i></div>
+
+        <a href="/articles/4998939" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2643/6add65b888031684.webp
+https://xximgs.cc/uploads/2643/6add65b8dc992590.webp
+https://xximgs.cc/uploads/2643/6add65b8f255b755.webp
+https://xximgs.cc/uploads/2643/6add65b9128c3396.webp
+https://xximgs.cc/uploads/2643/6add65b91a94452.webp
+https://xximgs.cc/uploads/2643/6add65b922e93568.webp
+https://xximgs.cc/uploads/2643/6add65b92adf1536.webp
+https://xximgs.cc/uploads/2643/6add65b931d0d965.webp
+https://xximgs.cc/uploads/2643/6add65b958df6885.webp
+https://xximgs.cc/uploads/2643/6add65b961e1062.webp
+https://xximgs.cc/uploads/2643/6add65b969ad8898.webp
+https://storage200000.contents.fc2.com/file/286/28519270/1792870890.92.jpeg
+https://storage201000-cdn.contents.fc2.com/file/286/28519270/1792866046.1.jpeg
+https://storage202000-cdn.contents.fc2.com/file/286/28519270/1792846117.44.jpg
+https://storage202000-cdn.contents.fc2.com/file/286/28519270/1792846120.53.jpg
+https://storage202000-cdn.contents.fc2.com/file/286/28519270/1792846145.28.jpg
+https://storage202000-cdn.contents.fc2.com/file/286/28519270/1792846170.61.jpg
+https://storage202000-cdn.contents.fc2.com/file/286/28519270/1792846182.23.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/4998939" onclick="iframeCall(event,this)">4998939</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="4998939" data-success="已複製作品編號 : 4998939"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/20093" onclick="iframeCall(event,this)"><img src="/upload/avatar/2609/6ab880c187936613.webp" class="artist-avatar" alt="マドカ" title="マドカ"><h4>マドカ</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/4998939" onclick="iframeCall(event,this)">【元アイドル卒業直後を最速キャッチ!】無敵のスマイルと名付けられた純情美女本物ジモドル（地元アイドル）無邪気なその笑顔は地元の一番星。オタク発狂間違いなし。</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2026-10-25</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/creampie" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>内射 / 中出</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="OEdydDRuMWM2c0FlOVcvcy83eE82QT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="OEdydDRuMWM2c0FlOVcvcy83eE82QT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="OEdydDRuMWM2c0FlOVcvcy83eE82QT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">2296</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">3</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">16</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"></div>
+
+        <a href="/articles/1656835" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://ppvdatabank.com/article/1656835/img/thumb.webp</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/1656835" onclick="iframeCall(event,this)">1656835</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="1656835" data-success="已複製作品編號 : 1656835"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/1757" onclick="iframeCall(event,this)"><img src="/upload/avatar/2605/6a1a7f0dcc387908.webp" class="artist-avatar" alt="デルデルクイーン" title="デルデルクイーン"><h4>デルデルクイーン</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/1656835" onclick="iframeCall(event,this)">※限定 デルデルクイーンちゃんのお腹を大きくしてみよう！</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span></span></div>
+          <div class="artist-tags flex flex-wrap"></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="OStMRmEzUExxT1VTSTNCRDMwU2gyQT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="OStMRmEzUExxT1VTSTNCRDMwU2gyQT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="OStMRmEzUExxT1VTSTNCRDMwU2gyQT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">294</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">1</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/3177377" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://img.supjav.com/images/2023/01/FC2PPV-3177377.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3177377" onclick="iframeCall(event,this)">3177377</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3177377" data-success="已複製作品編號 : 3177377"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/2390" onclick="iframeCall(event,this)"><img src="/upload/avatar/2604/69e1a8cde07e6246.webp" class="artist-avatar" alt="桜野あい" title="桜野あい"><h4>桜野あい</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3177377" onclick="iframeCall(event,this)">【無修正】【美巨乳】地味カワなOLが脱いだらめちゃくちゃエロかった！美巨乳晒してジト目のねっとりフェラパイズリでおじさんチンポが瞬間フル勃起！スタイル抜群膣奥にどっぷり中出し</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2023-01-31</span></div>
+          <div class="artist-tags flex flex-wrap"></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="OWpsejc3OTRxRG54M2QveHZ1dkU1Zz09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="OWpsejc3OTRxRG54M2QveHZ1dkU1Zz09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="OWpsejc3OTRxRG54M2QveHZ1dkU1Zz09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">177</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">1</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/3169664" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://img.javfc2.xyz/image/javfc2.xyz/uploads/video_thumb/2063.jpg
+https://contents-thumbnail2.fc2.com/w480/storage76000.contents.fc2.com/file/373/37250122/1673945934.17.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3169664" onclick="iframeCall(event,this)">3169664</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3169664" data-success="已複製作品編號 : 3169664"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/4174" onclick="iframeCall(event,this)"><img src="/upload/avatar/2510/68f8a5bfd7764431.webp" class="artist-avatar" alt="清純可憐な専門学生" title="清純可憐な専門学生"><h4>清純可憐な専門学生</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3169664" onclick="iframeCall(event,this)">【顔晒し】清純可憐な専門●生を感度良好の僕専用玩具にしてみた。</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2023-01-17</span></div>
+          <div class="artist-tags flex flex-wrap"></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="MWgxV3FWejRHVnRTU2JhNThod3BqUT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="MWgxV3FWejRHVnRTU2JhNThod3BqUT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="MWgxV3FWejRHVnRTU2JhNThod3BqUT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">809</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">7</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i><i class="icon icon-new color_free1" title="原創性"></i></div>
+
+        <a href="/articles/4986116" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2640/6abe85292fb55902.webp
+https://xximgs.cc/uploads/2640/6abe852958636631.webp
+https://xximgs.cc/uploads/2640/6abe8529603f3953.webp
+https://xximgs.cc/uploads/2640/6abe8529689bd710.webp
+https://xximgs.cc/uploads/2640/6abe85297229c593.webp
+https://xximgs.cc/uploads/2640/6abe852979eee355.webp
+https://xximgs.cc/uploads/2640/6abe85298994e583.webp
+https://xximgs.cc/uploads/2640/6abe85299522f481.webp
+https://xximgs.cc/uploads/2640/6abe85299d1fd690.webp
+https://xximgs.cc/uploads/2640/6abe8529a3f5d937.webp
+https://xximgs.cc/uploads/2640/6abe8529ac652801.webp
+https://contents-thumbnail2.fc2.com/w276/storage201000.contents.fc2.com/file/383/38288919/1790850924.19.png</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/4986116" onclick="iframeCall(event,this)">4986116</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="4986116" data-success="已複製作品編號 : 4986116"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/6121" onclick="iframeCall(event,this)"><img src="/upload/avatar/2605/6a17ecde4d37e991.webp" class="artist-avatar" alt="かんな" title="かんな"><h4>かんな</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/4986116" onclick="iframeCall(event,this)">0392_009 かんなちゃん20歳 エグすぎるセックステクの大人気PPKT女子と、初心に帰って余計な衣服も企画もなしの全裸ドスケベファックで膣と口に特濃ザーメン2発中出し！</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2026-10-02</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/creampie" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>内射 / 中出</a><a href="/tags/articles/oral-cumshot" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>口射 / 口爆</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="QmVpUDZzUDBsam1tb0FIM0ZMODJHUT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="QmVpUDZzUDBsam1tb0FIM0ZMODJHUT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="QmVpUDZzUDBsam1tb0FIM0ZMODJHUT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">1706</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">5</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">1</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">6</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/3170088" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://img.javstore.net/images/2023/01/19/FC2PPV-3170088.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3170088" onclick="iframeCall(event,this)">3170088</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3170088" data-success="已複製作品編號 : 3170088"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/1489" onclick="iframeCall(event,this)"><img src="/upload/avatar/2510/68f8a7b95f9da980.webp" class="artist-avatar" alt="伊織" title="伊織"><h4>伊織</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3170088" onclick="iframeCall(event,this)">【顔晒し】黒髪清楚の有名企業ご令嬢に中出しごっこして遊んでみた。</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2023-01-19</span></div>
+          <div class="artist-tags flex flex-wrap"></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="Yjg0NlUxS1Y4eDYwOUltUENKZWM1dz09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="Yjg0NlUxS1Y4eDYwOUltUENKZWM1dz09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="Yjg0NlUxS1Y4eDYwOUltUENKZWM1dz09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">335</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">3</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/3076063" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://storage69000.contents.fc2.com/file/286/28519270/1661112487.7.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3076063" onclick="iframeCall(event,this)">3076063</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3076063" data-success="已複製作品編號 : 3076063"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/16698" onclick="iframeCall(event,this)"><img src="/upload/avatar/2603/69b6d6bfa59e1542.webp" class="artist-avatar" alt="テレビ番組のAD" title="テレビ番組のAD"><h4>テレビ番組のAD</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3076063" onclick="iframeCall(event,this)">テレビ番組のADとして働く色白19歳。働く女子のきれいな色白桃尻、マンコは大量の愛液でどろっどろ、あまりの気持ちよさに思わず暴発発射。精子でベトベトになった顔のまま2回戦、大量中出し</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2022-08-22</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/creampie" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>内射 / 中出</a><a href="/tags/articles/facial" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>颜射</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="dUJwTitYVlB6Y0JITTdSdUFOU3NiUT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="dUJwTitYVlB6Y0JITTdSdUFOU3NiUT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="dUJwTitYVlB6Y0JITTdSdUFOU3NiUT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">325</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">3</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/3067222" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2603/3067222.webp
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924249.67.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924249.96.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924250.24.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924250.51.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924250.8.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924251.11.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924251.38.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924251.65.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924251.93.jpg
+https://contents-thumbnail2.fc2.com/w480/storage67000.contents.fc2.com/file/359/35808353/1659924252.26.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3067222" onclick="iframeCall(event,this)">3067222</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3067222" data-success="已複製作品編號 : 3067222"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/1849" onclick="iframeCall(event,this)"><img src="/upload/avatar/2507/68be9a4207998185.webp" class="artist-avatar" alt="優月りの" title="優月りの"><h4>優月りの</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3067222" onclick="iframeCall(event,this)">【無修正】銀座コスメブランドの一流ビューティーアドバイザー。白く透き通った美しい肌とスレンダーボディ。お高くとまったラグジュアリーまんこを駅弁ファック！ドクドク脈打つマグナムチンポで完全屈服！無修正</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2022-08-04</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/oral-cumshot" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>口射 / 口爆</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="UTh1ell5RktpdFlLZi94YkJYcnRxdz09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="UTh1ell5RktpdFlLZi94YkJYcnRxdz09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="UTh1ell5RktpdFlLZi94YkJYcnRxdz09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">140</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">4</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i><i class="icon icon-new color_free1" title="原創性"></i></div>
+
+        <a href="/articles/3070096" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://contents-thumbnail2.fc2.com/w276/storage67000.contents.fc2.com/file/370/36915142/1660205051.56.jpg
+https://xximgs.cc/uploads/2603/3070096.webp
+https://ppvdatabank.com/article/3070096/img/ps1.webp
+https://ppvdatabank.com/article/3070096/img/ps2.webp
+https://ppvdatabank.com/article/3070096/img/ps3.webp
+https://ppvdatabank.com/article/3070096/img/ps4.webp</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3070096" onclick="iframeCall(event,this)">3070096</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3070096" data-success="已複製作品編號 : 3070096"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/2391" onclick="iframeCall(event,this)"><img src="/upload/avatar/2604/69e7338a96be7405.webp" class="artist-avatar" alt="美雲そら" title="美雲そら"><h4>美雲そら</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3070096" onclick="iframeCall(event,this)">【撮影後の中出しカメリハ】医療法人東京○〇生会 可愛すぎる団体職員におちんぽを入れてみる。【いちかちゃん】フェラ特化</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2022-08-11</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/blowjob" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>口交</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="R256OEJLeHhiZkVzL1BRNG16ekFhZz09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="R256OEJLeHhiZkVzL1BRNG16ekFhZz09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="R256OEJLeHhiZkVzL1BRNG16ekFhZz09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">427</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">8</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/3063754" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2603/3063754.webp
+https://contents-thumbnail2.fc2.com/w480/storage69000.contents.fc2.com/file/326/32518753/1660038424.05.jpg
+https://contents-thumbnail2.fc2.com/w480/storage69000.contents.fc2.com/file/326/32518753/1660038424.14.jpg
+https://contents-thumbnail2.fc2.com/w480/storage69000.contents.fc2.com/file/326/32518753/1660038424.41.jpg
+https://contents-thumbnail2.fc2.com/w480/storage69000.contents.fc2.com/file/326/32518753/1660038424.67.jpg
+https://contents-thumbnail2.fc2.com/w480/storage69000.contents.fc2.com/file/326/32518753/1660038424.94.jpg
+https://contents-thumbnail2.fc2.com/w480/storage69000.contents.fc2.com/file/326/32518753/1660038425.22.jpg
+https://contents-thumbnail2.fc2.com/w480/storage69000.contents.fc2.com/file/326/32518753/1660038425.47.jpg
+https://contents-thumbnail2.fc2.com/w480/storage69000.contents.fc2.com/file/326/32518753/1660038425.74.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3063754" onclick="iframeCall(event,this)">3063754</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3063754" data-success="已複製作品編號 : 3063754"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/2713" onclick="iframeCall(event,this)"><img src="/upload/avatar/2506/68beb6f7315f7782.webp" class="artist-avatar" alt="シモン・キティ" title="シモン・キティ"><h4>シモン・キティ</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3063754" onclick="iframeCall(event,this)">菜〇緒似の北欧産細見天然爆乳！「ヨゥー！！」っていう珍しい喘ぎ声で大絶叫のけ反りイキ！たっぷり中出し【8/8まで割引】</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2022-08-01</span></div>
+          <div class="artist-tags flex flex-wrap"></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="dTNjbVdocTZiRjU2UlFDdkt1aER4UT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="dTNjbVdocTZiRjU2UlFDdkt1aER4UT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="dTNjbVdocTZiRjU2UlFDdkt1aER4UT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">157</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">3</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free0" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/3060073" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2603/3060073.webp
+</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3060073" onclick="iframeCall(event,this)">3060073</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3060073" data-success="已複製作品編號 : 3060073"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/18256" onclick="iframeCall(event,this)"><img src="/upload/avatar/2604/69d0b7540c8be371.webp" class="artist-avatar" alt="男を惑わす" title="男を惑わす"><h4>男を惑わす</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3060073" onclick="iframeCall(event,this)">1週間限定2980&rarr;1980　3作品合計150分【顔出し】男を惑わすスレンダーボディの肉食女子の淫らな姿を公開。</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2022-07-28</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/creampie" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>内射 / 中出</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="Y2UwSWIxa3hBTVM0dWtvdVdPdy9JUT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="Y2UwSWIxa3hBTVM0dWtvdVdPdy9JUT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="Y2UwSWIxa3hBTVM0dWtvdVdPdy9JUT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">145</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">2</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/3056790" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2603/3056790.webp
+</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3056790" onclick="iframeCall(event,this)">3056790</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3056790" data-success="已複製作品編號 : 3056790"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/18250" onclick="iframeCall(event,this)"><img src="/upload/avatar/2604/69d0cbd91bde9178.webp" class="artist-avatar" alt="駄々をこねる女" title="駄々をこねる女"><h4>駄々をこねる女</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3056790" onclick="iframeCall(event,this)">【無／蔵出し／顔晒し】ホストの彼氏の為に稼ごうとするも、駄々をこねる女をお仕置き（序章）</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2022-07-23</span></div>
+          <div class="artist-tags flex flex-wrap"></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="dWcyMk1ESVJ2dWY3TVpxOE1hTjZjUT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="dWcyMk1ESVJ2dWY3TVpxOE1hTjZjUT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="dWcyMk1ESVJ2dWY3TVpxOE1hTjZjUT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">170</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">3</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/1766596" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2603/1766596.webp
+https://contents-thumbnail2.fc2.com/w480/storage31000.contents.fc2.com/file/373/37263866/1633075766.58.jpg
+https://contents-thumbnail2.fc2.com/w480/storage31000.contents.fc2.com/file/373/37263866/1633075766.67.jpg
+https://contents-thumbnail2.fc2.com/w480/storage31000.contents.fc2.com/file/373/37263866/1633075767.05.jpg
+https://contents-thumbnail2.fc2.com/w480/storage31000.contents.fc2.com/file/373/37263866/1633075767.18.jpg
+https://contents-thumbnail2.fc2.com/w480/storage31000.contents.fc2.com/file/373/37263866/1633075767.44.jpg</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/1766596" onclick="iframeCall(event,this)">1766596</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="1766596" data-success="已複製作品編號 : 1766596"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/3173" onclick="iframeCall(event,this)"><img src="/upload/avatar/2506/68bec15bd5ccf122.webp" class="artist-avatar" alt="佐々木夏菜" title="佐々木夏菜"><h4>佐々木夏菜</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/1766596" onclick="iframeCall(event,this)">【無】最速完売御礼！【100個限定2980→1480pt!】SNSに「私の処女売ります」と書き込み！会いに行ったらヤバイ衝撃映像撮れました♥️初挿入♥️初中出し♥</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2021-04-12</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/blowjob" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>口交</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="T3BjQkkvd0dFVGpibTRTMHRxSkU1UT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="T3BjQkkvd0dFVGpibTRTMHRxSkU1UT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="T3BjQkkvd0dFVGpibTRTMHRxSkU1UT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">161</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">3</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free1" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/4482236" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://ppvdatabank.com/article/4482236/img/ps1.webp
+https://ppvdatabank.com/article/4482236/img/ps10.webp
+https://ppvdatabank.com/article/4482236/img/ps2.webp
+https://ppvdatabank.com/article/4482236/img/ps3.webp
+https://ppvdatabank.com/article/4482236/img/ps4.webp
+https://ppvdatabank.com/article/4482236/img/ps5.webp
+https://ppvdatabank.com/article/4482236/img/ps6.webp
+https://ppvdatabank.com/article/4482236/img/ps7.webp
+https://ppvdatabank.com/article/4482236/img/ps8.webp</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/4482236" onclick="iframeCall(event,this)">4482236</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="4482236" data-success="已複製作品編號 : 4482236"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/2081" onclick="iframeCall(event,this)"><img src="/upload/avatar/2507/68be6fe0db90d692.webp" class="artist-avatar" alt="愛川すず" title="愛川すず"><h4>愛川すず</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/4482236" onclick="iframeCall(event,this)">【顔出し】【2射精】 Iカップの神乳守護神。童貞セーターからハミ出る規格外の核弾頭オッパイに大興奮。パンパンに溜め込んだザーメンを口内、膣内と2連発射精！！</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2024-06-24</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/blowjob" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>口交</a><a href="/tags/articles/oral-cumshot" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>口射 / 口爆</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="MDRhaGs5RFRoRzZ1K2s5d0hnaWFTQT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="MDRhaGs5RFRoRzZ1K2s5d0hnaWFTQT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="MDRhaGs5RFRoRzZ1K2s5d0hnaWFTQT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">163</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">2</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-mosaic_free color_free0" title="馬賽克"></i><i class="icon icon-face_free color_free1" title="露臉"></i></div>
+
+        <a href="/articles/4988770" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2641/6ac709c1dfab1357.webp
+https://xximgs.cc/uploads/2641/6ac709c20eaec207.webp
+https://xximgs.cc/uploads/2641/6ac709c21675c809.webp
+https://contents-thumbnail2.fc2.com/w276/storage201000.contents.fc2.com/file/401/40061939/1791358610.01.png
+https://contents-thumbnail2.fc2.com/w480/storage202000.contents.fc2.com/file/401/40061939/1791364476.48.gif</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/4988770" onclick="iframeCall(event,this)">4988770</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="4988770" data-success="已複製作品編號 : 4988770"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/319" onclick="iframeCall(event,this)"><img src="/upload/avatar/2509/68befd0176dc0779.webp" class="artist-avatar" alt="幾野まち" title="幾野まち"><h4>幾野まち</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/4988770" onclick="iframeCall(event,this)">天真爛漫なイラストレーター美人。「アナル舐めホンマに好き！」巨根の高速ピストンで腰砕けアクメ、何度も吹かせて痙攣、白目。中出し、顔射衝撃の2回射精 ※高画質原盤付</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2026-10-07</span></div>
+          <div class="artist-tags flex flex-wrap"><a href="/tags/articles/creampie" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>内射 / 中出</a><a href="/tags/articles/squirt" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>潮吹</a><a href="/tags/articles/facial" onclick="iframeCall(event,this)"><i class="icon icon-tag"></i>颜射</a></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="SHJHVG5TaFgzakZ2TGozZEF5WHlzQT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="SHJHVG5TaFgzakZ2TGozZEF5WHlzQT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="SHJHVG5TaFgzakZ2TGozZEF5WHlzQT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">392</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">5</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+      <div class="artist-card">
+        
+        
+        <div class="float float-left"><i class="icon icon-cloud_play color_free1" title="分類"></i></div>
+        <div class="float float-right float-icons"><i class="icon icon-new color_free0" title="原創性"></i></div>
+
+        <a href="/articles/3609164" onclick="iframeCall(event,this)"><div class="work-photos hidden">https://xximgs.cc/uploads/2603/3609164.webp
+</div></a>
+        <div class="inner">
+          
+          <h3><a href="/articles/3609164" onclick="iframeCall(event,this)">3609164</a> <span class="cursor-copy" onclick="copyboard(this)" data-text="3609164" data-success="已複製作品編號 : 3609164"><i class="icon icon-copy"></i></span></h3>
+
+          <div class="artist-avatar-container articles-avatar"><a class="flex-column flex-center gap-m" href="/actresses/2391" onclick="iframeCall(event,this)"><img src="/upload/avatar/2604/69e7338a96be7405.webp" class="artist-avatar" alt="美雲そら" title="美雲そら"><h4>美雲そら</h4></a>
+			             </div>
+          <div class="artist-content"><a href="/articles/3609164" onclick="iframeCall(event,this)">【完整外觀】【擔心停產】百年一遇的人才！我應該再也見不到你了，但我求你給我一次陰道射精！</a></div>
+          <div class="artist-release flex"><i class="icon icon-access_time"></i><span>2023-07-23</span></div>
+          <div class="artist-tags flex flex-wrap"></div>
+          
+          <div class="artist-actions">
+            <div class="btn-group">
+              <button class="btn btn-heart btn-likes btn-round" onclick="doThumbs(this,'likes')" data-id="NEpWbGtPdXpXa1dDa2hQYkVYb1RLQT09"><i class="icon icon-thumbs"></i></button>
+              <button class="btn btn-heart btn-dislikes btn-round" onclick="doThumbs(this,'dislikes')" data-id="NEpWbGtPdXpXa1dDa2hQYkVYb1RLQT09"><i class="icon icon-thumbs_down"></i></button>
+            </div>
+            <button class="btn btn-heart btn-round " onclick="setFetch(this)" data-url="articles-favorites" data-id="NEpWbGtPdXpXa1dDa2hQYkVYb1RLQT09"><i class="icon icon-favorite_o"></i></button>
+          </div>
+
+        </div>
+
+        <div class="stats">
+          <div class="stat-item">
+              <span class="stat-value">157</span>
+              <span class="stat-icon"><i class="icon icon-remove_red_eye"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-thumbs_down"></i></span>
+          </div>
+          <div class="stat-item">
+              <span class="stat-value">3</span>
+              <span class="stat-icon"><i class="icon icon-favorite"></i></span>
+          </div>
+
+          <div class="stat-item">
+              <span class="stat-value">0</span>
+              <span class="stat-icon"><i class="icon icon-textsms"></i></span>
+          </div>
+        </div>
+
+        </div>
+    </div>
+
+  </div>
+
+<nav class="pagination" data-total="3" data-param="page" data-buttons="5"></nav>
+
+<script>
+  function doThumbs(el,action){
+
+    let reverse = (action === 'likes') ? 'dislikes' : 'likes';
+
+    let id = el.dataset.id;
+
+    const thumbs        = new storage('articles_'+action, 100);
+    const thumbsReverse = new storage('articles_'+reverse,100);
+
+    let ele = document.createElement("button");
+        ele.setAttribute('data-url','thumbs-add');
+        ele.setAttribute('data-type','articles');
+        ele.setAttribute('data-action',action);
+        ele.setAttribute('data-id',id);
+
+    if(thumbs.check(id)){
+       ele.setAttribute('data-minus','1');
+       thumbs.delete(id);
+    }else{
+      thumbs.save(id);
+      if(thumbsReverse.check(id)){
+        ele.setAttribute('data-reverse','1');
+        thumbsReverse.delete(id);
+      }
+
+    }
+    setFetch(ele);
+    
+  }
+
+  const actions = ['likes','dislikes'];
+        actions.forEach(array => {
+          let action  = new storage('articles_'+array, 100);
+             document.querySelectorAll('.btn-'+array).forEach(el => {
+              if(action.check(el.dataset.id)){
+                el.classList.add('active');
+              }
+             });
+        });
+
+ </script>
+</div>
+<script src="/js/imgs.min.js?v=21"></script>
+<div id="mainFooter" class="flex flex-column flex-center gap-m">
+  <div class="category flex gap-x">
+    <a href="/infos/terms" onclick="iframeCall(event,this)">服务条款</a> 
+    <a href="/infos/articles_ids" onclick="iframeCall(event,this)">支援ID格式列表</a> 
+    <span onclick="closeDialog(this);showDialog('feedback-dialog')" data-i18n="Feedback">Feedback</span>
+  </div>
+<p>© fd2ppv.cc</p>
+</div>
+
+
+
+
+<div id="toast" class="toast hidden"></div>
+
+<div id="popup-dialog" class="dialog-overlay dialog-bottom hidden">
+  <div class="dialog">
+    <div class="dialog-header flex-end">
+      <div class="flex gap-m">
+        <button class="dialog-close nodrag" onclick="closeDialog(this);window.open(location.href, '_blank')"><i class="icon icon-launch"></i></button>
+        <button class="dialog-close nodrag" onclick="expanDialog()"><i class="icon icon-expand"></i></button>
+        <button class="dialog-close nodrag" onclick="closeDialog(this)"><i class="icon icon-clear"></i></button>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <div class="loading"><span></span><span></span><span></span></div>
+      <iframe></iframe>
+    </div>
+  </div>
+  <div class="dialog-backdrop" onclick="closeDialog(this)"></div>
+</div>
+
+<script>
+  
+  function expanDialog(){
+    window.scrollTo(0, 0);
+    const dia = document.querySelector("#popup-dialog .dialog");
+          dia.style.cssText = "transition:all .2s;max-width:100dvw;width:100dvw;max-height:100dvh;height:100dvh";
+          dia.addEventListener("transitionend",()=>{location.reload()},{once:true})
+  }
+
+</script>
+
+  <div id="page-dialog" class="dialog-overlay hidden">
+    <div class="dialog">
+        <div class="dialog-header">
+            <h3 data-i18n="Quick Navigation">Quick Navigation</h3>
+            <button class="dialog-close" onclick="closeDialog(this)">&times;</button>
+        </div>
+        <div class="dialog-body">
+
+            <div class="section-card step-section">
+            
+                <div class="input-group">
+                    <label class="input-label">
+                        <span data-i18n="Step Size">Step Size</span>
+                        <span class="step-display" id="stepDisplay">±1</span>
+                    </label>
+                    <div class="quick-buttons" id="stepButtons">
+                        <button class="quick-btn active" data-step="1" onclick="setStepSize(1)">1</button>
+                        <button class="quick-btn" data-step="10" onclick="setStepSize(10)">10</button>
+                        <button class="quick-btn" data-step="50" onclick="setStepSize(50)">50</button>
+                        <button class="quick-btn" data-step="100" onclick="setStepSize(100)">100</button>
+                        <button class="quick-btn" data-step="200" onclick="setStepSize(200)">200</button>
+                    </div>
+                </div>
+
+                
+                <div class="input-group">
+                    <label class="input-label" data-i18n="Enter Page Number">Enter Page Number</label>
+                    <div class="input-control">
+                        <button class="step-btn" id="minusBtn" onclick="adjustPage(-1)" title="Decrease" data-i18n="Decrease">−</button>
+                        <input type="number" id="modalPageInput" class="page-input" min="1" data-i18n="Enter page number..." placeholder="Enter page number..." oninput="handlePage(this)" onkeypress="handleEnter(event)">
+                        <button class="step-btn" id="plusBtn" onclick="adjustPage(1)" title="Increase" data-i18n="Increase">+</button>
+                    </div>
+                </div>
+            
+              </div>
+     
+               <div class="section-card slider-section">
+                <!-- クイックジャンプ -->
+                <div class="input-group">
+                    <label class="input-label" data-i18n="Percentage Position">Percentage Position</label>
+                    <div class="quick-buttons">
+                        <button class="quick-btn" onclick="setModalPage(1)" data-i18n="First Page">First Page</button>
+                        <button class="quick-btn" onclick="setModalPage('25%')">25%</button>
+                        <button class="quick-btn" onclick="setModalPage('50%')" data-i18n="Middle">Middle</button>
+                        <button class="quick-btn" onclick="setModalPage('75%')">75%</button>
+                        <button class="quick-btn" onclick="setModalPage('100%')" data-i18n="Last Page">Last Page</button>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <div class="slider-header">
+                        <span class="input-label" data-i18n="Slide to Select">Slide to Select</span>
+                        <span class="slider-value" id="modalSliderValue"></span>
+                    </div>
+                    <div class="slider-wrapper">
+                            <input type="range" id="modalSlider" class="page-slider" min="1" max="100" value="1" oninput="updateModalSlider(this.value)">
+                            <div class="slider-marks" id="SliderMarks">
+                                <!-- 動的生成 -->
+                            </div>
+                        </div>
+                </div>
+
+              </div>
+
+
+              </div>
+          <div class="dialog-footer">
+            <button class="btn btn-primary" onclick="goModalPage()" data-i18n="Confirm Jump">Confirm Jump</button>
+            <button class="btn" onclick="closeDialog(this)" data-i18n="Cancel">Cancel</button>
+          </div>
+    </div>
+  </div>
+
+  <div id="notification-overlay" class="hidden">
+    <div class="notification">
+      <h3 id="notification-title">提示</h3>
+      <p id="notification-message"></p>
+      <div class="notification-actions">
+        <button class="btn btn-primary" onclick="closeNotifications()">確認</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="register-dialog" class="dialog-overlay hidden">
+    <div class="dialog">
+      <div class="dialog-header">
+      <h3>會員註冊</h3>
+      <button class="dialog-close" onclick="closeDialog(this)">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <form id="regForm">
+        <input type="hidden" name="Flag" value="1">
+        <div class="form-group"><input type="text" id="reg-name" placeholder="顯示名稱" name="name"/></div>
+        <div class="form-group"><input type="text" id="reg-username" placeholder="帳號" name="reg_user"/></div>
+        <div class="form-group"><input type="password" id="reg-password" placeholder="密碼至少6位" name="reg_password" /></div>
+        <div class="form-group"><input type="password" id="reg-confirm" placeholder="再次輸入您的密碼"/></div>
+      </form>
+    </div>
+      <div class="dialog-footer">
+        <button class="btn btn-primary" onclick="setFetch(this)" data-validation="checkReg" data-form="#regForm" data-url="regist">註冊</button>
+        <button class="btn" onclick="closeDialog(this)">取消</button>
+        <p style=" flex-basis: 100%;text-align:center;margin:8px 0;order:3">
+          <a href="#" onclick="closeDialog(this);showDialog('login-dialog')">已有帳號？去登入</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div id="login-dialog" class="dialog-overlay hidden">
+    <div class="dialog">
+      <div class="dialog-header">
+      <h3>會員登入</h3>
+      <button class="dialog-close" onclick="closeDialog(this)">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <form id="loginForm">
+	      <div class="form-group"><input type="text" id="login-username" placeholder="輸入帳號" name="user"/></div>
+	      <div class="form-group"><input type="password" id="login-password" placeholder="輸入密碼" name="password" onkeydown="if(event.key === 'Enter') this.parentNode.parentNode.nextElementSibling.click()"/></div>
+	      <input type="hidden" name="_csrf" value="tC7dNLwR62MI1xIkQkIz0A%3D%3D" />
+	    </form>
+    </div>
+    <div class="dialog-footer">
+      <button class="btn btn-primary" onclick="setFetch(this)" data-url="login" data-validation="checkLogin" data-form="#loginForm">登入</button>
+      <button class="btn" onclick="closeDialog(this)">取消</button>
+      <p style="flex-basis: 100%;text-align:center;margin:8px 0;order:3">
+        <a href="#" onclick="closeDialog(this);showDialog('register-dialog')">還沒有帳號？去註冊</a>
+      </p>
+    </div>
+    </div>
+  </div>
+
+
+
+<div id="side_fixed">
+  <button onclick="copyURL()"><i class="icon icon-copy_link"></i></button>
+  <button onclick="window.scrollTo({top: 0, behavior: 'smooth'})"><i class="icon icon-expand_less"></i></button>
+  <button onclick="window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'})"><i class="icon icon-expand_more"></i></button>
+
+</div>
+
+<div id="popup-side" class="dialog-overlay hidden">
+  <div class="dialog">
+  
+    <div class="dialog-body">
+      <div class="shortcut">
+
+        <span onclick="closeDialog(this);copyURL()" data-i18n="Copy URL" data-tip="Copy URL"><i class="icon icon-copy_link"></i></span>
+        
+        <span onclick="closeDialog(this);showDialog('feedback-dialog')" data-i18n="Feedback" data-tip="Feedback"><i class="icon icon-feedback"></i></span>
+  
+        <span onclick="closeDialog(this);showDialog('settings-dialog')" data-i18n="Settings" data-tip="Settings"><i class="icon icon-settings"></i></span>
+      </div>
+      
+    </div>
+  </div>
+  <div class="dialog-backdrop" onclick="closeDialog(this)"></div>
+
+</div>
+
+<div id="settings-dialog" class="dialog-overlay hidden">
+    <div class="dialog">
+      
+      <div class="dialog-header">
+        <h3 data-i18n="Settings">Settings</h3>
+      <button class="dialog-close" onclick="closeDialog(this)">&times;</button>
+      </div>
+
+      <p class="caption">別名</p>
+        <div class="form-group">
+            <textarea id="feedback-content" data-i18n="Please share your feedback or report website issues here" placeholder="Please share your feedback or report website issues here" name="content"></textarea>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn btn-primary" onclick="setFetch(this)" data-selector="#feedback-content" data-url="feedback-add" data-location="">送出</button>
+
+          <button class="btn" onclick="closeDialog(this)">取消</button>
+        </div>
+    </div>
+  </div>
+
+<div id="feedback-dialog" class="dialog-overlay hidden">
+    <div class="dialog">
+      
+      <div class="dialog-header">
+        <h3 data-i18n="Feedback">Feedback</h3>
+      <button class="dialog-close" onclick="closeDialog(this)">&times;</button>
+      </div>
+        <div class="form-group">
+            <textarea id="feedback-content" data-i18n="Please share your feedback or report website issues here" placeholder="Please share your feedback or report website issues here" name="content"></textarea>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn btn-primary" onclick="setFetch(this)" data-selector="#feedback-content" data-url="feedback-add" data-location="">送出</button>
+
+          <button class="btn" onclick="closeDialog(this)">取消</button>
+        </div>
+    </div>
+  </div>
+
+
+<div id="comment-delete-dialog" class="dialog-overlay hidden">
+    <div class="dialog">
+      <h3><span data-i18n="Delete comment">Delete comment</span></h3>
+        <div class="form-group">
+          <div data-i18n="Are you sure you want to delete this comment?">Are you sure you want to delete this comment?</div>
+        </div>
+      <div class="dialog-footer">
+        <button class="btn btn-primary" onclick="setFetch(this)" data-url="comments-delete">送出</button>
+        <button class="btn" onclick="closeDialog(this)">取消</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function delComment(el){
+    let form = document.querySelector("#comment-delete-dialog");
+        form.querySelector(".btn-primary").dataset.id = el.dataset.id;
+        form.querySelector(".btn-primary").dataset.type = el.dataset.type;
+    showDialog('comment-delete-dialog')
+  }
+  document.querySelector("#feedback-dialog").addEventListener("show",(el)=>{
+
+    el.target.querySelector(".btn-primary").setAttribute('data-location',location.href);
+
+  })
+
+
+  
+  
+</script>
+
+
+
+</div>
+
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"adf30850506e4b85ae3b2a27ef976bc2","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>

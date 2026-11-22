@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta content="width=device-width, initial-scale=1.0, user-scalable=0" name="viewport">
+<title>宝生みさと - JAVDAY</title> 
+<meta name="description" content="宝生みさと - JAVDAY" /> 
+<meta name="keywords" content="宝生みさと" />
+  <link rel="shortcut icon" href="https://javday.app/favicon.ico">
+<link href="/static/assets/css/bootstrap.css" rel="stylesheet">
+<link href="/static/assets/css/font-awesome.min.css" rel="stylesheet" />
+<link href="/static/assets/css/home.css" rel="stylesheet" />
+<link href="/static/assets/css/layui.css" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.5.2/animate.min.css">
+
+<!--
+<script type="text/javascript" src="/static/assets/style/js/jquery.min.js"></script>
+-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+<script src="/static/js/jquery.autocomplete.js"></script>
+<script src="/static/assets/js/jquery.superslide.js"></script>
+<script src="/static/assets/js/jquery.base.js"></script>
+<script src="https://javday.app/template/JAVDAY/js/poopoop.js"></script>
+
+
+<script src="/static/js/home.js"></script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-HDH45M3BS0"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-HDH45M3BS0');
+</script><script src="/static/assets/style/js/jads02.js?v=0.2"></script>
+<script src="/static/assets/style/js/player.hls.js?v=1.0"></script>
+<meta name="hilltopads-site-verification" content="92b7b5667a5fdc305605cb160e201d25644e7a28" />
+<meta name="a.validate.02" content="H_NH--tm4Klp1Z_14MuNFlAaJUO3bW4HzE1y" />
+<meta name="juicyads-site-verification" content="3b1582c1bf4a01b6c2d299c46e533055">
+
+
+<script type="text/javascript">
+if(window["\x64\x6f\x63\x75\x6d\x65\x6e\x74"]["\x6c\x6f\x63\x61\x74\x69\x6f\x6e"]["\x68\x6f\x73\x74"]!="\x6a\x61\x76\x64\x61\x79\x2e\x61\x70\x70"){window["\x6c\x6f\x63\x61\x74\x69\x6f\x6e"]["\x68\x72\x65\x66"]='\x68\x74\x74\x70\x73\x3a\x2f\x2f\x6a\x61\x76\x64\x61\x79\x2e\x61\x70\x70'+location["\x70\x61\x74\x68\x6e\x61\x6d\x65"]}
+</script>
+
+<style>
+    
+/* 通用更新 Badge */
+.videoBox_wrap .jd-update-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: #FF8382;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    pointer-events: none;
+}
+
+@media (max-width: 639px) {
+    .videoBox_wrap .jd-update-badge {
+        top: 5px;
+        left: 5px;
+        padding: 3px 6px;
+        font-size: 11px;
+    }
+}
+
+</style>
+
+</head>
+<body>
+  <header id="header">
+
+			<div class="header-container">
+				<div class="logo_switch">
+					<a href="/" class="header_link">
+						<span class="header_logo zh"></span>
+					</a>
+				</div>
+				<!--
+				<div class="website_switch">
+									<a class="menusite_l" id="userLoginIconM" href="/user/login/"><span class="icon hd-login cn"></span></a>
+					
+				 					
+				</div>
+				-->
+			
+				   <form id="search" action="/search/" method="get" onSubmit="return qrsearch();" class="searchbar_wrapper"> 
+    <div class="input-group"> 
+     <input type="text" id="wd" name="wd" class="search_bar"  placeholder="女優／番號／關鍵字搜索…" /> 
+      <button class="search_btn" type="submit"> <i class="fa fa-search" style="line-height:30px;"></i> </button> 
+    </div> 
+   </form> 
+		
+				<div class="searchkey_wrapper">
+					<span class="">熱門&nbsp;:</span>
+					 					<a href="/search/" class="hotwords"></a>
+										
+				</div>
+				<!--
+				<div class="phone_down">
+					<a href="#" class="down-button">
+						<span style="color: #B23AEE;"><i class="fa fa-download"></i>&nbsp;下载APP</span>
+					</a>
+				</div>
+					  -->
+	 				<!-- 未登入框 -->
+	 				<!--
+				<div class="login_menu jav_login" id="userLoginIcon">
+					<a id="jav_login" class="login-button" href="/user/login/">
+						<span class="link">注册 | 登录</span>
+					</a>
+				</div>
+
+	 -->
+
+			</div>
+			<nav class="path_bar">
+				<div class="word_wrapper">
+					<ul class="menu_container">
+						<li class="menu_items">
+							<a href="/" class="type home status_show">首頁</a>
+						</li>
+						<li class="menu_items">
+							<a href="/label/new/" class="type apen">最近更新</a>
+						</li>
+						<!--
+						<li class="menu_items">
+							<a href="/topic/" class="type home status_show">藏精閣</a>
+						</li>
+						-->
+						<li class="menu_items">
+							<div>
+								<a href="/label/hot/" class="type home status_show">人氣系列</a>
+							</div>
+						</li>
+												<li class="menu_items">
+							<div>
+								<a href="/category/censored/" class="type">有碼</a>
+							</div>
+						</li>
+												<li class="menu_items">
+							<div>
+								<a href="/category/new-release/" class="type">新作上市</a>
+							</div>
+						</li>
+												<li class="menu_items">
+							<div>
+								<a href="/category/uncensored-leaked/" class="type">無修正流出</a>
+							</div>
+						</li>
+												<li class="menu_items">
+							<div>
+								<a href="/category/chinese-av/" class="type">國產AV</a>
+							</div>
+						</li>
+												<li class="menu_items">
+							<div>
+								<a href="/category/aiav/" class="type">AI 短劇</a>
+							</div>
+						</li>
+												<li class="menu_items">
+							<div>
+								<a href="/category/realhshorts/" class="type">情色短劇</a>
+							</div>
+						</li>
+												<li class="menu_items">
+							<div>
+								<a href="/category/hot-issue/" class="type">熱門事件</a>
+							</div>
+						</li>
+												<!--
+						<li class="menu_items">
+							<div>
+								<a href="/label/groups/" class="type">國產AV廠商</a>
+							</div>
+						</li>
+                        -->
+					</ul>
+					<div class="arrow_right_mobile"></div>
+				</div>
+			</nav>
+
+		</header>
+		<div id="container">
+
+
+<form id="search" action="/search/" method="get" onSubmit="return qrsearch();" class="con_search"> 
+    <div class="btn_search focus"> 
+     <input type="text" id="wd" name="wd" class="search_bar_m"  placeholder="關鍵字搜索…" />  
+     <button style="background-color: #FFFFFF; outline: none;"  type="submit"><i  class="fa fa-search"></i></button> 
+    </div> 
+   </form> 
+ <section class="sectionContent below_path_content">
+	<div class="videoGroup">
+		<div class="section-title grayBorder">
+			<div>
+				<h1>搜索 : 宝生みさと</h1></div>
+			<div class="cat_select_wrap"><span class="cat_title">排序：</span>
+				<a href="javascript:void(0)" id="AddTime" class="cat_option clicked"><span class="selectbox"></span> <span class="selecttext">最新上架</span></a>
+				<a href="javascript:void(0)" id="SeeCount" class="cat_option "><span class="selectbox"></span> <span class="selecttext">人气最高</span></a>
+			</div>
+		</div>
+		<div id="app" class="video-wrapper ">
+			<div id="comLoader" class="loader" style="display: none;">
+				<div class="loader-inner ball-beat">
+					<div></div>
+					<div></div>
+					<div></div>
+				</div>
+			</div>
+			 
+						<div class="col-style d-4 m-2 lazy loaded">
+							<a href="/videos/JUR913/" target="_blank" class="videoBox">
+								<div class="videoBox_wrap">
+									<div class="videoBox-cover" style="background-image: url(https://img.javday.app/upload/vod/20261121-1/JUR913_ffR2ft.webp);"></div>
+									<!--<span class="videoBox-time">11-21</span>--></div>
+								<div class="videoBox-info"><span class="title">JUR-913 大型専属 無名の原石妻 専属第3弾。待望の中出し解禁＆初ドラマ！！ 「義母さん、子供が欲しいんでしょ？」 淡白な夫の単身赴任中、私は性欲旺盛な連れ子の一樹君に種付け中出しされ続けました…。 宝生みさと</span></div>
+<div class="videoBox-action"><span class="views"><i class="fa fa-play-circle"></i><span class="number">3330</span></span> <span class="likes"><i class="fa fa-heart"></i><span class="number">4</span></span></div>
+
+
+
+							</a>
+						</div>
+	            
+						<div class="col-style d-4 m-2 lazy loaded">
+							<a href="/videos/JUR279/" target="_blank" class="videoBox">
+								<div class="videoBox_wrap">
+									<div class="videoBox-cover" style="background-image: url(https://img.javday.app/upload/vod/20261024-1/JUR279_AcuxxD.webp);"></div>
+									<!--<span class="videoBox-time">10-24</span>--></div>
+								<div class="videoBox-info"><span class="title">JUR-279 大型専属 宝生みさと Madonna 正式 DEBUT 滴る汗、溢れる愛、奪い合う唇、濃密すぎる接吻と情熱SEX。</span></div>
+<div class="videoBox-action"><span class="views"><i class="fa fa-play-circle"></i><span class="number">1693</span></span> <span class="likes"><i class="fa fa-heart"></i><span class="number">0</span></span></div>
+
+
+
+							</a>
+						</div>
+	            
+						<div class="col-style d-4 m-2 lazy loaded">
+							<a href="/videos/JUR093/" target="_blank" class="videoBox">
+								<div class="videoBox_wrap">
+									<div class="videoBox-cover" style="background-image: url(https://img.javday.app/upload/vod/20260926-1/JUR093_NRGCWc.webp);"></div>
+									<!--<span class="videoBox-time">09-26</span>--></div>
+								<div class="videoBox-info"><span class="title">JUR-093 NON TITLE 無名の原石妻 28歳 AV出演。 遅れてきた大本命、次世代ミセス誕生ー。</span></div>
+<div class="videoBox-action"><span class="views"><i class="fa fa-play-circle"></i><span class="number">2343</span></span> <span class="likes"><i class="fa fa-heart"></i><span class="number">3</span></span></div>
+
+
+
+							</a>
+						</div>
+	                   
+		</div> <span id="loadMoreActorBtn" class="loadMoreBtn" style="display: none;">看更多</span></div>
+</section>
+	    <style type="text/css">
+	.av { 
+	    text-align: center;
+	}
+</style>
+<div class="av">
+	<div class="layui-box layui-laypage layui-laypage-default" id="layui-laypage-1">
+	    <a class="page_link" href="/search/actor/%E5%AE%9D%E7%94%9F%E3%81%BF%E3%81%95%E3%81%A8/page/1/" title="首頁">首頁</a>
+		<a href="/search/actor/%E5%AE%9D%E7%94%9F%E3%81%BF%E3%81%95%E3%81%A8/page/1/" class="layui-laypage-prev" data-page="1">上一頁</a>
+		 
+		
+		<span class="layui-laypage-curr"><em class="layui-laypage-em"></em><em>1</em></span>
+		 		
+
+		<a href="/search/actor/%E5%AE%9D%E7%94%9F%E3%81%BF%E3%81%95%E3%81%A8/page/1/" class="layui-laypage-next" data-page="3">下一頁</a>
+		<a class="page_link" href="/search/actor/%E5%AE%9D%E7%94%9F%E3%81%BF%E3%81%95%E3%81%A8/page/1/" title="尾頁">尾頁</a>
+	</div>
+</div>
+
+
+
+
+      
+  <script>var maccms={"path":"","mid":"1","aid":"13","url":"javday.app","wapurl":"javday.app","mob_status":"0"};</script>
+
+<footer id="footer">
+	<div class="footer-container">
+		<div class="footer-upper" >
+			<div class="footer-link">
+				<a href="/">
+					<span class="footer_logo zh"></span>
+				</a>
+			</div>
+	        <!--<div class="footer-upper-right">
+		        <div class="logo_group">
+			        <a class="policy" href="#">聯絡我們<span class="divider"></span></a>
+			        <a class="policy" href="#">常見問題</a>
+		        </div>
+	        </div>
+	        -->
+		</div>
+	<div class="footer-declaration">
+	    
+				    <a href="https://javday.app/label/terms/">Terms</a>
+					<a href="https://javday.app/label/2257/">2257</a>
+					
+		<span> Copyright © 2026 JAVDAY.APP All Rights Reserved. </span>
+	</div>
+				
+	</div>
+</footer>
+
+
+
+<!-- ad -->
+
+
+<!-- Ads Managed by AdSpyglass.com -->
+<!--
+<script type="text/javascript" src="//cdn.tapioni.com/asg_embed.js" data-spots="404546" data-tag="asg" data-subid1="%subid1%"></script>
+-->
+
+
+
+
+
+
+
+
+ <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8278fa01a3b64b888196f524449168e9","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
