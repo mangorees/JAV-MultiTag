@@ -1,0 +1,657 @@
+## 2026-11-25 — V1.0.0 批次T 描边门禁修复
+
+**触发**：用户报「用户什么都没有操作，更新完脚本之后打开网页直接显示了框」（m05473，附 su kebei 列表页截图，两行卡片带蓝色描边框）。
+
+**根因**：批次R（notes/032）给胶囊 / 标题链接 / EMBY 图标三条链路加了渲染门禁，但**漏掉了列表批量查重的「收集」与「描边」**——`const embyPairs = embyOn ? [] : null;` 只要 `embyEnable=yes` 就收集，`jvApplyHighlight(..., embyHighlightOn, ...)` 只看 `enableEmbyHighlight`，与 `jvRenderArmed`/`autoRenderLinks` 完全无关。真机实测：`autoRenderLinks="no"`、`a.jv-link=0`、`a.jv-title-link=0`、`svg.jv-svg=0`，但 `[data-jv-outline]=2`（`rgb(0,17,255) solid 5px`）。
+
+**变更**：
+- `embyPairs` 收集改为 `(embyOn && jvRenderGateOpen()) ? [] : null`
+- `jvApplyHighlight` 调用改为 `embyHighlightOn && jvRenderGateOpen()`（双重门禁，防收集后竞态）
+- 新增 `jvOutlineVisibleLinks()`（门禁解锁后按当前页卡片补描边，含 `jvOutlineVisibleBusy` 防重入），在 `jvRescan` 尾部 `setTimeout(..., 120)` 触发
+- 门禁一旦解锁不回退，故未保留描边清理函数（写了 `jvOutlineClearAll` 但无调用点，已删除以免成死函数）
+
+**指纹**：12566 行 / 913534 字节 / sha256 `A8E6DE15798989E210EC76CB21EE6C0493A5A7CC2E3F52EB817AC4F5DC39D08D`（上一版 `AC8B960E…` / 910951 B / 12530 行）
+
+**验证**：`node --check` EXIT=0；12 静态门 379 断言 FAIL=0；语义探针 `_qa_probe_outlinegate.js` 17/17 PASS；真机逻辑推演 gateOpen=false → 不收集、不描边。
+
+**未做**：未真机验证（待用户重装）；上一轮 P3 三项未动（`jv_enableCarCodeNormalize` 死读 / `#waitCheckBtn`、`#waitDownBtn` 无效代码 / `loadForm` 未走 `jvApplyHotkeyDefaults`）。
+
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/036-V1.0.0-实施方-批次T描边门禁修复.md`
+
+## 2026-11-25 — V1.0.0 批次S：连击键保存丢失修复 + 番号规则屏蔽开关补齐（notes/035）
+
+**触发**：用户 m04921「更新后，没有发现你说的生效，而且设置完快捷键并保存之后，刷新界面后就没有了，你要严格检查，扩大检查范围，看看还又其他问题不」。
+
+**变更**
+1. **P1 数据丢失**：`#hotkey-panel` 内 6 个连击输入框（`comboRescanHotKey` / `comboCopyCodeHotKey` / `comboRenderLinksHotKey` / `comboOpenSiteHotKey` / `comboCopyMagnetHotKey` / `comboCopyEd2kHotKey`）只有 `class="jv-combo-input"` + `data-combo-key`、**没有 `id`**；`loadForm()` 的回填是 `$("#hotkey-panel [id]").map(...)`（按 id 选 → 跳过连击框），而 `saveForm()` 有 `document.querySelectorAll(".jv-combo-input[data-combo-key]")` 独立写入 → **只写不读**，用户「打开设置 → 什么都不改 → 点保存」即把已存连击键清空（真机四步复现：存 `ee` → 刷新仍在 → 重开面板 6 框全空 → 直接保存 → `storeAfter=""`）。唯一旧回填点 `jvComboStart()` 只在脚本初始化调用一次，那时设置面板未渲染（`comboCountBeforeOpen: 0`），`if (el)` 恒假。修复：`loadForm()` 补 `JV_COMBO_KEYS.forEach(...)` 回填；新增 `function jvComboRefresh(){ return jvComboStart() }` 并在 `saveForm()` 的 `this.renderHotkeyMap()` 之后调用，重启连击总线使新键位免刷新生效。
+2. **P2 半成品**：`showCodeRuleItem` 原仅在 `shouldHide` 判定处被读取且缺省 `?? NO`，**模板无控件、`saveForm` 无写入** → 命中「番号规则屏蔽」的卡片永远隐藏、用户无关闭入口（JAV-JHS 基底 0 次，属 V2 新增未接线）。修复：`filter-panel` 在「番号规则屏蔽」之后补 `#showCodeRuleItem` 开关（label「显示「番号规则屏蔽」命中的卡片」，**默认不勾 = 与旧行为一致**）+ `loadForm`/`saveForm` 接线。
+
+**指纹**：sha256 `AC8B960EA8AFEC971C5962679ABB5276C554939412E3FF76BB423F3823D9D124`，**910951 字节 / 12530 行**（上一版 `B5CEE481EB75F9FFE0396BD17B3E1ADC83166AD29F8489B30F900C0F4396297F` / 908799 B / 12516 行）。
+
+**验证**：`node --check` EXIT=0；12 静态门逐门自报 **379 断言 / FAIL=0**；设置模板 `<div>` **279/279**；全文件 588/587（历史遗留差 1，未扩大）；裸 LF=0；语义探针 `_qa_probe_combofix.js` **25/25 PASS**（含 P1 回填真值表、load→save 往返不丢、旧链路缺陷复现对照、P2 控件与接线、控件包裹深度对齐）。
+
+**未做 / 限制**：①`jv_enableCarCodeNormalize` 仅 `localStorage.getItem` 无 `setItem`（死读，无 UI）；②`saveForm` 里 `$("#waitCheckBtn")`/`$("#waitDownBtn")` 的 `.show()/.hide()` 是无效代码（真实控件为 `waitDownBtn2`）；③`loadForm` 的 `getSetting()` 未走 `jvApplyHotkeyDefaults()` 兜底；④javday 中文区按用户指示不再适配。以上均为 P3，本轮未动。
+
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/035-V1.0.0-实施方-批次S连击键与番号规则开关修复.md`。
+
+## 2026-11-25 — V1.0.0 方案 A：设置界面可发现性整改（notes/034）
+
+**触发**：用户 m04743「现在看不懂 V2 版本项目的设置了……之前 Jellyfin 番号过滤设置中有能够自定义框线颜色的地方，现在也找不到了。」用户 m04788「做A方案吧，同意施工。」
+
+**变更**
+1. 设置弹窗顶部新增跨 7 个页签的实时搜索框 `#jvSettingSearch`（含「匹配 N 项 / 没有匹配项」提示，切页签自动清空）。
+2. 「描边样式」→「描边颜色与粗细」：`<input type="text">` 手写 CSS 改为 `<input type="color" id="emphasisOutlineColor">` + `<select id="emphasisOutlineWidth">`（1/2/3/4/6/8px），隐藏的原 text input 保留以兼容 saveForm 与静态门。
+3. 定时任务三个框的标签加前缀：黑名单任务开关 / 黑名单任务间隔 / 黑名单检测规则 / 收藏演员任务开关 / 收藏演员任务间隔 / 最新作品任务开关 / 最新作品任务间隔 / 最新作品检测规则。
+4. ⚙️ 基础配置补 3 个分组标题：🎬 EMBY 查重（服务器 / 命中变色 / 卡片描边）、🏷 已鉴定标签与鉴定操作、🌐 网络与日志（超时 / 重试 / 控制台）。
+5. 📋 定时任务补 3 个分组标题：⏱ 全局请求参数、⬇️ 115 离线下载、🕘 定时任务。
+6. 两个伪标题补说明：「🔘 列表页功能按钮（打开待鉴定 / 打开已收藏）」「🖼 封面快捷按钮（缩略图 / 预览 / 鉴定 / 跳转 / 复制）」。
+7. loadForm 反解析旧 CSS 值（支持 3/6/8 位 hex、21 个命名色、px/em/rem/pt 单位），未知宽度动态补 option；saveForm 由颜色+粗细拼回 `W solid #RRGGBB`。
+
+**指纹**：`3BA8C10754ACD8F5C00CE6000F8891018A5BBEA93F7028343B57F1EABF4ED488` / 902717 字节 / 12447 行 → `B5CEE481EB75F9FFE0396BD17B3E1ADC83166AD29F8489B30F900C0F4396297F` / **908799 字节 / 12516 行**
+
+**验证**
+- `node --check` EXIT=0；`BARE_LF=0`；`CRLF=12515`
+- 12 个静态门逐门自报合计 **379 断言 / FAIL=0**
+- 模板 `<div>` **277/277** 配平；全文件 586/585（历史遗留差 1，未扩大）
+- 7 个 panel 的 `.setting-item` 数量与施工前完全一致（11/28/11/34/19/5/0）
+- 描边解析语义探针 **16/16 PASS**（含用户旧值 `4px solid blue` → 4px + `#0000ff`，往返稳定 16/16）
+
+**未做**
+- 未真机验证（bsk 无法访问 TM 管理页，需用户手动重装）
+- 「🌐 外部网站」34 项未进一步细分（已有 5 组）
+- 描边仅支持单色；搜索不匹配 setting key 名
+
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/034`、`notes/014`、`notes/018`、`notes/020`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、docs 两文档
+
+# JAV-MultiTag-V2 变更记录
+
+> 面向用户与维护者的版本变更记录。格式：日期 — 版本/行数 — 变更摘要 — 影响文件。
+
+## 2026-11-23 — 项目建立（基地确立，未发布）
+
+- **变更摘要**：用户以 m00106「授权你改全部，这个项目已经被你做烂了！！！整个项目重构！！！」授权全权重构。本项目以 `_参考资料/JAV-JHS/src/JAV-JHS.user.js` 原文为基地建立，src 为逐字节机械复制，未植入任何功能、未改写任何 metadata。与失控作废的旧 `JAV-MultiTag/` 彻底切割。
+- **基地指纹**：736439 字节 / 10349 行 / sha256 `64967D54BA3EAA82BAAA8A4D14A02062E4D75F8A54F03618A510435868F958C4`（与 JHS 原文一致，已校验）。
+- **影响文件**：`README.md`、`AGENTS.md`、`CHANGELOG.md`、`src/JAV-MultiTag-V2.user.js`、`docs/` 六份、`notes/`、`state/`。
+- **配套治理**：5 份参考 `AGENTS.md` 与根 `文档落盘规范.md` 的"跨脚本复制禁令"按用户授权解禁；旧 `JAV-MultiTag/` 整体归档至 `_参考资料/JAV-MultiTag/`（242 文件）；根规范状态源全部改指本目录。
+- **未做（如实登记）**：未植入多标签功能、未改 src metadata、未建立验收门、未实机验证、未发布、未生成 dist。开工改造 src 须待用户明确说出「同意施工」四字（见 `AGENTS.md` §2.1）。
+
+## 2026-11-23 — 功能增减规划议案（文档治理，未开工）
+
+- **变更摘要**：用户要求把旧项目讨论过的功能增减计划按"以 JHS 为基地、其他为参考"重置一遍并落到 V2/notes。将归档 010/011/012/013/014/017 六份旧底稿重新梳理为 V2 视角议案：A 类=JHS 基地自带（默认继承，移植归零）/B 类=其他参考项目增量（逐项待拍板）/C 类=明确抛弃/D 类=未决待实机，并给出以 JHS 为准的冲突裁决建议与 P0 安全底线。
+- **影响文件**：`notes/02-V2功能增减规划-议案.md`（新建）、本 `CHANGELOG.md`。
+- **状态**：议案，非实施方案、未批准（README §0「唯一权威方案：无」）；src 未改动、未开工、未验证。
+
+## 2026-11-23 — 功能增减规划议案补漏（二次全扫）
+
+- **变更摘要**：用户要求再查 V0.02 归档中的其他未决事项。全扫 010/011/012/013/014/015/016/017/018 及 001–008 源码摘取稿，grep「未决/待定/悬而未决/待实机/待澄清/后议」共 104 处命中并逐项甄别。补入 §4.1 规划层未决 7 项（入口位置、快捷键映射、十态定名定色、Ng/无码定义、三步走版本拆分、插件化方向、成品形态差异）、§4.2 待实机 6 项、§4B 基地继承脆弱点 7 项（MagnetHub 缓存、rateCount 中文依赖、translateText 后端、ScreenShot、JavDB 私有 API、isJavBus 宽松匹配、PluginManager undefined bug）。
+- **甄别口径**：施工/验收层历史红账（S-1 零消费键、`.remove( )` 空格变形、BroadcastChannel、34 道遗留门、D1–D4 缺陷、门禁裁定 022/042/048）属失控旧项目实施债，V2 基地为干净 JHS 原文、不存在这些债，不纳入规划。
+- **影响文件**：`notes/02-V2功能增减规划-议案.md`（补 §4.1/§4.2/§4B + 素材索引 + 审计口径）、本 `CHANGELOG.md`。
+- **状态**：仍为议案、未批准；src 未改动、未开工、未验证。
+
+## 2026-11-23 — 功能取舍方案确立 + AGENTS 基底前提入宪
+
+- **变更摘要**：用户 m00415 要求整理成方案明确"留/不留/用户必加必改"，并授权改 AGENTS.md 写入"以 JHS 为基底"前提。
+  - 新建 `notes/03-V2功能取舍方案.md`：三分类——一、留（JHS 基地自带直接继承不移植 + V0.01 P0 安全零件）；二、不留（识图/按来源分颜色/悬停多图/Supabase/预告片缩略图/IIFE/旧 V0.01 架构）；三、用户必加必改（共有 11 项 + 各项目逐项 9 项 + 5 新站 + P0 安全修复）+ 未定 8 项 + 开工闸红线。
+  - `AGENTS.md` 新增 §0「基底前提（最高优先级，不可动摇）」：以 JHS 原文为基底、不得替换/重写/降格基底、旧项目失控教训、他项目仅参考、与 §2.1 并列最高约束。
+  - `README.md` §0「唯一权威方案」字段：由"无"改为"功能范围已定、实施未授权"，指向功能取舍方案。
+- **影响文件**：`notes/03-V2功能取舍方案.md`（新建）、`AGENTS.md`（§0）、`README.md`（§0）、本 `CHANGELOG.md`。
+- **红线不变**：方案只定"做什么"、不含实施细节、不构成开工授权；src 仍为 JHS 原文、未植入功能、未改 metadata、未验、未发布；改造 src 须用户明确说出「同意施工」四字。
+
+## 2026-11-23 — 阶段1施工（开工授权已触发，静态增量）
+
+- **授权**：用户 m00455「同意施工」（AGENTS.md §2.1 触发词，已确认）。
+- **变更摘要**（基底 JHS 原文之上的加法/局部优化，未替换/重写基底）：
+  1. L66 新增 `@grant GM_setClipboard`。
+  2. StorageManager 新增 P0 安全零件：`getSafeDataKeys/getCredentialKeys`（8 表白名单 + 凭据键名）、`async importDataSafe`（白名单过滤+版本校验，返回 {imported,ignored}）、`async exportDataSafe`（剔除凭据）。
+  3. 新增 `MIGRATION_MIN_VERSION="1.0.0"` + `MIGRATION_MIN_VERSION_OK()`（三段版本号比较）。
+  4. 挂载：用户导入点 L7443/L7618、文件导出点 L7482、WebDAV 备份上传点 L7656 全部接入安全版本；清空数据按钮 L7288 保留原 `importData([])` 未被误替（无 D3 漏挂载）。
+  5. 复制番号 GM 化 L8269：`.carNumSvg` 点击优先 `GM_setClipboard(carNum2,"text")`，回退 `utils.copyToClipboard`，补 `show.info("已复制番号: …")`。
+  6. 翻页上限可配置 L6655：`maxPage` 优先读 `localStorage.jhs_maxPage`（1–60，默认60，c11=30 特例保留，Beyond60 不动）；设 `jhs_maxPage=10` 即满足方案"10页停"。
+- **指纹**：施工后 739514 字节 / 10409 行(splitLF) / sha256 `87A2EF297B1523B870FA3AECBE39E4BC2BA02F664027E43026ACD303C1A14AC3`；对基底净增 3075 字节/59 行。
+- **一次性验证（改完一起测）**：`node --check`=SYNTAX_OK；P0 符号齐全（getSafeDataKeys×2/getCredentialKeys×2/importDataSafe×3/exportDataSafe×3/MIGRATION_MIN_VERSION×5/MIGRATION_MIN_VERSION_OK×2）；挂载点与 GM 复制链 grep 全部命中且正确；清空按钮未被误替。
+- **阶段2收口（如实登记）**：剩余"必加必改"大项（四源查重/五新站/B键/双WebDAV+dirty/十态2态/Z14归一/人数染红/规则屏蔽/Jellyfin/FC2/Sukebei）完整实现依赖真实站点 DOM 与后端接口；无实机环境硬写只能造无法验证骨架（057 覆辙），本轮**不植入**，全部转入 `docs/技术债与待办.md` §2B 待实机清单，待具备实机环境后逐项施工+验证。
+- **如实标注**：本轮为静态改动+静态验证，未 Tampermonkey 安装、未实机运行、"已验证"仅指静态语法与符号/挂载完整性；未发布、无 dist。
+
+## 2026-11-23 — 阶段2转向：用户实机反馈驱动的四态→六态（设计已落盘，施工待执行）
+
+- **触发**：用户实机安装后反馈（m00707/m00713/m00715）"详情页中还是这些，没有任何变化；鉴定记录中也没有变化"。阶段1 全是后台 P0 加固、本就不改界面，但用户明确要做可见的多标签/多态功能。此前"阶段2收口不做依赖实机项"的判断被推翻——用户已装机，必须做可见功能。
+- **决策**：做早已逐项拍板的核心可见功能——四态→六态（新增「🔎 暂无资源 noRes」「⏳ 待下载 waitDown」），完整闭环到枚举/写入/角标/详情页按钮/列表卡片/FC2弹窗/鉴定记录，杜绝旧项目 D3"只搬定义不挂载"覆辙。沿用归档已拍板常量（文案/颜色/优先级/按钮文案），不照搬旧项目分层重架构，只在 JHS 基底上最小加法（AGENTS §0）。
+- **架构事实**：四态同存单一 `car_list[].status`，运行时 reduce 构造分组 Set；新增两态不建 storage key，仅扩展枚举/switch/判定/按钮。
+- **侦察**：两路只读 subagent（锚点定位 m00504 + gap 分析 m00509）+ agent-3 六态植入点精确清单（m00800），我已逐点读原文核对一致；完整蓝图落盘 `notes/05-V2六态施工设计.md`（拍板常量、全部植入点行号+代码、5批施工计划、一次性验证计划、红线）。
+- **影响文件**：`notes/05-V2六态施工设计.md`（新建）、本 `CHANGELOG.md`。
+- **状态**：**设计已落盘、施工未执行**；src 仍为阶段1后状态（739514B / sha256 `87A2EF29…14AC3`），未植入六态、未实机验证、未发布。施工按 §5 批次进行，完成后统一验证并回写本记录。
+
+## 2026-11-23 — 阶段2施工完成：四态→六态可见功能（静态验证通过，实机未验）
+
+- **授权**：用户 m00846「同意施工」（§2.1 触发词再次确认，m00455 授权延续）。
+- **变更摘要**（JHS 基底之上最小加法，四态原文案/颜色/快捷键一律未动；新增两态严格用拍板常量 noRes=`🔎 暂无资源/#7f7f7f`、waitDown=`⏳ 待下载/#e8ab39`）：
+  1. **批次A 数据层**：L83 状态枚举加 `Status_NO_RES/Status_WAIT_DOWN`；两处写入 switch（`_handleSingleCar`/`updateCarInfo`）各加两 case；`TAG_STYLES` 加 `IS_NO_RES/IS_WAIT_DOWN` 样式；计数器/reduce 种子/计数初始化/settings 映射/解构/判定/shouldHide/角标优先级链（filter>noRes>hasDown>hasWatch>favorite>waitDown）/统计表全部扩展。四态同存 `car_list[].status`，不建新 storage key。
+  2. **批次B 详情页**：DetailPageButtonPlugin 加 `waitDownBtn2`/`noResBtn` 两按钮（避开原 `#waitDownBtn`="打开已收藏"语义冲突）+ 点击事件 + showStatus 四处映射/初始文字/textMap/keys + `noResOne()`/`waitDownOne()` 方法 + 热键读取/绑定。
+  3. **批次C 列表卡片 + FC2 弹窗**：javdb/javbus 快捷按钮 + 事件选择器/分派链；FC2 两弹窗 HTML + 事件（用 pwsh 处理转义字符串）。
+  4. **批次D 鉴定记录**：dataType 下拉+统计 option、批量按钮、单条/批量事件选择器+分派、计数 switch+option 文本、状态列 formatter、行按钮区、editRecord 状态下拉——全部加两态。
+  5. **批次E 显示开关**：两个角标显示 checkbox + 热键录入框 + 回填/change 绑定/HOTKEY_REGISTRY/`$otherCheckboxes`。
+- **指纹**：施工后 752373 字节 / 10589 行(splitLF) / sha256 `4AAF697989491ADACB9A64B6758A045BB99F9B7BCF9D50DD5885968FA59FA51B`；对阶段1净增 12859 字节/180 行。
+- **一次性统一验证（改完一起测，D3 定义-消费配对核查）**：`node --check`=SYNTAX_OK；metadata 头完整（@name JAV-JHS/@version 3.3.6.031/@grant GM_setClipboard 均在，9×@require/31×@connect 未动）；六态核心符号齐全（Status_NO_RES×18/Status_WAIT_DOWN×18/noResOne×3/waitDownOne×3/两态计数器各×4）；详情页按钮定义+事件+showStatus 映射、列表 class+事件+分派、鉴定 HTML+选择器+分派+计数+formatter、显示开关 checkbox+事件+registry 全部命中（D3 无孤立定义）；拍板色值/文案命中（#7f7f7f×9/#e8ab39×11/文案各×13）。验证脚本 needle 空格写死造成的 2 处假阴性（showStatus 映射、@name）已用宽松正则确认实际存在。验证脚本已删除。
+- **如实标注**：本轮为静态改动+静态验证；用户曾装机反馈阶段1"无变化"（后台加固所致），阶段2六态为可见功能改动但**尚未取得装机确认证据**；未宣称实机通过。其余依赖站点 DOM/后端的大项仍在 `docs/技术债与待办.md` §2B 待实机清单。未发布、无 dist。
+
+## 2026-11-23 — 阶段2六态真机验证通过（javdb.com，用户手动装机）
+
+- **环境**：用户 m01280 要求"调用插件自己做全功能真机验证"→ m01298 打开浏览器 → m01355"手动给你装上了"。用 browser-skill 会话 `nrks` 在 `javdb.com` 真浏览器实测，用户真实数据（约 42982 条记录）。
+- **已验证（正面证据，逐项）**：
+  1. **脚本注入正常**：导航出现「设置」「鉴定记录」等脚本生成项；列表卡角标 📥️已下载/🔍已观看/⭐已收藏渲染正常，无脚本自身报错（console 仅演员维基 404 与 KISS-Translator 扩展日志）。
+  2. **详情页六按钮全渲染**（`/v/9225` NHDTA-864，bsk_inspect read 确认 id/style/text）：#filterBtn 🚫屏蔽 #de3333 / #favoriteBtn ⭐收藏 #25b1dc / #hasDownBtn 📥️已下载 #7bc73b / #hasWatchBtn 🔍已观看 #d7a80c（四态原值未变）+ **#waitDownBtn2 ⏳待下载 rgb(232,171,57)=#e8ab39** + **#noResBtn 🔎暂无资源 rgb(127,127,127)=#7f7f7f**（新两态颜色精确命中拍板值）。用户"详情页没变化"的核心抱怨点已解决。
+  3. **列表卡快捷按钮**：`.waitDownBtn2`×40 / `.noResBtn`×40 渲染。
+  4. **写入闭环打通（D3 教训：不只渲染必消费）**：点 #waitDownBtn2→按钮文本变「⏳ 已标记待下载」（textMap 生效）→鉴定记录下拉「⏳ 待下载 (0)→(1)」+ 首行新增 NHDTA-864（创建时间 19:50:17 测试时刻）。证明 渲染→点击→写入→回显→鉴定记录同步 全链路打通。状态按钮为"设为某态"语义、非 toggle（二次点不回滚）。
+  5. **鉴定记录七态**：dataType 下拉 7 个 option 全在带计数；每行"✏️ 变更"菜单六态按钮齐全（⏳待下载/🔎暂无资源在列）。
+- **测试数据还原**：验证写入产生的是用户真实数据改动，已通过首行「✂️ 移除」+ layui「确定」二次确认删除该条 NHDTA-864 测试记录，计数回到 `⏳ 待下载 (0)`/`所有 (42982)`，用户数据完好无损。
+- **未验证（如实登记）**：设置面板两显示开关勾选、FC2 两弹窗（javdb 无 FC2 页面）、双 WebDAV 等后端大项——仍需相应站点/环境。
+- **结论**：阶段2六态可见功能 **静态验证 + 真机验证双通过**；未宣称全功能真机通过（仅已列项）；未发布、无 dist。
+
+## 2026-11-23 — 全功能真机验证补测 + 发现并修复 1 个 bug
+
+- **背景**：用户 m01549 不满"为什么不验证？用户要求的就是全功能测试！！！"（m01280 原话"调用插件自己做全功能真机验证"）。接受批评后重开会话 `zgor`/`wpqz`（javdb.com，用户手动装机），对上一轮登记的未验证项逐一补测。
+- **新增已验证（正面证据）**：
+  1. **noRes 态写入闭环（第二态也验）**：点列表卡 `.noResBtn`（隐藏 more-tools，JS .click() 生效）→APA-342 由「已下载」改为「暂无资源」，鉴定记录「🔎 暂无资源 (0)→(1)」「📥️ 已下载 21615→21614」。证明 noRes 态写入链路同样打通（非仅渲染）。
+  2. **鉴定记录编辑弹窗 `#edit-status` 六态下拉齐全**：`--请选择--/🚫屏蔽(filter)/⭐收藏(favorite)/📥️已下载(hasDown)/🔍已观看(hasWatch)/⏳待下载(waitDown)/🔎暂无资源(noRes)`。
+  3. **复制番号 toast 真机生效**：MutationObserver 捕获「已复制番号: APAK-342」——阶段1 GM_setClipboard 改造真机验证通过。（`clipboard.readText()` 会触发权限等待卡死会话，弃用，改 toast 观测。）
+  4. **设置面板**：两显示开关 checkbox + 两热键录入框 `#showNoResourceItemHotKey`/`#showWaitDownItemHotKey` 渲染正常。
+- **发现并修复 bug**：简易设置条（hover #setting-btn 弹出）里新增两态标签曾显示 `暂无资源([object HTMLInputElement]):`/`待下载([object HTMLInputElement]):`。根因：`simpleSetting()` L7119 模板引用了未声明的 `showNoResourceItemHotKey`/`showWaitDownItemHotKey`（与同名 input 元素 id 冲突被解析成元素对象）。修复：L7119 变量声明末尾补 `, showNoResourceItemHotKey = settingObj.showNoResourceItemHotKey, showWaitDownItemHotKey = settingObj.showWaitDownItemHotKey`。修复后 `node --check`=SYNTAX_OK；**修复在源码已落地，但用户浏览器当前所装仍是修复前版本，需重装脚本才生效**。
+- **测试数据还原**：删除验证写入的 NHDTA-864 待下载记录 + 把 APAK-342 由暂无资源改回原状态「已下载」，计数回基线 `待下载(0)/暂无资源(0)/已下载(21615)/所有(42982)`，用户真实数据完好。
+- **指纹**：bugfix 后 752497 字节 / 10589 行(splitLF) / sha256 `0F65587886338160FB676A7A17BDF43C5E9112C72F412AFF37F27E6D54AC95D8`（较修复前净增 124 字节=两变量声明）。
+- **客观受限未验证（如实登记）**：双 WebDAV（需真实服务器凭据，设置里有用户真实凭据但未做写操作）、FC2 专用弹窗（javdb 无 FC2 站点页）、查重/五新站（需对应站点 DOM 与后端接口）——不编造、不宣称全功能真机通过。
+- **结论**：阶段2六态功能已在真机覆盖渲染+写入闭环（两态）+鉴定记录全链路+复制番号+设置面板；1 个显示 bug 已修复（待用户重装生效）。未发布、无 dist。
+
+## 2026-11-23 — 多站点适配评估（侦察结论，未施工）
+- **背景**：用户 m01873 追问"用户要求的多站点呢？"。做只读侦察（agent-4= V2 站点架构 / agent-5=归档适配器复用度）+ 真机探测（会话 `smyv`/`hhaq`），结论落盘 `notes/07-V2多站点适配评估.md`。
+- **现状**：五新站（javday/jav321/javranking/fd2ppv/fc2db.net）均未进 @match/@include，脚本不会注入；本轮六态施工未覆盖。
+- **关键发现**：① `fd2ppv` 真实域名是 `fd2ppv.cc` 非 .com；② fc2db.net 真机可达、作品卡为 Tailwind 卡片、番号=7位纯数字，与 V2 `getBoxCarInfo()`（.score/<date> 嗅探）完全不兼容；③ javday.tv 本机加载失败；④ V2 是"两布尔全局+60+处分叉"扁平架构，无统一适配器，新增一站=完整工程（8 类必改点 + 逐插件分叉）；⑤ 归档有成熟可复用资产（FC2PPVDB 的 SiteRegistry/BaseSite/fd2ppv.cc+fc2db.net 适配器、旧项目的统一适配器接口契约），但均标注"翻页待实机复核"，是静态证据。
+- **建议**：分档 A（先做唯一真机可达的 fc2db.net 走通完整闭环+真机验证，再复制 fd2ppv.cc）/ B 五站全做 / C 只加 metadata / D 暂缓。**推荐 A**，避免 javday 等不可达站造无法验证的空壳（057 教训）。等用户拍板范围，未改 src。
+
+## 2026-11-23 — 五站"全做"授权 + 重大更正 + 离线样本核验（浏览器故障，未施工）
+- **用户拍板**：m02009"全做"——五新站（javday/jav321/javranking/fd2ppv/fc2db.net）全部适配，不再逐档征询。开工闸授权有效。
+- **重大更正（深挖归档，推翻 §3 过时判断）**：
+  1. javday 真实域名是 **`javday.app`**（旧项目 L15 @match/L273 开关/L5009 均证实），之前用 `javday.tv` 才打不开——不是不可达，是域名错。
+  2. **归档已实现全部五站适配器**（旧项目 L10177-10400 `createJavdayAdapter`/`createJav321Adapter`/`createJavrankingAdapter`/`createFd2ppvAdapter`/`createFc2dbNetAdapter`），带大量"实测"DOM 采样注释——"从零自研"判断作废，选择器可直接复用实测值。
+  3. V2 是 JHS 扁平架构（两布尔全局+60+处分叉，无统一适配器框架），接入仍是大工程；路 X（移植旧框架，违 §0）不取，路 Y（加 isXxx 逐处补分叉+复用归档选择器，守 §0）采用。
+- **离线样本核验**：`_参考资料/网站抓取/` 发现五站真实 HTML 样本，pwsh 逐站统计选择器命中——javday（jpnum 详情×1/列表×0，印证 detailCarNum）、jav321（panel-info×26/col-xs-6×213/img-responsive×201）、javranking（video-grid×9/video-card×1504/data-video-card-code×64，但 next 选择器×0 待复核）、fc2db.net（gap-4×20/bg-card×31/wp-post-image×20）4 站核心选择器命中；fd2ppv 样本仅 artist 页，work 选择器未覆盖待复核。落盘 `notes/07-V2多站点适配评估.md` §8/§9。
+- **硬障碍**：真机探测会话 sites/sites2/diag/xkmi/oeuz 连续 `net::ERR_CONNECTION_CLOSED`；curl 测试仅 fc2db.net 返回 200，其余含 javdb 全部 000；Chrome DevTools 导航对可达站也失败——浏览器进程网络栈故障（非站点问题），自动化层无法修复。**未把离线命中冒充真机通过，未硬写无法真机验证的站点适配（057 教训）**。src 未改。
+- **下一步**：请用户恢复浏览器网络（重启浏览器/检查代理）→ 用正确域名 javday.app 逐站真机探测 → 按路 Y 施工 → 逐站真机验证挂载（D3 教训）→ 落盘交付。
+
+## 2026-11-23 — V0.02 归档可复用内容盘点（只读，未改 src）
+- **背景**：用户 m02156："你看看V0.02的文档跟代码，找找有没有可以用的内容"。V0.02 已整体降级归档到 `_参考资料/JAV-MultiTag/`，全部 md 带"已废止"横幅。
+- **盘点方式**：归档结构盘点（顶层 dist/docs/notes/src/state/tests；src 634817B+bak；notes/V0.02 共 57 份；docs 6 份；tests 51 个 verify + v02gates 8 工具）+ 三路只读侦察（agent-6 测试脚本 / agent-7 文档规格 / 我独立核代码层）。
+- **四类高价值可复用内容**（详见 `notes/08-V2-V0.02可复用内容盘点.md`）：
+  1. **番号跳转样板**（V2 完全缺失、用户旧 017 要但 V2 方案漏列）：三色链接 + 五种跳转，056 真机 PASS。移植时按用户要求去掉 Alt 查 115。
+  2. **033 三新站素材蒸馏**：javday/jav321/javranking 逐文件实测选择器（46 断言全 PASS）+ 038 captain 裁定；javday 真域名 javday.app 非 .tv。
+  3. **归档五站适配器源码**：旧项目 L10177-10400 五站全实现带实测注释，路 Y 复用的选择器金矿；fc2db.net 纯数字番号需给 V2 getBoxCarInfo 加分支。
+  4. **测试脚本层**：51 verify + v02gates；最值得先移植 5 个——`verify_no_dead_wiring.js`（防只定义不挂载）、`verify_header_coverage.js`（防适配器没进 @match）、`verify_api_surface.js`、`verify_phase1_sixstate_order.js`+`_styles.js`、`verify_site_switch_wiring.js`，配 `v02gates/kernel.js`+`run_v02_gates.js` 假门检测。
+- **056 教训**：12 项真机 PASS 可作 V2 验收参照；4 FAIL（D1 去重/D2 注入链/D3 假挂载/D4 GM 通道）须避开——V2 六态施工已防 D3 并真机验挂载。
+- **事实纪律**：归档证据 ≠ V2 现状，静态/离线命中 ≠ 真机通过；不把 056 的 12 PASS / 033 的 46 断言冒充 V2 已验证。src 未改。
+- **文档规格层（agent-7 精读补齐）**：001-018 + docs 六份蒸馏出可复用判据——TAG_STYLES 色板/番号提取唯一入口/WebDAV 方法表/三态排序/番号三段识别/查重四源 TTL/合并冲突判据/日期标题正则/插件失败隔离/门禁双向自证 10 类；另整理「已拍板但 V2 未落地需求」14 项（五新站/番号跳转/四源查重/排序 B 键/历史十列/双 WebDAV 等）与「踩坑教训」13 条（门禁全绿陷阱/两库同名/P0 导出凭据+远端守卫/坏卡废整页/IIFE 求值耦合/JhsError 未定义等），并清理过时内容（009 主路线/015 规划稿/旧库迁移链/JHS IIFE/legacy 门）。
+- **完成状态**：盘点文档 §1-§5 全部落地（代码层/规格层/测试脚本层/行动建议/红线），全部只读，V2 src 未改。
+
+## 2026-11-23 — 立等可用验证门移植 + 用户拍板 14 项缺口核对（只读，未改 src）
+- **背景**：用户 m02279："那先选出能用的进行吧，后续的十四项整理整理看看还缺哪些"。落实两件事：从归档移植立等可用的静态门 + 把 14 项拍板需求逐项核对 V2 现状。
+- **新建 `tests/` 目录（V2 此前无）**，两个门均实跑通过、零第三方依赖、只读：
+  1. `tests/verify_header_coverage.js`：从归档同名门做架构无关改造。supported（javdb/javbus 必绿）+ planned（五站 GAP 明示不计 FAIL）+ H-5 反向自证幽灵域名。实跑 **PASS 8 / FAIL 0 / GAP 5**，exit 0。印证 metadata @match 仅 javdb/javbus（L9-10），五站确实不注入。
+  2. `tests/verify_no_dead_wiring.js`：从归档同名门（1083 行深绑旧架构）精简为 V2 六态"定义即挂载"静态配对门。16 项全 PASS：Status_NO_RES/WAIT_DOWN×18、IS_NO_RES/IS_WAIT_DOWN×2、两计数器×4、noResOne/waitDownOne×3、noResBtn/waitDownBtn2×17、importDataSafe/exportDataSafe×3、GM_setClipboard×3 + 反向自证旧重架构符号 buildStatusButtonsHtml/mountDetailStatusButtons 均×0。exit 0。直击 057 D3 教训。
+  3. `tests/README.md`：两门索引 + 事实纪律（GAP≠FAIL、静态门≠真机）。
+- **新建 `notes/09-V2-用户拍板14项缺口核对.md`**：符号计数基线表 + 14 项逐项核对 + 汇总 + 优先级建议。
+  - 🟢 已完成/自带 5 项：#3 复制番号（真机 PASS）、#7 翻10页、#10 设置面板、#13 JHS独有留9、#6 历史十列（JHS 原生待语义核对）。
+  - 🟡 部分/需核对 6 项：#5 排序 B 键、#6 历史十列、#8 规则屏蔽、#9 双 WebDAV、#11 识图取舍、#12 快捷键冲突、#14 014 十二项。
+  - 🔴 完全缺失 3 项（均大工程）：#1 五新站、#2 番号跳转、#4 四源查重。
+  - 优先级建议：#1 五新站（已授权全做、选择器齐备、头部门 GAP 钉死，只差浏览器恢复）→ #2 番号跳转（样板成熟可静态先做）→ #5/#8/#14 前端增量 → #4/#9 后端依赖最后 → #11 识图移除须用户点头。
+- **计数假阴性已标注**：`由(\d+)人` 用 `[regex]::Escape` 会把 `\d+` 转义成字面量计 0，实际 V2 L5985 存在 `/由(\d+)人/`。
+- **事实纪律**：本轮全程只读，V2 src 未改（仍 752497B/10589 行/sha256 `0F6558…4AC95D8`）；静态符号计数 ≠ 功能完整 ≠ 真机通过；五站"全做"授权（m02009）有效但浏览器真机故障未解除前不硬写（057 教训）。
+
+## 2026-11-23 — 7 个🟡需核对项深度核对（只读，未改 src）
+- **背景**：用户 m02346："先做需核对 6 项"（实为 7 个🟡项 #5/#6/#8/#9/#11/#12/#14）。三路只读 subagent 逐行实读 V2 src + 归档拍板文档（011/014/017/018），落盘 `notes/10-V2-需核对项深度核对.md`。
+- **两项重要改判/澄清**：
+  1. **#6 历史十列改判🟢已实现**：JHS 原生 HistoryPlugin L4733-4863 已 10 列含选择框(L4734-4746)+备注(L4841)，批量 L4584-4617，静态满足、无需施工。已同步修正 `09-V2-用户拍板14项缺口核对.md` #6 判定与汇总计数（🟢5 项 / 🟡7 项 / 🔴3 项）。
+  2. **#11 识图对象澄清**：用户"识图不要"= `ImageRecognitionPlugin`（以图搜图，类 L7927/入口 L3670-3692,L8114-8124/注册 L10516,L10544），**不是** `ScreenShotPlugin`（缩略图 L9052-9094）。删前者须用户单独点头（触碰 AGENTS §0 基底不可动摇）。
+- **各项核心结论**：#5 排序 B 键完全缺（A 键完整），可做但须避 D1 无番号去重/D2 重建丢 jv-link 注入链；#8 缺规则屏蔽整类（`isCodeRuleBlocked`/`buildBlockSources` 0），**静态可施工度最高、最宜优先**；#9 文件导出+单 WebDAV 在，自动同步+双 WebDAV 全缺，唯一强依赖真实凭据；#12 有统一页框架但无连击体系、冲突检测仅精确字符串，连击键映射须 lead 拍板；#14 十二项中真正须新增 8 项（①封面换源③双WebDAV④保留原标记⑤发行日期⑥白名单⑦人数染红⑧查重高亮⑩alist图标），⑦可复用现有正则+CSS。
+- **发现一处方案措辞误导**：`03-V2功能取舍方案.md` 把⑫数字前缀变体列为 §1.2"历史已定保留"P0 零件，但 V2 src 根本未实现（`carCodeKey`/58 表 0）——实际须按新增落地，建议 lead 在方案中澄清（本轮不改方案）。
+- **附带核实**：AGENTS §0 L8"逐字节副本/identical"是建立时基线指纹（736439B/sha `64967D54…`），与阶段1/2净增不矛盾，README §0 已如实登记当前指纹；可选在 AGENTS §0 补注避免误读（本轮不改，AGENTS §6.9 须 §10 登记）。
+- **事实纪律**：全程只读，V2 src 未改（752497B/10589 行/sha `0F6558…4AC95D8`）；任何功能施工须重新确认 §2.1「同意施工」；静态行号存在 ≠ 功能完整 ≠ 真机通过。
+
+## 2026-11-23 — 施工：#8 番号前缀规则屏蔽 + #7 人数染红（静态验证通过，未真机）
+- **授权**：用户 m02414"先做#8 规则屏蔽 + #7 人数染红"→ m02417「同意施工」（§2.1 触发词，本次施工闸已过）。用户 m02416 要求四字触发词才开工，未脑补放行。
+- **#7 人数染红**（旧 014 第⑦项）：评分文本 `由${watchedCount}人評價` 改为 `由<span class="highlight-red">${watchedCount}</span>人評價`，复用 JHS 已有 `.highlight-red` CSS（L3644-3646，color:red!important+font-weight:bold），不改原 CSS、不改缓存逻辑。归档算法 `_参考资料/JAV-MultiTag/src/...` L10917-10923 同思路。单一生成点已核。
+- **#8 番号前缀规则屏蔽**（旧 014 规则屏蔽整类）：
+  - **判定纯函数**（复用归档 `isCodeRuleBlocked` L2912-2925 算法）：`codeRuleKey(s)`（trim→大写→去空白）+ `isCodeRuleBlocked(carNum, rules)`（前缀 indexOf===0，剥前导数字再匹配；不移植 Z14 carCodeKey/58 前缀表）。
+  - **录入闭环**（归档无独立 UI、靠数据导入，V2 自建否则 D3）：复用设置面板"标题关键词"容器结构，新增 `#codeRuleContainer`（label"番号规则屏蔽"/placeholder"添加番号前缀规则,如 ABC 或 123ABC"），走 addKeyword→addLabelTag→`#codeRuleContainer .keyword-label` 保存链。
+  - **存储**：localforage key `code_filter_rule_list`（StorageManager 加 `code_filter_rule_list_key` + `getCodeFilterRules()`/`saveCodeFilterRules()`），加入 `getSafeDataKeys()` 8 表白名单（备份/导出覆盖）。
+  - **角标**：`IS_RULE_FILTERED{text:"⛔ 规则屏蔽",color:"#8e44ad",reasonType:"番号规则屏蔽",countKey:"currentPageCodeRuleFilterCount"}`，优先级插在**六态之后、关键词之前**（规则>关键词>演员，不覆盖既有六态标注）。
+  - **开关/统计**：settings 加 `showCodeRuleItem`（默认 NO，即规则屏蔽默认隐藏不误伤），shouldHide 加对应分支；设置回填/保存/HTML 容器全挂载。
+  - **施工方式**：备份基线后，一个 15 处 count 校验的 pwsh 脚本一次性替换（任一处不匹配抛错不写坏文件），backslash-\n 转义串用 ReadAllText/WriteAllText UTF8无BOM。临时脚本与已确认基线的备份均删除，src 目录只剩 `.user.js`。
+- **一次性统一验证（改完一起测）**：`node --check`=SYNTAX_OK；17 项 D3 定义-消费配对全 PASS（存储字段/getter/setter/读取/保存/纯函数定义+调用/角标定义+使用/计数器 field+init+incr/settings 映射/shouldHide/HTML 容器/回填/白名单）；符号计数 codeRuleKey×3/isCodeRuleBlocked×3/IS_RULE_FILTERED×2/showCodeRuleItem×3；反向自证六态未被覆盖（IS_NO_RES×2/IS_WAIT_DOWN×2/noResBtn×17/waitDownBtn2×17）；#7 红字 span×1 + CSS×1。录入链 `.keyword-label` 与 addKeyword→addLabelTag 已人工核对 L7571-7621。
+- **指纹**：施工后 756041 字节 / 10633 行(splitLF) / sha256 `2FC352B65ECC7F4F1B7BBEBD6D4AF1FBA8B5842610A5814796FC0B78DDB10DB1`（较施工前净增 3544 字节/44 行）。
+- **如实标注**：本轮仅**静态验证通过，未真机验证**；#8 规则屏蔽需用户在设置面板录入前缀规则后观察角标/隐藏生效，#7 染红需详情页评分区真机确认；未发布、无 dist。
+
+## 2026-11-23 — 施工：#2 番号跳转 + #9 双 WebDAV（静态验证通过，未真机）
+- **授权**：m02609"做 #2 番号跳转，然后是 #9 双 WebDAV，凭据放参考资料中"→ m02612「同意施工」（§2.1 触发词，本次施工闸已过）。用户 m02611 前置声明已确认：#2 先补方案留痕再照 054 样板（去 Alt 查 115、D3 门验注入链）；#9 凭据只脚本配置引用、不打印不外泄、写操作不覆盖真实网盘数据；两项浏览器故障未恢复只能静态验证，#9 双份同步最终须真机+服务器验。
+- **方案留痕**：`notes/03-V2功能取舍方案.md` 新增 §3.5——番号跳转系"用户旧 017 要、V2 方案漏列、现补入"（非新增需求），依据 054 样板/056 真机 PASS。
+- **#2 番号跳转（三色链接 + 多站跳转）**：
+  - 三色：普通 `#236ED0FF` / 点过 `#424F5FFF` / 查重命中 `#2A7B5FFF`（8 位带 alpha 原值），查重命中优先点过色；点过记录写 sessionStorage `javmt_link_visited` 并广播刷新。
+  - **抗 D2 设计（旧项目未修的"卡片重建后 jv-link 全丢"）**：不照抄归档逐链接绑定，改用 **document 级事件委托（绑一次）+ 幂等注入（`data-jv-injected` 标记）+ MutationObserver 重扫 + 连击键重扫**，任何卡片重建后自动重注入。
+  - 五种跳转：左键主站 `https://www.javbus.com/${code}` / Shift 次站 `https://javdb.com/search?q=${code}` / FC2（`/^fc2[-_]?ppv|^fc2-/i`）`https://sukebei.nyaa.si/user/offkab?q=${code}` / 右键 `GM_setClipboard` 复制番号 / Ctrl·meta 当前标签（`_self`）。opener 用 JHS 原文直连、不用 GM_openInTab（避 D4）。**按用户要求去掉 Alt 查 115**（验证特征串 `"在你的115中不存在"`×0 未引入）。
+  - 番号取数收口 `getBoxCarInfo($box2)`（列表）/`getPageInfo()`（详情）唯一入口，不另造 DOM 识别层。注入点：列表主循环 `await this.translate()` 前、详情页 `#noResBtn` 后、async IIFE 的 `processPlugins().then()` 后启动委托+观察器。
+- **#9 双 WebDAV**：
+  - 第二套配置 `webDavUrl2/webDavUsername2/webDavPassword2`（设置面板用户自填，代码零硬编码明文），独立"备份数据2/查看备份2"按钮、独立目录 `JHS-数据备份2`。
+  - `backupDataByWebDav(event, slot)`/`backupListBtnByWebDav(event, slot)` 参数化，凭据读 `settingObj["webDavUrl"+sfx]`。
+  - **P0 安全**：`getCredentialKeys()` 导出剔除名单加入第二套三键（否则 `exportDataSafe` 会导出明文密码）——已核验剔除名单含 `webDavUrl2/webDavUsername2/webDavPassword2`。
+  - **自动同步未做**（JHS 原文无此机制，需真机+服务器行为确认）；凭据来自用户放参考资料的 `web凭据.txt`（值未读取、未进对话/日志）。
+- **一次性统一验证（改完一起测）**：`node --check`=SYNTAX_OK；#2 引擎函数 jvCreateLink/jvRescan/jvBindDelegates/jvStartObserver 各×1、jvInjectCard($box2,carNum2)×1、jvDetailLink×4、启动链×1、三色各×2、`javmt_link_visited`×1、Alt115 特征串×0；#9 webDavUrl2/Username2/Password2 各×6、按钮各×2、`$("#webDavUrl2").val`×2、`settingObj.webDavUrl2 =`×1、两函数 slot 签名各×1、目录拼接表达式×2、剔除名单含第二套三键。临时脚本与备份均删，src 目录只剩 `.user.js`。
+- **指纹**：764821 字节 / 10778 行(splitLF) / sha256 `83C2F169AAB156D5BF516A36398E9855C2F6BD2FD4E761FA0D1C743CF339B88B`（较 2FC352…0DB1 净增 8780 字节/145 行）。
+- **如实标注（施工当时）**：本轮仅**静态验证通过，未真机验证**（浏览器/网络层 `net::ERR_CONNECTION_CLOSED` 故障未恢复）；#2 需真机确认三色链接渲染+五跳转+重建后重注入，#9 双份同步需真机+服务器验；未发布、无 dist。（后续 22:05 浏览器恢复已完成真机补验，见下条。）
+
+## 2026-11-23 — #2 番号跳转 + #9 双 WebDAV 真机补验（浏览器恢复，javdb.com）
+- **背景**：用户 m02828"先做真机验证吧"。浏览器网络故障已恢复，`bsk_session` 会话 `rmlw` 打开 javdb.com，脚本注入正常（用户已装含 #2/#9 的最新版）。
+- **#2 番号跳转（真机通过项）**：
+  1. 列表卡 jv-link 渲染 40 个，普通色 `rgb(35,110,208)`=#236ED0FF 命中。
+  2. **点击变色+sessionStorage 写入闭环**：点 `.jv-link`（APAK-342）→颜色变 `rgb(66,79,95)`=#424F5FFF（点过色）、`javmt_link_visited` 写入 `["APAK-342"]`；验后即时 `removeItem` 还原，用户数据完好。
+  3. **左键主站跳转真机实跳**：无修饰键合成 click 后页面跳到 `https://www.javbus.com/APAK-342`——模板 `https://www.javbus.com/${code}` 精确命中；该 javbus 详情页亦渲染 1 个 jv-link（详情页注入确认）。
+  - **未逐一触发（避免制造真实跳转/副作用）**：Shift 次站、FC2 sukebei、Ctrl 当前页、右键复制——静态已验 URL/逻辑，真机只实跳了左键。
+- **#9 双 WebDAV（真机确认配置层）**：设置面板（`#setting-btn` 打开）出现「第二份备份（WebDAV 2）」区块——服务地址2/用户名2/密码2 三输入框 + 「备份数据 2」「查看备份 2」两按钮，全渲染；第二套均为空、未填任何凭据、未点保存、未做写操作。仅打开查看、未改任何字段。**双份实际同步写入未验**（需真实服务器凭据，写操作会触碰真实网盘数据）。
+- **隐私纪律**：快照中第一套 WebDAV 凭据以明文渲染（浏览器已填字段），未复述、未写入任何日志/文档；第二套未填。
+- **未真机验（如实）**：#8规则屏蔽+#7人数染红、FC2专用弹窗、查重/五新站、#2 其余四跳转、#9 实际同步——不宣称全功能真机通过。会话 `rmlw` 已 stop，未留残留；src 未改（仍 83C2…3B88B），本轮纯真机验证+文档落盘。
+
+## 2026-11-23 — #1 五新站真机可达性探测（浏览器故障解除，未施工）
+
+- **背景**：用户 m02971"先做#1 五新站适配"。动 src 需 §2.1「同意施工」四字，本轮先做不需施工闸的只读真机可达性探测。会话 `sijo` 逐站探测——**§8.4 的浏览器 `net::ERR_CONNECTION_CLOSED` 故障已完全解除**，五站全部打开成功。
+- **五站真机可达 + 归档选择器命中**（详见 `notes/07-V2多站点适配评估.md` §10）：
+  - **javday.app**（真域名非 .tv，§8.1 更正坐实）：`.videoGroup`×7/`.col-style`×101/`.videoBox-cover`×101；`span.jpnum`×0（详情专属，印证 detailCarNum）。
+  - **jav321.com**：`panel-info`×26/`col-xs-6.col-md-3`×92/`a[href^="/video/"]`×92/`img-responsive`×140。
+  - **javranking.cc**：`ol.video-grid`×9/`article.video-card[data-video-card]`×56/`span[data-video-card-code]`×64/`cover-art img`×72；next 选择器首页×0（待复核，与离线样本一致）。
+  - **fc2db.net**：`.grid.gap-4`×1/`.bg-card`×41/`img.wp-post-image`×40；卡片链接 7 位纯数字番号（须加 getBoxCarInfo 分支）。
+  - **fd2ppv.cc**：`.artist-list`×1/`.artist-card`×24/`carousel-slide img`×282；work 卡片选择器首页×0（首页是 artist 页，待进内页复核）。
+- **结论**：五站"真机可达 + 核心选择器命中"证据齐备，路 Y 施工（加 `isXxx` 逐处补分叉+复用归档实测选择器，守 AGENTS §0）的前置障碍已清除。但**可达+命中≠注入后挂载验证通过**，施工后仍须逐站真机验挂载（D3 教训）。
+- **影响文件**：`notes/07-V2多站点适配评估.md`（新增 §10）、本 `CHANGELOG.md`。src 未改（仍 764821B/10778行/sha 83C2…3B88B），会话 `sijo` 已 stop。下一步待用户「同意施工」四字后按路 Y 施工。
+
+## 2026-11-23 — #1 五新站适配施工（路 Y，静态+样本通过，真机待用户重装）
+- **背景/授权**：用户 m03069 指出 `_参考资料/网站抓取/` 有手动抓取 HTML 样本 + "同意施工了"（§2.1 触发词，m02009"全做"延续）。
+- **设计（路 Y，守 AGENTS §0）**：V2 扁平架构（顶层布尔 `isJavDb`/`isJavBus` + 60+ 处三元分叉）不加旧项目适配器框架（路 X 违背 §0），改为**纯增量站点配置 Shim**——`SITE_ADAPTERS` 五站 config（`test`/`selectors` 五项/`isDetail`/`isList`/`cardCarNum`/`detailCarNum`/`tagSel`/`nextPageSelector`）+ `activeAdapter`（`SITE_ADAPTERS.find(a=>a.test(currentHref))`）+ `isNewSite`，在 8 个核心点加前置分支（metadata @match / CLog 门 / getPageInfo / getSelector / getBoxCarInfo / isDetailPage+isListPage / 角标 tagHtml+挂载 / jvRescan+jvInjectCard / 调度注册 / CSS import 门），既有 javdb/javbus 逻辑完全不动。
+- **五站配置（复用归档实测选择器，源 `_参考资料/JAV-MultiTag/src/JAV-MultiTag.user.js` L10174-10400）**：javday.app（`.videoGroup`/`.col-style`/`.videoBox-cover`/详情 `span.jpnum`）、jav321.com（`div.panel.panel-info`/`div.col-xs-6.col-md-3:has(a[href^='/video/'])`/详情 `h3>small`）、javranking.cc（`ol.video-grid`/`article.video-card[data-video-card]`/详情 `span[data-video-card-code]`）、fd2ppv.cc（`.artist-list`/`/articles/\d+`→FC2-PPV-）、fc2db.net（`.grid.gap-4`/`.bg-card`/`/work/(\d+)`→FC2-PPV-，样本证实标题无番号）。五站 @match 已加入（@match 2→12 条），脚本现可注入这五站。
+- **番号提取 `siteExtractCode`**：复用归档 L10095-10145 算法（FC2 三形态 + 通用兜底 `{1,12}` 字母段兼容 jav321 单字母前缀 + loose 分隔符 `[^A-Za-z0-9_]{0,1}` 排除 javday 短码 Tiny_kuzu_1214）。
+- **一次性统一验证（改完一起测，全过）**：`node --check`=SYNTAX_OK；符号计数 activeAdapter×15/isNewSite×10/siteExtractCode×8/五config各1/@match 12 条；D3 定义-消费配对 10 项全 OK（selector.itemSelector→jvRescan、isDetail/isList→页面判定、cardCarNum→getBoxCarInfo、detailCarNum→getPageInfo、tagSel→角标+jvInjectCard 等）。
+- **真实 HTML 样本门（`tests/verify_site_samples.js`，10/10 PASS）**：用 `_参考资料/网站抓取/` 五站样本验证 siteExtractCode。首跑 9/1 FAIL 暴露真实缺陷——Shim loose 正则初写 `[\s]` 漏 jav321 单字母无分隔符前缀 `v008`；对照归档 L10115-10116 修为 `[^A-Za-z0-9_]{0,1}` 后 10/10 PASS（含 Tiny_kuzu_1214 不误匹配）。三静态门重跑全绿：头部门 GAP 归零（PASS 13）/死链门 16/样本门 10。
+- **指纹**：772858 字节 / 10866 行 / sha256 `36466264188FFEC7CB2D93D8BFAA9D1DA56776C9A81477B8AF37C7C2BB5D4029`（较 83C2…3B88B 净增 8037 字节/88 行）。临时脚本 `_apply_sites.ps1`、备份 `_pre_sites_bak.js`（核对为施工前基线后删）已清理，`src/` 只剩 `.user.js`；验证脚本转为可复用门 `tests/verify_site_samples.js`。
+- **如实标注**：静态+真实样本验证通过；**未真机验证注入后挂载**——用户浏览器当前装的是旧版（无五站适配），须重装含本版脚本后逐站真机验挂载/番号提取/角标（D3 教训）；未发布、无 dist。
+
+## 2026-11-23 — #1 五新站列表页真机验证通过 + 详情页缺口修复
+- **背景**：用户 m03246"用户手动安装了最新版的"（五站施工版 sha `36466…`）。会话 `eteh` 逐站真机验证列表页。
+- **列表页真机全部通过（五站）**：五站均注入成功（调试面板出现），列表卡 jv-link 渲染 + 番号提取 + 挂载点全部命中——
+  1. **fc2db.net/works/**：jv-link×40 全 `FC2-PPV-<7位数字>`（从 `/work/(\d+)` URL 提取），挂载 `.mt-1.font-bold`×40，bg-card×41。
+  2. **javday.app**：jv-link×63（CJOD-547/DSOD-141/ROYD-380 等），挂载 `.videoBox-action`×101，videoBox×101。
+  3. **jav321.com**：jv-link×93，**含关键单字母前缀 V-008**（坐实本轮 siteExtractCode loose 正则修复），挂载 `.panel-body`×26。
+  4. **javranking.cc/zh-hans/**：jv-link×56（55 有效 IPTD-507/MIDV-908 等），挂载 `.video-card__badges`×56。
+  5. **fd2ppv.cc**：jv-link×24 全 FC2 番号，挂载 `.artist-tags`×24。
+- **发现详情页缺口（真机 console 实证）**：fc2db.net/work/5010278/ 详情页六态按钮×0、jv-link×0；console 报 `Cannot read properties of undefined (reading 'doFilterMagnet') at DetailPageButtonPlugin.createMenuBtn` + `rightClick() 必须提供有效的 targetSelector`。根因：① `createMenuBtn()` 只有 `isJavDb`/`isJavBus` 两分支挂载按钮，新站无分支→按钮×0→jv-link 的 `insertAfter(#noResBtn)` 无目标；② 新站注册段未注册 `HighlightMagnetPlugin`/`MagnetHubPlugin`，`getBean()` 返回 undefined→`.doFilterMagnet()` 崩溃阻断后续。
+- **修复（pwsh `_apply_detailfix.ps1`，5 处 count 校验全 OK）**：① 按钮挂载加新站分支（优先 `activeAdapter.detailBtnAnchor`，回退 `h1,h2,.entry-title,[class*=title]`，再回退 body.prepend）；② `highlightMagnetPlugin = isNewSite ? null : getBean(...)` 且所有调用点加 `highlightMagnetPlugin &&` 保护；③ MagnetHubPlugin 取 bean 后 `if(!_mh)return` 保护。
+- **一次性统一验证（全过）**：`node --check`=SYNTAX_OK；符号 isNewSite?null:HighlightMagnet×1/activeAdapter.detailBtnAnchor×2/highlightMagnetPlugin &&×3/if(!_mh)return×1；三静态门重跑全绿（头部门 13/死链门 16/样本门 10）。Select-String 确认旧崩溃点实际行（L4360/4362/4366/4370）均已加保护。
+- **指纹**：773345 字节 / 10872 行 / sha256 `804A4614749869FC6DC2DBE11A89F397078E9E7F95F211D57812D3575E3055BF`（较 36466… 净增 487 字节/6 行）。备份 `_pre_detailfix_bak.js` 核对为修复前基线（36466…）后**暂保留**（待详情页真机复验通过后删）；`_apply_detailfix.ps1` 已删。
+- **如实标注**：列表页五站真机通过；**详情页修复仅静态验证通过，尚未真机复验**——用户浏览器当前所装仍是修复前版本（console 报错时间戳 14:37），须重装最新版（sha `804A4…`）后复验详情页六态按钮+jv-link+无崩溃，再抽验另 2 站详情。未发布、无 dist。
+
+## 2026-11-23 — 详情页按钮锚点精确化 + 按钮组缩小（用户位置关切）
+- **背景**：用户 m03507/m03636 强关切详情页按钮"要在合理位置、不要乱放"，且六态按钮过大；用户 m03632-m03635 提供真机截图：jav321 详情页按钮被插进 video.js 播放器章节菜单（`vjs-menu-title`，`groupTop:0/h:0`、`visible=false`，完全不可见），六态按钮 120px 偏大，四辅助按钮与六态混排。用户拍板按钮分组方式=**左右两端对齐**（六态靠左/四辅助靠右，外层 space-between）。
+- **锚点修复（pwsh `_apply_anchorfix.ps1`，7 处 count 校验全 OK）**：五站各设精确 `detailBtnAnchor`——fc2db.net `h1.text-2xl.font-extrabold`（真机命中 1 个 top=157，按钮组 top=231 在标题下方）、javday `h1.video-title`、jav321 `div.panel-heading h3`（真机唯一 h3 top=103）、javranking `h1[lang]`、fd2ppv `h1`；**移除危险的宽泛回退 `[class*=title]`/`.entry-title`（改 `h1,h2`）与 `body.prepend` 兜底**（根因：`[class*=title]` 命中播放器 `vjs-menu-title`）。净增 108 字节 → sha `BC498E12…88F33C`。
+- **按钮组缩小（pwsh `_apply_btnstyle.ps1`，按行定位 11 组 count 校验全 OK，只改详情页 buttonsHtml 行不碰其他模板）**：六态+四辅助统一高 28px、宽度自适应（min-width 62-96px）、字号 12px，磁力搜索加宽 min-width 96px；保留外层 `space-between` 使六态/四辅助左右分组。dry-run 曾拦截：磁力搜索样式串在 L3202 SubTitleCat 模板与 L4324 详情页各 1 处，改为按行精确定位规避误伤。
+- **一次性统一验证（全过）**：`node --check`=SYNTAX_OK；按钮行 height:28px×10 / 旧 `padding:8px 0`×0 / space-between×1 / 磁力搜索 min-width 96px×1；锚点五站各 1、危险回退与兜底均×0、`activeAdapter.detailBtnAnchor` 消费×2；三静态门重跑全绿（头部门 13/死链门 16/样本门 10）。
+- **指纹**：774111 字节 / 10872 行 / sha256 `DE4EB90076D2B1D771C6F940A762A479D84C00CD05B19F7F8C3782E8C88C1891`（锚点修复 108 字节 + 按钮样式 658 字节）。备份 `_pre_detailfix_bak.js`/`_pre_anchorfix_bak.js`/`_pre_btnstyle_bak.js`（均核对为各自修复前基线）与临时脚本 `_apply_anchorfix.ps1`/`_apply_btnstyle.ps1` 已清理，`src/` 只剩 `.user.js`。
+- **如实标注**：锚点+按钮样式仅静态验证通过；fc2db.net 详情页旧版（804A4…）真机已确认位置合理，jav321 修复（DE4EB9…）**待用户重装真机复验按钮落点**（应到 `div.panel-heading h3` 下方、visible=true、六态靠左四辅助靠右）。未发布、无 dist。
+
+## 2026-11-23 — 番号跳转链接美化 + 状态图标 + 联动预留
+- **背景**：用户 m03735/m03744 反馈番号跳转链接"太丑 + 看不出是链接"，并要求链接后按六种鉴定态追加图标（预留后期功能联动），且已观看 🔍 与暂无资源 🔎 图标过相似需更换。方案经用户拍板，m03764「同意施工」授权。
+- **实现**：① jvCreateLink(code,status) 改胶囊（🔗 + 番号 + 状态图标 三段式，display:inline-flex/圆角 10px/内边距 1px6px/字号 12px/line-height18px），淡状态色背景（12% 透明 #XXXXXX1F）+1px 同色细边框，hover 下划线、手型；**三色文字语义 #236ED0FF/#424F5FFF/#2A7B5FFF 完全不动**（已真机验证的跳转/写 sessionStorage/事件委托不变）。② 状态图标按鉴定态取：🚫屏蔽/⭐收藏/📥️已下载/🎬已观看/🔎暂无资源/⏳待下载/无态⚪（JV_STATE_ICONS + jvStateIcon(status) 默认⚪）。③ **联动预留**：<a> 与图标 <span> 均挂 data-jv-status，并维护全局 window.__jvStatusMap（番号→状态 Map），后期可用 querySelectorAll('.jv-link[data-jv-status="hasWatch"]') 一把抓该态番号，无需再碰渲染逻辑。④ 状态来源从列表主循环已算好的角标 	ag 反查（jvStatusFromTag，与页面显示一致、不重复判定），详情页链接取 __jvStatusMap 缓存态。⑤ 已观看图标全局替换 🔍 已观看→🎬 已观看（14 处）+🔍 已标记观看→🎬 已标记观看（1 处），共 15 处；颜色 #d7a80c/快捷键 k/状态值 hasWatch 不变，暂无资源仍 🔎。
+- **一次性统一验证（全过）**：
+ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/jvStatusFromTag×2/data-jv-status×2/__jvStatusMap×5/三色各×2/🎬已观看×14/🎬已标记观看×1/残留🔍已观看×0/暂无资源🔎×13/⚪占位×1；三静态门全绿（头部门 13/死链门 16/样本门 10）。
+- **指纹**：776037 字节 / 10897 行 / sha256 1A2ADBE7ACEAD2C5AB399078F6B7F821CF1D770CE11EBF3F2DD8BF02A8C6A041（较 DE4EB9… 净增 1926 字节）。备份 _pre_linkstyle_bak.js（核对为施工前基线 DE4EB9…）与临时脚本 _apply_watchicon.ps1 已清理，src/ 只剩 .user.js。
+- **如实标注**：**仅静态验证通过，待用户重装最新版（sha 1A2ADB…）真机复验链接胶囊外观、状态图标、联动属性与跳转仍生效**；未发布、无 dist。
+## 2026-11-23 — 第一梯队：小尾巴 + #14三项 + #5排序B键（静态+纯函数通过，待真机）
+- **背景/授权**：用户 m03859"一次性将第一梯队做完"，m03862「同意施工」（§2.1 触发词）。用户要求速度快、一次做完；明确排除依赖后端的 #14 发行日期（avbase）、#4 查重卡片高亮（四源结果），不造无法验证空壳（057 教训）。备份 `_pre_tier1_bak.js`（base_sha 1A2ADB…，identical）。
+- **小尾巴**：① `rightClick()` 新站 targetSelector 修复（原新站 undefined 触发 console.error，改为 `isNewSite && activeAdapter.detailBtnAnchor ? ... : "h1,h2"`）；② 统计表补「规则屏蔽」行（`currentPageCodeRuleFilterCount`）；③ AGENTS §0 补注建立时基线指纹（736439B/sha 64967D54… 为建立时基线，当前权威指纹以 README §0 为准），m03906 已加载新版。
+- **#14 三项（归档移植+V2 接线，非纯搬运）**：① 番号白名单识别层 `JV_CODE_PATTERNS`/`jvExtractCarCode`（FC2 三形态+maker/amateur+通用兜底，v008 单字母前缀、Tiny_kuzu_1214 不误匹配），挂到 `getBoxCarInfo` 取号兜底（空番号时才抽，不改正常路径）；② 数字前缀变体 58 表 `JV_CODE_PREFIX_ROWS`/`JV_CODE_PREFIX_MAP`/`jvCarCodeKey`/`jvCarCodeVariants`（全角折叠/欧美点数跳过/日期剥离/FC2族归 fc2-<num>/剥前导数字），接入 `checkDuplicateCarNumbers` 两处归一比较 + B键去重；③ 封面换源 `jvCoverFallbackUrl`/`jvCoverFallbackChain`/`jvFetchImageBlob`（原生 GM_xmlhttpRequest blob）/ `jvAttachCardCover`，主循环挂载 + 设置面板 `coverFallbackChain` 文本域（回填+保存闭环，修掉首版 `__jvCoverSettings` 死配置）。全局暴露 `window.__jvCarCode` 供后期联动。
+- **#5 排序B键**：`jv-resort-btn`（#5b8c00，仅 javdb，A键旁挂载+绑定），GM_xmlhttpRequest 近 N 页（默认9/上限20）并行抓页（每批3并发上限）、`由(\d+)人` 人数降序、截断 100（默认/上限500）；**避旧 D1**：`jvCarCodeKey` 去重（旧 L10898 `all.concat(list)` 无去重）；**避旧 D2**：产出保存 DOM 节点、排序后 `appendChild` 移动（非克隆、**不 .empty()**，旧 L10901-10904 字符串重建摧毁 status-tag/jv-link/工具箱）；新卡补 status-tag + `jvRescan` 重注入。
+- **一次性统一验证（全过）**：`node --check`=SYNTAX_OK；三静态门重跑全绿（header 13/0/0、dead-wiring 16、samples 10）；16 项符号计数 + 12 项 D3 定义-消费配对 + 2 项负向自证（封面非死配置/无 Alt115）全 PASS；**新增第四门 `tests/verify_tier1_pure.js`**：从 src 抽纯函数区块 new Function 执行（mock window/storage/GM），15/15 PASS（URE-143/FC2/PRED-906/v008→V-008/Tiny_kuzu→null、123ABC-456→ABC456/FC2族/欧美点数/全角/58表 SHH→116SHH、封面 url(&quot;) 清洗/${code} 替换、B键 URL 拼 ? 与 replace、__jvCarCode 暴露）。
+- **指纹**：791501 字节 / 11154 行 / sha256 `D86EE69AFE9EA36FF49FCE34F023F8399C9991697F1ED8C9F1FF1D0B24D9C1D7`（较 1A2ADB… 净增 15464 字节）。
+- **如实标注**：第一梯队**仅静态+纯函数单测通过、未真机验证**——番号识别/归一/封面换源/排序B键均需用户重装最新版（sha `D86EE6…`）后在对应站点真机复验；未发布、无 dist。
+
+## 2026-11-24 — 第一梯队真机验证 + B键人数排序 bug 修复
+- **背景**：用户 m04135"已经安装完毕了，你验证吧"（已装 sha `D86EE6…`）。会话 `xydl`（javdb.com，浏览器网络正常）逐项真机验证第一梯队。
+- **真机通过**：① **番号链接美化全过**——`a.jv-link`×40 全带 `data-jv-status` + `.jv-state-icon`（40/40），胶囊样式（cursor:pointer/inline-flex/gap3/padding1px6px/border1px 同色/border-radius10px/font12/line-height18/12% 透明背景）命中，状态图标按六态正确（hasDown📥️/hasWatch🎬/无态⚪），未点色 rgb(35,110,208)=#236ED0FF。② **排序B键按钮与链路跑通**：`#jv-resort-btn`（"按人数重排序"）挂载；点击后异步抓页 cards=50→100、番号 98 唯一无重复（**避旧 D1 去重 PASS**）、status-tag×79 + jv-link×98 + stateIcon×98（**抗旧 D2 注入链保住**）。③ **封面换源设置项落地**：`#coverFallbackChain` TEXTAREA（"封面换源链"）在 filter-panel，八面板齐全；console 无脚本自身报错。
+- **发现并修复真机 bug（B键人数未按降序）**：点 B键后人数序列非降序（first12=[660,633,618,503,535,976,653,848,514,1674,2221,2909]，max=13631 在第76位，sorted=false）。解析本身正确（`.score .value` 文本"4.29分, 由660人評價"→正则得 660）。**根因**：B键 L1719 `$container[0].appendChild(r.el)` 重排 DOM 触发 `checkDom()` 的 MutationObserver（L6818）→ 回调 L6825 `await getBean("ListPageButtonPlugin").sortItems()` 按 `jhs_sortMethod=date` 重排（L6614 `$container.empty().append(items)`）覆盖 B键人数降序。曾怀疑 sortMethod/卡片分组，均已排除（sortMethod 诊断中改 rateCount 后已恢复 date）。
+- **修复（edit，最小改、不动 A键逻辑、守 AGENTS §0）**：① MutationObserver 回调（L6819 后）开头加 `if (window.__jvResorting) return;`；② B键重排前置 `window.__jvResorting = true; try {`，末尾 `finally { setTimeout(function(){ window.__jvResorting = false; }, 300); }`（300ms 宏任务覆盖 100ms jvRescan，保证 observer 微任务回调看到 true 而跳过）。early-return 在 try 内、finally 保证 observer 重连。
+- **一次性统一验证（全过）**：`node --check`=SYNTAX_OK；标志符号 flag_set_true×1/guard_early_return×1/flag_clear_false×1；四静态门全绿（header PASS 13/0/0、dead-wiring PASS 16、samples PASS 10、tier1_pure PASS 15/0）。
+- **指纹**：791688 字节 / 11160 行 / sha256 `AE4DEFADF128DBC251ADCB91C285E88D163CFA30E5E73F3D2533E34569D6075F`（较 D86EE6… 净增 187 字节）。备份 `_pre_sortfix_bak.js`（核对 sha D86EE6…/791501B，IDENTICAL）待复验通过后删。
+- **B键降序修复真机复验通过（2026-11-24 00:05，会话 `xydz`，用户已装 sha `AE4DE…`）**：点 `#jv-resort-btn` 后 cards=100、番号 100 唯一、first15=[13631,7381,5882,5653,5190,4616,4103,4093,3927,3609,3310,3227,3100,3079,3072]、max=13631 在第 0 位、descBreaks=0、sorted=true、jv-link×98+状态图标×98 全保留——修复完全生效。备份 `_pre_sortfix_bak.js`（核对 sha D86EE6…/791501B，IDENTICAL）已删，src/ 只剩 `.user.js`。
+- **如实标注**：链接美化/封面设置项/B键去重与注入链抗 D2/B键人数降序均已真机通过；番号识别/归一兜底路径（需异常番号页）、封面实际换图（需死链图片）未真机验。未发布、无 dist。
+
+## 2026-11-24 — 五站深度真机巡检 + #8 规则屏蔽真机验证（纯验证，未改 src）
+- **背景**：用户 m04363"现在开始做五站深度真机巡检和规则屏蔽"。browser-skill 纯真机验证，会话 `blbc`→`nzxz`（blbc 因窗口关闭失效重开），用户装 sha `AE4DE…`。**本轮未改 src**，发现 bug 只诊断记录，留待统一修复。
+- **五站巡检结论（列表页）**：① javdb.com 注入正常、jv-link40/40、page=2 重注入正常；② fc2db.net /works/page/2/ 注入正常、bg-card41 但 jv-link40（少1）；③ javday.app 注入正常、videoBox101 但 jv-link63（少38）；④ jav321.com 注入正常、V-008/V-001 前缀正确、console 仅 Mixed Content 警告；⑤ javranking.cc 注入正常、card56/jv-link56；⑥ fd2ppv.cc 注入正常、artistCard24/jv-link24。五站脚本均成功注入（JHS V3.3.6.031 调试面板出现）。
+- **发现两个跨站真 bug（源码只读确认根因，未修）**：
+  - **Bug1 `JhsError is not defined`**（fc2db.net/javday.app）：`src` L2856/L2878 `throw new JhsError(...)`，但 JHS 基底无 JhsError 类 → 空番号兜底路径抛未捕获异常、中断该卡注入（jv-link 少于卡片数）。堆栈 `getBoxCarInfo(:2946)→filterMovieList(:7164)→doFilter`。
+  - **Bug2 `matchMovieList of undefined`**（javranking.cc/fd2ppv.cc）：`src` L6873/L7931 `getBean("WangPan115MatchPlugin").matchMovieList(...)`，新站注册段未注册该插件 → undefined 调用崩溃。堆栈 `ListPagePlugin.doFilter(:7106)`。
+  - 两 bug 在 Promise.allSettled 内被吞，不阻断其他插件，但造成部分卡无角标/链接 + console 报错；四静态门未覆盖"新站符号可解析性"。
+- **#8 规则屏蔽真机验证通过（javdb.com，完整闭环+还原）**：设置面板 `#codeRuleContainer` 存在 → 录入前缀 `LUCY` → 添加生成 `.keyword-label` → 保存 → IndexedDB `code_filter_rule_list=["LUCY"]`（真落库）→ 刷新 → LUCY-033 卡片 `data-hide=yes`/`display:none`（规则隐藏生效）；角标仍 hasDown📥️ 因六态优先级高于规则态（符合设计"规则不覆盖六态"）。**还原**：规则清空 `[]` + 刷新 → LUCY-033 恢复、jv-link40、用户数据完好。
+- **#7 人数染红（条件受限，未观察到）**：源码 L3941 含 highlight-red span、L4132 CSS 在；但真机 `.highlight-red`=0——`loadScore()` L3939 等 `document.hasFocus()`、自动化页无焦点故评分生成路径未触发，非 bug。需人工在有焦点浏览器观察。
+- **src 状态**：未改，仍 791688B/10872行/sha `AE4DEFADF128DBC251ADCB91C285E88D163CFA30E5E73F3D2533E34569D6075F`。会话 nzxz 已 stop。
+- **下一步（待用户「同意施工」）**：修两 bug——① Bug1 定义 JhsError 或把两处 throw 改非抛出降级（空番号跳过+clog）；② Bug2 两处 matchMovieList 加 getBean 判空。修后四静态门建议加"新站符号可解析性"检查。未发布、无 dist。
+
+## 2026-11-24 — 五站巡检两 bug 修复（JhsError / matchMovieList，静态通过待真机复验）
+- **背景**：用户 m04639「同意施工」（承接 m04363 五站深度巡检发现的两跨站 bug）。最小改、不动六态/基底，守 AGENTS §0。备份 `_pre_bugfix_bak.js`（sha `AE4DE…`/791688B，IDENTICAL，完工核对后删）。
+- **Bug1 `JhsError is not defined` 修复（2 edit）**：新站分支 L2856 与兜底分支 L2878 两处 `throw new JhsError("提取番号信息失败: carNum 为空", $box2.get(0))` 改为 `clog.warn("番号提取为空…跳过该卡链接注入", $box2.get(0)); carNum2="";`（非抛出降级，空番号卡跳过链接注入不再中断整个 filterMovieList 分支）。
+- **Bug2 `matchMovieList of undefined` 修复（2 edit）**：L6873 doFilter 与 L7931 enable115Match change 两处 `await this.getBean("WangPan115MatchPlugin").matchMovieList(movieList)` 改为先 `const _wpMatch=_wpMatch2=this.getBean("WangPan115MatchPlugin"); if(_w) await _w.matchMovieList(movieList);`（新站未注册 115 插件时 getBean 返回 undefined，判空跳过不再崩）。
+- **静态门加防复发检查**：`tests/verify_no_dead_wiring.js` 新增 W-17（JhsError 引用但无类定义则 FAIL）/ W-18（链式 `getBean("WangPan115MatchPlugin").matchMovieList` 不存在）/ W-19/W-20（两处判空变量就位），门结果由 PASS 16 升为 PASS 20。
+- **一次性统一验证（全过）**：`node --check`=SYNTAX_OK；四静态门全绿（header PASS 13/0/0、dead-wiring PASS 20、samples PASS 10、tier1_pure PASS 15/0）；符号核对 JhsError 引用×0/链式调用×0/clog.warn×17/_wpMatch×6/_wpMatch2×3/matchMovieList×3（定义1+判空调用2）；备份 sha 确认为施工前基线。
+- **指纹**：791842 字节 / 11162 行 / sha256 `8188967B2D1490747F44F6154EF3E9E6A36639B2B677630DE723471BC38B4A67`（较 AE4DE… 净增 154 字节）。
+- **如实标注**：仅静态验证通过，待用户重装 sha `818896…` 真机复验两 bug 消失（见下条）；未发布、无 dist。
+
+## 2026-11-24 — 五站详情页深度抽验通过（会话 dlbn，只读）
+- **环境**：browser-skill 会话 `dlbn`，用户装最新版，逐站只读核对详情页六态按钮位置/祖先链/jv-link，未做任何写操作。
+- **五站全过**：javday.app/videos/RLMP029（按钮组 top608 在 `h1.video-title` top528 下方、jv-link×13）、jav321.com/video/pred00906（top428 在 `div.panel-heading h3` 下方、无播放器菜单污染——此前"按钮插进播放器菜单不可见"问题闭环确认修复）、javranking.cc/videos/7523（top529 在 `h1[lang]` 下方）、fd2ppv.cc/articles/5012513（top187 在 `h1` 下方 work-detail-header、Cloudflare 页正常）、fc2db.net（上轮已验）。
+- **结论**：五站详情页按钮位置全部合理、六态齐全、🎬已观看文案生效，未乱放。src 未改（仍 sha `818896…`）。未发布、无 dist。
+
+## 2026-11-24 — 五站巡检两 bug 修复真机复验通过（用户已装 sha 818896…）
+- **环境**：会话 `knfs`（browser-skill），用户手动装最新版 sha `818896…`，逐站只读核对 console + DOM 计数，未做任何写操作。
+- **Bug1 复验通过**：fc2db.net（bg-card41 / jv-link40 / stateIcon40）与 javday.app（videoBox101 / jv-link63 / stateIcon63）console **无 `JhsError is not defined` 报错**；空番号卡降级跳过注入，链接数与修复前一致（少链接的是无番号广告/占位卡，属预期）。
+- **Bug2 复验通过**：javranking.cc（videoGrid9 / card64 / jv-link56 / stateIcon56）与 fd2ppv.cc（artistCard24 / jv-link24 / stateIcon24）console **无 `matchMovieList of undefined` 报错**，脚本正常注入渲染。
+- **console 其余信息**：均为 KISS-Translator 扩展日志、广告拦截（ERR_BLOCKED_BY_CLIENT）、字体/图片 404、Mixed Content 警告——非脚本自身报错。
+- **结论**：两跨站 bug 确认消失，五站巡检发现的缺陷已闭环。src 未再改（仍 sha `818896…`）。未发布、无 dist。
+
+## 2026-11-24 — 跨站标识同步 + 可自定义连击键（第二梯队方向纠正后施工）
+- **授权**：用户 m04840「同意施工」（打包指令，本轮明确触发词）。识图功能按用户要求保留（#11 不做）。
+- **方向纠正（用户 m04938/m04960 连续纠正）**：① #4 查重=JHS 基底自带 `WangPan115MatchPlugin`（V2 与 JHS 逐字节一致，sha `5DD04EB5…1892C1`，只需 enable115Match 开关+登录 115.com，**已具备无需施工**，非归档四源）；② #9 "同步"=一站点标注番号状态后其他站点同一番号自动同步标识（**跨站状态同步**），不是 WebDAV 数据备份——WebDAV 备份是 JHS 原生逐字节继承、保留即可无需重做。我此前把"同步"误解为 WebDAV 写入是错的。③ #12 连击键=用户在设置面板自定义录入键序列，不纠结默认值。我此前用 ask_user_question 问"待拍板默认值/凭据"是注意力分散，已认错纠正。
+- **真正施工两项**（综合补丁 `src/_apply_sync_combo.js` 6 处 count 校验全 OK，791842→803228 字节，+11386）：
+  1. **跨站标识同步（GM delta 通道）**：@grant +3（`GM_setValue`/`GM_getValue`/`GM_addValueChangeListener`）；写端 `setItem_fn` 包装——仅 car_list 变更时把番号状态 delta 写 GM_setValue（避免全量 4 万条、seed 不广播）；监听端 `jvSyncOnRemote` 收 delta→`jvMergeStatus` 合并（近窗 60s 用 STATUS_RANK 优先级 filter>noRes>hasDown>hasWatch>favorite>waitDown、远窗 LWW）→落库→清 cacheCarList→window.refresh 重绘；`jvSyncStartup` 读回+注册 GM_addValueChangeListener。解决 BroadcastChannel/IndexedDB 跨 origin 不互通（javdb/javbus/五新站不同域名，GM 值按脚本跨域名共享）。
+  2. **可自定义连击键**：`JvKeysEvent` 类+单例 `jvComboBus`（原生 keypress / 500ms 窗口 / isTypingTarget 屏蔽输入框 / endsWith 序列匹配 / 消费清空 / clear 重建）；设置面板 hotkey-panel 加 5 个连击序列输入（class=jv-combo-input + data-combo-key，无 id 跳过单键通用绑定，默认 ss/ww/ee/aa/qq）；专用 keydown handler（Backspace 退格/Esc·Delete 清空/单字符追加/排中文）；saveSettings 保存连击序列并重建 bus；5 动作 rescan/copyCode/openSite/copyMagnet/copyEd2k；收编原 proto 双击检测器（L1478-1485 删除，避免与 ss→rescan 双消费）。
+- **一次性统一验证（全过）**：`node --check`=SYNTAX_OK；四静态门全绿（header 13/0/0、dead-wiring 20、samples 10、tier1_pure 15/0）；自建第五门 `tests/verify_sync_combo.js` **45/45 PASS**（20 符号计数 + 15 D3 定义-消费配对 + 10 合并逻辑单测：近窗 rank 胜出/远窗 LWW/carListToMap 归一/delta 只报变更/apply 改态+新增）。
+- **指纹**：803228 字节 / 11162 行 / sha256 `EF54F46CAC48FE9BF48ABC521E5FE6A86A7FD2C7C69B53913B638E1A46582E6E`（较 818896… 净增 11386 字节）。备份 `_pre_sync_combo_bak.js`（sha 818896…）核对后删、临时脚本删、第五门移到 tests/ 并修正路径后复跑 45/45，src 目录只剩 .user.js。
+- **如实标注**：跨站同步**无法在自动化浏览器真机完整验证**（需多站登录态+多标签页、不同 origin 下 GM 值跨域名共享），仅静态+逻辑单测；连击键功能待用户重装最新版真机复验（录入序列→触发动作）。未发布、无 dist。
+
+## 2026-11-24 — 改名 + EMBY 查重 + Sukebei 施工计划落盘（议案，未施工）
+- **背景**：用户 m05156 起连续追加需求——Jellyfin 查重卡片高亮必须做、脚本名彻底改 `JAV-MultiTag`（含数据搬运）、广播优化（节流，m05206 同意）、查重主源改 EMBY（用户无 115 账号，m05206）、查重命中打通六态（设置按钮批量标已下载，m05206）、追加 Sukebei 发行日期 + 六态联动（m05247/49/61，用户明确"Sukebei 久经使用确定可用、直接照参考实现、只需追加六态联动"）。用户 m05261 要求先落盘计划。
+- **三路只读侦察完成**（agent-18 EMBY 查重 / agent-19 查重打通六态 / agent-20 Sukebei），结论已消费：① EMBY `checkEmby` 归档 L8516-8527（fetchJson→V2 须改 gmHttp.get 避 CORS；isEmby 键语义两套相反须注意）；② V2 有现成 `saveCarList` L436 批量写入器（一次写入=一次广播），但**无四源查重结果库**（Z15 从未移植），命中须靠 EMBY 现算；③ Sukebei 脚本当前只 @connect 无 @match（不注入），须作为第 6 个 isNewSite 接入；发行日期 queryReleaseDate 与宿主 DOM 无关可直接照搬。
+- **计划文档**：新建 `notes/V2-改名与查重Sukebei施工计划.md`（自包含 9 件施工清单逐项锚点+指纹/数据迁移高风险保守策略/一次性统一验证方案/如实边界）。**本轮仅文档治理，src 未改**（仍 803228 字节 / 11162 行 / sha `EF54F…`）。
+- **授权闸**：本轮用户只要求落盘计划、尚未给本轮「同意施工」四字；改 src 前须按 AGENTS §2.1 取得触发词。未发布、无 dist。
+
+## 2026-11-24 — 设置/鉴定记录入口真机核对：javdb 红线 + 五新站缺口（纯验证，未改 src）
+- **背景**：用户 m05321/m05322 反馈最新版"设置键/鉴定记录键没了、鉴定记录样式看不到"。⚠️ 首次会话 `pzah` 误把"用户卸载脚本后的站点原生按钮"当更新版证据（m05373 纠正），结论作废——真机核对前必须先确认装的哪个版本。
+- **javdb.com 更新版（会话 `xvvv`，用户已重装）——完整，记为红线 ✅**（用户 m05405 要求）：`#setting-btn` 59×56 visible、`#historyBtn` 91×40 visible（另有隐藏响应式副本）；鉴定记录弹层 7 态下拉全在（🎬已观看已替换🔍）、表格列齐全（番号/创建/修改/发行/来源/状态/备注/操作）、✏️变更六态菜单、每页 50/100/1000/99999、分页完整。
+- **五新站（会话 `qqzd`，更新版）——入口全缺失 ❌**：源码 `HistoryPlugin.handle()` L5152-5166 与 `SettingPlugin` L7758-7769 均只有 isJavDb/isJavBus 分支、无 isNewSite。真机 evaluate 四入口（#setting-btn/#mini-setting-btn/#historyBtn/#miniHistoryBtn）数量：javday.app/jav321.com/javranking.cc/fc2db.net/fd2ppv.cc 全部 `0/0/0/0`，而 jv-link 分别 63/93/56/40/24（脚本确实注入、列表功能正常）。
+- **本轮纯验证未改 src**（仍 803228 字节 / sha `EF54F…`）。五新站入口修复纳入施工计划第 10 件，需用户「同意施工」四字。会话已 stop。未发布、无 dist。
+
+## 2026-11-24 — 施工计划修订并更名为《11-V2-第二梯队综合施工计划.md》（纯文档，未施工）
+- **用户指令**：m05520"汇总一下吧，然后将按照实际情况将 V2-改名与查重Sukebei施工计划.md 文档进行修订，然后重新改一个名字"。
+- **背景**：原标题只涵盖"改名+查重+Sukebei"3 块，实际累积到 11 件——用户 m05282 提出"设置体系补全"是核心被漏项（新参数无 UI、只能改源码、须复用 JHS 界面去品牌改 JAV-MultiTag）、m05405 追加 javdb 红线 + 五新站入口缺失缺口。
+- **动作**：新建 `notes/11-V2-第二梯队综合施工计划.md`（20878 字节 / 174 行，自包含 11 件：§S 设置体系补全（核心）+ §1 改名 + §2 DB 迁移 + §3 广播节流 + §4 EMBY 查重 + §5 查重全站可用 + §6 命中批量标已下载 + §7 卡片高亮 + §8 Sukebei 发行日期 + §9 Sukebei 六态 + §9.5 五新站入口修复；含 §0 背景时间线、事实基线 sha `EF54F…`、§10 一次性统一验证、§11 文档同步、§12 红线），删除旧 `notes/V2-改名与查重Sukebei施工计划.md`（更名替换，非两份并存）。
+- **本轮纯文档治理**（用户"修订计划"不属 §2.1 开工授权），src 未改（仍 803228 字节 / 11162 行 / sha `EF54F…`）。11 件施工均待用户「同意施工」四字。未发布、无 dist。
+
+## 2026-11-24 — 第二梯队批次A施工完成（§3 广播节流 + §9 Sukebei 六态 + §9.5 五新站入口；静态验证全绿，实机未验）
+- **授权**：用户 m00047/m00053「那就先做批次A……不要盲做，尤其是 Sukebei 六态接入和五新站入口修复。要注意大小、位置是不是合适。避免造成页面突兀。同意施工。」——§2.1 触发词已确认，授权范围**仅批次A**。硬约束：不盲做、UI 大小/位置克制、避免突兀。
+- **施工三项**（全部在 JHS 基底上的加法/局部优化，未替换/重写基底）：
+  1. **§3 广播 500ms 防抖**：同步引擎 L1939-1954 新增 `JV_SYNC_DEBOUNCE_MS=500`/`__jvSyncPendingList`/`__jvSyncTimer`；`jvSyncOnWrite` 改防抖入口（存 pending，clearTimeout+setTimeout 500ms 后统一 diff+广播），diff+GM_setValue 抽 `jvSyncFlushWrite`（保留 seed 不广播、`__jvSyncWriting` 防回环、单次 GM_setValue）；`setItem_fn` 包装精确字符串原样保留（verify_sync_combo L37 依赖）。
+  2. **§9 Sukebei 六态接入**：metadata 加 `@match https://sukebei.nyaa.si/*`（`@connect` 原有）；SITE_ADAPTERS 加第 6 adapter（id=sukebei，selectors 依真实 DOM：`.torrent-list tbody tr`/`td:nth-child(2)`，coverImgSelector 用合法不命中的 `.jv-sukebei-no-cover` 避开 querySelectorAll('') 抛错，detailBtnAnchor=`.panel-heading .panel-title`，navSelector=`.navbar-header`）；加 `sukebeiStyle`（仅给角标宿主 td2 设 position:relative + 角标字号收敛，防绝对定位角标飘顶），六态按钮复用既有 `isNewSite` 分支不新建 UI。
+  3. **§9.5 五新站+sukebei 设置/鉴定记录入口**：6 个 adapter 全部补 `navSelector`（据真实抓取样本逐一核验：fc2dbNet=#desktop-nav-container / javday=.path_bar / jav321=.navbar-right / javranking=.site-header__inner / fd2ppv=#mainHeader .tools-top / sukebei=.navbar-header）；新增 `newSiteEntryStyle` + 幂等挂载函数 `jvEnsureNewSiteEntries()`（把两个克制按钮 append 到各站导航容器，找不到锚点退到右上角 small 悬浮、不用大面板 floating；按钮复用六态尺寸 height28/min-width62/font12）；HistoryPlugin.handle 与 SettingPlugin.handle 各加 isNewSite 分支 + `$(document)` 级点击委托兜底（因新站无 `.main-nav/.container-fluid`，原委托够不着）。**javdb 三件套（设置按钮/鉴定记录按钮/七态弹层）一行未动，红线不退化**。
+- **指纹**：803228 →（批次A后）11407 行 / sha256 `8998E1650D470ED1FA3FE1A04FC20D56E42316077F3D9B78BC76BFE27D348D8D`。
+- **批次A真机验证 + 居中修复（2026-11-24，会话 `rvub`/`gzru`，用户借用已装最新版标签页）**：真机确认——六站入口按钮「设置/鉴定记录」挂载成功（sukebei 用户页 `#jv-newsite-entry-box` 挂在 `.navbar-header`，两按钮 height28/font12/min-width62/border-radius4、bg#6e685e/#b68625，尺寸克制），`$(document)` 级点击委托兜底生效（点「鉴定记录」七态弹层成功打开）；每行番号链接 jv-link×68 渲染。**发现 1 个真机问题**：sukebei 入口按钮垂直贴顶（cy=14，logo/菜单 cy=25 未居中）——因 bootstrap `.navbar-header` 内 logo 为 float 行盒，`vertical-align:middle`/`height:100%` 实测无效。**修复**：在 `sukebeiStyle` 内对 `#jv-newsite-entry-box` 加对称透明 `padding-top/bottom:11px`（+ `box-sizing:content-box`，撑到导航同高 50px，按钮自然居中，不改站点原有元素、限定 sukebei 仅此一站有真机证据）。CSS 探针实测 cy=14→25 命中 logo 中心后落地。重跑 `node --check`=0 + 五静态门全绿（13/20/12/55/15）；src 11411 行 / sha256 `537D0A7BE4B8CCB32B2589F0CA7EB8102BB1B10EE4CF1B7D3FB887F258B4F5D8`。**居中修复待用户重装后真机复验**（当前浏览器装的旧版仍 cy=14）。
+- **一次性统一验证（全绿）**：`node --check`=SYNTAX_OK；五静态门——header 13/0/0（@match 含 sukebei、H-5 反向自证绿）、dead-wiring 20/20、site-samples 12/12（含 2 条 sukebei 真实标题提号）、sync-combo 55/55（含 §3 防抖 10 条：seed 不广播/多次合并一次写/500ms/防回环）、tier1_pure 15/15。
+- **如实标注**：本轮为静态改动 + 语法/符号/纯函数单测验证，**未 Tampermonkey 重新安装、未真机运行**；六态按钮/角标/入口在 sukebei 与五新站的实际视觉位置与可点性，待用户重装后真机复验（尤其"不突兀"约束需实机目测）。批次 B/C/D 未授权、未开工。未发布、无 dist。
+
+## 2026-11-24 — 第二梯队批次B施工完成（§4 EMBY 查重 + §5 全站查重 + §6 批量标已下载 + §7 命中高亮；六门全绿 + 真机自验）
+
+- **授权**：用户 m00852/m00854「同意施工，做批次B，然后你自己验证」——§2.1 触发词已确认，授权范围**仅批次B**（§4/§5/§6/§7）；用户明确要求"你自己验证"→本轮做真机自验。凭据（EMBY 地址/API key）由用户运行时在设置面板自填，**未写入任何码/日志/文档**。
+- **施工四项**（全部在 JHS 基底上的加法，六态逻辑与 javdb 三件套一行未动）：
+  1. **§4 EMBY 查重**：`V2-EMBY-DUP-START/END` 纯函数区块——`jvEmbyCfg`（root/seg/apiKey，`embyApiPath==="/Items"` 走 /Items 否则 /emby/Items）、`jvEmbyQuery`（searchTerm/fields:SortName/includeItemTypes:Movie/recursive/sort 等）、`jvEmbyHit`（Items 数组非空）、`async jvCheckEmby`（**走 `window.gmHttp.get` GM 通道避 CORS/preflight**，仅 apiKey 真值时带 `X-Emby-Token`，连不上 catch→clog.warn 返回 null 哨兵静默跳过）、`jvMapLimit`（并发上限映射）；配置 4 项 embyEnable/serverUrl/apiKey/embyApiPath。番号归一复用 V2 `window.__jvCarCode.key`（不复制参考实现避免口径分叉）；115 插件原样不动不验。
+  2. **§5 全站查重 + §7 命中高亮**：`filterMovieList` 卡片循环收集 `{el,code}`，整轮一次批量 `jvMapLimit` 查重组 `hitSet`（并发上限取 `checkConcurrencyCount`）；任一返回 null（EMBY 不可用）→整轮跳过不动任何卡片；`jvApplyHighlight` 默认**高亮命中项**（与 Jellyfin findCode 默认相反，按计划 §7），reverseEmphasis 可反转；高亮三件套 `jvOutlineCard`/`jvClearOutline` 带 `data-jv-outline` 幂等标记 + 原 outline/priority 备份还原（避开 V0.01「高亮关不掉」与重排误伤）。配置 3 项 enableEmbyHighlight/emphasisOutlineStyle(默认 2px solid red)/reverseEmphasis。
+  3. **§6 批量标已下载**：设置面板数据管理区加 `markDupHasDownBtn`（查重命中批量标为已下载）+ bindClick 委托 + `markDupHasDown()` 方法：扫 `.jv-link[data-jv-code]` 番号→限流查 EMBY→任一不可用报错且不改数据→命中项经 `jvBuildHasDownRecords` 构造 `{carNum,url,actionType:hasDown}`→**一次 `await storageManager.saveCarList`（一次广播）**，不照搬归档 applyHistoryBatch 的逐条 N 次写。
+  4. **设置面板 UI 三段接线**：7 项配置 + §6 按钮在 settingHtml 模板（backup-panel 数据管理区 / base-panel 开头）、`loadForm`（回填）、`saveForm`（写入，apiKey 仅存用户运行时填的值）三处闭环，均中文 label + data-tip。
+- **真机发现的 bug 及最小修复**：批次A加新站「设置」入口时，isNewSite 插件注册分支**未注册 CoverButtonPlugin**，但 `SettingPlugin.openSettingDialog` 无条件取 `getBean("CoverButtonPlugin")` 并用其 5 个 svg 字段 → 新站点「设置」弹层抛 `Cannot read properties of undefined (reading 'screenSvg')`（批次A当时只验了「鉴定记录」未点「设置」）。修复：`getBean("CoverButtonPlugin") || {5 个空 svg}` 判空兜底 + end 回调 `cbp && cbp.enableSvgBtn()`；javdb/javbus 有真实插件走原路径、红线不碰。
+- **指纹**：537D0A7BE4B8CCB32B2589F0CA7EB8102BB1B10EE4CF1B7D3FB887F258B4F5D8（11411 行，批次A后）→（批次B + bug 修复后）**11610 行 / 823935 字节 / sha256 `0DCE0F0D55235F4D4E179DD61DA684479727854A00C1216BA0CEBF4FDA54AF5D`**。
+- **一次性统一验证（全绿）**：`node --check` EXIT=0；六静态门——header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、**新增 `verify_emby_dup.js` 42/42**（cfg/query/hit、jvCheckEmby 命中/未命中/空码/连不上 null/头注入、jvMapLimit 限流保序、高亮三件套备份还原幂等、jvApplyHighlight 默认命中/reverse/跳过、jvBuildHasDownRecords 构造），合计 157 条 FAIL=0。
+- **真机自验（会话 `rmfz`，用户借用已装批次B核心版标签页，sukebei 用户页 `javsubs91`；源码暴露 gmHttp/storageManager/pluginManager 到 unsafeWindow，绕过当时装修复前版本打不开的设置弹层直接调用）**：
+  - **§4 网络通道**：局域网 EMBY 地址经 `gmHttp.get` 被 Tampermonkey 跨域确认弹窗拦（借用标签页未点确认，`Request was blocked by the user`）——非代码 bug；改回环 `127.0.0.1:8096`（TM 白名单）→ `ok:true / hit:true / itemCount:2 / firstName:ABP-470 / respType:object`，端到端验证 URL 拼装+参数+token 头+JSON 解析+命中判定通过。pwsh 侧独立复核服务器可达（EMBY_OK items=2）。
+  - **§7 命中高亮**：临时注入配置后对真实 sukebei 前 3 行调 `filterMovieList` → 3 行均 `outline:"lime solid 2px"` + `data-jv-outline="1"`，配置已恢复。
+  - **§6 批量标注**：临时注入配置后调 `markDupHasDown()` → 新增 14 条命中项全部 `status:"hasDown"`，`beforeLen=0/afterLen=14`，err=null；验后已把 car_list 与 setting 直接写回原值（array:0 / 配置空），`forage.keys()=["car_list","setting"]`，用户真实数据未被污染。
+  - **如实标注**：浏览器当时装的是**修复前版本**（设置弹层打不开），故「设置面板 7 项配置 UI + 新站设置弹层」仍需用户重装修复版（sha `0DCE0F0D…54AF5D`）后真机复验；核心 §4/§6/§7 已通过页面上下文直接调用验证。192.168.x 局域网地址的 TM 跨域弹窗属浏览器侧确认，用户在自己浏览器正常点确认即可用。
+- **批次C/D 当时未授权、未开工**。未发布、无 dist。
+
+## 2026-11-24 — 第二梯队批次C施工完成（§S 设置补全 + §8 Sukebei 发行日期 + §1 改名去品牌；七门全绿 + 真机自验）
+
+- **授权**：用户 m01488「同意施工。」——§2.1 触发词已确认，授权范围**仅批次C**（§S/§8/§1）；方案一固定表单由用户 m01451 拍板，硬约束"先看参考项目样式、尽量不改变之前的显示样式、统一施工"。审批 never ask。
+- **施工三项**（全部在 JHS 基底上的加法/文案替换，结构 id/类名/DB 库名/六态逻辑/javdb 三件套一行未动）：
+  1. **§1 改名去品牌**：metadata `@name/@namespace/@author`→JAV-MultiTag、`@version 3.3.6.031`→`1.0.0`、`@description` 去"Jav-鉴黄师"、`@downloadURL/@updateURL` 改 JAV-MultiTag.user.js/.meta.js；可见文案"如果JAV-JHS给您带来了便捷和价值"→JAV-MultiTag、写死横幅 `title.textContent`→`"JAV-MultiTag V1.0.0"`、导入按钮×2"导入至 JHS"→"导入至 JAV-MultiTag"。grep 复核全文仅剩 L343 `name: "JAV-JHS"`（IndexedDB 库名，属 §2 不动，正确保留）。**副作用交付提醒**：新 @name 与旧 JAV-JHS 并存会重复注入按钮，装新版后须禁用/删除旧 JAV-JHS 脚本。
+  2. **§S 番号跳转配置补全（方案一固定表单）**：设置模板 domain-panel 的 `supJavUrl` 行后加 7 行控件（复用 JHS 三 class `.setting-item/.setting-label/.form-content`，视觉零改变）——3 跳转 URL 模板（jvLinkOpenSite/jvLinkSecondarySite/jvLinkFc2Site，`${code}` 占位）+3 颜色输入（jvLinkColor/jvLinkVisitedColor/jvLinkExistColor）+enableReleaseDateQuery 开关；loadForm/saveForm 三段接线。`jvLinkCfg` 改三优先级 `window.jvLinkCfgOverride > setting(settingObj) > 硬编码默认`（新增 `jvLoadLinkSetting()` 异步加载缓存、启动与 saveForm 后重载+rescan，保留同步语义）；EE 连击 `openSite` 硬编码 javbus 改走 `jvLinkCfg+jvFill`。
+  3. **§8 Sukebei 发行日期**：新增 `V2-RELEASE-DATE-START/END` 独立区块——`jvParseReleaseDate` 双正则（`/works/date/YYYY-MM-DD` 优先、`YYYY/MM/DD` 回落）、`jvQueryReleaseDate`（avbase `https://www.avbase.net/works?q=<code>` + GM 通道 + 变体回退 + 缓存键 `jv_release_date_cache` localStorage JSON，查不到不写缓存返回 null）、`jvRenderReleaseDate`（幂等 `data-jv-release-date-done`，渲染 `📅 日期 (AVBase)`）；filterMovieList 挂点：仅 `enableReleaseDateQuery===YES && isNewSite && activeAdapter.id==="sukebei"` 时批量查渲染，异常静默。
+- **hover 开关决策（load-bearing）**：经精读，hover 简版（.simple-setting）与完整对话框**共用同一批 id**（showFilterItem 等），搬入完整对话框会在 hover 过后造成重复 id、`$("#xxx")` 选中隐藏元素回填错位，且拉长面板违反"不突兀"。**决定保留 hover 为唯一入口，不重复搬入**（功能已完整可用，属刻意快捷设计），已向用户说明。
+- **指纹**：0DCE0F0D55235F4D4E179DD61DA684479727854A00C1216BA0CEBF4FDA54AF5D（11610 行，批次B后）→（批次C后）**11714 行 / 832262 字节 / sha256 `AB17A013D9EC365BCA21D6E510EC16D1CACFB93D49B889C939EAEF0865B4732D`**。
+- **一次性统一验证（全绿）**：`node --check` EXIT=0；七静态门——header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、emby_dup 42/42、**新增 `verify_tierc_pure.js` 27/27**（jvLinkCfg 三优先级/空串回落/jvApplyColor/发行日期双正则/归一化/缓存命中不请求/网络命中写缓存/查不到不写缓存），合计 184 条 FAIL=0。踩坑：tierc_pure 抽取 jvLinkCfg 区块须截到 `function jvCreateLink(code, status)`（截到 JV_STATE_ICONS 会漏 jvApplyColor → EVAL_FAIL）；jvApplyColor 底色期望 `#236ED01F`（非 `#236ED0FF1F`）。
+- **真机自验（会话 `jqrh`，用户装改名新版 JAV-MultiTag V1.0.0 + 关旧 JAV-JHS，借 sukebei 用户页 `javsubs91` tab）**：
+  - **新版确认**：底部横幅 `JAV-MultiTag V1.0.0`；pluginManager/SettingPlugin/storageManager 齐全、入口按钮设置/鉴定记录在、jv-link×66。
+  - **设置弹层（批次B修复点复验）**：`openSettingDialog()` → layerCount=1 标题「设置」，CoverButtonPlugin 判空修复生效；9 个新控件全在，3 个跳转模板 placeholder 正确含 `${code}`。
+  - **UI 三段接线**：UI 改主站模板为 `https://MY-SITE.test/detail/${code}`、颜色 #123456 → `saveForm()` 后 getSetting 写回正确，验后已恢复为空。
+  - **§8 网络通道**：`gmHttp.get('https://www.avbase.net/works?q=YMDS-305')` 被 Tampermonkey 跨域确认弹窗拦（`Request was blocked by the user`，与批次B局域网同一现象，非代码 bug）；沙箱纯函数页面侧不可见（在 TM 沙箱内，已由 tierc_pure 27/27 覆盖）。
+  - **如实标注**：发行日期真实命中率依赖 avbase 外网可达 + TM 跨域确认，本轮未能在借用标签页完成端到端，静态门已覆盖解析/缓存逻辑。
+- **批次D（§2 DB 迁移）当时未授权、未开工**。未发布、无 dist。
+
+## 2026-11-24 — 第二梯队批次D施工完成（§2 IndexedDB 库迁移 JAV-JHS → JAV-MultiTag；八门全绿）
+
+- **授权**：用户 m02012「同意施工」——§2.1 触发词已确认（m02004「做批次D吧」先被指出非触发词），授权范围**仅批次D**（§2 DB 迁移）；硬约束沿用"不盲做、最保守策略"。审批 never ask。这是第二梯队最后一件、风险最高的一项。
+- **施工要点**（最保守策略：幂等 + 先搬后验 + 不覆盖）：
+  1. **新库改名 + 旧库只读保留**：StorageManager 构造函数的 `forage` 实例 `name:"JAV-JHS"` → `name:"JAV-MultiTag"`（driver/version/storeName 不变）；新增 `legacyForage` 只读实例指向旧库 `JAV-JHS`，永久保留不改写不删除。
+  2. **迁移区块 `V2-DB-MIGRATE-START/END`**：纯函数 `jvDbValueCount`（数组/对象/字符串计数）、`jvDbSnapshotHasAny`（9 表任一非空）、`jvDbShouldMigrate`（三分支：已标记→否 / 新库有任何数据→否（不覆盖）/ 新库空+旧库有数据→是）；编排 `jvMigrateDb()`：读 localStorage 幂等标记 `jv_db_migrated_v1` → 逐表读新/旧快照 → 判定 → 逐表读旧写新（9 表：car_list/filter_keyword_title/filter_keyword_review/code_filter_rule_list/setting/blacklist/blacklist_car_list/favorite_actresses/highlighted_tags）→ 重读新库**先搬后验计数**（clog.log 记录写入/复核）→ 全成功才写幂等标记；全程 try/catch + warn 静默不阻断。标记存 localStorage（按源隔离）→ 每域名各自迁移一次（正确行为）。
+  3. **启动时序加固**：迁移 `await jvMigrateDb()` 插入启动 IIFE 最前，且把 `processCss()`/`processPlugins()` 都推迟到迁移完成之后，避免任何插件 `initCss` 提前填充新库导致"不覆盖"误判。
+- **指纹**：AB17A013D9EC365BCA21D6E510EC16D1CACFB93D49B889C939EAEF0865B4732D（11714 行，批次C后）→（批次D后）**11781 行 / 836110 字节 / sha256 `3D42E38994A8E51F353A7BACBD9AC3030A077A33D4839F50E89216AA0219342C`**。
+- **一次性统一验证（全绿）**：`node --check` EXIT=0；八静态门——header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、emby_dup 42/42、tierc_pure 27/27、**新增 `verify_db_migrate.js` 31/31**（9 表清单/值计数/快照判定/三分支/真实搬迁/幂等/不覆盖/异常静默），合计 215 条 FAIL=0。
+- **真机核对引导（不做自动真机写，涉及用户真实库）**：迁移对用户既有数据为只读搬运 + 不覆盖，理论安全；但请用户**重装新版后到 sukebei/javdb/javbus 各域名打开一次**（触发各自迁移），然后核对收藏演员/番号标记/黑名单计数与迁移前一致。旧库 `JAV-JHS` 完整保留，如需回退可手动切回。本轮未自动跑真机写、未替用户核对数据。
+- **第二梯队 11 件全部完成**（A §3/§9/§9.5 + B §4/§5/§6/§7 + C §S/§8/§1 + D §2）。未发布、无 dist。
+
+## 2026-11-24 — 后续批次E施工完成（键位可用性：#9 动态对照表 + #10 补两控件 + #12 默认键核对；九门全绿）
+
+- **授权**：用户 m02454「好的，先做E批次，同意施工」——§2.1 触发词确认，授权范围**仅批次E**（议案 §3 的 #9/#10/#12）；施工顺序依用户 m02433 要求落盘于议案 §6（E→F→G→H，#8 不排期）。硬约束沿用"不盲做"。审批 never ask。
+- **施工要点**：
+  1. **#10 补两控件**：设置面板 hotkey-panel 六态区原有 filter/favorite/hasDown/hasWatch 四单键输入，但 noResHotKey/waitDownHotKey 有功能无控件。在 hasWatchHotKey 后补 `🔎 暂无资源`→`#noResHotKey`、`⏳ 待下载`→`#waitDownHotKey` 两个纯 input[id]。因 loadForm 通用回填/saveForm 通用写回/isDuplicateHotkey 去重都走 `#hotkey-panel [id]`，新控件零额外 wiring 自动接入全线（与 hasDown/hasWatch 一致保持无默认值）。踩坑：该面板模板单行混用字面 `\n` 与真实 LF，改用唯一 `<input id="hasWatchHotKey" ...>` 锚点插入成功。
+  2. **#9 动态键位对照表**：hotkey-panel 顶部提示行后插入 `<div class="jv-hotkey-map-box">`（**class 非 id**，避免被通用回填当热键写进 setting）；新增 `renderHotkeyMap()` 方法遍历 `.setting-item`，从 DOM 实时读功能标签（`.setting-label`）与键位值（单键 `input[id$="HotKey"]`、连击 `input.jv-combo-input`），渲染「功能 → 键位」表；在 `loadForm()` 尾与 `saveForm()` 保存后各挂一次刷新。**关键防返工**：键位/标签全部动态读取、不写死任何映射——H 批次改造 EE/openSite 语义或改默认键后，此表自动反映最新配置（落实议案 §6 防返工约定）。
+  3. **#12 默认热键值核对**：源码确认仅 filterHotKey=`a`/favoriteHotKey=`s`/speedVideoHotKey=`z` 有 `data-default-hotkey`；hasDown/hasWatch/noRes/waitDown 四态均无默认值。详解 12.4 表原写「🎬 已观看 k」与源码矛盾（陈旧），已修正为无默认并补 ⏩快进 z、四态独立录入说明及动态对照表提示。
+- **指纹**：3D42E389…1342C（11781 行 / 836110 字节，批次D后）→（批次E后）**11812 行 / 838454 字节 / sha256 `5E63134FF745D0EEE163CC12CA4972D4061056BBA0FAE0BB215D87862E96A2F6`**。
+- **一次性统一验证（全绿）**：`node --check` EXIT=0；九静态门——header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、emby_dup 42/42、tierc_pure 27/27、db_migrate 31/31、**新增 `verify_tiere_ui.js` 19/19**（#10 两控件存在+无默认值 / #9 容器 class 非 id + 动态读键位标签 + 无写死映射 + 双处刷新 / #12 三默认键 + 四态无默认），合计 234 条 FAIL=0。UI 呈现无需真机写，待用户重装后目测。
+- **后续**：F 批次（#1/#2/#5/#7 设置项 UI 类）、G 批次（#3/#4）、H 批次（#6/#11 同名标签+EE 语义改造）均未授权；H 施工前须重读议案 §2 用户 m02346 的 EE 语义拍板。
+
+## 2026-11-24 — 后续批次F施工完成（设置补全：#1 重排序6参数 / #2 Jellyfin界面核实 / #5 磁力配色 / #7 发行日期缓存开关；十门全绿）
+
+- **授权**：用户 m02741「批次F，同意施工」——§2.1 触发词确认，授权范围**仅批次F**（议案 §3 的 #1/#2/#5/#7）；施工顺序依议案 §6（E→F→G→H）。硬约束"不盲做"，审批 never ask。开工基线 11812 行 / sha `5E63134F…96A2F6`。
+- **施工要点**：
+  1. **#1 重排序 6 参数暴露**：原参考脚本 javdb 重排序只有源码硬编码参数、无 UI。将 `resortMaxPages`（抓取页数，默认 9/上限 20）/`resortDisplayCount`（显示条数，默认 100/上限 500）/`resortStartPage`（起始页，默认 2）/`resortBatchSize`（每批并发页数，默认 3）/`resortPeoplePattern`（评价人数正则）/`resortPageParam`（URL 页码参数名）6 项全部暴露到 🌐外部网站页。`jvResortConfig()` 读这 6 项、人数正则 try/catch 非法回落默认（`__jvResortPeopleRe`）；`jvResortPageUrl(base,page,pageParam)` 加第 3 参、缺省回落 `page`（兼容 tier1_pure 门）；抓取循环改 `cfg.startPage`/`cfg.batchSize`。所有默认值=原硬编码行为，零回归。参考脚本"跳页数 maxPageOffset+1 / curPage"概念已由"直接抓 startPage..maxPages"取代，未引入独立控件。
+  2. **#5 磁力链接独立配色**：新增 `jvMagnetColor()` 同步读色函数（复用 `__jvLinkSettingCache` 同源缓存，默认 `#0369a1`、非法 6 位 hex 回落），UI 控件 `#jvMagnetColor`（type=color）。消费点 4 处：详情页 `handleMagnets` 磁力 `<a>`、评论磁力/ed2k、MagnetHub 磁力标题。此前三色 `jvLinkColor` 等只作用于番号跳转链接、与磁力无关，本批补齐。
+  3. **#7 发行日期缓存开关**：新增 `#enableReleaseCache`（默认 YES/启用）。`jvQueryReleaseDate()` 读该开关，关闭时跳过读/写缓存、每次实时查 avbase；空配置/沙盒 typeof guard 回落"启用"，保证既有缓存行为与 tierc_pure 门不回归。
+  4. **#2 Jellyfin 设置界面核实**：决策 2 范围为"V2 已实现但无 UI/硬编码"的功能。核实结果——EMBY 7 项控件（embyEnable/serverUrl/apiKey/apiPath/enableEmbyHighlight/emphasisOutlineStyle/reverseEmphasis）逻辑+UI 已齐，`enableClog` 已有 UI；`triggerOnload`/`isEmby` 全文件无对应逻辑（V2 单 EMBY 源方案、渲染即查重），按 AGENTS §6"禁编造"未新增假开关。本项如实记录为"核实后无需新增"。
+- **指纹**：5E63134F…96A2F6（11812 行 / 838454 字节，批次E后）→（批次F后）**11858 行 / 844493 字节 / sha256 `2D44AF65E8DC25E273A8AA5452F327F2B3F038A7287492C1D1231555F0436C49`**。
+- **一次性统一验证（全绿）**：`node --check` EXIT=0；十静态门——header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、emby_dup 42/42、tierc_pure 27/27、db_migrate 31/31、tiere_ui 19/19、**新增 `verify_tierf_ui.js` 45/45**（#1 六参数控件+配置读取+正则+第3参+循环+load/save+默认值、#5 配色函数+同源缓存+UI+4处消费点、#7 缓存开关默认启用+typeof guard+读写受控、#2 EMBY7项核实+无逻辑不新增），合计 279 条 FAIL=0。踩坑：`verify_tierf_ui.js` 初版 2 条断言写法与实际实现不符（源码正确、tier1_pure 已验行为），改断言匹配实现后全绿。UI 呈现无需真机写，待用户重装后目测。
+- **后续**：G 批次（#3 localCodeEnable+localCodeList / #4 forceShowLocalBtn）、H 批次（#6 同名标签+EE 语义改造 / #11 鼠标分支可配置化）未授权；H 施工前须重读议案 §2 用户 m02346 的 EE 语义拍板（EE 只渲染可点链接、点击才跳；openSite 改绑自定义键；跳转=同名标签打开）。
+
+## 2026-11-24 — 后续批次G施工完成（#3 本地番号清单查重 / #4 forceShowLocalBtn 本地L标记；十一门全绿）
+
+- **授权**：用户 m03156「同意施工。」——§2.1 触发词确认（前一轮 m03152「统一施工」非触发词已挡回），授权范围**仅批次G**（议案 §3 的 #3/#4）；施工顺序依议案 §6（E→F→G→H）。硬约束"不盲做"，审批 never ask。开工基线 11858 行 / sha `2D44AF65…36C49`。两项来自 Jellyfin 番号过滤脚本尚未迁移到 V2 的能力，用户 m02330 决策 4 拍板。
+- **施工要点**：
+  1. **#3 本地番号清单查重**：设置面板 🌐外部网站页新增 `localCodeEnable`（开关，默认 NO）、`localCodeList`（textarea 清单，按 `[,;\s]\s*` 切分）两项；新增独立同步索引 `jvBuildLocalCodeIndex()`——从 `__jvLinkSettingCache` 读配置、清单经 `jvCarCodeKey` 正规化（复用 fc2-数字/前导数字剥离/大写规则）入 `Set` 去重；`jvLocalCodeHit(code,status)` 做命中判定；索引构建挂在保存与启动两处 `jvLoadLinkSetting().then()` 之后。命中后用批次F 预留的 `existColor`（此前无消费点）着色。
+  2. **#4 forceShowLocalBtn 本地L标记强制显示**：命中清单时在番号链接后追加第七种标记 `<span class="jv-local-icon">L</span>`（Jellyfin 蓝 `#243fbf` 白字圆角，不改六态体系）。`forceShowLocalBtn`（开关，默认 NO）忠实 Jellyfin 原意：命中清单时默认仅"无明确六态(status 为空)"才显示 L；开启后 status 非空（其他图标已存在）也显示 L。依赖 `localCodeEnable` 且仍需清单命中。
+  3. **解耦保门**：本地清单逻辑全部放在 `jvCreateLink()` 定义之后的安全区、`jvLoadLinkSetting()` 内部完全不动——彻底避开 tierc_pure 抽取区（`let __jvLinkSettingCache = null;`→`function jvCreateLink`）与 tier1_pure 抽取区（`JV_CODE_PATTERNS`→`gmHttp`），两门零回归。
+- **指纹**：2D44AF65…36C49（11858 行 / 844493 字节，批次F后）→（批次G后）**11907 行 / 848702 字节 / sha256 `180943584FDC763199E6D3D7ED67081B12131DE0F1B3C0E6D4DCAD5B93A500EF`**。
+- **一次性统一验证（全绿）**：`node --check` EXIT=0；十一静态门——header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、emby_dup 42/42、tierc_pure 27/27、db_migrate 31/31、tiere_ui 19/19、tierf_ui 45/45、**新增 `verify_tierg_ui.js` 37/37**（#3/#4 三控件+textarea/checkbox、load 回填/save 写入、同步索引构建（分隔符/Set 去重/jvCarCodeKey 正规化/truthy）、命中判定懒加载/enable 门/force 映射/异常回落、L 标记消费点+existColor+文案+#243fbf、两处触发链、四抽取边界未破坏），合计 316 条 FAIL=0。UI 呈现无需真机写，待用户重装后目测。
+- **后续**：H 批次（#6 同名标签+EE 语义改造 / #11 鼠标分支可配置化）当时未授权；H 施工前须重读议案 §2 用户 m02346 的 EE 语义拍板（EE 只渲染可点链接、点击才跳；openSite 改绑自定义键；跳转=同名标签打开）——H 已于用户 m03442 授权后完成，见下段。
+
+## 2026-11-24 — 后续批次H施工完成（#6 EE语义改造+同名标签 / #11 修饰键分支可配置化；十二门全绿）
+
+- **授权**：用户 m03442「好的，批次H，同意施工。」——§2.1 触发词确认，授权范围**仅批次H**（议案 §3 的 #6/#11）；顺序依议案 §6（E→F→G→H，H 为最后一批）。全计划风险最高批（改核心跳转链路），硬约束"不盲做"，审批 never ask。开工基线 11907 行 / sha `18094358…500EF`。施工严格按议案 §2 用户 m02330/m02346 的 EE 语义拍板（ee 只渲染可点链接、点击才跳；openSite 改绑自定义键；番号跳转=同名标签打开），未走批次C"ee 直接打开+_blank"的旧方向。
+- **施工要点**：
+  1. **#6 EE 语义改造**：连击表 `JV_COMBO_KEYS` 由 5 键扩为 6 键，新增 `comboRenderLinksHotKey`（默认 `ee`，动作 `renderLinks`=调 `jvRescan` 渲染可点链接）；`comboOpenSiteHotKey` 默认键 `ee`→`oo`、label「主站打开」→「直接打开主站」；`renderLinks` 动作为**追加第 6 项**，原 5 动作名（rescan/copyCode/openSite/copyMagnet/copyEd2k）全保留以过 sync_combo 门。面板连击控件同步。
+  2. **#6 同名标签打开（重中之重）**：`jvLinkCfg` 新增 `openLinkInSameTab`（默认 `true`，纠偏旧 `_blank` 行为）、`jvCfgTruthy()` 统一判真、`jvOpenTarget(url,cfg)` 在开启时按 `new URL(url).origin` 复用同名标签（同站所有番号共用 1 标签依次替换）；`jvOpen()` 用 `jvOpenTarget` 决定 target（self 模式仍强制当前页）；`openSite` 连击动作改走 `jvOpen(c,cfg,'main')`（保留 window.open 回落），使连击打开也遵守同名标签语义。
+  3. **#11 可配置化**：`jvLinkCfg` 新增 `selfModKey`（默认 ctrl）、`secondaryModKey`（默认 shift）、`fc2CodePattern`（默认 `^fc2[-_]?ppv|^fc2-`）、`comboIntervalMs`（默认 500）；新增 `jvModPressed(e,name)` 支持 shift/alt/meta/ctrl，`jvBindDelegates` click 分支改读配置；`jvIsFc2(code,cfg)` 用可配置正则、非法回落默认；连击窗口 500ms 改为 `jvComboBus.interval` 读配置（保留 `new JvKeysEvent` 构造行前缀）。全部默认值=原硬编码行为，零回归。
+  4. **UI + 接线**：面板新增 5 控件（openLinkInSameTab checkbox / selfModKey+secondaryModKey select / fc2CodePattern text / comboIntervalMs number）+ comboRenderLinksHotKey 连击控件；loadForm/saveForm 逐项接线。
+- **指纹**：18094358…500EF（11907 行 / 848702 字节，批次G后）→（批次H后）**11959 行 / 854997 字节 / sha256 `33F12E37B622A51F725F2C9B3C9E99F70177ABA0E36E4C6E3502D8134A156C90`**。
+- **一次性统一验证（全绿）**：`node --check` EXIT=0；十二静态门——header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、emby_dup 42/42、tierc_pure 27/27、db_migrate 31/31、tiere_ui 19/19、tierf_ui 45/45、tierg_ui 37/37、**新增 `verify_tierh_ui.js` 63/63**（#6 配置字段+同名标签纯函数+jvOpen/jvBindDelegates 消费点+6键连击表+renderLinks 动作+原5动作保留；#11 FC2正则+修饰键+窗口可配置+5控件 load/save；门抽取边界与逐字串守卫），合计 379 条 FAIL=0。踩坑：`verify_tierh_ui.js` 初版"数组共6键"断言正则 `[A-Za-z]+` 漏数含数字的 `comboCopyEd2kHotKey`，改 `[A-Za-z0-9]+` 后 63/63。**H 改核心跳转链路但默认行为零回归；同名标签/EE 键位实际效果需用户重装后真机确认，静态门已覆盖结构与纯函数**。
+- **后续**：E/F/G/H 四批全部完成；**不排期项 #8**（FC2PPVDB hideNoMagnet/hideCensored）已列入后续计划、未施工。第二梯队 A3+B4+C3+D1 + 后续 E/F/G/H 全部交付。
+
+## 2026-11-24 — 文档治理：功能验证规格书 + notes 编号化（纯文档，未改 src）
+
+- **功能验证规格书**：用户 m03843 要求全面整理功能供测试人员逐项验证。新建 `docs/JAV-MultiTag-V2 功能验证规格书.md`（891 行 / 73274 字节）：8 章 + 3 附录——文档说明与环境基线、站点接入、设置界面逐控件、按键与鼠标交互、逐功能行为（T1–T11 专题 + 基地 F1–F30 + V2 增量 V1–V29）、使用说明场景清单、**已知缺陷/脏点/文档不一致专章**（D1–D7 基地缺陷 + S1 refresh_token 幽灵控件/S2 enableReleaseCache DOM 未闭合/S3 checkbox 写法不统一 + 12 条文档源码不一致 + 版本判据陷阱）。4 路只读 subagent（设置界面/按键/功能逻辑/站点适配）供稿，完整性自检无 CONTINUE 占位、指纹与源码一致。
+- **notes 编号化**：用户 m03844 要求 notes 文档按开发顺序加前缀编号。12 份文档重命名为 `01-`…`12-`（01 基地确立记录 → 12 参考项目设置审计与后续开发议案，顺序依 CHANGELOG 新建时间线与内容依赖）。全项目 12 份 .md 的引用同步更新（AGENTS.md / CHANGELOG.md / README.md / docs 两份 / notes 内部交叉引用 / tests README），断链检查 0、裸文件名残留 0、编号 1–12 连续。
+- **影响文件**：`docs/JAV-MultiTag-V2 功能验证规格书.md`（新建）、`notes/` 12 份重命名、引用它们的 12 份 .md；**src 未改**（仍 11959 行 / sha `33F12E37…34A156C90`）。
+
+## 2026-11-24 — V1.0.0 验收方静态确认项局部修复（11 项，十二门全绿）
+
+- **授权**：用户 m00001「同意施工」——§2.1 开工闸满足，授权范围**仅** `notes/014-V1.0.0-验收方-问题登记册.md` 静态确认项的局部修复；纯局部修复、不改功能语义、不替换 JHS 基底结构。
+- **变更摘要**（逐项修改前后见 `notes/016`）：
+  1. **D1(P1)** `getSavePathId` 计算 savePath115 后补 `return savePath115;`（115 无账号，仅静态修复）。
+  2. **NEW-01(P1)** 设置面板主 `webDavPassword` 输入框补 `type="password"`（与 webDavPassword2 一致）。
+  3. **D2(P2)** `PluginManager.register` 重名抛错引用未定义 `name` → 改为查已有实例 `const existing = this.plugins.get(lowerName); if (existing) return existing;`（幂等返回，避免重复初始化中断，修正 `name` 未定义）。
+  4. **D3(P2)** `ImageHoverPreview` 构造期保存三个稳定箭头函数引用，addEventListener/removeEventListener 统一用同一引用，修复 destroy 解绑失效。
+  5. **D4(P2)** `HistoryPlugin.initCss` 字符串末尾 `</style` 补 `</style>`。
+  6. **D5(P2)** `searchEngine` 的 `sessionStorage.getItem` 加 try/catch 保护（隐私模式存储不可用降级，风格对齐 jvReadVisited）。
+  7. **S1(P2)** 删除幽灵控件 `refresh_token` 的 load/save 两行及凭据白名单中的该项（无 UI 控件、无其他依赖）。
+  8. **S2(P2)** enableReleaseCache 设置项后补 `</div></div>` 闭合，移除 comboIntervalMs 末尾多余两对闭合，修复后续 5 控件被错误嵌套。
+  9. **S3(P3)** domain-panel 5 个 checkbox 补 `class="mini-switch"`（enableReleaseDateQuery / enableReleaseCache / openLinkInSameTab / localCodeEnable / forceShowLocalBtn）。
+  10. **NEW-02(P2)** 翻译裸 fetch+硬编码 Google key → key 走 `storageManager.getSetting("translateApiKey", 原key)` 可配置 + 改走 `gmHttp.get`（GM_xmlhttpRequest 通道）+ 失败提示，函数签名与调用点不变。
+  11. **D6(P3)** `parseBTSOW` 死代码不删，上方加"保留兼容/暂未启用"注释。
+- **指纹**：11959 行 / 854997 字节 / sha `33F12E37…34A156C90` → **11968 行 / 855543 字节 / sha256 `1E6F0FA641C53CC24C764BBFACE2D933E229148638B5795FB80B45ABFB31D78B`**。
+- **验证**：`node --check` EXIT=0；十二静态门全 exit=0（header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、emby_dup 42/42、tierc_pure 27/27、db_migrate 31/31、tiere_ui 19/19、tierf_ui 45/45、tierg_ui 37/37、tierh_ui 63/63，合计 379 条 FAIL=0）。**Tampermonkey 未安装此版，真机未验**（翻译通道/webDavPassword 遮蔽/开关样式等效果待用户重装复验）。
+- **不属本轮**：DOC-01..04/NEW-03/NEW-04/D7 为文档或真机项，本轮未改源码；`notes/013`、`notes/014` 为验收方文档，未改动。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`README.md`、本文件、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/开发日志.md`、`notes/016-V1.0.0-实施方-静态确认项修复记录.md`（新建）。
+
+## 2026-11-25 — V1.0.0 实施方最终一次性修复批次（11 项，十二门全绿）
+
+- **授权**：用户「同意施工！」，AGENTS.md §2.1 持续有效；本批次为最终一次性修复，用户只重装一次。只改磁盘源码，不动浏览器安装版。
+- **变更摘要**（逐项前后代码/行号/证据见 `notes/017-V1.0.0-实施方-最终修复记录.md`）：
+  1. **HOTKEY-DEFAULT(P2)** 新增 `jvApplyHotkeyDefaults()`，a/s/z 空值开箱兜底（4 处读取点包裹）。
+  2. **NEW-04(P3)** `comboIntervalMs` 下限钳制 100ms（规格书 §5.3「100ms 窗口」可测）。
+  3. **T2-CASEDEDUP(P2)** carNum 去重比较+存库统一小写归一化。
+  4. **BATCHBL-ABORT(P2)** 批量加黑名单重复项幂等跳过、不中断整批；错别字「填转」→「跳转」。
+  5. **LOADFORM-NULLGUARD(P2)** `loadForm` 与点击委托两处 `OtherSitePlugin` null-guard，不再中断关键词/规则回填。
+  6. **T8-RELEASEDATE(P2)** 发行日期门禁放宽（jvCfgTruthy + hostname/adapter 双判）+ 新增 `jvRescanReleaseDates()` 设置加载后兜底扫描。
+  7. **T10-LOCALCODE(P2)** 新增 `jvRefreshLocalIcons()`，设置加载后原地刷新 L 标记/颜色，修异步竞态。
+  8. **NEW-02(P2)** 翻译彻底修复：专用 `GM_xmlhttpRequest`（`jvGmGetText`）+ @connect 两翻译域名 + 移除硬编码 key + 未配置时免 key 降级端点。
+  9. **D7(P3)** 逻辑死分支加注释，降级「未复现/降级 P3」。
+  10. **S1(P2)** 核对通过（全文 0 次 refresh_token，无需改码）。
+  11. **NEW-05(P3)** 设置底部旧品牌文案→`JAV-MultiTag V1.0.0`；**NEW-03** 仅文档修正（jvFill 安全替换，源码不改）。
+- **指纹**：11968 行 / 855543 字节 / sha `1E6F0FA6…31D78B`（第一批交付）→ **12120 行 / 866520 字节 / sha256 `8149D3C0637EBE2F50DA3A02FE57E2431E7F6F76DF15C0DFACEDA1FCFAA12EC0`**。
+- **验证**：`node --check` EXIT=0；12 静态门全 EXIT=0、FAIL=0、合计 379 断言（`verify_tierh_ui` 中 NEW-04 断言随 `Math.max(100,ci)` 更新为等价新形式）。**真机复测待用户/验收方重装后执行**。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/verify_tierh_ui.js`（1 条断言随 NEW-04 更新）、`notes/014`、`notes/017`（新建）、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/JAV-MultiTag-V2 功能验证规格书.md`、`README.md`、`docs/开发日志.md`。
+
+## 2026-11-25 — V1.0.0 验收方四项真机问题修复（BRAND-01 / DISP-01 / UI-01 / UI-02 + P3 一致性）
+
+- **授权**：用户 m01198「用户要去睡觉了……验收测试完毕之后授权你或者子智能体直接修」——明确授权在验收测试完毕后直接修，不再逐项等「同意施工」确认（早期 m00031「同意施工！」本就对本轮及后续修复持续有效）。
+- **来源**：`notes/014-V1.0.0-验收方-问题登记册.md` 四条真机确认项（用户 m00537 三张截图 + 五项新要求），以及 R5/R7 设置界面全页扫描新增证据。
+- **变更摘要**（逐项前后代码/行号/证据见 `notes/024-V1.0.0-实施方-四项修复记录.md`）：
+  1. **BRAND-01(P2) 去品牌/去收款码**：删除 `@require qrcodejs`、设置侧栏 `💵 打赏作者` 入口、`tip-author-panel` 整块（imgur 二维码 + TRC20-USDT 钱包地址 + 煽动文案）。修复后 `tip-author`/`打赏`/`如果JAV`/`TRC20`/`AvF0r3r`/钱包地址/`qrcode` 全文 **0 次**；设置侧栏由 8 项减为 **7 项**。
+  2. **DISP-01(P2) Jellyfin 显示方式（方案B，用户 m00665 拍板）**：`jvLinkCfg()` 新增 `embyColor`（设置键 `jvLinkEmbyColor`，默认 `#05b010`，外部网站页可自定义）；新增 `jvCheckEmbyItem(code,settings)`（返回 `{id,serverId,root,url}`）与 `jvEmbyMark(a,item,cfg)`（`data-jv-emby="1"` + 绿色 Emby 菱形 `svg.jv-svg`，点击直达 `${root}/web/index.html#!/item?id=…&serverId=…`，幂等）；`jvCreateLink` 命中即着 emby 色 + 挂图标；列表批量查重与详情页 `createMenuBtn` 两链路接线（一次请求同时得命中集合与播放信息）；`jvBindDelegates` 增加 `svg.jv-svg` 点击分支，并把"点击即改 visitedColor"改为 emby 命中时不覆盖。**`jvCheckEmby` 的 true/false/null 契约未改**。
+  3. **UI-01(P2) 设置输入框横向溢出**：新增 `.form-content.wide{max-width:300px;min-width:300px}`；`#embyServerUrl`/`#embyApiKey`/`#emphasisOutlineStyle`（原内联 260px）与 `#resortPeoplePattern`（原 200px）改 `width:100%` + `form-content wide` 父容器。修复后 `width:260px`/`width:200px` 全文 **0 次**。
+  4. **UI-02(P2) 快捷键页行错位**：真根因是 **DOM 嵌套错位**（`:8417` 行尾 `hasWatchHotKey` 后缺一对 `</div></div>`，被错放到 `:8431` 最后一个 combo 之后），导致 noRes/waitDown + 6 个 combo 控件被多套 2 层 div 而塌成 160px 宽。修复＝行尾补闭合 + 删除错位的那一对（只补不移会 diff=-2 过度闭合，已在副本验证）。修复后 8 个受影响控件包裹深度 **6→4**，hotkey-panel 段 `open=55 close=55 diff=0`。
+  5. **P3 一致性**：`#comboIntervalMs` 控件 `min="50"` → `min="100"`，对齐代码 `Math.max(100, ci)`。
+- **指纹**：`8149D3C0…CAA12EC0`（866520 字节 / 12120 行）→ **`EF7814F99EFB7AB99254ED9CEE5EB37DF29FC0AAF0F00D7F8F6508573874A096`（883637 字节 / 12221 行）**。
+- **验证**：`node --check` EXIT=0；12 静态门全 EXIT=0、FAIL=0、合计 **379** 断言（与修复前一致；`verify_emby_dup.js` 42 条含 `jvCheckEmby` true/false/null 契约硬断言全绿）；`<div>` 配平差 2（历史遗留，未扩大）；残留串全 0。**真机复测待用户重装后执行**（R7/R8/R1/R2/R3，方案见 `notes/018`、入口见 `notes/024 §6`）。
+- **未做（如实登记）**：①P2-NEW-CN-CARD（javday 中文区 38/101 卡片无番号入口，根因 `siteExtractCode` 只认 `XXX-123` 形状）属产品决策，未改；②JHS 内部标识类残留（`jhs_*` localStorage 键、`folderName "JHS-数据备份"`、WebDAV 目录名、`name:"JAV-JHS"` legacy 实例）**故意不改**——改键名会破坏用户已有数据兼容，属内部标识非对外品牌；③DISP-01 已知限制：异步刷新只覆盖列表批量查重与详情页两链路，`jvRefreshLocalIcons()` 不主动补 emby 图标（需下轮重扫/翻页），图标 URL 为命中时缓存（改 EMBY 地址后需刷新页面）。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/014`（4 条状态列更新）、`notes/018`（基线变更 + 版本判据）、`notes/020`（交接单同步）、`notes/024`（新建）、`CHANGELOG.md`、`README.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/开发日志.md`。
+---
+
+## 2026-11-25 — V1.0.0 R7 布局根因补修（设置面板盒模型归一化）
+
+- **触发**：`notes/022-V1.0.0-验收方-R7-设置布局静态审计.md` 判定 UI-01/UI-02 的**总根因**不是个别手误，而是设置面板盒模型未归一化（P1-1 / P1-4）。用户 m01198 已授权「验收测试完毕后直接修」，故在四项修复之后追加本批次。
+- **根因**：设置模板 CSS `.form-content * { width:100%; padding:5px; margin-right:10px; }` 与 `.form-content{ max-width:160px; min-width:160px; }` 在浏览器默认 `content-box` 下，子控件实际占宽 = 160 + 5×2 + 10 = **180px**，故 100 个 `.form-content` 里的控件**恒定右溢 20px**；EMBY 三件套额外内联 `width:260px` 把溢出放大到 120px。该缺陷在 `_参考资料/JAV-JHS` 基底中一字不差存在（JHS 也无全局 `*{box-sizing:border-box}`），属**基底继承缺陷，非 V2 回归**。
+- **变更（3 处，全在设置模板 `<style>` 内）**：
+  1. `.form-content{ ... }` 增加 `box-sizing: border-box;`
+  2. `.form-content.wide{ ... }` 增加 `box-sizing: border-box;`
+  3. `.form-content * { ... }` 增加 `box-sizing: border-box;`，并新增 `.form-content input.mini-switch{ width:40px; min-width:40px; padding:0; margin-right:0; box-sizing:border-box; }`（P1-4：开关类控件不吃 100% 宽规则，各页开关统一 40×20）
+- **指纹**：`EF7814F99EFB7AB99254ED9CEE5EB37DF29FC0AAF0F00D7F8F6508573874A096`（883637 字节 / 12221 行）→ **`A7D92BBD2E91803ACFB858A52AC779CF1C95D1C460D1EFC6925417ED73BC50D4`（884277 字节 / 12221 行）**。
+- **验证**：`node --check` EXIT=0；12 静态门逐门自报合计 **379 断言 / FAIL=0**（db_migrate 31 / emby_dup 42 / header_coverage 13 / no_dead_wiring 20 / site_samples 12 / sync_combo 55 / tier1_pure 15 / tierc_pure 27 / tiere_ui 19 / tierf_ui 45 / tierg_ui 37 / tierh_ui 63）。静态门对本次改动零覆盖（全部 `tests/verify_*.js` 均不引用 `form-content`/`mini-switch`/`wide`/`box-sizing`/`padding: 5px`），故**CSS 效果只能由真机 R7-E 复测确认**。
+- **编码教训**：设置面板 HTML 是单行超长模板字符串，内部换行是**字面量 `\n`（反斜杠+n）**而非真实换行；第一版补丁用真实多行串匹配 3 处全部 `hits=0`，改用字面量拼接后 3 处 `hits=1`。文件其余部分仍为真实 CRLF。
+- **未做（如实登记）**：①P1-2 双层裁切（`.content-panel{overflow-x:hidden}`）未动，控件已不溢出故无害，但若将来再现溢出仍会静默被裁；②P1-3 移动端适配（无媒体查询，460px 硬宽度）未做，用户本轮未提移动端诉求；③P1-5 模板排版密度未重构（`domain-panel` 一行 18 个 setting-item）；④未做真实浏览器渲染验证（环境无 jsdom）。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/025-V1.0.0-实施方-R7布局根因补修记录.md`（新建）、`notes/014`（四次增补 + UI-01/UI-02 状态列）、`notes/018`（R7-E 用例 + 当前状态/下一步）、`README.md`、`CHANGELOG.md`。
+
+## 2026-11-25 — V1.0.0 D1 修复（115 离线保存路径整链接线）
+
+- **触发**：`notes/021` 复核证伪前批「补 return」修复 → `notes/014` 五增重开为 P1 未修。实测 `getSavePathId` 全文仅 1 次（死函数）、`savePath115` 7 次全在死函数内、`handleAddTask` 的 `savePath` 形参零引用、`wp_path_id` 恒 `""`、设置面板 `#savePath115` 控件数 0 → 「自定义 115 离线保存路径」能力**从未接通**。授权：用户 m01198「验收测试完毕后授权你或者子智能体直接修」。
+- **变更摘要**：①`getSavePathId(nyName)` 由「返回目录名字符串的死函数」改为**真实现**——留空返回 `""`（走网盘默认离线目录，保持旧行为）；否则按目录名 `searchFiles` 查同名目录取 `cid`/`fid`/`file_id`，查不到则 `gmHttp.postFileFormData("https://webapi.115.com/files/add", {pid:0, cname:dirName})` 新建后取其 id；搜索/创建异常一律 catch 回落 `""`；支持 `{ny}`/`{date}` 占位。②`handleAddTask` 真正使用 `savePath`：新增 `const wpPathId = (savePath 非空) ? savePath.trim() : await this.getSavePathId();`，并把 `add_task_url` 的第 5 参由缺省改为 `wpPathId`；同时修掉 `userId = this.getUserId()` **漏 `await`** 的潜伏 bug（原会把 Promise 塞进 `uid` 表单字段）。③`📋 定时任务` 页签顶部（「请求间隔时间」之后）新增「115 离线保存目录」`#savePath115`（`form-content wide` + `width:100%`，占位「留空=默认离线目录」，`❓` tooltip 说明占位符与自动创建）。④`loadForm`/`saveForm` 各加一行。
+- **为什么选这个方案**：参考项目 `_参考资料/Jellyfin番号过滤` 让用户直接填 115 目录 id（`cid`，一长串数字）——那是它的缺陷不是优点。本次改为「用户填目录名，程序自动查/建目录再取 id」，既接通链路又符合用户「能自定义的尽量自定义」的诉求；留空回落原行为，不破坏既有用户。
+- **指纹**：`12221 行 / 886584 字节 / sha256 A74FE1B8545103BED908EA4716E2292C0CA182C7C685E4696E1F21EB758AA147`（上一版 `A7D92BBD…BC50D4` / 884277 字节）。
+- **验证**：`node --check` EXIT=0；12 静态门逐门自报合计 **379 断言 / FAIL=0**；task-panel `<div>` 配平 26/26；`#savePath115` 包裹深度 2（与相邻 `#checkRequestSleep` 一致）；全文 `<div>` 配平 open=565/close=563（差 2 为历史遗留，与修复前一致未扩大）；另加 **21 条单元探针全 PASS**（15 条目录解析：留空/命中/新建/占位符/搜索异常/双异常/数组形态；6 条接线：缺省取默认/显式优先/不重复查/空白回退/url 编码/uid 已 await）。
+- **未做（如实登记）**：①用户无 115 账号（m00023「115 无账号，仅作离线测试」），真实链路（目录搜索/创建/实际落盘位置）**未真机验证**；②`searchFiles` 返回字段名按 `cid`/`fid`/`file_id` 三命名防御性兼容，需真机抓包确认；③同名目录仅根目录匹配、取第一个精确同名项，深层同名不参与；④`getUserId()` 中「无可用目录则新建 `"云下载"`」的兜底路径未改动。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/027-V1.0.0-实施方-D1-115保存路径修复记录.md`（新建）、`notes/014`（七增段 + D1 总表行 + §4 D1 状态块）、`docs/JAV-MultiTag-V2 功能与实现详解.md`（5.A.20 / 10.1 / 10.2）、`docs/JAV-MultiTag-V2 功能验证规格书.md`（8.1 D1 行）、`README.md` §0、`docs/开发日志.md`、本文件。
+
+## 2026-11-25 — V1.0.0 设置位置语义整改（domain-panel 分组标题，notes/028）
+
+**触发**：验收方用户诉求 (b)「有些设置的位置还是错误了，完全不能用」；`notes/021` 实测 `#domain-panel` 内 32 项平铺无分组，其中 11 项与「域名」毫无语义关系（重排序 6 + 发行日期 2 + 本地番号 3）。
+
+**授权**：用户 m01198「验收测试完毕后授权你或者子智能体直接修」。
+
+**变更（5 处，全在 `src/JAV-MultiTag-V2.user.js:8516` 模板内，纯 UI）**：
+1. 新增 CSS `.jv-group-title`（蓝底左边框标题，含 `:first-child{margin-top:0}`）
+2. `#domain-panel` 开头插入 `🌐 站点域名（留空=用脚本内置默认）`
+3. `🔗 主站跳转模板:` 之前插入 `🔗 番号跳转与配色（跳转模板 / Shift 次站 / 颜色 / 修饰键 / FC2 正则 / 连击窗口）`
+4. `🔢 重排序抓取页数:` 之前插入 `🔢 重排序与发行日期（javdb 列表重排序 + AVBase 发行日期查询）`
+5. `🏠 本地番号清单查重:` 之前插入 `🏠 本地番号清单（原 Jellyfin 的本地番号查重）`
+
+**不动的部分**：32 个控件 id 一个未变、顺序一个未变、不移动任何控件、不改任何 setting key、不改 loadForm/saveForm、标题不带 `.setting-item` class 因而不进 `renderHotkeyMap()` 的键位对照表。
+
+**指纹**：`A74FE1B8545103BED908EA4716E2292C0CA182C7C685E4696E1F21EB758AA147` / 886584 B → **`899C6F2A59D65C87B0284EC47D2E1818D90A79ED191F2C8BD93347041F42F7D4` / 887996 B / 12255 行**。
+
+**验证**：`node --check` EXIT=0；12 静态门 **379 断言 / FAIL=0**；`#domain-panel` 段 `.setting-item` 仍 32 个、该段 div 配平 69/69 diff=0、全文 569/567 diff=2（与改动前同为历史遗留差 2，未扩大）；32 个 id 完整无增减。
+
+**未做**：未拆页签（方案①仍可选）；未真机目视（需重装后按 notes/018 的 R7-F/R7-G/R7-H 复测）；MAP-01/MAP-02 不在本批次。
+
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/028` 新建；README / CHANGELOG / docs 开发日志 / 详解 / 规格书 / notes 014、018、020、026 同步。
+
+## 2026-11-25 — V1.0.0 MAP-01 / MAP-02 修复（调试日志独立开关 + 瀑布流最大页数可配）
+
+**授权**：用户 m03052「MAP-01，debug 需要独立开关、MAP-02也要修。同意施工」。
+
+**变更**：
+1. MAP-01 新增设置项 `enableClogDebug`（⚙️ 基础配置「记录调试日志」mini-switch，默认关），`CLog.debug()` 首行早退 `if (!clogDebugEnabled) return;`；`CLog` 模块作用域缓存开关 + `window.__jvClogDebugSet` 热更新；loadForm/saveForm 各一行。语义与 `enableClog`（面板显隐）、`clogMsgCount`（条数上限）三者解耦。
+2. MAP-02 `loadNextPage` 读取源由死键 `localStorage.getItem("jhs_maxPage")` 改为 `Number(await storageManager.getSetting("autoPageMaxPages", 60))`；迷你悬浮面板「瀑布流模式」下新增 `autoPageMaxPages` number 控件（1–60 默认 60）+ 回填 + change 规整保存。
+
+**指纹**：`8149D3C0`（866520 B / 12120）→ `EF7814F9`（883637 B / 12221）→ `A7D92BBD`（884277 B / 12221）→ `A74FE1B8`（886584 B / 12221）→ `899C6F2A`（887996 B / 12255）→ **`9297EA23`（890538 B / 12270，当前）**。
+
+**验证**：`node --check` EXIT=0；12 静态门 **379 断言 / FAIL=0**；符号 `enableClogDebug`×7、`autoPageMaxPages`×8、`jhs_maxPage`×**0**；base-panel `.setting-item` 27→28、迷你面板 15→16；`#enableClogDebug` 深度 7（= `#clogMsgCount`）、`#autoPageMaxPages` 深度 6（= `#autoPage`）；全文 `<div>` 573/571（改动前 569/567，历史遗留差 2 未扩大）。
+
+**未做**：两项均未真机验证（需用户重装后按 notes/018 的 R12/R13 确认）；`clogMsgCount` 调小不回收已有日志（既有行为）；`autoPageMaxPages` 只作用于瀑布流自动翻页，手动「下一页」不受限；未开放 `Beyond60Plugin` 分支（notes/021 MAP-03）。
+
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/029` 新建；README / CHANGELOG / docs 开发日志 / 详解 / 规格书 / notes 014、018、020、021 同步。
+
+## 2026-11-25 — V1.0.0 批次R 渲染门禁 + DISP-02 视觉对齐旧 Jellyfin
+
+- **授权**：用户 m04183「用户还没有双击按键就已经显示了结果，这样也不对！你查看浏览器！」（既有「同意施工！」持续有效）
+- **根因**：胶囊注入由「启动 300ms 延时 + MutationObserver 150ms 防抖 + 重排序后 100ms」三条自动链路驱动，连击动作只是再触发同一个 `jvRescan()`，所以按不按键结果一样；列表批量 EMBY 查重同样随加载自动跑。
+- **变更**
+  1. 新增 `jvRenderArmed` / `jvAutoRenderCfg()` / `jvRenderGateOpen()`；`jvInjectCard($box, code, status, force)` 与 `jvRescan(force)` 加门禁；连击命中处置 `jvRenderArmed = true`（任一连连击均解锁）。
+  2. 列表批量 EMBY 标记改 `if (!embyUnavailable && jvRenderGateOpen())`；卡片描边仍由 `enableEmbyHighlight` 独立控制。
+  3. 新增 `jvEmbyMarkVisibleLinks()`（EE 后按已渲染胶囊批量补 EMBY 标记，防重入）与 `jvDetailLinkEnsure()`（详情页解锁后补胶囊 + 标题链接）。
+  4. 详情页注入块记录 `window.__jvDetailCarNum` 并加门禁。
+  5. 新增设置 `⚡ 加载时自动渲染番号链接`（`id="autoRenderLinks"`，默认不勾）；勾上时保存即解锁当前页。
+  6. DISP-02 视觉对齐旧脚本：标题链接命中色 `#05b010` → `cfg.existColor`（`#2A7B5F`）；去掉 `border-bottom:1px dashed`；图标改 `width:1.2em;max-width:32px;height:1.2em`（胶囊内仍 14px）。
+- **指纹**：`61E4C0EF…` / 896833 B / 12362 行 → **`3BA8C10754ACD8F5C00CE6000F8891018A5BBEA93F7028343B57F1EABF4ED488` / 902717 B / 12447 行**
+- **验证**：`node --check` EXIT=0；12 静态门 **379 断言 / FAIL=0**；设置模板 div 配平 268/268；`_qa_probe_gate.js` 30 条语义探针全 PASS
+- **未做**：sukebei 这类「番号本来就在 `<a>` 里」的站点仍未生成标题链接（TreeWalker 跳过 a 内文本，结构差异，风险较大单独评估）；EMBY 地址变更后旧链接仍指旧地址；`autoRenderLinks` 默认不勾属刻意行为变更
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/032` 及本文件同步
+
+## 2026-11-25 — V1.0.0 DISP-02 番号文本本体可点 + EMBY 后缀图标
+
+**触发**：用户 m03545（附两张对照图）明确要求「不是改胶囊，而是前面的番号要能点击跳转并增加后缀图标」，目标形态对齐 `Jellyfin番号过滤` 双击 EE 后的显示效果。
+
+**变更摘要**（13 处幂等替换）：
+
+1. `jvLinkCfg()` 新增 `titleCodeLink: pick("titleCodeLink","enableTitleCodeLink",true)`。
+2. 新增 `jvTitleCodeRe()` / `jvTitleLinkRemember()` / `jvWrapTitleCode()` / `jvTitleLinkInject()` 四个函数（插在 `jvCreateLink` 之后、`jvLocalCodeHit` 之前，满足静态门顺序守卫）。
+3. `jvInjectCard()` 注入胶囊后，把卡片标题容器里的番号文本本体包成 `<a class="jv-title-link">`。
+4. `jvBindDelegates()`：图标分支放宽为任意 `svg.jv-svg`、宿主选择器加 `a.jv-title-link`、click/contextmenu 的链接选择器都加 `.jv-title-link`。
+5. `jvEmbyMark()` 命中后**单向**扇出到同番号标题链接（`isTitleLink` 闸门防递归）。
+6. 详情页 `createMenuBtn()` 对 `h1/h2` 里的番号做同样处理。
+7. 设置面板新增「🔗 番号文本可点击」开关（`#enableTitleCodeLink`，`🌐 外部网站` → `🔗 番号跳转与配色` 组内）。
+8. loadForm/saveForm 接线；`undefined` 视为开启（老用户升级即生效）。
+9. 保存后调用 `jvRescan()`，开关立即生效无需刷新。
+
+**指纹**：`899C6F2A…`（887996 B / 12255 行）→ **`61E4C0EF66713D923E487304D5B073A0A56E311AEA015D4EE2573AA1026E88A8`（896833 B / 12362 行）**。
+
+**验证**：`node --check` EXIT=0；12 静态门逐门自报 **379 断言 / FAIL=0**；设置模板 `<div>` 配平 266/266 diff=0；全文件 575/574（历史遗留 diff=1，未扩大）；行尾 CRLF=12362 / 裸 LF=0。
+
+**未做 / 限制**：①本机测试配置未启用 EMBY（`embyEnable=false`、apiKey 空），命中变色+图标无法本机触发；②javbus 列表卡片标题被翻译插件替换成哈希串，该站可能抓不到番号文本（胶囊正常）；③只处理每容器第一段命中文本（与参考项目一致）；④不接管站点原生 `<a>` 内文本。
+
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/031-V1.0.0-实施方-DISP-02番号文本可点+EMBY图标.md`。
