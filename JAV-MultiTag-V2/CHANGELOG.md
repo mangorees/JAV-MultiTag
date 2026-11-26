@@ -1,3 +1,31 @@
+## 2026-11-27 — R-35 回归修复：设置面板打不开（`settingHtml` 模板里裸写 `${code}`）
+
+**触发**：用户 `m06761`「你改了什么？设置面板不能打开？」—— 紧随 R-29~R-34 施工报告之后，属本次施工引入的**回归**。
+
+**根因**
+- `settingHtml` 是**模板字符串**（`let settingHtml = ` 起、反引号 + 分号止）。S-01 给三个跳转模板输入框补 `data-tip` 时，提示文案里写了**裸 `${code}`**（如「用 ${code} 代表番号，例如 https://javdb.com/search?q=${code}」）。
+- 模板求值时把 `${code}` 当插值去读变量 `code` → `ReferenceError: code is not defined` → 整个 `settingHtml` 构造抛错 → 设置面板打不开。
+- `node --check` 查不出（语法完全合法），13 门静态门也查不出（它们只做字面/结构断言，不真正求值模板）。
+
+**变更**
+- 源码三处 `data-tip` 里的 `${code}` 改为转义 `\${code}`（`src/JAV-MultiTag-V2.user.js` 主站 / 次站 / FC2 三个跳转模板 tip）。
+- 新增回归门 `tests/verify_panel_template.js`（12 条）：抽出 `settingHtml` 模板字面量 → 剥字符串后取插值标识符比对作用域白名单 → **用真实作用域同名 stub 实际求值**（不抛错）→ 求值后断言侧栏 7 项 / 内容面板 7 个 / `saveBtn` / `jvSettingSearch` → 三段 tip 里 `${code}` 必须以字面保留 → 模板内不得出现未转义的 `${code}`。
+- 负对照自证：把一处 tip 还原成裸 `${code}` → `pass=2 fail=10`、`exit=1`（含 `FAIL ... ReferenceError: code is not defined`）；恢复后 `pass=12 fail=0`、`exit=0`。
+
+**验证**
+- 十四门 **PASS 515 / FAIL 0**（原 13 门 503 + 新门 12）；四探针 **234 / FAIL 0**；合计 **749**。
+- `node --check` exit=0；`crlf=13411 barelf=0`；行数 13412。
+
+**指纹**
+- `src/JAV-MultiTag-V2.user.js` = **13412 行 / 975584 字节 / sha256 `59D49FFFA4E5B199DC60A0CCDC8625C499A84CF23ED9CE91E5CE405470690737`**（R-35 前 975578 字节 / `306C2158…40CDF2C8`）。
+
+**未做·边界**
+- 本修复只解决「面板打不开」，**未做真机复验**（需用户重装 975584 字节版本后再点开设置面板确认）。
+- `b7c45c8`（R-29~R-34 施工）与本次 R-35 修复**都还没 push 成功**（github:443 连不上）。
+
+**影响文件**
+- `src/JAV-MultiTag-V2.user.js`、`tests/verify_panel_template.js`（新增）、`tests/README.md`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`notes/061-*`、`notes/文档索引.md`
+
 ## 2026-11-27 — R-29~R-34 对齐 JEL（跳转语义 / 渲染 / 链接化 / 角标 / 同步）+ S-01 补标注
 
 **触发**：用户 `m06097`「你的番号链接跳转为什么就是跟之前的JLE脚本的不一致？……你去读jle的设置文件！！！看看是怎么设置的！！！！」+ `m06171`「用户最终要的是JLE在番号链接化和显示绿色菱形标志两个要求必须跟之前的JLE脚本达到一样的效果！！！然后其他问题你一并进行检查及拿出解决方案！！」+ `m06479`「同意施工」。
@@ -28,7 +56,7 @@
 - `.status-tag` 仍 `position:absolute` 贴卡片角（B 方案行内化仍为计划-item，见 `notes/061`）。
 - **S-02（删 `src/` 下 9 个 `.bak*`）与 S-03（WebDAV 自动删除真机验证）未做**。
 
-**指纹**：`src/JAV-MultiTag-V2.user.js` = **13412 行 / 975578 字节 / sha256 `306C215837D83A1CBC6B80AC8C7C3E6576F20A0F41A8F30CA2818D2F40CDF2C8`**（R-29 前 13316 行 / 965362 字节 / `6EC4C3D7…952787D`）。
+**指纹**：`src/JAV-MultiTag-V2.user.js` = **13412 行 / 975578 字节 / sha256 `306C215837D83A1CBC6B80AC8C7C3E6576F20A0F41A8F30CA2818D2F40CDF2C8`**（R-29 前 13316 行 / 965362 字节 / `6EC4C3D7…952787D`；本条之后另有 R-35 修复，见文件顶部条目）。
 
 **验证**：`node --check` exit=0；**13 道静态门 PASS 503 / FAIL 0**（`verify_batch1to4` 76 / `verify_db_migrate` 31 / `verify_emby_dup` 42 / `verify_header_coverage` 31 / `verify_no_dead_wiring` 20 / `verify_site_samples` 12 / **`verify_sync_combo` 81** / `verify_tier1_pure` 15 / `verify_tierc_pure` 27 / `verify_tiere_ui` 19 / `verify_tierf_ui` 45 / `verify_tierg_ui` 37 / **`verify_tierh_ui` 67**）；语义探针 **234 / FAIL 0**（`_probe_batch1` 23 / `_probe_batch2` 62 / **`_probe_batch3` 86** / `_probe_batch4` 63）。
 
