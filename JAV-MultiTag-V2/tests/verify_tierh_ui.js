@@ -43,7 +43,10 @@ ok('H-mod fc2 分支传入 cfg', /else if \(jvIsFc2\(code, cfg\)\) jvOpen\(code,
 console.log('=== H批次 #6 EE语义：6键连击表 + renderLinks 动作 ===');
 ok('H-combo 新增 comboRenderLinksHotKey 默认 ee', /\{ k:'comboRenderLinksHotKey', d:'ee', label:'渲染可点链接\(点击才跳\)', act:'renderLinks' \}/.test(t));
 ok('H-combo openSite 改绑 oo', /\{ k:'comboOpenSiteHotKey', d:'oo', label:'直接打开主站', act:'openSite' \}/.test(t));
-ok('H-combo 数组共 6 键', (t.match(/\{ k:'combo[A-Za-z0-9]+HotKey'/g) || []).length === 6, 'count=' + (t.match(/\{ k:'combo[A-Za-z0-9]+HotKey'/g) || []).length);
+// 批次 3-2（058 §1K.2 #13）：新增第 7 键 comboCopyTripleHotKey（sukebei 三列复制），断言随之由 6 改 7。
+ok('H-combo 数组共 7 键（批次 3-2 增 comboCopyTripleHotKey）', (t.match(/\{ k:'combo[A-Za-z0-9]+HotKey'/g) || []).length === 7, 'count=' + (t.match(/\{ k:'combo[A-Za-z0-9]+HotKey'/g) || []).length);
+ok('H-combo 第 7 键 copyTriple 默认 zz', /\{ k:'comboCopyTripleHotKey', d:'zz', label:'复制番号\+日期\+磁链\(仅sukebei\)', act:'copyTriple' \}/.test(t));
+ok('H-combo copyTriple 动作存在且转调 jvCopyTripleMagnets', /copyTriple: function\(\)\{ if\(typeof jvCopyTripleMagnets === 'function'\) jvCopyTripleMagnets\(\)/.test(t));
 ok('H-combo renderLinks 动作存在', /renderLinks: function\(\)/.test(t));
 ok('H-combo renderLinks 调 jvRescan 渲染', /renderLinks: function\(\)\{ if\(typeof jvRescan === 'function'\) jvRescan\(\)/.test(t));
 ok('H-combo openSite 动作走 jvOpen（遵同名标签）', /if\(typeof jvOpen==='function'\) jvOpen\(c, cfg, 'main'\)/.test(t));

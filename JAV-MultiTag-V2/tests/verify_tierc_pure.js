@@ -69,11 +69,14 @@ async function main() {
   mockWindow.jvLinkCfgOverride = undefined;
 
   console.log('=== jvApplyColor ===');
+  /* R-22（m04557）：胶囊去装饰后，jvApplyColor 只写文字色。
+     以前还会写 borderColor 与 1F 透明度的 background，把番号画成一块高亮方块，
+     与站内正文割裂；现在对齐 JEL——番号只是正文里的一段彩色文字。 */
   const a = { style: {} };
   api.jvApplyColor(a, '#236ED0FF');
   eq('文字色', a.style.color, '#236ED0FF');
-  eq('边框色', a.style.borderColor, '#236ED0FF');
-  eq('8位色背景带透明度', a.style.background, '#236ED01F');
+  eq('R-22 不再写边框色（胶囊已无边框）', a.style.borderColor, undefined);
+  eq('R-22 不再写 1F 透明度背景', a.style.background, undefined);
 
   console.log('=== jvParseReleaseDate 双正则 ===');
   eq('优先 /works/date/', api.jvParseReleaseDate('<a href="/works/date/2024-05-17">x</a>'), '2024-05-17');

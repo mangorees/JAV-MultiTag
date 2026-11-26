@@ -2,6 +2,11 @@
 .snapshots/
 .agent-teams/
 *.bak
+*.bak-*
+
+# 本机私密数据（含 WebDAV 账号口令 / 用户番号库导出），严禁入库
+_参考资料/*凭据*
+JAV-MultiTag-V2/notes/qa-backups/
 
 # 本机 / 编辑器
 .DS_Store

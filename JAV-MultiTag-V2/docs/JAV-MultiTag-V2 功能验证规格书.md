@@ -20,9 +20,9 @@
 
 | 步骤 | 操作 | 通过标准 / 目的 |
 |---|---|---|
-| P1 安装 | 在 Tampermonkey 装入 `JAV-MultiTag-V2.user.js`（脚本名 `JAV-MultiTag`，版本 `1.0.0`） | 脚本被 TM 识别为新脚本 |
+| P1 安装 | 在 Tampermonkey 装入 `JAV-MultiTag-V2.user.js`（脚本名 `JAV-MultiTag`，版本 `2.0.1`） | 脚本被 TM 识别为新脚本 |
 | P2 禁用旧脚本 | 禁用/删除旧的 `JAV-JHS` 脚本 | 页面**不出现两套重复按钮**（新旧并存会重复注入） |
-| P3 版本确认 | 打开任一支持站点，看页面底部日志控制台标题横幅 | 显示 `JAV-MultiTag V1.0.0`（旧版显示写死的 `JHS V3.3.6.031`；该字符串不可作版本判据） |
+| P3 版本确认 | 打开任一支持站点，看页面底部日志控制台标题横幅 | 显示 `JAV-MultiTag V2.0.1`（旧版显示写死的 `JHS V3.3.6.031`；该字符串不可作版本判据） |
 | P4 能力确认 | 控制台执行 `pluginManager.getBean("SettingPlugin").markDupHasDown` | 返回 `function`（真机能力判据，优先于横幅文字） |
 | P5 跨域允许 | 首次请求 `192.168.x` 局域网 EMBY、AVBase、DMM 等外部域名时，TM 会弹跨域确认框 → 点"允许" | `127.0.0.1` 在 `@connect` 白名单内不弹框；通配 `*` 已声明但仍可能需确认 |
 | P6 DB 迁移 | 每个站点域名首次打开各一次（迁移标记 `jv_db_migrated_v1` 按域名隔离） | CLog 出现 `DB 迁移（JAV-JHS → JAV-MultiTag）… 写入=… 复核=…`；核对收藏/标记/黑名单计数与迁移前一致 |
@@ -45,7 +45,7 @@
 | 指令 | 值 | 验证点 |
 |---|---|---|
 | `@name` / `@namespace` / `@author` | `JAV-MultiTag` | TM 脚本列表显示新名字 |
-| `@version` | `1.0.0` | 与横幅一致 |
+| `@version` | `2.0.1` | 与横幅一致 |
 | `@description` | 「JAV-MultiTag 收藏、屏蔽、标记已下载…」 | 列表页脚注正确 |
 | `@license` / `@icon` | `MIT` / `https://javdb.com/favicon-32x32.png` | — |
 | `@run-at` | `document-idle` | DOM 就绪后才注入按钮 |
@@ -708,10 +708,10 @@
 
 | 步骤 | 操作 | 通过标准 |
 |---|---|---|
-| 1 | 全新安装 `src/JAV-MultiTag-V2.user.js` | TM 中新增脚本 `JAV-MultiTag V1.0.0`，无报错 |
+| 1 | 全新安装 `src/JAV-MultiTag-V2.user.js` | TM 中新增脚本 `JAV-MultiTag V2.0.1`，无报错 |
 | 2 | 保留旧 `JAV-JHS` 启用，打开页面 | ⚠️**预期缺陷复现**：按钮/链接重复注入（正说明为何须禁用旧版）——记录此现象 |
 | 3 | 禁用旧 `JAV-JHS`，刷新 | 每处按钮/链接仅一组，无重复 |
-| 4 | 查看日志横幅 | 显示 `JAV-MultiTag V1.0.0`，非旧版 `JHS V3.3.6.031`（横幅写死，仅作提示；真实判据见步骤 5） |
+| 4 | 查看日志横幅 | 显示 `JAV-MultiTag V2.0.1`，非旧版 `JHS V3.3.6.031`（横幅写死，仅作提示；真实判据见步骤 5） |
 | 5 | DevTools 检查 `window.storageManager.markDupHasDown` | 为 `function`（真机版本判据：批次 B+ 功能齐全） |
 
 ### 7.2 场景：支持的站点（对应 12.2）
@@ -962,7 +962,7 @@
 
 ### 8.4 版本判据陷阱
 
-- 页面横幅 `JAV-MultiTag V1.0.0` 是**写死文本**，不能作为"脚本版本/功能是否齐全"的判据。
+- 页面横幅 `JAV-MultiTag V2.0.1` 是**写死文本**，不能作为"脚本版本/功能是否齐全"的判据。
 - 真机判据：DevTools 检查 `window.storageManager.markDupHasDown` 是否为 `function`（批次 B+ 才具备）；`window.jvLinkCfg` 是否可调用（批次 C+）。
 - `@version` 与 `state/*.state.json` 的 `versions` 历史值可能不一致，属历史遗留，勿据此推断功能。
 

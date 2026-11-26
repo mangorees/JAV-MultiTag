@@ -19,9 +19,13 @@ const mockClog = { warn: () => {}, log: () => {} };
 
 let api;
 try {
-    api = new Function('window', 'clog', 'encodeURIComponent',
+    /* R-20（真机修正）：src 已把裸 clog 调用换成 jvWarn/jvInfo（A 组轻量站没有 window.clog）。
+       这里把两者桥接到 mockClog，断言语义不变。 */
+    const jvWarn = (...a) => mockClog.warn(...a);
+    const jvInfo = (...a) => mockClog.log(...a);
+    api = new Function('window', 'clog', 'encodeURIComponent', 'jvWarn', 'jvInfo',
         block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbyHit, jvCheckEmby, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
-    )(mockWindow, mockClog, encodeURIComponent);
+    )(mockWindow, mockClog, encodeURIComponent, jvWarn, jvInfo);
 } catch (e) { console.error('EVAL_FAIL: ' + e.message); process.exit(2); }
 
 function makeEl() {

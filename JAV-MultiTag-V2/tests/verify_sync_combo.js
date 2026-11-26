@@ -157,5 +157,45 @@ if (dbHarness) {
   H.setWriting(false);
 }
 
+console.log("=== 5. R-21 设置跨站镜像（真机 A 组 origin 隔离）===");
+// 背景：forage 是 localforage INDEXEDDB，按 origin 隔离；A 组 8 个轻量站是全新 origin，
+// getSetting() 恒为空 → embyEnable/serverUrl/apiKey 全空 → EMBY 绿菱形永不出现。
+// 契约：① 有独立 GM 键与读写封装；② getSetting 仅在本域为空时拉镜像；③ saveSetting 落库后镜像回 GM；
+// ④ jvSyncStartup 一次性播种；⑤ 都不能在缺 GM API 时抛错。
+ck(count(/const JV_SYNC_SETTING_KEY = "jv_sync_setting";/g) === 1, "R-21 镜像键名唯一", "×" + count(/const JV_SYNC_SETTING_KEY = "jv_sync_setting";/g));
+ck(count(/function jvReadMirrorSetting/g) === 1, "R-21 读封装定义");
+ck(count(/function jvWriteMirrorSetting/g) === 1, "R-21 写封装定义");
+ck(/typeof GM_getValue !== "function"/.test(s), "R-21 读封装对缺 GM_getValue 有保护");
+ck(/typeof GM_setValue !== "function"/.test(s), "R-21 写封装对缺 GM_setValue 有保护");
+ck(/GM_getValue\(JV_SYNC_SETTING_KEY, null\)/.test(s), "R-21 读用 GM_getValue(键, null)");
+ck(/GM_setValue\(JV_SYNC_SETTING_KEY, settingObj\)/.test(s), "R-21 写用 GM_setValue(键, settingObj)");
+// 拉取兜底：必须"仅在本域为空"才生效，且有非空镜像才覆盖
+const gsStart = s.indexOf("async getSetting(attribute = null, defaultVal) {");
+const gsEnd = s.indexOf("async saveSetting(settingObj) {");
+const gsBody = s.slice(gsStart, gsEnd);
+ck(gsStart > 0 && gsEnd > gsStart, "R-21 getSetting 定位");
+ck(/if \(!Object\.keys\(localObj\)\.length\)/.test(gsBody), "R-21 仅本域设置为空时才拉镜像（防反向覆盖主站）");
+ck(/const mirrorObj = jvReadMirrorSetting\(\)/.test(gsBody), "R-21 getSetting 调用读封装");
+ck(/await this\.forage\.setItem\(this\.setting_key, localObj\)/.test(gsBody), "R-21 拉到镜像后写回本地库（下次免再拉）");
+// 保存镜像
+const ssStart = s.indexOf("async saveSetting(settingObj) {");
+const ssEnd = s.indexOf("async saveSettingItem(key, value) {");
+const ssBody = s.slice(ssStart, ssEnd);
+ck(ssStart > 0 && ssEnd > ssStart, "R-21 saveSetting 定位");
+ck(/await __privateMethod\(this, _StorageManager_instances, setItem_fn\)\.call\(this, this\.setting_key, settingObj\)/.test(ssBody), "R-21 先落本地库");
+ck(/jvWriteMirrorSetting\(settingObj\)/.test(ssBody), "R-21 落库后镜像回 GM");
+ck(ssBody.indexOf("setItem_fn").valueOf() < ssBody.indexOf("jvWriteMirrorSetting").valueOf(), "R-21 顺序：先本地成功再镜像");
+ck(/show\.error\("设置对象为空"\)/.test(ssBody), "R-21 空对象仍报错（语义未变）");
+// 启动播种
+const suStart = s.indexOf("async function jvSyncStartup(){");
+const suEnd = s.indexOf("const __jvOrigSetItemFn = setItem_fn;");
+const suBody = s.slice(suStart, suEnd);
+ck(suStart > 0 && suEnd > suStart, "R-21 jvSyncStartup 定位");
+ck(/if\(!jvReadMirrorSetting\(\) && typeof GM_setValue === 'function'\)/.test(suBody), "R-21 播种条件：GM 无镜像且有 GM_setValue");
+ck(/jvWriteMirrorSetting\(localSetting\)/.test(suBody), "R-21 用本域设置播种");
+ck(suBody.indexOf("jvWriteMirrorSetting").valueOf() < suBody.indexOf("await storageManager.getCarList()").valueOf(), "R-21 播种早于 car_list 同步（先有设置才能解析态）");
+// 不破坏既有 car_list 增量协议
+ck(/GM_setValue\(JV_SYNC_DELTA_KEY/g.test(s) && count(/GM_setValue\(JV_SYNC_DELTA_KEY/g) === 1, "R-21 car_list delta 写端仍唯一", "×" + count(/GM_setValue\(JV_SYNC_DELTA_KEY/g));
+
 console.log("=== RESULT ===\npass=" + pass + " fail=" + fail);
 process.exit(fail ? 1 : 0);

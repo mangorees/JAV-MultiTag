@@ -53,9 +53,19 @@ function patternToRegExp(pat) {
 function hits(patterns, url) { return patterns.filter((p) => patternToRegExp(p).test(url)); }
 
 // V2 站点清单。supported=已声明支持（必绿）；planned=用户拍板五站（缺口明示）。
+// 批次 3-1（058 §1J.2）：A 组 7 域已补 @match，转为 supported 由本门守住（B 组 missav.com / avbase.net 属后期全功能，不入本门）。
 const SITES = [
   { id: "javdb",   group: "supported", url: "https://javdb.com/v/abc123" },
   { id: "javbus",  group: "supported", url: "https://www.javbus.com/ABCD-123" },
+  { id: "sukebei", group: "supported", url: "https://sukebei.nyaa.si/view/1234567" },
+  { id: "javlibrary", group: "supported", url: "https://www.javlibrary.com/cn/vl_newrelease.php?mode=1" },
+  { id: "jinjier",    group: "supported", url: "https://jinjier.art/sql/abc" },
+  { id: "fc2cmadb",   group: "supported", url: "https://fc2cmadb.com/work/1234567" },
+  { id: "manko",      group: "supported", url: "https://manko.fun/v/abc123" },
+  { id: "anxia",      group: "supported", url: "https://v.anxia.com/v/abc123" },
+  { id: "sehuatang",  group: "supported", url: "https://sehuatang.net/forum-2-1.html" },
+  { id: "u3c3",       group: "supported", url: "https://u3c3.com/?type=2&search=ABP-340" },
+  { id: "u9a9",       group: "supported", url: "https://u9a9.com/?type=2&search=ABP-340" },
   { id: "javday",    group: "planned", url: "https://javday.app/videos/URE143/" },
   { id: "jav321",    group: "planned", url: "https://www.jav321.com/video/ajvr00334" },
   { id: "javranking",group: "planned", url: "https://javranking.cc/zh-hans/videos/7523/" },

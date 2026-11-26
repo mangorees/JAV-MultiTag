@@ -37,9 +37,13 @@ let mockStorage = { forage: makeForage(), legacyForage: makeForage() };
 let api;
 try {
   const block = t.slice(s, e);
-  api = new Function('window', 'storageManager', 'localStorage', 'clog',
+  /* R-20（真机修正）：src 已把裸 clog 调用换成 jvWarn/jvInfo（A 组轻量站没有 window.clog）。
+     这里把两者桥接到 mockClog，保持「迁移日志含 完成/复核」这两条断言的原始意图不变。 */
+  const jvWarn = (...a) => mockClog.warn(...a);
+  const jvInfo = (...a) => mockClog.log(...a);
+  api = new Function('window', 'storageManager', 'localStorage', 'clog', 'jvWarn', 'jvInfo',
     block + '\nreturn { JV_DB_KEYS, JV_DB_MIGRATED_FLAG, jvDbValueCount, jvDbSnapshotHasAny, jvDbShouldMigrate, jvMigrateDb };'
-  )({ localStorage: mockLocalStorage }, mockStorage, mockLocalStorage, mockClog);
+  )({ localStorage: mockLocalStorage }, mockStorage, mockLocalStorage, mockClog, jvWarn, jvInfo);
 } catch (err) { console.error('EVAL_FAIL: ' + err.message); process.exit(2); }
 
 let pass = 0, fail = 0;

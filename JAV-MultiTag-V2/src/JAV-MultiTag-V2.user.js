@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version      1.0.0
+// @version      2.0.1
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; 免VIP查看热播、Top250排行榜、Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -19,6 +19,21 @@
 // @match        https://fc2db.net/*
 // @match        https://www.fc2db.net/*
 // @match        https://sukebei.nyaa.si/*
+// @match        https://www.javlibrary.com/*
+// @match        https://javlibrary.com/*
+// @match        https://jinjier.art/*
+// @match        https://www.jinjier.art/*
+// @match        https://fc2cmadb.com/*
+// @match        https://www.fc2cmadb.com/*
+// @match        https://manko.fun/*
+// @match        https://www.manko.fun/*
+// @match        https://v.anxia.com/*
+// @match        https://sehuatang.net/*
+// @match        https://www.sehuatang.net/*
+// @match        https://u3c3.com/*
+// @match        https://www.u3c3.com/*
+// @match        https://u9a9.com/*
+// @match        https://www.u9a9.com/*
 // @include      https://javdb*.com/*
 // @include      https://*javbus*/*
 // @include      https://*javsee*/*
@@ -216,15 +231,39 @@ const SITE_ADAPTERS = [
 ];
 const activeAdapter = SITE_ADAPTERS.find(function(a){ return a.test(currentHref); }) || null;
 const isNewSite = !!activeAdapter;
+/* 批次 3-1（058 §1J.2 A 组 / 059 3-1）：轻量站清单。
+   这些站只接 #1 已定的轻量链路（正文番号文本就地链接化 + 点开跳主站 + 六态显示 + 右键复制番号），
+   明确不进入 SITE_ADAPTERS：不建 boxSelector/itemSelector、不做详情页判定、不做卡片描边全套、
+   不加 V2 六态单键与 19 个 showXxxHotKey、不加设置入口/鉴定记录入口、不加发行日期。
+   fc2 以更名后的 fc2cmadb.com 为准（JEL 里的 fc2ppvdb.com 已废弃）。 */
+const JV_LIGHT_SITE_HOSTS = Object.freeze([
+    "javlibrary.com", "jinjier.art", "fc2cmadb.com", "manko.fun",
+    "v.anxia.com", "sehuatang.net", "u3c3.com", "u9a9.com"
+]);
+const isLightSite = (function () {
+    try {
+        if (isNewSite || isJavDb || isJavBus) return false;
+        const host = String(window.location.hostname || "").toLowerCase();
+        if (!host) return false;
+        for (let i = 0; i < JV_LIGHT_SITE_HOSTS.length; i++) {
+            const d = JV_LIGHT_SITE_HOSTS[i];
+            if (host === d || host.slice(-(d.length + 1)) === "." + d) return true;
+        }
+    } catch (e) {}
+    return false;
+})();
 
 // 批次二 HOTKEY-DEFAULT：单键热键开箱兜底。首次安装/设置未写入时 filter/favorite/speedVideo 为空，
 // 在读 setting 处统一回落默认值 a/s/z（与设置面板 data-default-hotkey 同值），保证不写设置即生效。
 // getSetting() 返回的是 copyObj 副本，此处仅改副本不污染缓存；用户显式设置的值优先保留。
 const JV_SINGLE_HOTKEY_DEFAULTS = { filterHotKey: "a", favoriteHotKey: "s", speedVideoHotKey: "z" };
+/* 批次 2-1（058 #5）：默认值只作「从未保存过」的出厂建议，不是硬编码终值。
+   旧行为：用户把输入框清空后，这里会再用默认值顶回去，等于键位敲死、关不掉。
+   新行为：仅 undefined / null（从未保存）才回落默认；显式空串视为「不启用该动作」。 */
 function jvApplyHotkeyDefaults(settingObj) {
     const s = settingObj && "object" == typeof settingObj ? settingObj : {};
     Object.keys(JV_SINGLE_HOTKEY_DEFAULTS).forEach((function(k){
-        if (!s[k] || !String(s[k]).trim()) s[k] = JV_SINGLE_HOTKEY_DEFAULTS[k];
+        if (undefined === s[k] || null === s[k]) s[k] = JV_SINGLE_HOTKEY_DEFAULTS[k];
     }));
     return s;
 }
@@ -283,6 +322,14 @@ const newSiteEntryStyle = `<style>
     .jv-newsite-entry-btn:hover { filter: brightness(0.92); }
     #jv-newsite-entry-box #jv-newsite-setting-btn { background-color: #6e685e; }
     #jv-newsite-entry-box #jv-newsite-history-btn { background-color: #b68625; }
+    /* 批次 2-3（058 §1D 条款3）：新站悬停迷你预览容器 —— 与老站 .simple-setting 同款式，
+       只是锚在 #jv-newsite-entry-box 上（该容器可能是导航内联，也可能是右上角兜底悬浮）。 */
+    #jv-newsite-entry-box .simple-setting {
+        display: none; background: rgba(255,255,255,1); position: absolute;
+        top: 32px; right: 0; z-index: 1000; border: 1px solid #ddd; border-radius: 4px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 0; margin-top: 5px; color: #333;
+        min-width: 260px; max-width: 360px;
+    }
 </style>`;
 isNewSite && insertStyle(newSiteEntryStyle);
 
@@ -291,9 +338,13 @@ isNewSite && insertStyle(newSiteEntryStyle);
 function jvEnsureNewSiteEntries() {
     if (!isNewSite || !activeAdapter) return;
     if (document.getElementById("jv-newsite-entry-box")) return;
-    var boxHtml = '<div id="jv-newsite-entry-box">' +
+    var boxHtml = '<div id="jv-newsite-entry-box" style="position:relative;">' +
         '<a id="jv-newsite-setting-btn" class="jv-newsite-entry-btn" href="javascript:;">设置</a>' +
         '<a id="jv-newsite-history-btn" class="jv-newsite-entry-btn" href="javascript:;">鉴定记录</a>' +
+        /* 批次 2-3（058 §1D 条款3）：新站补悬停迷你预览 —— 老站 .setting-box 有 mouseenter 预览，
+           新站此前只绑 click，故「有些站点没实现」。这里复刻同样的 .simple-setting 容器，
+           由 handle() 里统一注入 simpleSetting() 内容；预览只是一部分，点「设置」才进完整弹窗。 */
+        '<div class="simple-setting"></div>' +
         '</div>';
     utils.loopDetector(function() {
         var sel = activeAdapter.navSelector;
@@ -337,6 +388,36 @@ saveFilterItem_fn = async function(items, storageKey, itemName) {
     await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, storageKey, itemList);
     return itemList;
 };
+
+/* === R-21（真机发现）：设置项跨站镜像 ===
+   根因：forage 是 localforage INDEXEDDB（name "JAV-MultiTag"），按 origin 隔离。
+   A 组 8 个轻量站是全新 origin → getSetting() 恒为空 {}，导致 embyEnable/serverUrl/apiKey
+   全空（EMBY 绿菱形永不出现）、配色回落默认、jvLinkCfg 各项失效。
+   对策：用 GM 存储（按脚本跨域名共享）做一份 setting 镜像：
+   ① 本域设置为空时，从 GM 拉取镜像写入本地库（只在本域为空时生效，绝不覆盖已有设置）；
+   ② saveSetting 落库后把整份设置镜像回 GM，所有站共享最新值；
+   ③ jvSyncStartup 里做一次性播种：GM 还没有镜像而本域有设置时，把本域设置写为基准。 */
+const JV_SYNC_SETTING_KEY = "jv_sync_setting";
+function jvReadMirrorSetting() {
+    try {
+        if (typeof GM_getValue !== "function") return null;
+        const v = GM_getValue(JV_SYNC_SETTING_KEY, null);
+        return v && "object" == typeof v && !Array.isArray(v) && Object.keys(v).length ? v : null;
+    } catch (e) {
+        return null;
+    }
+}
+function jvWriteMirrorSetting(settingObj) {
+    try {
+        if (typeof GM_setValue !== "function") return false;
+        if (!settingObj || "object" != typeof settingObj || Array.isArray(settingObj)) return false;
+        if (!Object.keys(settingObj).length) return false;
+        GM_setValue(JV_SYNC_SETTING_KEY, settingObj);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
 
 let StorageManager = class _StorageManager {
     constructor() {
@@ -786,14 +867,36 @@ let StorageManager = class _StorageManager {
         return __privateMethod(this, _StorageManager_instances, saveFilterItem_fn).call(this, keywords, this.filter_keyword_review_key, "评论关键词");
     }
     async getSetting(attribute = null, defaultVal) {
-        this.cacheSettingObj || (this.cacheSettingObj = await this.forage.getItem(this.setting_key) || {});
+        if (!this.cacheSettingObj) {
+            let localObj = await this.forage.getItem(this.setting_key) || {};
+            /* R-21：本域设置为空（A 组轻量站首次访问、全新 origin）时，从 GM 跨站镜像补一份并写回本地库。
+               仅在本地为空时生效——主站已有设置时永不覆盖，避免反向污染。 */
+            if (!Object.keys(localObj).length) {
+                const mirrorObj = jvReadMirrorSetting();
+                if (mirrorObj) {
+                    localObj = mirrorObj;
+                    try {
+                        await this.forage.setItem(this.setting_key, localObj);
+                    } catch (e) {}
+                }
+            }
+            this.cacheSettingObj = localObj;
+        }
         let settingObj = utils.copyObj(this.cacheSettingObj);
         if (null === attribute) return settingObj;
         const value = settingObj[attribute];
         return value ? "true" === value || "false" === value ? "true" === value.toLowerCase() : "string" != typeof value || "" === value.trim() || isNaN(Number(value)) ? value : Number(value) : defaultVal;
     }
     async saveSetting(settingObj) {
-        settingObj ? await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.setting_key, settingObj) : show.error("设置对象为空");
+        if (!settingObj) {
+            show.error("设置对象为空");
+            return;
+        }
+        await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.setting_key, settingObj);
+        /* R-21：保存后镜像回 GM，其它站点（A 组轻量站）首次访问时据此补齐设置。 */
+        try {
+            if (!jvWriteMirrorSetting(settingObj)) jvWarn("设置跨站镜像写入跳过（GM 存储不可用或内容为空）");
+        } catch (e) {}
     }
     async saveSettingItem(key, value) {
         if (!key) {
@@ -1438,6 +1541,24 @@ unsafeWindow.utils = window.utils = new Utils;
    按用户要求去掉 Alt 查 115；抗 D2：事件委托(document 一次) + 幂等注入(data-jv-injected) + MutationObserver 重扫。
    番号取数一律走 getBoxCarInfo / getPageInfo 唯一入口，不另造 DOM 识别层。
    三色普通/点过/查重命中 = #236ED0FF / #424F5FFF / #2A7B5FFF。 */
+/* 真机修正 R-20（2026-11-26）：A 组 8 个轻量站上 window.clog 根本不存在——
+   clog 只在 L3906 `if (isJavBus || isJavDb || isNewSite)` 分支里创建，轻量站三个条件全 false。
+   原先 jv- 层与启动尾的 catch 里直接写 `clog.warn(...)`，一旦真的走进 catch 就会抛 ReferenceError，
+   把整个启动 IIFE 打断 → jvBindDelegates / jvStartObserver / jvComboStart 全都不执行 →
+   连击引擎没绑上 → 按 ee 打不开渲染门禁 → 页面上一个番号都不变色（真机复现就是这个现象）。
+   统一走这里：有 clog 用 clog，没有就退 console；本函数自身永不抛异常。 */
+function jvLog(level, args) {
+    try {
+        const c = (typeof clog !== "undefined" && clog) ? clog : null;
+        if (c && typeof c[level] === "function") { c[level].apply(c, args); return; }
+    } catch (e) {}
+    try {
+        const fn = (level === "error") ? console.error : (level === "warn" ? console.warn : console.log);
+        fn.apply(console, args);
+    } catch (e2) {}
+}
+function jvWarn() { jvLog("warn", Array.prototype.slice.call(arguments)); }
+function jvInfo() { jvLog("log", Array.prototype.slice.call(arguments)); }
 const JV_VISITED_KEY = "javmt_link_visited";
 function jvReadVisited() {
     try {
@@ -1494,7 +1615,9 @@ function jvLinkCfg() {
         // DISP-01 方案B：EMBY 命中链接的专属配色（默认 Emby 绿，与「存在颜色」区分）。
         embyColor: pick("embyColor", "jvLinkEmbyColor", "#05b010"),
         // DISP-02：番号本体变可点链接（Jellyfin 风格），默认开启。
-        linkifyText: pick("linkifyText", "jvLinkifyText", true)
+        linkifyText: pick("linkifyText", "jvLinkifyText", true),
+        // 批 1-4（058 #1 条款2）：`🔗 番号 ⚪` 胶囊保留，但默认不渲染；番号本体链接化才是主形态。
+        capsule: pick("capsuleEnabled", "capsuleEnabled", false)
     };
 }
 // 批次H #6：把 YES/NO 字符串或布尔统一判真。
@@ -1509,9 +1632,78 @@ function jvOpenTarget(url, cfg) {
 const JV_STATE_ICONS = Object.freeze({ filter: "🚫", noRes: "🔎", hasDown: "📥️", hasWatch: "🎬", favorite: "⭐", waitDown: "⏳" });
 function jvStateIcon(status) { return JV_STATE_ICONS[status] || "⚪"; }
 function jvApplyColor(a, color) {
+    /* R-22（m04557）：胶囊已去掉边框与底色（对齐 JEL 的「番号就是正文里那段彩色文字」）。
+       只写文字颜色——borderColor 与 1F 透明度背景会把番号画成一块高亮方块，与站内文本割裂。 */
     a.style.color = color;
-    a.style.borderColor = color;
-    a.style.background = /^#[0-9a-fA-F]{6}/.test(color) ? color.slice(0, 7) + "1F" : "transparent";
+}
+/* 批 1-7（058 §1.2 条款7）：ss 还原语义对齐 JEL clearCommonMatchDoms——
+   标题式链接（就地替换出来的）换回纯文本 + parent.normalize() 合并；
+   胶囊式链接（追加进去的）直接摘除，不凭空留番号文字。同时清进程内映射与注入标记。 */
+function jvRestoreLinks() {
+    let n = 0;
+    try {
+        const links = Array.prototype.slice.call(document.querySelectorAll(".jv-link[data-jv-code], .jv-title-link"));
+        links.forEach(function (link) {
+            try {
+                const parent = link.parentNode;
+                if (!parent) return;
+                /* R-22：六态牌子已改为挂在链接内部，先摘内部；旧版遗留的兄弟节点也一并兼容。 */
+                const innerIcon = (typeof link.querySelector === "function") ? link.querySelector(".jv-state-icon") : null;
+                if (innerIcon && innerIcon.parentNode) innerIcon.parentNode.removeChild(innerIcon);
+                const next = link.nextSibling;
+                if (next && next.nodeType === 1 && next.classList && next.classList.contains("jv-state-icon")) parent.removeChild(next);
+                const isTitle = !!(link.classList && link.classList.contains("jv-title-link"));
+                /* R-22：番号被切成 <span> 包在站点自己的 <a> 里——还原只需把它换回文本节点，
+                   站点 <a> 及其 href 原封不动。 */
+                if (link.getAttribute("data-jv-ours-span")) {
+                    parent.replaceChild(document.createTextNode(link.textContent || ""), link);
+                    if (parent.normalize) parent.normalize();
+                    n++;
+                    return;
+                }
+                /* R-19 之二的安全阀：轻量站上被「就地升级」的 <a> 是站点自己的链接（不是我们造的容器），
+                   ss 还原时绝不能 replaceChild/removeChild，否则整条站内链接会被抹掉。只摘标记、还原颜色。 */
+                if (link.getAttribute("data-jv-keep-href")) {
+                    try {
+                        link.removeAttribute("data-jv-code");
+                        link.removeAttribute("data-jv-status");
+                        link.removeAttribute("data-jv-title-link");
+                        link.removeAttribute("data-jv-light-link");
+                        link.removeAttribute("data-jv-state-icon");
+                        link.removeAttribute("data-jv-keep-href");
+                        link.classList.remove("jv-title-link");
+                        link.classList.remove("jv-light-link");
+                        link.style.color = "";
+                        link.title = "";
+                        n++;
+                    } catch (e) {}
+                    return;
+                }
+                if (isTitle) parent.replaceChild(document.createTextNode(link.textContent || ""), link);
+                else parent.removeChild(link);
+                if (parent.normalize) parent.normalize();
+                n++;
+            } catch (e) {}
+        });
+        Array.prototype.forEach.call(document.querySelectorAll(".jv-state-icon"), function (sp) {
+            try { if (sp.parentNode) sp.parentNode.removeChild(sp); } catch (e) {}
+        });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-jv-injected]"), function (el) {
+            try { el.removeAttribute("data-jv-injected"); } catch (e) {}
+        });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-jv-emby]"), function (el) {
+            try { el.removeAttribute("data-jv-emby"); } catch (e) {}
+        });
+        if (typeof jvClearOutline === "function") {
+            Array.prototype.forEach.call(document.querySelectorAll('[data-jv-outline="1"]'), function (el) {
+                try { jvClearOutline(el); } catch (e) {}
+            });
+        }
+        try { if (window.__jvStatusMap) window.__jvStatusMap.clear(); } catch (e) {}
+        try { if (window.__jvTitleLinks) window.__jvTitleLinks.clear(); } catch (e) {}
+        try { if (window.__jvEmbyItemMap) window.__jvEmbyItemMap.clear(); } catch (e) {}
+    } catch (e) {}
+    return n;
 }
 function jvCreateLink(code, status) {
     if (!code) return null;
@@ -1527,12 +1719,13 @@ function jvCreateLink(code, status) {
     a.setAttribute("data-jv-code", code);
     a.setAttribute("data-jv-status", status);
     a.setAttribute("href", "javascript:void(0);");
-    a.style.cssText = "cursor:pointer;display:inline-flex;align-items:center;gap:3px;padding:1px 6px;margin-left:6px;border:1px solid;border-radius:10px;text-decoration:none;font-size:12px;line-height:18px;white-space:nowrap;";
+    a.style.cssText = "cursor:pointer;display:inline-flex;align-items:center;gap:2px;margin-left:6px;text-decoration:none;white-space:nowrap;vertical-align:middle;";
     jvApplyColor(a, embyHit ? (cfg.embyColor || "#05b010") : color);
-    const s1 = document.createElement("span"); s1.textContent = "🔗";
-    const s2 = document.createTextNode(code);
-    const s3 = document.createElement("span"); s3.className = "jv-state-icon"; s3.setAttribute("data-jv-status", status); s3.textContent = icon;
-    a.appendChild(s1); a.appendChild(s2); a.appendChild(s3);
+    /* R-22（m04557）：去掉 🔗 前缀——JEL 的番号就是正文里那段彩色文字，不加图标也不加边框。 */
+    a.appendChild(document.createTextNode(code));
+    /* 批 1-5（058 §1.2 条款6）：六态牌子不再塞进胶囊——胶囊默认关闭时会跟着看不见。
+       改为先记在 data 属性上，由 jvMountStateIcon 挂到番号本体之后。 */
+    a.setAttribute("data-jv-state-icon", icon);
     if (localHit) {
         const s4 = document.createElement("span");
         s4.className = "jv-local-icon";
@@ -1552,7 +1745,50 @@ function jvCreateLink(code, status) {
     return a;
 }
 /* ===== DISP-02：番号文本本体可点 + EMBY 后缀图标（对齐 Jellyfin番号过滤 的 createLink/addIcon 行为） ===== */
-/* 把 ABC-123 编成宽松正则 ABC[\s\-_]*123（大小写不敏感） */
+/* 批 1-5（058 §1.2 条款6）：把六态牌子挂到「番号本体之后」。
+   anchor 既可以是胶囊 .jv-link，也可以是标题式 .jv-title-link（可能是 <a> 也可能是 <span>）；
+   胶囊默认关闭时，本体链接（title-link）就是唯一可见载体，六态才不会消失。 */
+function jvMountStateIcon(anchor) {
+    try {
+        if (!anchor || !anchor.parentNode) return null;
+        const icon = anchor.getAttribute("data-jv-state-icon") || "";
+        if (!icon) return null;
+        /* R-22（m04457，对齐 JEL 的 addIcon）：六态牌子必须挂进番号链接内部。
+           以前挂成 anchor 的兄弟节点，磁链站（sukebei / u3c3）标题是一整段长文本时，
+           牌子会被排到整段标题末尾甚至挤出可视区；挂进链接内部才永远紧贴番号。 */
+        const inside = (typeof anchor.querySelector === "function") ? anchor.querySelector(".jv-state-icon") : null;
+        if (inside) return inside;
+        const sp = document.createElement("span");
+        sp.className = "jv-state-icon";
+        sp.setAttribute("data-jv-status", anchor.getAttribute("data-jv-status") || "");
+        sp.textContent = icon;
+        sp.style.cssText = "margin-left:2px;font-size:12px;line-height:1;vertical-align:middle;pointer-events:none;";
+        anchor.appendChild(sp);
+        return sp;
+    } catch (e) { return null; }
+}
+/* 批 1-3（058 §1.2 条款5 ①/② 的显示端）：已入库 → 六态真写成「📥️ 已下载」。
+   只改内存映射与 DOM 文本，落库由 jvMarkEmbyHitsAsHasDown 负责（保持单一写入口）。 */
+function jvForceDownloadedIcon(anchor) {
+    try {
+        if (!anchor) return;
+        anchor.setAttribute("data-jv-status", "hasDown");
+        anchor.setAttribute("data-jv-state-icon", JV_STATE_ICONS.hasDown);
+        /* R-22：牌子现在挂进链接内部，先查内部再兼容旧兄弟节点。 */
+        const inner = (typeof anchor.querySelector === "function") ? anchor.querySelector(".jv-state-icon") : null;
+        if (inner) {
+            inner.setAttribute("data-jv-status", "hasDown");
+            inner.textContent = JV_STATE_ICONS.hasDown;
+            return;
+        }
+        const next = anchor.nextSibling;
+        if (next && next.nodeType === 1 && next.classList && next.classList.contains("jv-state-icon")) {
+            next.setAttribute("data-jv-status", "hasDown");
+            next.textContent = JV_STATE_ICONS.hasDown;
+            return;
+        }
+    } catch (e) {}
+}
 function jvTitleCodeRe(code) {
     const s = String(code == null ? "" : code).trim();
     if (!s) return null;
@@ -1570,7 +1806,7 @@ function jvTitleLinkRemember(code, a) {
         window.__jvTitleLinks.set(code, arr);
     } catch (e) {}
 }
-/* 在 root 里找第一段含该番号的纯文本节点，切分后把番号本体包成 a.jv-title-link */
+/* 在 root 里找第一段含该番号的纯文本节点，切分后把番号本体包成 .jv-title-link（<a> 或站点 <a> 内的 <span>） */
 function jvWrapTitleCode(root, code) {
     try {
         if (!root || !code) return null;
@@ -1581,8 +1817,12 @@ function jvWrapTitleCode(root, code) {
                 const p = node.parentNode;
                 if (!p || !p.tagName) return NodeFilter.FILTER_REJECT;
                 const tag = p.tagName.toLowerCase();
-                if (tag === "a" || tag === "script" || tag === "style" || tag === "textarea") return NodeFilter.FILTER_REJECT;
-                if (p.closest && p.closest("a.jv-link, a.jv-title-link")) return NodeFilter.FILTER_REJECT;
+                /* R-22（m04457）：磁链站（sukebei / u3c3）的标题整段就是一个站点自己的 <a>，
+                   以前一刀切 reject 会把正文里的番号全漏掉，只能退回「行末胶囊」。
+                   对齐 JEL 的 handleTextNode：只要不是本脚本已经包过的链接，就允许在它内部切出番号本体，
+                   于是番号成为标题里那段彩色文字 + 紧跟的小图标，而不是甩到整段文字末尾的胶囊。 */
+                if (tag === "script" || tag === "style" || tag === "textarea") return NodeFilter.FILTER_REJECT;
+                if (p.closest && p.closest(".jv-link, .jv-title-link")) return NodeFilter.FILTER_REJECT;
                 return re.test(node.nodeValue || "") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
             }
         });
@@ -1594,11 +1834,18 @@ function jvWrapTitleCode(root, code) {
         const emby = window.__jvEmbyItemMap && window.__jvEmbyItemMap.get(codeStr);
         // 批次R：对齐旧 Jellyfin 番号过滤——命中用「存在颜色」(默认 #2A7B5F)，未命中用链接色。
         const color = emby ? (cfg.existColor || "#2A7B5FFF") : (cfg.color || "#236ED0FF");
-        const a = document.createElement("a");
+        /* R-22（m04557）：番号落在站点自己的 <a> 里（磁链站整段标题就是一个链接）时，
+           不能再套一层 <a>（HTML 非法，浏览器会拆标签并让内层点击失效），改用 <span> 承载同样的
+           class / data-*，点击由文档级委托接管（无修饰键放行站内跳转，与 data-jv-keep-href 同义）。 */
+        const _pn = node.parentNode;
+        const _siteA = (_pn && _pn.closest) ? _pn.closest("a") : null;
+        const useSpan = !!(_siteA && !_siteA.getAttribute("data-jv-code"));
+        const a = document.createElement(useSpan ? "span" : "a");
         a.className = "jv-title-link";
         a.setAttribute("data-jv-code", codeStr);
         a.setAttribute("data-jv-title-link", "1");
-        a.setAttribute("href", "javascript:void(0);");
+        if (useSpan) a.setAttribute("data-jv-ours-span", "1");
+        else a.setAttribute("href", "javascript:void(0);");
         a.textContent = m[0];
         a.style.cssText = "color:" + color + ";text-decoration:none;cursor:pointer;";
         a.title = "左键主站 / Shift 次站 / Ctrl 当前页 / 右键复制番号 / 点绿色图标进 EMBY";
@@ -1607,8 +1854,20 @@ function jvWrapTitleCode(root, code) {
         frag.appendChild(a);
         if (m.index + m[0].length < text.length) frag.appendChild(document.createTextNode(text.slice(m.index + m[0].length)));
         node.parentNode.replaceChild(frag, node);
+        /* 批 1-5（058 §1.2 条款6）：六态牌子跟在番号本体后——胶囊默认关闭时它是唯一可见的状态载体。 */
+        const st = (window.__jvStatusMap && window.__jvStatusMap.get(codeStr)) || "";
+        a.setAttribute("data-jv-status", st);
+        a.setAttribute("data-jv-state-icon", jvStateIcon(st));
+        if (typeof jvMountStateIcon === "function") jvMountStateIcon(a);
         jvTitleLinkRemember(codeStr, a);
-        if (emby && typeof jvEmbyMark === "function") jvEmbyMark(a, emby, cfg);
+        /* 批 1-3（058 §1.2 条款5 ①）：已入库 → 绿菱形 + 六态牌子并排（六态真写成已下载）。 */
+        if (emby && typeof jvEmbyMark === "function") {
+            jvEmbyMark(a, emby, cfg);
+            if (typeof jvForceDownloadedIcon === "function") {
+                if (st) { try { window.__jvStatusMap.set(codeStr, "hasDown"); } catch (e) {} }
+                jvForceDownloadedIcon(a);
+            }
+        }
         return a;
     } catch (e) { return null; }
 }
@@ -1618,9 +1877,138 @@ function jvTitleLinkInject(host, code) {
         if (!host || !code) return null;
         const cfg = jvLinkCfg();
         if (!jvCfgTruthy(cfg.titleCodeLink)) return null;
-        if (host.querySelector && host.querySelector("a.jv-title-link")) return null;
+        if (host.querySelector && host.querySelector(".jv-title-link")) return null;
         return jvWrapTitleCode(host, code);
     } catch (e) { return null; }
+}
+/* ===== 批次 3-1（058 §1J.3）：轻量站通用文本层 =====
+   A 组站点没有卡片结构、没有 __jvGetCarInfo，走不了 jvRescan 的卡片循环。
+   这里照 JEL 的做法直接在文本节点上就地替换（node.replaceWith(fragment)）：
+   正文里识别出的番号自己变成链接，点开照 #1 的主站/次站/当前页规则跳转，
+   六态牌子跟在番号后，EMBY 命中同样变色 + 挂绿菱形。还原（ss）复用 jvRestoreLinks。
+   说明：一个文本节点本轮只处理第一个番号，避免重复遍历；后续变化由 MutationObserver 再触发。 */
+function jvLinkifyLightTextNode(node, code) {
+    try {
+        if (!node || !node.parentNode || !code) return false;
+        const re = (typeof jvTitleCodeRe === "function") ? jvTitleCodeRe(code) : null;
+        if (!re) return false;
+        const text = node.nodeValue || "";
+        const m = re.exec(text);
+        if (!m) return false;
+        const cfg = jvLinkCfg();
+        const codeStr = String(code).trim();
+        const emby = window.__jvEmbyItemMap && window.__jvEmbyItemMap.get(codeStr);
+        const color = emby ? (cfg.existColor || "#2A7B5FFF") : (cfg.color || "#236ED0FF");
+        /* 批次 3-1 真机修正（R-19 之二）：u3c3 / manko / jinjier 这类站，番号文本落在某个 <a> 内部
+           （有的整段就是这个 <a> 的全部文字，有的是「IMG + 番号 + 标题」里的一段）。
+           只要在 <a> 里就不能再插新 <a>（HTML 非法、点击被内层接管、外层原文失效），
+           改为「就地升级最近的 <a>」：只补 class / data-* / 颜色，不动 DOM 结构与它原本的 href。 */
+        let a = null;
+        const pn = node.parentNode;
+        const anchor = (pn && pn.tagName && pn.tagName.toLowerCase() === "a")
+            ? pn
+            : (pn && pn.closest ? pn.closest("a") : null);
+        /* R-22（m04457）：只有「整段 <a> 文本就是番号」时才就地升级——那种情况下升级与 JEL 的
+           行内彩色番号视觉完全等价，且不产生嵌套 <a>。若番号只是长标题里的一段（磁链站常态），
+           则必须像 JEL 的 handleTextNode 一样在番号位置切出新 <a>，否则整段标题被染色、图标被排到行尾。 */
+        const anchorText = anchor ? String(anchor.textContent || "").trim() : "";
+        const onlyCode = !!(anchor && anchorText && anchorText.replace(/\s+/g, "") === String(m[0]).replace(/\s+/g, ""));
+        const upgrading = !!(anchor && onlyCode && !anchor.getAttribute("data-jv-code"));
+        if (upgrading) {
+            a = anchor;
+            a.className = (a.className ? a.className + " " : "") + "jv-title-link jv-light-link";
+            /* 该 <a> 原本就有站内自己的去处（下载页 / 详情页）。番号变彩色 + 挂六态 + 挂 EMBY 图标已经够用，
+               不抢它的 href、不拦它的点击，避免把站点原有跳转改掉（R-19 的安全边界）。 */
+            a.setAttribute("data-jv-keep-href", "1");
+        } else if (anchor) {
+            /* R-22（m04557）：番号只是站点 <a> 文本里的一段（长标题常态）→ 就地切出 <span>，
+               不套 <a>、不染色整段标题：番号自己成为那段彩色文字，图标紧跟其后而不是被排到行尾。 */
+            a = document.createElement("span");
+            a.className = "jv-title-link jv-light-link";
+            a.setAttribute("data-jv-ours-span", "1");
+        } else {
+            a = document.createElement("a");
+            a.className = "jv-title-link jv-light-link";
+        }
+        a.setAttribute("data-jv-code", codeStr);
+        a.setAttribute("data-jv-title-link", "1");
+        a.setAttribute("data-jv-light-link", "1");
+        if (!upgrading) {
+            if (a.tagName === "A") a.setAttribute("href", "javascript:void(0);");
+            a.textContent = m[0];
+            a.style.cssText = "color:" + color + ";text-decoration:none;cursor:pointer;";
+        } else {
+            // 只改颜色，不覆盖站点自己写在 <a> 上的其它内联样式。
+            a.style.color = color;
+        }
+        a.title = (upgrading ? "番号（保留原链接跳转）/ " : "") + "左键主站 / Shift 次站 / Ctrl 当前页 / 右键复制番号 / 点绿色图标进 EMBY";
+        if (!upgrading) {
+            const frag = document.createDocumentFragment();
+            if (m.index > 0) frag.appendChild(document.createTextNode(text.slice(0, m.index)));
+            frag.appendChild(a);
+            if (m.index + m[0].length < text.length) frag.appendChild(document.createTextNode(text.slice(m.index + m[0].length)));
+            node.parentNode.replaceChild(frag, node);
+        }
+        const st = (window.__jvStatusMap && window.__jvStatusMap.get(codeStr)) || "";
+        a.setAttribute("data-jv-status", st);
+        a.setAttribute("data-jv-state-icon", jvStateIcon(st));
+        if (typeof jvMountStateIcon === "function") jvMountStateIcon(a);
+        jvTitleLinkRemember(codeStr, a);
+        if (emby && typeof jvEmbyMark === "function") {
+            jvEmbyMark(a, emby, cfg);
+            if (typeof jvForceDownloadedIcon === "function") {
+                if (st) { try { window.__jvStatusMap.set(codeStr, "hasDown"); } catch (e) {} }
+                jvForceDownloadedIcon(a);
+            }
+        }
+        return true;
+    } catch (e) { return false; }
+}
+function jvLinkifyLightRoot(root) {
+    try {
+        if (!root) return 0;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+            acceptNode: function (node) {
+                const p = node.parentNode;
+                if (!p || !p.tagName) return NodeFilter.FILTER_REJECT;
+                const tag = p.tagName.toLowerCase();
+                // 批次 3-1 真机修正（R-19）：原实现一刀切跳过 tag === "a"，导致 u3c3 / manko / jinjier / fc2cmadb
+                // 这类「番号文本本身就是某个 <a> 的全部内容」的站点零渲染。JEL 的 traverseTextNodes 只跳过
+                // 「父级是 <a> 且已有 data-jv-code」的节点（即已处理过的 JV 链接），并没有跳过全部 <a>。
+                // 058 §1J.3 要求 A 组照 #1 复用 JEL 文本层，故此处对齐 JEL：只挡已链接过的，不挡普通站内链接。
+                if (tag === "script" || tag === "style" || tag === "textarea" ||
+                    tag === "input" || tag === "select" || tag === "option" || tag === "title" || tag === "noscript") return NodeFilter.FILTER_REJECT;
+                // 已处理过的链接（胶囊或本体）一律跳过：对齐 JEL `parent.tagName === 'a' && parent.hasAttribute('data-jv-code')`，
+                // 这条不依赖 closest 的复合选择器解析，是幂等的第一道闸（第二道才是下面那句 closest）。
+                if (tag === "a" && p.getAttribute && p.getAttribute("data-jv-code")) return NodeFilter.FILTER_REJECT;
+                if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box")) return NodeFilter.FILTER_REJECT;
+                const v = node.nodeValue || "";
+                if (!v || v.length > 300) return NodeFilter.FILTER_REJECT;
+                if (!/[A-Za-z]/.test(v)) return NodeFilter.FILTER_REJECT;
+                return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        const nodes = [];
+        let n = null;
+        while ((n = walker.nextNode())) nodes.push(n);
+        let count = 0;
+        for (let i = 0; i < nodes.length; i++) {
+            const node = nodes[i];
+            if (!node.parentNode) continue;
+            let code = null;
+            try { code = (typeof jvExtractCarCode === "function") ? jvExtractCarCode(node.nodeValue) : null; } catch (e) { code = null; }
+            if (!code) continue;
+            if (jvLinkifyLightTextNode(node, code)) count++;
+        }
+        return count;
+    } catch (e) { return 0; }
+}
+function jvLinkifyLightPage() {
+    try {
+        if (!isLightSite) return 0;
+        if (!jvRenderGateOpen()) return 0;
+        return jvLinkifyLightRoot(document.body);
+    } catch (e) { return 0; }
 }
 let __jvLocalCodeSet = null;   // 本地番号清单索引（null=未构建或同步缓存未就绪）
 let __jvLocalCodeCfg = null;   // { enable, force }，来自设置面板
@@ -1663,7 +2051,7 @@ function jvRefreshLocalIcons() {
     try {
         jvBuildLocalCodeIndex();
         const cfg = jvLinkCfg(), visited = jvReadVisited();
-        document.querySelectorAll("a.jv-link[data-jv-code]").forEach((function(a){
+        document.querySelectorAll(".jv-link[data-jv-code]").forEach((function(a){
             const code = a.getAttribute("data-jv-code") || "";
             if (!code) return;
             const status = a.getAttribute("data-jv-status") || "";
@@ -1684,7 +2072,7 @@ function jvRefreshLocalIcons() {
                 a.appendChild(s4);
             }
         }));
-    } catch (e) { clog.warn("本地番号 L 标记刷新跳过", e && e.message ? e.message : e); }
+    } catch (e) { jvWarn("本地番号 L 标记刷新跳过", e && e.message ? e.message : e); }
 }
 function jvFill(tpl, code) {
     return String(tpl).replace(/\$\{code\}/g, encodeURIComponent(code));
@@ -1722,6 +2110,24 @@ function jvStatusFromTag(tag) {
     if (tag === TAG_STYLES.IS_WAIT_DOWN) return "waitDown";
     return "";
 }
+/* 真机回归 R-17（2026-11-26）：六态牌子必须反映卡片真实状态。
+   jvRescan 重渲染时拿不到列表循环里的 tag 对象，原来硬传 ""，导致按下 ee（或 ss 还原后再 ee）后
+   所有卡片一律显示 ⚪——收藏/屏蔽/待下载全丢。这里从卡片已渲染的 .status-tag 文本反查回状态键。 */
+function jvStatusFromCard(el) {
+    try {
+        if (!el || !el.querySelector) return "";
+        const tagEl = el.querySelector(".status-tag");
+        if (!tagEl) return "";
+        const txt = String(tagEl.textContent || "").trim();
+        if (!txt) return "";
+        const keys = Object.keys(TAG_STYLES);
+        for (let i = 0; i < keys.length; i++) {
+            const st = TAG_STYLES[keys[i]];
+            if (st && st.text && String(st.text).trim() === txt) return jvStatusFromTag(st);
+        }
+    } catch (e) {}
+    return "";
+}
 /* 批次R 渲染门禁：胶囊 / 标题番号 / EMBY 标记默认不自动产出，等用户按连击键（默认 ee）才渲染，
    对齐旧 Jellyfin 番号过滤「首次加载不注入、必须双击才注入」的用户预期。
    需要恢复「页面加载即渲染」时，在设置里打开「加载时自动渲染番号链接」。 */
@@ -1740,15 +2146,37 @@ function jvInjectCard($box, code, status, force) {
     const el = $box[0];
     if ("1" === el.getAttribute("data-jv-injected")) return;
     const host = isNewSite ? ((activeAdapter.tagSel ? el.querySelector(activeAdapter.tagSel.split(",")[0].trim()) : null) || el) : isJavDb ? el.querySelector(".tags") : (el.querySelector(".photo-info") || el);
-    const link = jvCreateLink(code, status || "");
-    if (!host || !link) return;
-    host.appendChild(link);
-    // DISP-02：同卡片标题里的「番号文本本身」也变成可点链接（不改胶囊内容/功能）。
-    try { jvTitleLinkInject((el.querySelector(".video-title") || el.querySelector(".photo-info") || host), code); } catch (e) {}
+    /* 批 1-4（058 §1.2 条款2）：`🔗 番号 ⚪` 胶囊保留但默认不渲染；番号本体链接化才是主形态。
+       胶囊开关打开（或强行渲染）时才追加；本体链接无论开关都尝试注入，保证六态牌子有落点。 */
+    const wantCapsule = jvCfgTruthy(jvLinkCfg().capsule) || !!force;
+    let titleA = null;
+    try { titleA = jvTitleLinkInject((el.querySelector(".video-title") || el.querySelector(".photo-info") || host), code); } catch (e) {}
+    if (wantCapsule) {
+        const link = jvCreateLink(code, status || "");
+        if (host && link) {
+            host.appendChild(link);
+            if (typeof jvMountStateIcon === "function") jvMountStateIcon(link);
+        }
+    }
+    if (!wantCapsule && !titleA) {
+        /* 兜底：本体里找不到可切分的番号文本（如纯中文标题卡），退回胶囊，避免该卡彻底没有番号入口。 */
+        const link = jvCreateLink(code, status || "");
+        if (host && link) {
+            host.appendChild(link);
+            if (typeof jvMountStateIcon === "function") jvMountStateIcon(link);
+        }
+    }
     el.setAttribute("data-jv-injected", "1");
 }
 function jvRescan(force) {
     if (!force && !jvRenderGateOpen()) return;
+    // 批次 3-1（058 §1J.3）：A 组轻量站没有卡片结构、也没有 __jvGetCarInfo，
+    // 走不到下面的卡片循环。这里直接做正文文本层就地链接化，其余卡片逻辑一律跳过。
+    if (isLightSite) {
+        try { if (typeof jvLinkifyLightPage === "function") jvLinkifyLightPage(); } catch (e) {}
+        try { if (jvRenderGateOpen() && typeof jvEmbyMarkVisibleLinks === "function") setTimeout(jvEmbyMarkVisibleLinks, 60); } catch (e) {}
+        return;
+    }
     const sel = isNewSite ? activeAdapter.selectors.itemSelector : isJavBus ? ".masonry .item" : ".movie-list .item";
     document.querySelectorAll(sel).forEach(function (el) {
         if ("1" === el.getAttribute("data-jv-injected")) return;
@@ -1757,7 +2185,7 @@ function jvRescan(force) {
             const getter = window.__jvGetCarInfo;
             if (!getter) return;
             const info = getter($(el));
-            if (info && info.carNum) jvInjectCard($(el), info.carNum, "", force);
+            if (info && info.carNum) jvInjectCard($(el), info.carNum, jvStatusFromCard(el), force);
         } catch (e) {}
     });
     // 门禁开启后：详情页补渲染 + 已渲染链接补一次 EMBY 命中标记（列表页由批量查重负责）
@@ -1772,7 +2200,7 @@ function jvBindDelegates() {
         // DISP-01：点 EMBY 播放图标 → 直接进对应影片（不触发番号跳转）。
         const embyIcon = e.target && e.target.closest ? e.target.closest("svg.jv-svg") : null;
         if (embyIcon) {
-            const hostA = embyIcon.closest("a.jv-link, a.jv-title-link");
+            const hostA = embyIcon.closest(".jv-link, .jv-title-link");
             const item = hostA && window.__jvEmbyItemMap && window.__jvEmbyItemMap.get(hostA.getAttribute("data-jv-code"));
             if (item && item.url) {
                 e.preventDefault();
@@ -1784,6 +2212,19 @@ function jvBindDelegates() {
         }
         const a = e.target && e.target.closest ? e.target.closest(".jv-link, .jv-title-link") : null;
         if (!a) return;
+        /* R-19：轻量站上就地升级的站内 <a> 保留原有去处——无修饰键时完全放行，让站点自己的跳转生效；
+           按住 Ctrl/Shift 时才按番号跳转逻辑接管（用户主动要求跳站外）。 */
+        if (a.getAttribute("data-jv-keep-href") || a.getAttribute("data-jv-ours-span")) {
+            const codeKeep = a.getAttribute("data-jv-code"), cfgKeep = jvLinkCfg();
+            if (!jvModPressed(e, cfgKeep.selfModKey) && !jvModPressed(e, cfgKeep.secondaryModKey)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            jvMarkVisited(codeKeep);
+            if (!a.getAttribute("data-jv-emby")) a.style.color = cfgKeep.visitedColor;
+            if (jvModPressed(e, cfgKeep.selfModKey)) jvOpen(codeKeep, cfgKeep, "self");
+            else jvOpen(codeKeep, cfgKeep, "secondary");
+            return;
+        }
         e.preventDefault();
         e.stopPropagation();
         const code = a.getAttribute("data-jv-code"), cfg = jvLinkCfg();
@@ -2327,6 +2768,14 @@ async function jvSyncOnRemote(delta){
 }
 async function jvSyncStartup(){
   try{
+    /* R-21：设置镜像一次性播种 —— GM 里还没有设置镜像、而本域已有设置时，把本域设置写成跨站基准。
+       之后 A 组轻量站首次访问即可从 GM 取到完整设置（EMBY 配置、配色、各开关全部生效）。 */
+    try{
+      if(!jvReadMirrorSetting() && typeof GM_setValue === 'function'){
+        const localSetting = await storageManager.getSetting();
+        if(localSetting && Object.keys(localSetting).length) jvWriteMirrorSetting(localSetting);
+      }
+    }catch(e){ jvSyncWarn('设置镜像播种跳过', e); }
     const list = await storageManager.getCarList();
     window.__jvSyncMirror = jvCarListToMap(list, null);
     if(typeof GM_getValue === 'function'){
@@ -2351,7 +2800,9 @@ const JV_COMBO_KEYS = [
   { k:'comboRenderLinksHotKey', d:'ee', label:'渲染可点链接(点击才跳)', act:'renderLinks' },
   { k:'comboOpenSiteHotKey', d:'oo', label:'直接打开主站', act:'openSite' },
   { k:'comboCopyMagnetHotKey', d:'aa', label:'复制磁力',   act:'copyMagnet' },
-  { k:'comboCopyEd2kHotKey',   d:'qq', label:'复制Ed2k',   act:'copyEd2k' }
+  { k:'comboCopyEd2kHotKey',   d:'qq', label:'复制Ed2k',   act:'copyEd2k' },
+  // 批次 3-2（058 §1K.2 #13 / 059 3-2）：sukebei 专用三列批量复制，触发键同样走这套可自定义连击机制。
+  { k:'comboCopyTripleHotKey', d:'zz', label:'复制番号+日期+磁链(仅sukebei)', act:'copyTriple' }
 ];
 const JV_COMBO_INTERVAL = 500;
 function jvIsTypingTarget(t){ return !!(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)); }
@@ -2377,16 +2828,71 @@ class JvKeysEvent {
   start(){ if(this.bound) return; this.bound = true; const self=this; document.addEventListener('keypress', function(e){ self.handle(e); }); }
 }
 const jvComboBus = new JvKeysEvent(JV_COMBO_INTERVAL);
-function jvFirstLinkCode(){ const a=document.querySelector('a.jv-link[data-jv-code]'); return a ? a.getAttribute('data-jv-code') : ''; }
+function jvFirstLinkCode(){ const a=document.querySelector('.jv-link[data-jv-code], .jv-title-link[data-jv-code]'); return a ? a.getAttribute('data-jv-code') : ''; }
+/* 批次 3-2（058 §1K.2 #13）：sukebei 专用三列批量复制（番号 \t 日期 \t 磁链，\n 分记录）。
+   蓝本 = Sukebei JAV Enhancer 的 copyAllMagnets（只读参考）：有勾选则只复制勾选行，否则回退全表；
+   一行多条磁链逐条展开成多行；番号用 V2 自己的 jvExtractCarCode，日期用 V2 自己的发行日期缓存
+   （jv_release_date_cache，查不到写「未知」），不引入参考脚本的 sukebei_cache、也不加它那套合并行徽标。
+   只在 sukebei 生效：其它站点调用直接提示，不影响 #1 的 aa/qq/ww 普通复制。 */
+function jvCopyTripleMagnets() {
+    try {
+        const host = String(window.location.hostname || "").toLowerCase();
+        const onSukebei = /sukebei/.test(host) || !!(activeAdapter && activeAdapter.id === "sukebei");
+        if (!onSukebei) { show.info("三列复制仅在 Sukebei 生效"); return 0; }
+        const checks = document.querySelectorAll('table.torrent-list tr input[type="checkbox"]:checked');
+        let rows = [];
+        if (checks.length) {
+            Array.prototype.forEach.call(checks, function (cb) {
+                const tr = cb.closest ? cb.closest("tr") : null;
+                if (tr) rows.push(tr);
+            });
+        } else {
+            rows = Array.prototype.slice.call(document.querySelectorAll("table.torrent-list tr"));
+        }
+        let cache = {};
+        try { cache = (typeof jvReadReleaseCache === "function") ? (jvReadReleaseCache() || {}) : {}; } catch (e) { cache = {}; }
+        const lines = [];
+        rows.forEach(function (row) {
+            if (!row) return;
+            const titleLink = row.querySelector('td:nth-child(2) a');
+            if (!titleLink) return;
+            let code = "";
+            try { code = (typeof jvExtractCarCode === "function") ? jvExtractCarCode(titleLink.textContent) : null; } catch (e) { code = null; }
+            if (!code) code = "未知";
+            let date = "未知";
+            try {
+                const hit = cache[code] || cache[String(code).toUpperCase()];
+                if (hit && hit.date) date = hit.date;
+            } catch (e) {}
+            const magnets = row.querySelectorAll('a[href^="magnet:"]');
+            Array.prototype.forEach.call(magnets, function (m) {
+                const href = m.getAttribute("href") || "";
+                if (href) lines.push(code + "\t" + date + "\t" + href);
+            });
+        });
+        if (!lines.length) { show.info("未找到磁链"); return 0; }
+        if (typeof GM_setClipboard === "function") GM_setClipboard(lines.join("\n"), "text");
+        else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(lines.join("\n"));
+        show.ok("已复制 " + lines.length + " 条记录（番号 + 日期 + 磁链）");
+        return lines.length;
+    } catch (e) {
+        try { show.error("三列复制失败，请查看控制台"); } catch (e2) {}
+        return 0;
+    }
+}
 function jvComboActions(){
   return {
-    rescan: function(){ if(typeof jvRescan === 'function') jvRescan(); },
+    /* 批 1-7（058 §1.2 条款7 / 059 1-7）：ss 语义对齐 JEL clearDoms —— 只做还原（拆回纯文本），不做重扫，
+       否则刚拆完又被渲染回去等于没还原。还原同时收回渲染门禁，避免 MutationObserver 触发回灌；
+       再按 ee 即可重新渲染。 */
+    rescan: function(){ if(typeof jvRestoreLinks === 'function') jvRestoreLinks(); try { jvRenderArmed = false; } catch(e) {} show.info('已还原为纯文本（按 ee 重新渲染）'); },
     copyCode: function(){ const c=jvFirstLinkCode(); if(c){ if(typeof GM_setClipboard==='function') GM_setClipboard(c,'text'); show.info('已复制番号: '+c); } else show.info('当前页未找到番号链接'); },
     // 批次H #6：ee 只渲染可点链接（注入 jv-link），真正跳转靠点击链接；与 rescan 共用渲染器。
     renderLinks: function(){ if(typeof jvRescan === 'function') jvRescan(); show.info('已渲染可点链接，点击番号即可跳转'); },
     openSite: function(){ const c=jvFirstLinkCode(); if(c){ const cfg=jvLinkCfg(); if(typeof jvOpen==='function') jvOpen(c, cfg, 'main'); else window.open(jvFill(cfg.openSite, c),'_blank'); } else show.info('当前页未找到番号链接'); },
     copyMagnet: function(){ const a=document.querySelector('a[href^="magnet:"]'); if(a){ if(typeof GM_setClipboard==='function') GM_setClipboard(a.getAttribute('href'),'text'); show.info('已复制磁力链接'); } else show.info('当前页未找到磁力链接'); },
-    copyEd2k: function(){ const a=document.querySelector('a[href^="ed2k://"]'); if(a){ if(typeof GM_setClipboard==='function') GM_setClipboard(a.getAttribute('href'),'text'); show.info('已复制Ed2k链接'); } else show.info('当前页未找到Ed2k链接'); }
+    copyEd2k: function(){ const a=document.querySelector('a[href^="ed2k://"]'); if(a){ if(typeof GM_setClipboard==='function') GM_setClipboard(a.getAttribute('href'),'text'); show.info('已复制Ed2k链接'); } else show.info('当前页未找到Ed2k链接'); },
+    copyTriple: function(){ if(typeof jvCopyTripleMagnets === 'function') jvCopyTripleMagnets(); else show.info('当前页未找到磁链'); }
   };
 }
 async function jvComboStart(){
@@ -2397,13 +2903,16 @@ async function jvComboStart(){
   // 两次按键间隔恰好 100ms 会被 JvKeysEvent.filter 淘汰而漏触；钳制后与规格一致且仍允许更快响应。
   const ci = parseInt(cfg.comboIntervalMs, 10);
   jvComboBus.interval = (isFinite(ci) && ci > 0) ? Math.max(100, ci) : JV_COMBO_INTERVAL;
+  /* 批次 2-1（058 #5）：键位不敲死 —— 只有「从未保存过」（undefined/null）才回落到出厂默认；
+     用户显式清空（空串）表示「关闭该动作」，不再被默认值顶回去。 */
+  const jvComboPick = function(key, dflt){ const v = cfg[key]; return (v === undefined || v === null) ? (dflt || '') : String(v); };
   JV_COMBO_KEYS.forEach(function(def){
     const el = document.querySelector('.jv-combo-input[data-combo-key="'+def.k+'"]');
-    if(el) el.value = (cfg[def.k] || def.d || '');
+    if(el) el.value = jvComboPick(def.k, def.d);
   });
   const acts = jvComboActions();
   JV_COMBO_KEYS.forEach(function(def){
-    const seq = (cfg[def.k] || def.d || '').toLowerCase();
+    const seq = jvComboPick(def.k, def.d).toLowerCase();
     if(seq && acts[def.act]) jvComboBus.on(seq, acts[def.act]);
   });
   jvComboBus.start();
@@ -2463,7 +2972,7 @@ async function jvCheckEmby(code, settings) {
         const resp = await window.gmHttp.get(cfg.root + cfg.seg, jvEmbyQuery(c), headers);
         return jvEmbyHit(resp);
     } catch (e) {
-        clog.warn("EMBY 查重失败，安静跳过: " + c, e && e.message ? e.message : e);
+        jvWarn("EMBY 查重失败，安静跳过: " + c, e && e.message ? e.message : e);
         return null;
     }
 }
@@ -2487,7 +2996,7 @@ async function jvCheckEmbyItem(code, settings) {
             url: root + "/web/index.html#!/item?id=" + encodeURIComponent(String(it.Id || "")) + "&serverId=" + encodeURIComponent(String(it.ServerId || ""))
         };
     } catch (e) {
-        clog.warn("EMBY 命中明细查询失败，安静跳过: " + c, e && e.message ? e.message : e);
+        jvWarn("EMBY 命中明细查询失败，安静跳过: " + c, e && e.message ? e.message : e);
         return undefined;
     }
 }
@@ -2532,7 +3041,7 @@ function jvEmbyMark(a, item, cfg) {
         a.appendChild(svg);
         return true;
     } catch (e) {
-        clog.warn("EMBY 图标追加跳过", e && e.message ? e.message : e);
+        jvWarn("EMBY 图标追加跳过", e && e.message ? e.message : e);
         return false;
     }
 }
@@ -2564,9 +3073,9 @@ async function jvOutlineVisibleLinks() {
             return acc;
         }, []));
         const r = jvApplyHighlight(pairs, hitSet, so.emphasisOutlineStyle || "2px solid red", so.reverseEmphasis === YES, jvRenderGateOpen(), embyUnavailable);
-        r.outlined && clog.log("EMBY 查重高亮 " + r.outlined + " 张卡片（EE 后补标）");
+        r.outlined && jvInfo("EMBY 查重高亮 " + r.outlined + " 张卡片（EE 后补标）");
     } catch (e) {
-        try { clog.warn("EMBY 描边刷新跳过", e && e.message ? e.message : e); } catch (e2) {}
+        try { jvWarn("EMBY 描边刷新跳过", e && e.message ? e.message : e); } catch (e2) {}
     } finally { jvOutlineVisibleBusy = false; }
 }
 /* 批次R：按当前页已渲染的胶囊番号批量补 EMBY 命中标记（EE 之后兜底，避免列表批量查重被门禁跳过）。 */
@@ -2577,7 +3086,7 @@ async function jvEmbyMarkVisibleLinks() {
     try {
         const so = await storageManager.getSetting();
         if (!so || so.embyEnable !== YES) return;
-        const links = Array.prototype.slice.call(document.querySelectorAll("a.jv-link[data-jv-code]"));
+        const links = Array.prototype.slice.call(document.querySelectorAll(".jv-link[data-jv-code], .jv-title-link[data-jv-code]"));
         const pending = [], seen = Object.create(null);
         links.forEach(function (a) {
             const c = a.getAttribute("data-jv-code");
@@ -2589,17 +3098,30 @@ async function jvEmbyMarkVisibleLinks() {
         const results = await jvMapLimit(pending, limit, function (c) { return jvCheckEmbyItem(c, so); });
         const cfg = jvLinkCfg();
         let marked = 0;
+        const hitCodes = [], hitItems = [];
         for (let i = 0; i < pending.length; i++) {
             const item = results[i];
             if (!item) continue;
-            const sel = 'a.jv-link[data-jv-code="' + String(pending[i]).replace(/["\\]/g, "\\$&") + '"]';
+            /* 批 1-3（058 §1.2 条款5 ①）：胶囊与本体链接一起打绿菱形，六态牌子同步改成「已下载」。 */
+            const sel = '.jv-link[data-jv-code="' + String(pending[i]).replace(/["\\]/g, "\\$&") + '"], .jv-title-link[data-jv-code="' + String(pending[i]).replace(/["\\]/g, "\\$&") + '"]';
             Array.prototype.forEach.call(document.querySelectorAll(sel), function (a) {
                 if (jvEmbyMark(a, item, cfg)) marked++;
+                if (typeof jvForceDownloadedIcon === "function") jvForceDownloadedIcon(a);
             });
+            hitCodes.push(pending[i]);
+            hitItems.push(item);
         }
-        marked && clog.log("EMBY 命中标记 " + marked + " 条链接（EE 后补标）");
+        marked && jvInfo("EMBY 命中标记 " + marked + " 条链接（EE 后补标）");
+        /* 批 1-3 六态联动②（058 §1.2 条款5⑤②）：兜底路径同样把命中番号写为「已下载」。
+           已打标的链接下一轮会被 data-jv-emby 过滤掉，所以不会重复写。 */
+        if (hitCodes.length && typeof jvMarkEmbyHitsAsHasDown === "function") {
+            try {
+                const wrote = await jvMarkEmbyHitsAsHasDown(hitCodes, hitItems, function (c, it) { return (it && it.url) || ""; });
+                wrote && jvInfo("六态联动②（补标路径）：" + wrote + " 个命中番号已写为已下载");
+            } catch (e) {}
+        }
     } catch (e) {
-        try { clog.warn("EMBY 标记刷新跳过", e && e.message ? e.message : e); } catch (e2) {}
+        try { jvWarn("EMBY 标记刷新跳过", e && e.message ? e.message : e); } catch (e2) {}
     } finally { jvEmbyVisibleBusy = false; }
 }
 /* 批次R：详情页补渲染（门禁解锁后由 jvRescan 回调）。 */
@@ -2608,16 +3130,21 @@ function jvDetailLinkEnsure() {
         if (!window.isDetailPage || !jvRenderGateOpen()) return;
         const code = window.__jvDetailCarNum;
         if (!code) return;
-        if (!document.querySelector("a.jv-link[data-jv-code]")) {
-            const status = window.__jvStatusMap && window.__jvStatusMap.get(code);
-            const link = jvCreateLink(code, status || "");
-            if (link) {
-                const $anchor = $("#noResBtn");
-                if ($anchor.length) $(link).insertAfter($anchor);
-                else { const $h = $("h1, h2").first(); if ($h.length) $h.after(link); }
+        /* 批 1-4：胶囊默认关；只有开关打开（或本体里找不到番号文本）时才补胶囊。 */
+        const wantCapsule = jvCfgTruthy(jvLinkCfg().capsule);
+        let titleA = jvTitleLinkInject(($("h1, h2.title, h2").first()[0]) || document.body, code);
+        if (wantCapsule || !titleA) {
+            if (!document.querySelector(".jv-link[data-jv-code]")) {
+                const status = window.__jvStatusMap && window.__jvStatusMap.get(code);
+                const link = jvCreateLink(code, status || "");
+                if (link) {
+                    const $anchor = $("#noResBtn");
+                    if ($anchor.length) $(link).insertAfter($anchor);
+                    else { const $h = $("h1, h2").first(); if ($h.length) $h.after(link); }
+                    if (typeof jvMountStateIcon === "function") jvMountStateIcon(link);
+                }
             }
         }
-        jvTitleLinkInject(($("h1, h2.title, h2").first()[0]) || document.body, code);
     } catch (e) {}
 }
 /* 迷你并发映射：限制同时发出的网络请求数；worker 自己吞错，这里只保证不超速。 */
@@ -2687,6 +3214,38 @@ function jvBuildHasDownRecords(codes, results, urlOf) {
 }
 // ===== V2-EMBY-DUP-END =====
 
+/* 批 1-3 六态联动②（058 §1.2 条款5 / 059 1-3）：EMBY 查重命中的番号 → 真写「已下载」进本机库。
+   设计约束：
+   - 只写命中项，未命中的一律不动（条款5「没入库 → 保持原状态」）。
+   - actionType 固定 hasDown：JHS 基底 _handleSingleCar 的 hasDown 分支无条件赋值、不做重复抛错，
+     因此原状态是 favorite/filter 也能安全覆盖（058 §1.4 用户已知悉并接受）。
+   - url 必填（_handleSingleCar 会校验），缺省用 origin + 搜索 URL 兜底。
+   - 一次 saveCarList = 一次 setItem = 一次跨站广播，不逐条写。 */
+async function jvMarkEmbyHitsAsHasDown(codes, items, urlOf) {
+    try {
+        if (!codes || !codes.length) return 0;
+        const records = [];
+        for (let i = 0; i < codes.length; i++) {
+            const item = items ? items[i] : null;
+            if (!item) continue;
+            const code = String(codes[i] == null ? "" : codes[i]).trim();
+            if (!code) continue;
+            let url = (typeof urlOf === "function") ? urlOf(code, item) : "";
+            if (!url) url = ((window.location && window.location.origin) || "") + "/search?q=" + encodeURIComponent(code);
+            records.push({ carNum: code, url: url, actionType: "hasDown" });
+        }
+        if (!records.length) return 0;
+        await storageManager.saveCarList(records);
+        try {
+            if (window.__jvStatusMap) records.forEach(function (r) { window.__jvStatusMap.set(r.carNum, "hasDown"); });
+        } catch (e) {}
+        return records.length;
+    } catch (e) {
+        try { jvWarn("六态联动②写已下载失败", e && e.message ? e.message : e); } catch (e2) {}
+        return 0;
+    }
+}
+
 // ===== V2-RELEASE-DATE-START =====
 // §8 Sukebei 发行日期查询：照 Sukebei JAV Enhancer 参考实现（avbase 双正则 + 变体回退 + localStorage 缓存）。
 // 查不到返回 null（不写缓存、不影响其它功能）；网络异常静默跳过。
@@ -2740,7 +3299,7 @@ async function jvRenderReleaseDate(el, code) {
     const r = await jvQueryReleaseDate(code);
     if (!r || !r.date) return;
     el.setAttribute("data-jv-release-date", r.date);
-    const link = el.querySelector("a.jv-link[data-jv-code]");
+    const link = el.querySelector(".jv-link[data-jv-code], .jv-title-link[data-jv-code]");
     const host = link || el;
     const span = document.createElement("span");
     span.className = "jv-release-date";
@@ -2763,15 +3322,15 @@ async function jvRescanReleaseDates() {
         const limit = Math.max(1, parseInt(sv.checkConcurrencyCount, 10) || 2);
         const pairs = [];
         cards.forEach((function(el){
-            const link = el.querySelector("a.jv-link[data-jv-code]");
+            const link = el.querySelector(".jv-link[data-jv-code], .jv-title-link[data-jv-code]");
             const code = link ? link.getAttribute("data-jv-code") : "";
             if (code && el.getAttribute("data-jv-release-date-done") !== "1") pairs.push({ el: el, code: code });
         }));
         if (pairs.length) {
-            clog.log("发行日期兜底补渲染 " + pairs.length + " 张卡片");
+            jvInfo("发行日期兜底补渲染 " + pairs.length + " 张卡片");
             await jvMapLimit(pairs, limit, (function(p){ return jvRenderReleaseDate(p.el, p.code); }));
         }
-    } catch (e) { clog.warn("发行日期兜底扫描跳过", e && e.message ? e.message : e); }
+    } catch (e) { jvWarn("发行日期兜底扫描跳过", e && e.message ? e.message : e); }
 }
 // ===== V2-RELEASE-DATE-END =====
 
@@ -2819,7 +3378,7 @@ async function jvMigrateDb() {
             const n = jvDbValueCount(v);
             if (n === 0) { counts[k] = 0; continue; }
             try { await nf.setItem(k, v); counts[k] = n; }
-            catch (e) { counts[k] = -1; allOk = false; clog.warn("DB 迁移写表失败，跳过: " + k, e); }
+            catch (e) { counts[k] = -1; allOk = false; jvWarn("DB 迁移写表失败，跳过: " + k, e); }
         }
         // 先搬后验：重读新库计数，记录一致性（不回滚，旧库始终保留）
         const verified = {};
@@ -2827,9 +3386,9 @@ async function jvMigrateDb() {
             try { verified[k] = jvDbValueCount(await nf.getItem(k)); } catch (e) { verified[k] = -1; }
         }
         if (allOk) { try { localStorage.setItem(JV_DB_MIGRATED_FLAG, "1"); } catch (e) {} }
-        clog.log("DB 迁移（JAV-JHS → JAV-MultiTag）" + (allOk ? "完成" : "部分失败未标记") + " 写入=" + JSON.stringify(counts) + " 复核=" + JSON.stringify(verified));
+        jvInfo("DB 迁移（JAV-JHS → JAV-MultiTag）" + (allOk ? "完成" : "部分失败未标记") + " 写入=" + JSON.stringify(counts) + " 复核=" + JSON.stringify(verified));
     } catch (e) {
-        try { clog.warn("DB 迁移异常，已跳过（不影响脚本运行）", e); } catch (e2) {}
+        try { jvWarn("DB 迁移异常，已跳过（不影响脚本运行）", e); } catch (e2) {}
     }
 }
 // ===== V2-DB-MIGRATE-END =====
@@ -3223,7 +3782,7 @@ window.ImageHoverPreview = class {
             header.className = "console-logger-header";
             const title = document.createElement("div");
             title.className = "console-logger-title";
-            title.textContent = "JAV-MultiTag V1.0.0";
+            title.textContent = "JAV-MultiTag V2.0.1";
             const controls = document.createElement("div");
             controls.className = "console-logger-controls";
             this.maximizeBtn = document.createElement("button");
@@ -4244,17 +4803,26 @@ const _HotkeyManager = class _HotkeyManager {
     constructor() {
         if (new.target === _HotkeyManager) throw new Error("HotkeyManager cannot be instantiated.");
     }
+    /* 批次 2-1（058 #5）：键位不敲死 —— 非法键位不再 throw 中断启动。
+       旧行为：用户存了格式不合法的旧值（如输入法转换残留）会在注册时抛错，整段初始化中断。
+       新行为：跳过该键并 clog.warn，其余键照常注册。 */
     static registerHotkey(hotkeyString, callback, keyupCallback = null) {
         if (Array.isArray(hotkeyString)) {
             let id_list = [];
             hotkeyString.forEach((hotkey => {
-                if (!this.isHotkeyFormat(hotkey)) throw new Error("快捷键格式错误");
+                if (!this.isHotkeyFormat(hotkey)) {
+                    try { clog.warn("跳过非法快捷键格式: " + hotkeyString); } catch (e) {}
+                    return;
+                }
                 let id = this.recordHotkey(hotkey, callback, keyupCallback);
                 id_list.push(id);
             }));
             return id_list;
         }
-        if (!this.isHotkeyFormat(hotkeyString)) throw new Error("快捷键格式错误");
+        if (!this.isHotkeyFormat(hotkeyString)) {
+            try { clog.warn("跳过非法快捷键格式: " + hotkeyString); } catch (e) {}
+            return null;
+        }
         return this.recordHotkey(hotkeyString, callback, keyupCallback);
     }
     static recordHotkey(hotkeyString, callback, keyupCallback) {
@@ -4269,12 +4837,18 @@ const _HotkeyManager = class _HotkeyManager {
     static unregisterHotkey(id) {
         this.registerHotKeyMap.has(id) && this.registerHotKeyMap.delete(id);
     }
+    /* 批次 2-1（058 #5）：修饰键集合补 meta/cmd，与 parseHotkey 产出的 "Cmd+X" 对齐。
+       旧缺陷：parseHotkey 会产出 Cmd+xxx，而 isHotkeyFormat 只认 ctrl/shift/alt，
+       导致录了 Cmd 组合会存下来却永远不触发。 */
     static isHotkeyFormat(hotkeyString) {
-        return hotkeyString.toLowerCase().split("+").map((k => k.trim())).every((k => [ "ctrl", "shift", "alt" ].includes(k) || 1 === k.length));
+        return hotkeyString.toLowerCase().split("+").map((k => k.trim())).every((k => [ "ctrl", "shift", "alt", "meta", "cmd" ].includes(k) || 1 === k.length));
     }
     static judgeHotkey(hotkeyString, event) {
-        const keyList = hotkeyString.toLowerCase().split("+").map((k => k.trim())), ctrl = keyList.includes("ctrl"), shift = keyList.includes("shift"), alt = keyList.includes("alt"), key = keyList.find((k => "ctrl" !== k && "shift" !== k && "alt" !== k));
-        return (this.isMac ? event.metaKey : event.ctrlKey) === ctrl && event.shiftKey === shift && event.altKey === alt && event.key.toLowerCase() === key;
+        const keyList = hotkeyString.toLowerCase().split("+").map((k => k.trim())), ctrl = keyList.includes("ctrl"), shift = keyList.includes("shift"), alt = keyList.includes("alt"), meta = keyList.includes("meta") || keyList.includes("cmd"), key = keyList.find((k => "ctrl" !== k && "shift" !== k && "alt" !== k && "meta" !== k && "cmd" !== k)), shiftOk = event.shiftKey === shift, altOk = event.altKey === alt, keyOk = event.key.toLowerCase() === key;
+        /* Mac：ctrl 与 cmd 都映射到 Command（沿用旧行为），并额外支持显式 meta/cmd。
+           非 Mac：ctrl 与 meta 各自独立匹配，从而 Win 键组合也能用。 */
+        if (this.isMac) return event.metaKey === (ctrl || meta) && shiftOk && altOk && keyOk;
+        return event.ctrlKey === ctrl && event.metaKey === meta && shiftOk && altOk && keyOk;
     }
 };
 
@@ -5557,18 +6131,36 @@ class DetailPageButtonPlugin extends BasePlugin {
             window.__jvDetailCarNum = carNum2;
             if (!jvRenderGateOpen()) throw new Error("jv-render-gate");
             const jvDetailStatus = window.__jvStatusMap && window.__jvStatusMap.get(carNum2);
-            const jvDetailLink = jvCreateLink(carNum2, jvDetailStatus || "");
-            if (jvDetailLink) $(jvDetailLink).insertAfter($("#noResBtn"));
-            // DISP-02：详情页标题里的番号本体同样变成可点链接。
-            try { jvTitleLinkInject(($("h1, h2.title, h2").first()[0]) || document.body, carNum2); } catch (e) {}
+            /* 批 1-4（058 §1.2 条款2）：胶囊默认关，仅开关打开或本体无番号文本时补胶囊。 */
+            const wantCapsule = jvCfgTruthy(jvLinkCfg().capsule);
+            let detailTitleA = null;
+            try { detailTitleA = jvTitleLinkInject(($("h1, h2.title, h2").first()[0]) || document.body, carNum2); } catch (e) {}
+            let jvDetailLink = null;
+            if (wantCapsule || !detailTitleA) {
+                jvDetailLink = jvCreateLink(carNum2, jvDetailStatus || "");
+                if (jvDetailLink) {
+                    $(jvDetailLink).insertAfter($("#noResBtn"));
+                    if (typeof jvMountStateIcon === "function") jvMountStateIcon(jvDetailLink);
+                }
+            }
             // DISP-01：详情页番号同样做一次 EMBY 命中检查，命中则变色 + 加可点播放图标。
-            if (jvDetailLink && carNum2) {
+            if (carNum2 && (jvDetailLink || detailTitleA)) {
                 Promise.resolve().then(async function () {
                     try {
                         const so = await storageManager.getSetting();
                         if (!so || so.embyEnable !== YES) return;
                         const item = await jvCheckEmbyItem(carNum2, so);
-                        if (item) jvEmbyMark(jvDetailLink, item, jvLinkCfg());
+                        if (!item) return;
+                        const dCfg = jvLinkCfg();
+                        if (jvDetailLink) jvEmbyMark(jvDetailLink, item, dCfg);
+                        /* 批 1-3（058 §1.2 条款5 ①/②）：绿菱形与六态牌子并排，六态真写成「已下载」并落库。 */
+                        if (detailTitleA) {
+                            jvEmbyMark(detailTitleA, item, dCfg);
+                            if (typeof jvForceDownloadedIcon === "function") jvForceDownloadedIcon(detailTitleA);
+                        }
+                        if (typeof jvMarkEmbyHitsAsHasDown === "function") {
+                            jvMarkEmbyHitsAsHasDown([carNum2], [item], function () { return item.url || ""; });
+                        }
                     } catch (e) {}
                 });
             }
@@ -8045,17 +8637,35 @@ class ListPagePlugin extends BasePlugin {
                 if (!embyUnavailable && jvRenderGateOpen()) {
                     const embyCfg = jvLinkCfg();
                     let marked = 0;
+                    const hitCodes = [], hitItems = [];
                     for (let i = 0; i < embyPairs.length; i++) {
                         const item = results[i];
                         if (!item) continue;
                         const p = embyPairs[i];
-                        const link = p && p.el ? p.el.querySelector("a.jv-link[data-jv-code]") : null;
-                        if (link && jvEmbyMark(link, item, embyCfg)) marked++;
+                        /* 批 1-3/1-4（058 §1.2 条款5①/条款2）：胶囊默认关后命中要落在番号本体上，
+                           故胶囊与标题链接一起打绿菱形，六态牌子同步写成「已下载」。 */
+                        const sel = p && p.el ? ".jv-link[data-jv-code], .jv-title-link[data-jv-code]" : null;
+                        const hits = sel ? Array.prototype.slice.call(p.el.querySelectorAll(sel)) : [];
+                        for (let k = 0; k < hits.length; k++) {
+                            if (jvEmbyMark(hits[k], item, embyCfg)) marked++;
+                            if (typeof jvForceDownloadedIcon === "function") jvForceDownloadedIcon(hits[k]);
+                        }
+                        hitCodes.push(p.code);
+                        hitItems.push(item);
                     }
                     marked && clog.log(`EMBY 命中标记 ${marked} 条链接`);
+                    /* 批 1-3 六态联动②（058 §1.2 条款5②）：命中番号真写「已下载」进本机库（一次广播）。 */
+                    if (hitCodes.length && typeof jvMarkEmbyHitsAsHasDown === "function") {
+                        try {
+                            const wrote = await jvMarkEmbyHitsAsHasDown(hitCodes, hitItems, (function (c, it) {
+                                return (it && it.url) || (((window.location && window.location.origin) || "") + "/search?q=" + encodeURIComponent(c));
+                            }));
+                            wrote && clog.log(`六态联动②：${wrote} 个命中番号已写为已下载`);
+                        } catch (e) {}
+                    }
                 }
             } catch (e) {
-                clog.warn("EMBY 查重高亮跳过", e && e.message ? e.message : e);
+                jvWarn("EMBY 查重高亮跳过", e && e.message ? e.message : e);
             }
         }
         // §8：发行日期批量查询（限流）+ 渲染；网络异常静默跳过，不影响卡片
@@ -8064,7 +8674,7 @@ class ListPagePlugin extends BasePlugin {
                 const limit = Math.max(1, parseInt(settingObj.checkConcurrencyCount, 10) || 2);
                 await jvMapLimit(releasePairs, limit, (p => jvRenderReleaseDate(p.el, p.code)));
             } catch (e) {
-                clog.warn("发行日期查询跳过", e && e.message ? e.message : e);
+                jvWarn("发行日期查询跳过", e && e.message ? e.message : e);
             }
         }
         const t3 = utils.time("处理页面耗时"), t4 = utils.time("累计耗费时间");
@@ -8515,6 +9125,13 @@ class AutoPagePlugin extends BasePlugin {
     }
 }
 
+// 批 4-2 / 4-3（058 §1H 条款2、3）：定时自动备份文件名统一前缀。
+// 作用只有一个——让 pruneAutoBackups 能一眼区分「本脚本自动生成的备份」与「用户手动备份」，
+// 保证自动清理**绝不误删**手动备份（手动文件名不带前缀，形如 2026-11-26_04_48_45.json）。
+const JV_AUTO_BACKUP_PREFIX = "__autobak__";
+// 自动备份保留份数上限（含刚生成的那一份）：超出后删最早的。
+const JV_AUTO_BACKUP_KEEP = 3;
+
 class WebDavApi {
     constructor(davUrl, username, password) {
         this.davUrl = davUrl.endsWith("/") ? davUrl : davUrl + "/";
@@ -8718,6 +9335,22 @@ class SettingPlugin extends BasePlugin {
         })).on("mouseleave", ".mini-setting-box", (() => {
             $(".mini-simple-setting").html("").hide();
         }));
+        /* 批次 2-3（058 §1D 条款3）：新站悬停迷你预览。
+           老站靠 .setting-box / .mini-setting-box 的委托；新站入口可能被塞进 body 兜底容器，
+           故这里用 document 级委托，命中 #jv-newsite-entry-box 时复用同一份 simpleSetting()。
+           预览只是一部分，点「设置」仍进完整弹窗。 */
+        $(document).on("mouseenter", "#jv-newsite-entry-box", (async () => {
+            if (!isNewSite) return;
+            $("#jv-newsite-entry-box .simple-setting").html(await this.simpleSetting()).show();
+            this.initSimpleSettingForm().then();
+            clog.lowZIndex();
+        })).on("mouseleave", "#jv-newsite-entry-box", (() => {
+            $("#jv-newsite-entry-box .simple-setting").html("").hide();
+        }));
+        // 批 4-2（058 §1H 条款2）：启动定时自动备份调度（内部自判开关与间隔，未启用时每分钟空转一次开销可忽略）。
+        try {
+            this.startAutoBackupTimer();
+        } catch (e) {}
     }
     async openSettingDialog(defaultActivePanel = "backup-panel", fun) {
         const buttonsHTML = this.cacheItems.map((item => `\n            <div class="cache-item" style="border: 1px solid #eee; border-radius: 8px; padding: 12px;">\n                <div style="font-weight: bold; margin-bottom: 8px;">${item.text}</div>\n                <div style="display: flex; gap: 8px;">\n                    <a class="menu-btn clean-btn" data-key="${item.key}" style="background-color:#448cc2; flex:1; text-align:center;" title="${item.title}">\n                        <span>清理</span>\n                    </a>\n                    <a class="menu-btn view-btn" data-key="${item.key}" style="background-color:#b2bec0; flex:1; text-align:center;" >\n                        <span>查看</span>\n                    </a>\n                </div>\n            </div>\n        `)).join("");
@@ -8726,7 +9359,11 @@ class SettingPlugin extends BasePlugin {
             option.canSelect && (videoQualityHtml += `<option value="${option.quality}">${option.text}</option>`);
         }));
         const coverButtonPlugin = this.getBean("CoverButtonPlugin") || { screenSvg: "", videoSvg: "", handleSvg: "", siteSvg: "", copySvg: "" };
-        let settingHtml = `\n            <div style="display: flex; height: 100%;">\n                <div style="width: 140px; flex-shrink: 0; padding: 15px 0; background: #f5f5f5; border-right: 1px solid #ddd;">\n                    <div class="side-menu-item ${"backup-panel" === defaultActivePanel ? "active" : ""}" data-panel="backup-panel">💾 数据备份</div>\n                    <div class="side-menu-item ${"base-panel" === defaultActivePanel ? "active" : ""}" data-panel="base-panel">⚙️ 基础配置</div>\n                    <div class="side-menu-item ${"filter-panel" === defaultActivePanel ? "active" : ""}" data-panel="filter-panel">🚫 屏蔽配置</div>\n                    <div class="side-menu-item ${"task-panel" === defaultActivePanel ? "active" : ""}" data-panel="task-panel">📋 定时任务</div>\n                    <div class="side-menu-item ${"domain-panel" === defaultActivePanel ? "active" : ""}" data-panel="domain-panel" title="第三方视频资源域名配置">🌐 外部网站</div>\n                    <div class="side-menu-item ${"hotkey-panel" === defaultActivePanel ? "active" : ""}" data-panel="hotkey-panel">⌨️ 快捷键配置</div>\n                    <div class="side-menu-item ${"cache-panel" === defaultActivePanel ? "active" : ""}" data-panel="cache-panel">🧹 清理缓存</div>\n                </div>\n        \n                <div style="flex: 1; display: flex; flex-direction: column; height: 100%; ">\n                <div style="flex: 0 0 auto; padding: 8px 10px 0; box-sizing: border-box;">\n                    <input type="text" id="jvSettingSearch" placeholder="🔍 搜索设置项（如：颜色 / 描边 / EMBY / 番号 / 并发 / 备份 / 115）" style="width:100%;padding:6px 8px;border:1px solid #ccd;border-radius:4px;box-sizing:border-box;">\n                    <div id="jvSettingSearchHint" style="font-size:12px;color:#888;margin-top:4px;display:none;"></div>\n                </div>\n                    <div style="flex: 1; margin: 0 10px; padding-bottom: 20px;overflow: hidden">\n                    \n                        <div id="backup-panel" class="content-panel" style="display: ${"backup-panel" === defaultActivePanel ? "block" : "none"};">\n                            <div class="setting-item">\n                                <span class="setting-label">数据管理</span>\n                                <div>\n                                    <a id="importBtn" class="menu-btn" style="background-color:#d25a88"><span>导入数据</span></a>\n                                    <a id="exportBtn" class="menu-btn" style="background-color:#85d0a3"><span>导出数据</span></a>\n                                    <a id="markDupHasDownBtn" class="menu-btn" style="background-color:#c97b3c"><span>查重命中批量标为已下载</span></a>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">WebDav备份</span>\n                                <div>\n                                    <a id="webdavBackupListBtn" class="menu-btn" style="background-color:#5d87c2"><span>查看备份</span></a>\n                                    <a id="webdavBackupBtn" class="menu-btn" style="background-color:#64bb69"><span>备份数据</span></a>\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">服务地址:</span>\n                                <div class="form-content">\n                                    <input id="webDavUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">用户名:</span>\n                                <div class="form-content">\n                                    <input id="webDavUsername">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">密码:</span>\n                                <div class="form-content">\n                                    <input id="webDavPassword" type="password">\n                                </div>\n                            </div>\n                            <div class="setting-item" style="margin-top:10px;">\n                                <span class="setting-label" style="font-weight:bold;">第二份备份（WebDAV 2）:</span>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">服务地址 2:</span>\n                                <div class="form-content">\n                                    <input id="webDavUrl2" placeholder="第二套 WebDAV 服务地址">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">用户名 2:</span>\n                                <div class="form-content">\n                                    <input id="webDavUsername2">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">密码 2:</span>\n                                <div class="form-content">\n                                    <input id="webDavPassword2" type="password">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span></span>\n                                <div>\n                                    <a id="webdavBackupBtn2" class="menu-btn" style="background-color:#64bb69"><span>备份数据 2</span></a>\n                                    <a id="webdavBackupListBtn2" class="menu-btn" style="background-color:#5d87c2"><span>查看备份 2</span></a>\n                                </div>\n                            </div>                      \n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            <div class="setting-item">\n                                <span class="setting-label">清空所有数据</span>\n                                <div>\n                                    <a id="cleanJhsDataBtn" class="menu-btn" style="background-color:#d22020"><span>清空数据</span></a>\n                                </div>\n                            </div>\n                        </div>\n                        \n                        \n                        \x3c!-- 基础设置面板 --\x3e\n                        <div id="base-panel" class="content-panel" style="display: ${"base-panel" === defaultActivePanel ? "block" : "none"};">\n                            <div class="jv-group-title">🎬 EMBY 查重（服务器 / 命中变色 / 卡片描边）</div>\n                            \x3c!-- 第二梯队 §4/§7：EMBY 查重 + 命中高亮配置 --\x3e\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    启用 EMBY 查重 <span data-tip="开启后按番号向 EMBY 查询是否已入库；未配置/连不上时静默跳过，不影响其它功能">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="embyEnable" class="mini-switch">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">EMBY 服务器地址:</span>\n                                <div class="form-content wide">\n                                    <input type="text" id="embyServerUrl" placeholder="http://127.0.0.1:8096" style="width:100%">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">EMBY API 密钥:</span>\n                                <div class="form-content wide">\n                                    <input type="password" id="embyApiKey" placeholder="运行时填写，不写入脚本" style="width:100%">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    EMBY API 路径 <span data-tip="默认走 /emby/Items；若你的反代把 /emby 去掉了，选 /Items">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <select id="embyApiPath">\n                                        <option value="">/emby/Items（默认）</option>\n                                        <option value="/Items">/Items</option>\n                                    </select>\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    高亮查重命中卡片 <span data-tip="开启后，列表页按 EMBY 命中结果给卡片描边；关闭则不改动任何卡片">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableEmbyHighlight" class="mini-switch">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">描边颜色与粗细:</span>\n                                <div class="form-content wide">\n                                    <div style="display:flex;align-items:center;gap:8px;padding:0;margin:0;"><input type="color" id="emphasisOutlineColor" data-tip="卡片描边颜色（不用再手写 CSS）" style="width:46px;min-width:46px;flex:0 0 46px;height:26px;padding:1px;margin:0;cursor:pointer;"><select id="emphasisOutlineWidth" data-tip="卡片描边粗细" style="width:auto;flex:1 1 auto;margin:0;"><option value="1px">1px 细</option><option value="2px">2px</option><option value="3px">3px</option><option value="4px">4px 标准</option><option value="6px">6px 粗</option><option value="8px">8px 很粗</option></select></div><input type="text" id="emphasisOutlineStyle" style="display:none;">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    反转高亮 <span data-tip="开启后改为高亮未命中的卡片，默认高亮命中卡片">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="reverseEmphasis" class="mini-switch">\n                                </div>\n                            </div>\n                            <div class="jv-group-title">🏷 已鉴定标签与鉴定操作</div>\n                            <div class="setting-item">\n                                <span class="setting-label">已鉴定标签展示位置:</span>\n                                <div class="form-content">\n                                    <select id="tagPosition">\n                                        <option value="rightTop">右上</option>\n                                        <option value="leftTop">左上</option>\n                                    </select>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">已鉴定内容处理方式:</span>\n                                <div class="form-content">\n                                    <select id="movieShowType">\n                                        <option value="hide">隐藏</option>\n                                        <option value="visibility">透明</option>\n                                    </select>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    鉴定补录演员信息 <span data-tip="在列表页进行鉴定是获取不到演员名称的, 开启后, 额外解析详情页补录演员名称, 因发请求解析费时, 会被以往慢1秒左右">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableSaveActressCarInfo" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="setting-item" style="margin-top:10px">\n                                <span class="setting-label">\n                                    🔘 列表页功能按钮（打开待鉴定 / 打开已收藏）\n                                </span>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">按钮-打开待鉴定:</span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="showWaitCheckBtn" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">按钮-打开已收藏:</span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="showWaitDownBtn" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">打开待鉴定|已收藏 窗口数:</span>\n                                <div class="form-content">\n                                    <input type="number" id="waitCheckCount" min="1" max="20" style="width: 100%;">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">随机打开已收藏:</span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="randomOpenWaitDown" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="setting-item" style="margin-top:10px">\n                                <span class="setting-label">\n                                    🖼 封面快捷按钮（缩略图 / 预览 / 鉴定 / 跳转 / 复制）\n                                </span>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.screenSvg}长缩略图:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableScreenSvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.videoSvg}预览视频:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableVideoSvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.handleSvg}鉴定按钮:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableHandleSvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.siteSvg}第三方跳转:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableSiteSvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.copySvg}复制按钮:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableCopySvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n\n                            <div class="setting-item">\n                                <span class="setting-label">预览视频默认画质:</span>\n                                <div class="form-content">\n                                    <select id="videoQuality">\n                                        ${videoQualityHtml}\n                                    </select>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">评论区条数:</span>\n                                <div class="form-content">\n                                    <select id="reviewCount">\n                                        <option value="10">10条</option>\n                                        <option value="20">20条</option>\n                                        <option value="30">30条</option>\n                                        <option value="40">40条</option>\n                                        <option value="50">50条</option>\n                                    </select>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item ${isJavDb ? "" : "do-hide"}">\n                                <span class="setting-label">\n                                    高亮已收藏演员 <span data-tip="详情页, 对已收藏的演员进行边框高亮提醒">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableFavoriteActresses" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item ${isJavDb ? "" : "do-hide"}">\n                                <span id="highlightedTagLabel" class="setting-label">\n                                    分类标签|高亮演员-边框样式:\n                                </span>\n                                <div class="form-content" style="display: flex; align-items: center;">\n                                    <input type="number" id="highlightedTagNumber" min="0" max="20">\n                                    <input type="color" id="highlightedTagColor">\n                                </div>\n                            </div>\n\n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="jv-group-title">🌐 网络与日志（超时 / 重试 / 控制台）</div>\n                            <div class="setting-item">\n                                <span class="setting-label">请求超时时间(毫秒):</span>\n                                <div class="form-content">\n                                    <input type="number" id="httpTimeout" min="1000" max="10000" style="width: 100%;">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">请求失败重试次数:</span>\n                                <div class="form-content">\n                                    <input type="number" id="httpRetryCount" min="0" max="10" style="width: 100%;">\n                                </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">\n                                    启用控制台日志:\n                                </span>\n                                <div class="form-content">\n                                    <select id="enableClog">\n                                        <option value="no">禁用</option>\n                                        <option value="yes">开启</option>\n                                    </select>\n                                </div>\n                            </div>\n\n                            <div class="setting-item">\n                                <span class="setting-label">日志最大行数:</span>\n                                <div class="form-content">\n                                    <input type="number" id="clogMsgCount" min="100" max="3000" style="width: 100%;">\n                                </div>\n                            </div>\n\n                            <div class="setting-item">\n                                <span class="setting-label">\n                                    记录调试日志\n                                    <span data-tip="开启后才会产生「调试」级日志（排查问题用）。默认关闭以节省日志配额；关闭后即使把日志面板过滤器切到「调试」也不会新增调试日志。">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableClogDebug" class="mini-switch">\n                                </div>\n                            </div>\n                        </div>\n                        \n                        \x3c!-- 定时任务 --\x3e\n                        <div id="task-panel" class="content-panel" style="display: ${"task-panel" === defaultActivePanel ? "block" : "none"};">\n                        \n                            <div class="jv-group-title">⏱ 全局请求参数（并发 / 间隔）</div>\n                            <div class="setting-item">\n                                <span class="setting-label">请求并发数量:</span>\n                                <div class="form-content">\n                                    <input type="number" id="checkConcurrencyCount" min="2" max="5" style="width: 100%;">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">请求间隔时间(毫秒):</span>\n                                <div class="form-content">\n                                    <input type="number" id="checkRequestSleep" min="0" max="3000" style="width: 100%;">\n                                </div>\n                            </div>\n                            <div class="jv-group-title">⬇️ 115 离线下载</div>\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    115 离线保存目录 <span data-tip="填 115 网盘的离线目录名，留空则用网盘默认离线目录；支持 {ny}(番号) 与 {date}(日期) 占位。目录不存在时会自动创建。">❓</span>\n                                </span>\n                                <div class="form-content wide">\n                                    <input type="text" id="savePath115" placeholder="留空=默认离线目录" style="width:100%">\n                                </div>\n                            </div>\n                        \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                        \n                            <div class="jv-group-title">🕘 定时任务（黑名单 / 收藏演员 / 最新作品）</div>\n                            <div id="setting-blacklist" style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">\n                                <span style="font-size: 14px; font-weight: bold; padding:3px">自动检测屏蔽黑名单演员</span>\n                                <div class="setting-item">\n                                    <span class="setting-label">\n                                        黑名单任务开关: <span data-tip="变更后, 刷新页面生效">❓</span> \n                                    </span>\n                                    <div class="form-content">\n                                        <select id="enableCheckBlacklist">\n                                            <option value="no">禁用</option>\n                                            <option value="yes">开启</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">黑名单任务间隔:</span>\n                                    <div class="form-content">\n                                         <select id="checkBlacklist_intervalTime">\n                                            <option value="2">每2小时</option>\n                                            <option value="3">每3小时</option>\n                                            <option value="6">每6小时</option>\n                                            <option value="12">每12小时</option>\n                                            <option value="24">每24小时</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">黑名单检测规则:</span>\n                                    <div class="form-content">\n                                         <select id="checkBlacklist_ruleTime">\n                                            <option value="0">全部检测</option>\n                                            <option value="8760">不检测停更1年以上</option>\n                                            <option value="17520">不检测停更2年以上</option>\n                                            <option value="26280">不检测停更3年以上</option>\n                                        </select>\n                                    </div>\n                                </div>\n                            </div>\n                        \n                            <div id="setting-checkFavoriteActress" style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;" class="${isJavDb ? "" : "do-hide"}">\n                                <span style="font-size: 14px; font-weight: bold; padding:3px">自动同步已收藏的演员</span>\n                                <div class="setting-item">\n                                    <span class="setting-label">\n                                        收藏演员任务开关: <span data-tip="变更后, 刷新页面生效">❓</span> \n                                    </span>\n                                    <div class="form-content">\n                                        <select id="enableCheckFavoriteActress">\n                                            <option value="no">禁用</option>\n                                            <option value="yes">开启</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">收藏演员任务间隔:</span>\n                                    <div class="form-content">\n                                         <select id="checkFavoriteActress_IntervalTime">\n                                            <option value="12">每12小时</option>\n                                            <option value="24">每24小时</option>\n                                        </select>\n                                    </div>\n                                </div>\n                            </div>\n                        \n                            <div id="setting-checkNewVideo" style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;" class="${isJavDb ? "" : "do-hide"}">\n                                <span style="font-size: 14px; font-weight: bold; padding:3px">自动检测已收藏演员的最新作品</span>\n                                <div class="setting-item">\n                                    <span class="setting-label">\n                                        最新作品任务开关: <span data-tip="变更后, 刷新页面生效">❓</span> \n                                    </span>\n                                    <div class="form-content">\n                                        <select id="enableCheckNewVideo">\n                                            <option value="no">禁用</option>\n                                            <option value="yes">开启</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">最新作品任务间隔:</span>\n                                    <div class="form-content">\n                                         <select id="checkNewVideo_intervalTime">\n                                            <option value="2">每2小时</option>\n                                            <option value="3">每3小时</option>\n                                            <option value="6">每6小时</option>\n                                            <option value="12">每12小时</option>\n                                            <option value="24">每24小时</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">最新作品检测规则:</span>\n                                    <div class="form-content">\n                                         <select id="checkNewVideo_ruleTime">\n                                            <option value="0">全部检测</option>\n                                            <option value="8760">不检测停更1年以上</option>\n                                            <option value="17520">不检测停更2年以上</option>\n                                            <option value="26280">不检测停更3年以上</option>\n                                        </select>\n                                    </div>\n                                </div>\n                            </div>\n                        </div>               \n         \n                        \x3c!-- 域名设置面板 --\x3e\n                        <div id="domain-panel" class="content-panel" style="display: ${"domain-panel" === defaultActivePanel ? "block" : "none"};">\n                            <div class="jv-group-title">🌐 站点域名（留空=用脚本内置默认）</div>\n                                <div class="setting-item">\n                                <span class="setting-label">域名 - MissAv:</span>\n                                <div class="form-content">\n                                    <input id="missAvUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - Jable:</span>\n                                <div class="form-content">\n                                    <input id="jableUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - Avgle:</span>\n                                <div class="form-content">\n                                    <input id="avgleUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - JavTrailer:</span>\n                                <div class="form-content">\n                                    <input id="javTrailersUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - 123Av:</span>\n                                <div class="form-content">\n                                    <input id="av123Url">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - JavDb:</span>\n                                <div class="form-content">\n                                    <input id="javDbUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - JavBus:</span>\n                                <div class="form-content">\n                                    <input id="javBusUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - SupJav:</span>\n                                <div class="form-content">\n                                    <input id="supJavUrl">\n                                </div>\n                            </div>           \n                            <!-- §S 番号跳转配置：3 跳转模板({code}占位) + 3 颜色 -->\n                            <div class="jv-group-title">🔗 番号跳转与配色（跳转模板 / Shift 次站 / 颜色 / 修饰键 / FC2 正则 / 连击窗口）</div>\n                                <div class="setting-item"><span class="setting-label">🔗 主站跳转模板:</span><div class="form-content"><input id="jvLinkOpenSite" placeholder="https://www.javbus.com/\${code}"></div></div>\n                            <div class="setting-item"><span class="setting-label">🔗 次站跳转模板(Shift):</span><div class="form-content"><input id="jvLinkSecondarySite" placeholder="https://javdb.com/search?q=\${code}"></div></div>\n                            <div class="setting-item"><span class="setting-label">🔗 FC2跳转模板:</span><div class="form-content"><input id="jvLinkFc2Site" placeholder="https://sukebei.nyaa.si/user/offkab?q=\${code}"></div></div>\n                            <div class="setting-item"><span class="setting-label">🎨 链接颜色:</span><div class="form-content"><input type="color" id="jvLinkColor"></div></div>\n                            <div class="setting-item"><span class="setting-label">🎨 已访问颜色:</span><div class="form-content"><input type="color" id="jvLinkVisitedColor"></div></div>\n                            <div class="setting-item"><span class="setting-label">🎨 存在颜色:</span><div class="form-content"><input type="color" id="jvLinkExistColor"></div></div>\n                            <div class="setting-item"><span class="setting-label">🧲 磁力链接颜色:</span><div class="form-content"><input type="color" id="jvMagnetColor" data-tip="评论/详情磁力与 ed2k 链接文字颜色，默认 #0369a1；留空则用默认"></div></div><div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">🔗 番号文本可点击 <span data-tip="开启后卡片与详情页标题里的番号文字本身可点，效果对齐 Jellyfin 番号过滤；关闭则只保留旁边的胶囊。">❓</span></span><div class="form-content"><input type="checkbox" id="enableTitleCodeLink" class="mini-switch"></div></div>\n<div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">⚡ 加载时自动渲染番号链接 <span data-tip="默认关闭：打开页面后不自动产出胶囊/番号彩链，等你按连击键（默认 ee）再渲染，与旧 Jellyfin 番号过滤一致。勾选后恢复「页面一加载就渲染」。">❓</span></span><div class="form-content"><input type="checkbox" id="autoRenderLinks" class="mini-switch"></div></div>\n<div class="setting-item"><span class="setting-label">🎬 EMBY 命中颜色:</span><div class="form-content"><input type="color" id="jvLinkEmbyColor" data-tip="EMBY 已入库的番号链接颜色，默认 #05b010；命中后右侧会出现可点的 Emby 播放图标"></div></div><div class="jv-group-title">🔢 重排序与发行日期（javdb 列表重排序 + AVBase 发行日期查询）</div>\n                                <div class="setting-item"><span class="setting-label">🔢 重排序抓取页数:</span><div class="form-content"><input type="number" id="resortMaxPages" min="2" max="20" style="width:80px" data-tip="javdb 排序B键合并后续页数（2-20），默认 9"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序显示条数:</span><div class="form-content"><input type="number" id="resortDisplayCount" min="1" max="500" style="width:80px" data-tip="排序后保留前 N 条，默认 100"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序起始页:</span><div class="form-content"><input type="number" id="resortStartPage" min="1" max="20" style="width:80px" data-tip="并发抓取起始页码，默认 2"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序并发批大小:</span><div class="form-content"><input type="number" id="resortBatchSize" min="1" max="20" style="width:80px" data-tip="每批并发页数，默认 3"></div></div><div class="setting-item"><span class="setting-label">🔢 人数正则:</span><div class="form-content wide"><input type="text" id="resortPeoplePattern" placeholder="由\\s*(\\d+)\\s*人" style="width:100%" data-tip="从评分文本提取人数的正则（留空用默认）"></div></div><div class="setting-item"><span class="setting-label">🔢 页码参数名:</span><div class="form-content"><input type="text" id="resortPageParam" placeholder="page" style="width:100px" data-tip="URL 页码参数名，默认 page"></div></div><div class="setting-item"><span class="setting-label">📅 发行日期查询(AVBase):</span><div class="form-content"><input type="checkbox" id="enableReleaseDateQuery" class="mini-switch" data-tip="Sukebei 列表按番号查询发行日期，默认关闭"></div></div><div class="setting-item"><span class="setting-label">💾 发行日期缓存:</span><div class="form-content"><input type="checkbox" id="enableReleaseCache" class="mini-switch" data-tip="发行日期结果缓存复用（默认开）；关闭则每次实时查询 AVBase"></div></div><div class="setting-item"><span class="setting-label">📂 番号跳转复用同名标签:</span><div class="form-content"><input type="checkbox" id="openLinkInSameTab" class="mini-switch" data-tip="开启后同一站点的番号依次在同一标签打开（默认开）；关闭则每次新标签"></div></div><div class="setting-item"><span class="setting-label">🖱 当前页修饰键:</span><div class="form-content"><select id="selfModKey"><option value="ctrl">Ctrl（默认，含 Meta）</option><option value="shift">Shift</option><option value="alt">Alt</option><option value="meta">Meta</option></select></div></div><div class="setting-item"><span class="setting-label">🖱 次站修饰键:</span><div class="form-content"><select id="secondaryModKey"><option value="shift">Shift（默认）</option><option value="ctrl">Ctrl（含 Meta）</option><option value="alt">Alt</option><option value="meta">Meta</option></select></div></div><div class="setting-item"><span class="setting-label">🎌 FC2 番号正则:</span><div class="form-content"><input type="text" id="fc2CodePattern" placeholder="^fc2[-_]?ppv|^fc2-" data-tip="命中该正则的番号走 FC2 站点；留空用默认"></div></div><div class="setting-item"><span class="setting-label">⏱ 连击识别窗口(ms):</span><div class="form-content"><input type="number" id="comboIntervalMs" min="100" max="5000" placeholder="500" data-tip="两次按键的最大间隔毫秒，默认 500"></div></div><div class="jv-group-title">🏠 本地番号清单（原 Jellyfin 的本地番号查重）</div>\n                                <div class="setting-item"><span class="setting-label">🏠 本地番号清单查重:</span><div class="form-content"><input type="checkbox" id="localCodeEnable" class="mini-switch" data-tip="开启后，命中本地番号清单的链接显示 L 标记（默认关）"></div></div><div class="setting-item"><span class="setting-label">🔒 有其他标记时仍显示 L:</span><div class="form-content"><input type="checkbox" id="forceShowLocalBtn" class="mini-switch" data-tip="番号已有六态标记时，命中本地清单仍强制显示 L（默认关）"></div></div><div class="setting-item"><span class="setting-label">📋 本地番号清单:</span><div class="form-content"><textarea id="localCodeList" rows="3" placeholder="逗号/分号/空白/换行分隔，如 ABP-340, fc2-1234567"></textarea></div></div>\n                        </div>\n                         \n                         \x3c!-- 快捷键 --\x3e\n                        <div id="hotkey-panel" class="content-panel" style="display: ${"hotkey-panel" === defaultActivePanel ? "block" : "none"};">\n                            <p style="color: #c62222; font-size: 14px;font-weight: bold;margin-bottom: 10px;">快捷键修改后, 刷新页面生效</p>\n                <div class="jv-hotkey-map-box" style="margin:8px 0 12px;padding:8px;background:#fafafa;border:1px dashed #ddd;border-radius:4px;font-size:12px;"></div>\n                            <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">\n                                <div class="setting-item">\n                                    <span class="setting-label">🚫 屏蔽:</span>\n                                    <div class="form-content">\n                                        <input id="filterHotKey" placeholder="录入快捷键" data-default-hotkey="a">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">⭐ 收藏:</span>\n                                    <div class="form-content">\n                                        <input id="favoriteHotKey" placeholder="录入快捷键" data-default-hotkey="s">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">📥️ 已下载:</span>\n                                    <div class="form-content">\n                                        <input id="hasDownHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">🎬 已观看:</span>\n                                    <div class="form-content">\n                                        <input id="hasWatchHotKey" placeholder="录入快捷键"></div>\n</div>
+        let settingHtml = `\n            <div style="display: flex; height: 100%;">\n                <div style="width: 140px; flex-shrink: 0; padding: 15px 0; background: #f5f5f5; border-right: 1px solid #ddd;">\n                    <div class="side-menu-item ${"backup-panel" === defaultActivePanel ? "active" : ""}" data-panel="backup-panel">💾 数据备份</div>\n                    <div class="side-menu-item ${"base-panel" === defaultActivePanel ? "active" : ""}" data-panel="base-panel">⚙️ 基础配置</div>\n                    <div class="side-menu-item ${"filter-panel" === defaultActivePanel ? "active" : ""}" data-panel="filter-panel">🚫 屏蔽配置</div>\n                    <div class="side-menu-item ${"task-panel" === defaultActivePanel ? "active" : ""}" data-panel="task-panel">📋 定时任务</div>\n                    <div class="side-menu-item ${"domain-panel" === defaultActivePanel ? "active" : ""}" data-panel="domain-panel" title="第三方视频资源域名配置">🌐 外部网站</div>\n                    <div class="side-menu-item ${"hotkey-panel" === defaultActivePanel ? "active" : ""}" data-panel="hotkey-panel">⌨️ 快捷键配置</div>\n                    <div class="side-menu-item ${"cache-panel" === defaultActivePanel ? "active" : ""}" data-panel="cache-panel">🧹 清理缓存</div>\n                </div>\n        \n                <div style="flex: 1; display: flex; flex-direction: column; height: 100%; ">\n                <div style="flex: 0 0 auto; padding: 8px 10px 0; box-sizing: border-box;">\n                    <input type="text" id="jvSettingSearch" placeholder="🔍 搜索设置项（如：颜色 / 描边 / EMBY / 番号 / 并发 / 备份 / 115）" style="width:100%;padding:6px 8px;border:1px solid #ccd;border-radius:4px;box-sizing:border-box;">\n                    <div id="jvSettingSearchHint" style="font-size:12px;color:#888;margin-top:4px;display:none;"></div>\n                </div>\n                    <div style="flex: 1; margin: 0 10px; padding-bottom: 20px;overflow: hidden">\n                    \n                        <div id="backup-panel" class="content-panel" style="display: ${"backup-panel" === defaultActivePanel ? "block" : "none"};">\n                            <div class="jv-group-title">💾 本地数据管理（导入 / 导出 / 查重命中批量标注）</div>\n                            <div class="setting-item">\n                                <span class="setting-label">数据管理</span>\n                                <div>\n                                    <a id="importBtn" class="menu-btn" style="background-color:#d25a88"><span>导入数据</span></a>\n                                    <a id="exportBtn" class="menu-btn" style="background-color:#85d0a3"><span>导出数据</span></a>\n                                    <a id="markDupHasDownBtn" class="menu-btn" style="background-color:#c97b3c"><span>查重命中批量标为已下载</span></a>\n                                </div>\n                            </div>\n                            \n                            <div class="jv-group-title">☁️ WebDAV 备份（一份服务地址 + 定时自动备份）</div>\n                            <div class="setting-item">\n                                <span class="setting-label">WebDav备份</span>\n                                <div>\n                                    <a id="webdavBackupListBtn" class="menu-btn" style="background-color:#5d87c2"><span>查看备份</span></a>\n                                    <a id="webdavBackupBtn" class="menu-btn" style="background-color:#64bb69"><span>备份数据</span></a>\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">服务地址:</span>\n                                <div class="form-content">\n                                    <input id="webDavUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">用户名:</span>\n                                <div class="form-content">\n                                    <input id="webDavUsername">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">密码:</span>\n                                <div class="form-content">\n                                    <input id="webDavPassword" type="password">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">⏰ 启用定时自动备份:</span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableAutoBackup" class="mini-switch" data-tip="开启后按下面的间隔小时数，自动把数据备份到本页配置的这一份 WebDAV。自动备份文件名带 __autobak__ 前缀，与服务里手动「备份数据」产生的文件分开管理。">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">⏱ 自动备份间隔(小时):</span>\n                                <div class="form-content">\n                                    <input id="autoBackupInterval" placeholder="默认 24" data-tip="两次自动备份之间隔多少小时。必须已填写上面的 WebDAV 服务地址/用户名/密码并保存，否则自动备份会静默跳过。">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">🗂 自动备份保留份数:</span>\n                                <div class="form-content">\n                                    <input id="autoBackupKeep" placeholder="默认 3" data-tip="自动备份在云端只保留最近 N 份（默认 3），超出后自动删除最早的那几份。只删文件名带 __autobak__ 前缀的自动备份，绝不碰你手动「备份数据」生成的文件。">\n                                </div>\n                            </div>\n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            <div class="jv-group-title">🧹 危险操作（不可撤销）</div>\n                            <div class="setting-item">\n                                <span class="setting-label">清空所有数据</span>\n                                <div>\n                                    <a id="cleanJhsDataBtn" class="menu-btn" style="background-color:#d22020"><span>清空数据</span></a>\n                                </div>\n                            </div>\n                        </div>\n                        \n                        \n                        \x3c!-- 基础设置面板 --\x3e\n                        <div id="base-panel" class="content-panel" style="display: ${"base-panel" === defaultActivePanel ? "block" : "none"};">\n                            <div class="jv-group-title">🎬 EMBY 查重（服务器 / 命中变色 / 卡片描边）</div>\n                            \x3c!-- 第二梯队 §4/§7：EMBY 查重 + 命中高亮配置 --\x3e\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    启用 EMBY 查重 <span data-tip="开启后按番号向 EMBY 查询是否已入库；未配置/连不上时静默跳过，不影响其它功能">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="embyEnable" class="mini-switch">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">EMBY 服务器地址:</span>\n                                <div class="form-content wide">\n                                    <input type="text" id="embyServerUrl" placeholder="http://127.0.0.1:8096" style="width:100%">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">EMBY API 密钥:</span>\n                                <div class="form-content wide">\n                                    <input type="password" id="embyApiKey" placeholder="运行时填写，不写入脚本" style="width:100%">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    EMBY API 路径 <span data-tip="默认走 /emby/Items；若你的反代把 /emby 去掉了，选 /Items">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <select id="embyApiPath">\n                                        <option value="">/emby/Items（默认）</option>\n                                        <option value="/Items">/Items</option>\n                                    </select>\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    高亮查重命中卡片 <span data-tip="开启后，列表页按 EMBY 命中结果给卡片描边；关闭则不改动任何卡片">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableEmbyHighlight" class="mini-switch">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">描边颜色与粗细:</span>\n                                <div class="form-content wide">\n                                    <div style="display:flex;align-items:center;gap:8px;padding:0;margin:0;"><input type="color" id="emphasisOutlineColor" data-tip="卡片描边颜色（不用再手写 CSS）" style="width:46px;min-width:46px;flex:0 0 46px;height:26px;padding:1px;margin:0;cursor:pointer;"><select id="emphasisOutlineWidth" data-tip="卡片描边粗细" style="width:auto;flex:1 1 auto;margin:0;"><option value="1px">1px 细</option><option value="2px">2px</option><option value="3px">3px</option><option value="4px">4px 标准</option><option value="6px">6px 粗</option><option value="8px">8px 很粗</option></select></div><input type="text" id="emphasisOutlineStyle" style="display:none;">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    反转高亮 <span data-tip="开启后改为高亮未命中的卡片，默认高亮命中卡片">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="reverseEmphasis" class="mini-switch">\n                                </div>\n                            </div>\n                            <div class="jv-group-title">🏷 已鉴定标签与鉴定操作</div>\n                            <div class="setting-item">\n                                <span class="setting-label">已鉴定标签展示位置:</span>\n                                <div class="form-content">\n                                    <select id="tagPosition">\n                                        <option value="rightTop">右上</option>\n                                        <option value="leftTop">左上</option>\n                                    </select>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">已鉴定内容处理方式:</span>\n                                <div class="form-content">\n                                    <select id="movieShowType">\n                                        <option value="hide">隐藏</option>\n                                        <option value="visibility">透明</option>\n                                    </select>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    鉴定补录演员信息 <span data-tip="在列表页进行鉴定是获取不到演员名称的, 开启后, 额外解析详情页补录演员名称, 因发请求解析费时, 会被以往慢1秒左右">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableSaveActressCarInfo" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="jv-group-title">🔘 列表页功能按钮（打开待鉴定 / 打开已收藏）</div>\n                            <div class="setting-item" style="margin-top:10px">\n                                <span class="setting-label">\n                                    🔘 列表页功能按钮（打开待鉴定 / 打开已收藏）\n                                </span>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">按钮-打开待鉴定:</span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="showWaitCheckBtn" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">按钮-打开已收藏:</span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="showWaitDownBtn" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">打开待鉴定|已收藏 窗口数:</span>\n                                <div class="form-content">\n                                    <input type="number" id="waitCheckCount" min="1" max="20" style="width: 100%;">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">随机打开已收藏:</span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="randomOpenWaitDown" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="jv-group-title">🖼 封面快捷按钮（缩略图 / 预览 / 鉴定 / 跳转 / 复制）</div>\n                            <div class="setting-item" style="margin-top:10px">\n                                <span class="setting-label">\n                                    🖼 封面快捷按钮（缩略图 / 预览 / 鉴定 / 跳转 / 复制）\n                                </span>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.screenSvg}长缩略图:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableScreenSvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.videoSvg}预览视频:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableVideoSvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.handleSvg}鉴定按钮:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableHandleSvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.siteSvg}第三方跳转:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableSiteSvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    ${coverButtonPlugin.copySvg}复制按钮:\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableCopySvg" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n\n                            <div class="setting-item">\n                                <span class="setting-label">预览视频默认画质:</span>\n                                <div class="form-content">\n                                    <select id="videoQuality">\n                                        ${videoQualityHtml}\n                                    </select>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">评论区条数:</span>\n                                <div class="form-content">\n                                    <select id="reviewCount">\n                                        <option value="10">10条</option>\n                                        <option value="20">20条</option>\n                                        <option value="30">30条</option>\n                                        <option value="40">40条</option>\n                                        <option value="50">50条</option>\n                                    </select>\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item ${isJavDb ? "" : "do-hide"}">\n                                <span class="setting-label">\n                                    高亮已收藏演员 <span data-tip="详情页, 对已收藏的演员进行边框高亮提醒">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableFavoriteActresses" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item ${isJavDb ? "" : "do-hide"}">\n                                <span id="highlightedTagLabel" class="setting-label">\n                                    分类标签|高亮演员-边框样式:\n                                </span>\n                                <div class="form-content" style="display: flex; align-items: center;">\n                                    <input type="number" id="highlightedTagNumber" min="0" max="20">\n                                    <input type="color" id="highlightedTagColor">\n                                </div>\n                            </div>\n\n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="jv-group-title">🌐 网络与日志（超时 / 重试 / 控制台）</div>\n                            <div class="setting-item">\n                                <span class="setting-label">请求超时时间(毫秒):</span>\n                                <div class="form-content">\n                                    <input type="number" id="httpTimeout" min="1000" max="10000" style="width: 100%;">\n                                </div>\n                            </div>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">请求失败重试次数:</span>\n                                <div class="form-content">\n                                    <input type="number" id="httpRetryCount" min="0" max="10" style="width: 100%;">\n                                </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="setting-item">\n                                <span class="setting-label">\n                                    启用控制台日志:\n                                </span>\n                                <div class="form-content">\n                                    <select id="enableClog">\n                                        <option value="no">禁用</option>\n                                        <option value="yes">开启</option>\n                                    </select>\n                                </div>\n                            </div>\n\n                            <div class="setting-item">\n                                <span class="setting-label">日志最大行数:</span>\n                                <div class="form-content">\n                                    <input type="number" id="clogMsgCount" min="100" max="3000" style="width: 100%;">\n                                </div>\n                            </div>\n\n                            <div class="setting-item">\n                                <span class="setting-label">\n                                    记录调试日志\n                                    <span data-tip="开启后才会产生「调试」级日志（排查问题用）。默认关闭以节省日志配额；关闭后即使把日志面板过滤器切到「调试」也不会新增调试日志。">❓</span>\n                                </span>\n                                <div class="form-content">\n                                    <input type="checkbox" id="enableClogDebug" class="mini-switch">\n                                </div>\n                            </div>\n                        </div>\n                        \n                        \x3c!-- 屏蔽设置面板 --\x3e\n                        <div id="filter-panel" class="content-panel" style="display: ${"filter-panel" === defaultActivePanel ? "block" : "none"};">\n                            <div class="jv-group-title">🚫 划词屏蔽（详情页/评论区选中文字右键加入屏蔽词）</div>\n                            <div class="setting-item">\n                                <span class="setting-label">\n                                     启用划词屏蔽 <span data-tip="视频详情页中, 标题或评论区选中文字, 按右键可快捷加入屏蔽词">❓ </span>\n                                </span>\n                                <div style="display: flex">\n                                    <input type="checkbox" id="enableTitleSelectFilter" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="jv-group-title">💬 评论区屏蔽词</div>
+                            <div id="reviewKeywordContainer">\n                                <div class="setting-item">\n                                    <span class="setting-label">评论区屏蔽词:</span>\n                                    <div style="display: flex">\n                                        <input type="text" class="keyword-input" placeholder="添加屏蔽词">\n                                        <button class="add-tag-btn">添加</button>\n                                    </div>\n                                </div>\n                                <div class="tag-box"> </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="jv-group-title">🎬 视频标题屏蔽词</div>
+                            <div id="filterKeywordContainer">\n                                <div class="setting-item">\n                                    <span class="setting-label">视频标题屏蔽词:</span>\n                                    <div style="display: flex">\n                                        <input type="text" class="keyword-input" placeholder="添加屏蔽词">\n                                        <button class="add-tag-btn">添加</button>\n                                    </div>\n                                </div>\n                                <div class="tag-box"> </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div class="jv-group-title">🔢 番号前缀规则屏蔽</div>
+                            <div id="codeRuleContainer">\n                                <div class="setting-item">\n                                    <span class="setting-label">番号规则屏蔽:</span>\n                                    <div style="display: flex">\n                                        <input type="text" class="keyword-input" placeholder="添加番号前缀规则,如 ABC 或 123ABC">\n                                        <button class="add-tag-btn">添加</button>\n                                    </div>\n                                </div>\n                                <div class="tag-box"> </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">\n                                    <span data-tip="默认关闭（与旧行为一致）：命中「番号规则屏蔽」的卡片会被隐藏。勾选后不再隐藏，只保留判定不隐藏效果。">❓ </span> 显示「番号规则屏蔽」命中的卡片:\n                                </span>\n                                <div style="display: flex">\n                                    <input type="checkbox" id="showCodeRuleItem" class="mini-switch">\n                                </div>\n                            </div>\n                            <div class="jv-group-title">🖼 封面加载失败换源</div>\n                            <div class="setting-item">\n                                <span class="setting-label">封面换源链:</span>\n                                <div style="display: flex; flex-direction: column; gap: 6px; width: 100%;">\n                                    <textarea id="coverFallbackChain" rows="3" style="width:100%;box-sizing:border-box" placeholder="封面加载失败时的备用图地址,逗号或换行分隔,用 \${code} 代表番号;留空则不换源"></textarea>\n                                    <span style="font-size:12px;color:#888">示例: https://example.com/cover/\${code}.jpg</span>\n                                </div>\n                            </div>\n                        </div>\n                        \x3c!-- 定时任务 --\x3e\n                        <div id="task-panel" class="content-panel" style="display: ${"task-panel" === defaultActivePanel ? "block" : "none"};">\n                        \n                            <div class="jv-group-title">⏱ 全局请求参数（并发 / 间隔）</div>\n                            <div class="setting-item">\n                                <span class="setting-label">请求并发数量:</span>\n                                <div class="form-content">\n                                    <input type="number" id="checkConcurrencyCount" min="2" max="5" style="width: 100%;">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">请求间隔时间(毫秒):</span>\n                                <div class="form-content">\n                                    <input type="number" id="checkRequestSleep" min="0" max="3000" style="width: 100%;">\n                                </div>\n                            </div>\n                            <div class="jv-group-title">⬇️ 115 离线下载</div>\n                            <div class="setting-item">\n                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">\n                                    115 离线保存目录 <span data-tip="填 115 网盘的离线目录名，留空则用网盘默认离线目录；支持 {ny}(番号) 与 {date}(日期) 占位。目录不存在时会自动创建。">❓</span>\n                                </span>\n                                <div class="form-content wide">\n                                    <input type="text" id="savePath115" placeholder="留空=默认离线目录" style="width:100%">\n                                </div>\n                            </div>\n                        \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                        \n                            <div class="jv-group-title">🕘 定时任务（黑名单 / 收藏演员 / 最新作品）</div>\n                            <div id="setting-blacklist" style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">\n                                <span style="font-size: 14px; font-weight: bold; padding:3px">自动检测屏蔽黑名单演员</span>\n                                <div class="setting-item">\n                                    <span class="setting-label">\n                                        黑名单任务开关: <span data-tip="变更后, 刷新页面生效">❓</span> \n                                    </span>\n                                    <div class="form-content">\n                                        <select id="enableCheckBlacklist">\n                                            <option value="no">禁用</option>\n                                            <option value="yes">开启</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">黑名单任务间隔:</span>\n                                    <div class="form-content">\n                                         <select id="checkBlacklist_intervalTime">\n                                            <option value="2">每2小时</option>\n                                            <option value="3">每3小时</option>\n                                            <option value="6">每6小时</option>\n                                            <option value="12">每12小时</option>\n                                            <option value="24">每24小时</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">黑名单检测规则:</span>\n                                    <div class="form-content">\n                                         <select id="checkBlacklist_ruleTime">\n                                            <option value="0">全部检测</option>\n                                            <option value="8760">不检测停更1年以上</option>\n                                            <option value="17520">不检测停更2年以上</option>\n                                            <option value="26280">不检测停更3年以上</option>\n                                        </select>\n                                    </div>\n                                </div>\n                            </div>\n                        \n                            <div id="setting-checkFavoriteActress" style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;" class="${isJavDb ? "" : "do-hide"}">\n                                <span style="font-size: 14px; font-weight: bold; padding:3px">自动同步已收藏的演员</span>\n                                <div class="setting-item">\n                                    <span class="setting-label">\n                                        收藏演员任务开关: <span data-tip="变更后, 刷新页面生效">❓</span> \n                                    </span>\n                                    <div class="form-content">\n                                        <select id="enableCheckFavoriteActress">\n                                            <option value="no">禁用</option>\n                                            <option value="yes">开启</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">收藏演员任务间隔:</span>\n                                    <div class="form-content">\n                                         <select id="checkFavoriteActress_IntervalTime">\n                                            <option value="12">每12小时</option>\n                                            <option value="24">每24小时</option>\n                                        </select>\n                                    </div>\n                                </div>\n                            </div>\n                        \n                            <div id="setting-checkNewVideo" style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;" class="${isJavDb ? "" : "do-hide"}">\n                                <span style="font-size: 14px; font-weight: bold; padding:3px">自动检测已收藏演员的最新作品</span>\n                                <div class="setting-item">\n                                    <span class="setting-label">\n                                        最新作品任务开关: <span data-tip="变更后, 刷新页面生效">❓</span> \n                                    </span>\n                                    <div class="form-content">\n                                        <select id="enableCheckNewVideo">\n                                            <option value="no">禁用</option>\n                                            <option value="yes">开启</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">最新作品任务间隔:</span>\n                                    <div class="form-content">\n                                         <select id="checkNewVideo_intervalTime">\n                                            <option value="2">每2小时</option>\n                                            <option value="3">每3小时</option>\n                                            <option value="6">每6小时</option>\n                                            <option value="12">每12小时</option>\n                                            <option value="24">每24小时</option>\n                                        </select>\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">最新作品检测规则:</span>\n                                    <div class="form-content">\n                                         <select id="checkNewVideo_ruleTime">\n                                            <option value="0">全部检测</option>\n                                            <option value="8760">不检测停更1年以上</option>\n                                            <option value="17520">不检测停更2年以上</option>\n                                            <option value="26280">不检测停更3年以上</option>\n                                        </select>\n                                    </div>\n                                </div>\n                            </div>\n                        </div>               \n         \n                        \x3c!-- 域名设置面板 --\x3e\n                        <div id="domain-panel" class="content-panel" style="display: ${"domain-panel" === defaultActivePanel ? "block" : "none"};">\n                            <div class="jv-group-title">🌐 站点域名（留空=用脚本内置默认）</div>\n                                <div class="setting-item">\n                                <span class="setting-label">域名 - MissAv:</span>\n                                <div class="form-content">\n                                    <input id="missAvUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - Jable:</span>\n                                <div class="form-content">\n                                    <input id="jableUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - Avgle:</span>\n                                <div class="form-content">\n                                    <input id="avgleUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - JavTrailer:</span>\n                                <div class="form-content">\n                                    <input id="javTrailersUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - 123Av:</span>\n                                <div class="form-content">\n                                    <input id="av123Url">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - JavDb:</span>\n                                <div class="form-content">\n                                    <input id="javDbUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - JavBus:</span>\n                                <div class="form-content">\n                                    <input id="javBusUrl">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">域名 - SupJav:</span>\n                                <div class="form-content">\n                                    <input id="supJavUrl">\n                                </div>\n                            </div>           \n                            <!-- §S 番号跳转配置：3 跳转模板({code}占位) + 3 颜色 -->\n                            <div class="jv-group-title">🔗 番号跳转与配色（跳转模板 / Shift 次站 / 颜色 / 修饰键 / FC2 正则 / 连击窗口）</div>\n                                <div class="setting-item"><span class="setting-label">🔗 主站跳转模板:</span><div class="form-content"><input id="jvLinkOpenSite" placeholder="https://www.javbus.com/\${code}"></div></div>\n                            <div class="setting-item"><span class="setting-label">🔗 次站跳转模板(Shift):</span><div class="form-content"><input id="jvLinkSecondarySite" placeholder="https://javdb.com/search?q=\${code}"></div></div>\n                            <div class="setting-item"><span class="setting-label">🔗 FC2跳转模板:</span><div class="form-content"><input id="jvLinkFc2Site" placeholder="https://sukebei.nyaa.si/user/offkab?q=\${code}"></div></div>\n                            <div class="setting-item"><span class="setting-label">🎨 链接颜色:</span><div class="form-content"><input type="color" id="jvLinkColor"></div></div>\n                            <div class="setting-item"><span class="setting-label">🎨 已访问颜色:</span><div class="form-content"><input type="color" id="jvLinkVisitedColor"></div></div>\n                            <div class="setting-item"><span class="setting-label">🎨 存在颜色:</span><div class="form-content"><input type="color" id="jvLinkExistColor"></div></div>\n                            <div class="setting-item"><span class="setting-label">🧲 磁力链接颜色:</span><div class="form-content"><input type="color" id="jvMagnetColor" data-tip="评论/详情磁力与 ed2k 链接文字颜色，默认 #0369a1；留空则用默认"></div></div><div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">🔗 番号文本可点击 <span data-tip="开启后卡片与详情页标题里的番号文字本身可点，效果对齐 Jellyfin 番号过滤；关闭则只保留旁边的胶囊。">❓</span></span><div class="form-content"><input type="checkbox" id="enableTitleCodeLink" class="mini-switch"></div></div>\n<div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">⚡ 加载时自动渲染番号链接 <span data-tip="默认关闭：打开页面后不自动产出胶囊/番号彩链，等你按连击键（默认 ee）再渲染，与旧 Jellyfin 番号过滤一致。勾选后恢复「页面一加载就渲染」。">❓</span></span><div class="form-content"><input type="checkbox" id="autoRenderLinks" class="mini-switch"></div></div>\n<div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">🔗 显示番号胶囊 <span data-tip="默认关闭（对齐 058 决策 #1 条款2）：番号本体已可直接点击，旁边不再重复显示「🔗 番号 ⚪」胶囊。打开后恢复旧胶囊，六态牌子仍跟在番号后。">❓</span></span><div class="form-content"><input type="checkbox" id="capsuleEnabled" class="mini-switch"></div></div>\n<div class="setting-item"><span class="setting-label">🎬 EMBY 命中颜色:</span><div class="form-content"><input type="color" id="jvLinkEmbyColor" data-tip="EMBY 已入库的番号链接颜色，默认 #05b010；命中后右侧会出现可点的 Emby 播放图标"></div></div><div class="jv-group-title">🔢 重排序与发行日期（javdb 列表重排序 + AVBase 发行日期查询）</div>\n                                <div class="setting-item"><span class="setting-label">🔢 重排序抓取页数:</span><div class="form-content"><input type="number" id="resortMaxPages" min="2" max="20" style="width:80px" data-tip="javdb 排序B键合并后续页数（2-20），默认 9"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序显示条数:</span><div class="form-content"><input type="number" id="resortDisplayCount" min="1" max="500" style="width:80px" data-tip="排序后保留前 N 条，默认 100"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序起始页:</span><div class="form-content"><input type="number" id="resortStartPage" min="1" max="20" style="width:80px" data-tip="并发抓取起始页码，默认 2"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序并发批大小:</span><div class="form-content"><input type="number" id="resortBatchSize" min="1" max="20" style="width:80px" data-tip="每批并发页数，默认 3"></div></div><div class="setting-item"><span class="setting-label">🔢 人数正则:</span><div class="form-content wide"><input type="text" id="resortPeoplePattern" placeholder="由\\s*(\\d+)\\s*人" style="width:100%" data-tip="从评分文本提取人数的正则（留空用默认）"></div></div><div class="setting-item"><span class="setting-label">🔢 页码参数名:</span><div class="form-content"><input type="text" id="resortPageParam" placeholder="page" style="width:100px" data-tip="URL 页码参数名，默认 page"></div></div><div class="setting-item"><span class="setting-label">📅 发行日期查询(AVBase):</span><div class="form-content"><input type="checkbox" id="enableReleaseDateQuery" class="mini-switch" data-tip="【查询总开关】Sukebei 列表按番号去 AVBase 查发行日期，默认关闭。打开后才会真的发起查询并在番号后加「📅 日期 (AVBase)」徽标；关掉则完全不出徽标、也不发请求。"></div></div><div class="setting-item"><span class="setting-label">💾 发行日期缓存:</span><div class="form-content"><input type="checkbox" id="enableReleaseCache" class="mini-switch" data-tip="【缓存开关】只决定查到的日期要不要存起来复用（默认开）：打开时同一番号只查一次，之后直接读本地缓存（键 jv_release_date_cache）；关掉则每次刷新都重新实时查 AVBase，比较费请求。它不影响「要不要查」，那只由上一个「发行日期查询」开关决定。"></div></div><div class="setting-item"><span class="setting-label">📂 番号跳转复用同名标签:</span><div class="form-content"><input type="checkbox" id="openLinkInSameTab" class="mini-switch" data-tip="开启后同一站点的番号依次在同一标签打开（默认开）；关闭则每次新标签"></div></div><div class="setting-item"><span class="setting-label">🖱 当前页修饰键:</span><div class="form-content"><select id="selfModKey"><option value="ctrl">Ctrl（默认，含 Meta）</option><option value="shift">Shift</option><option value="alt">Alt</option><option value="meta">Meta</option></select></div></div><div class="setting-item"><span class="setting-label">🖱 次站修饰键:</span><div class="form-content"><select id="secondaryModKey"><option value="shift">Shift（默认）</option><option value="ctrl">Ctrl（含 Meta）</option><option value="alt">Alt</option><option value="meta">Meta</option></select></div></div><div class="setting-item"><span class="setting-label">🎌 FC2 番号正则:</span><div class="form-content"><input type="text" id="fc2CodePattern" placeholder="^fc2[-_]?ppv|^fc2-" data-tip="命中该正则的番号走 FC2 站点；留空用默认"></div></div><div class="setting-item"><span class="setting-label">⏱ 连击识别窗口(ms):</span><div class="form-content"><input type="number" id="comboIntervalMs" min="100" max="5000" placeholder="500" data-tip="两次按键的最大间隔毫秒，默认 500"></div></div><div class="jv-group-title">🏠 本地番号清单（原 Jellyfin 的本地番号查重）</div>\n                                <div class="setting-item"><span class="setting-label">🏠 本地番号清单查重:</span><div class="form-content"><input type="checkbox" id="localCodeEnable" class="mini-switch" data-tip="开启后，命中本地番号清单的链接显示 L 标记（默认关）"></div></div><div class="setting-item"><span class="setting-label">🔒 有其他标记时仍显示 L:</span><div class="form-content"><input type="checkbox" id="forceShowLocalBtn" class="mini-switch" data-tip="番号已有六态标记时，命中本地清单仍强制显示 L（默认关）"></div></div><div class="setting-item"><span class="setting-label">📋 本地番号清单:</span><div class="form-content"><textarea id="localCodeList" rows="3" placeholder="逗号/分号/空白/换行分隔，如 ABP-340, fc2-1234567"></textarea></div></div>\n                        </div>\n                         \n                         \x3c!-- 快捷键 --\x3e\n                        <div id="hotkey-panel" class="content-panel" style="display: ${"hotkey-panel" === defaultActivePanel ? "block" : "none"};">\n                            <p style="color: #c62222; font-size: 14px;font-weight: bold;margin-bottom: 10px;">连击键保存后立即生效；单键（下方各输入框）保存后需刷新页面生效</p>
+                            <p style="color:#555;font-size:12px;margin:-4px 0 8px;">录入方式：单键可直接按 <b>Ctrl / Shift / Alt / Cmd + 任意键</b>（如 Ctrl+Shift+A），连击键依次敲两个字符（如 ss）。留空表示不启用该动作，所有键位都可自定义，表中只是出厂默认建议值。</p>\n                <div class="jv-hotkey-map-box" style="margin:8px 0 12px;padding:8px;background:#fafafa;border:1px dashed #ddd;border-radius:4px;font-size:12px;"></div>\n                            <div class="jv-group-title">🔢 番号六态标注（详情页按钮 / 列表页图片快捷键）</div>\n                            <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">\n                                <div class="setting-item">\n                                    <span class="setting-label">🚫 屏蔽:</span>\n                                    <div class="form-content">\n                                        <input id="filterHotKey" placeholder="录入快捷键" data-default-hotkey="a">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">⭐ 收藏:</span>\n                                    <div class="form-content">\n                                        <input id="favoriteHotKey" placeholder="录入快捷键" data-default-hotkey="s">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">📥️ 已下载:</span>\n                                    <div class="form-content">\n                                        <input id="hasDownHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">🎬 已观看:</span>\n                                    <div class="form-content">\n                                        <input id="hasWatchHotKey" placeholder="录入快捷键"></div>\n</div>
                                     <div class="setting-item">
                                         <span class="setting-label">🔎 暂无资源:</span>
                                         <div class="form-content">
@@ -8739,8 +9376,9 @@ class SettingPlugin extends BasePlugin {
                                             <input id="waitDownHotKey" placeholder="录入快捷键">
                                         </div>
                                     </div>
+                                <div class="jv-group-title">🔗 连击键（依次按两个键触发；都可自定义，留空即关闭该动作）</div>
                                 <!-- V2 可自定义连击键 -->
-<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ss; 依次按键触发">❓ </span> 🔄 重扫/恢复DOM:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboRescanHotKey" data-default-combo="ss" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ss; 依次按键触发">❓ </span> 📋 复制番号:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboCopyCodeHotKey" data-default-combo="ww" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ee; 只渲染可点链接，点击番号才跳转">❓ </span> 🔗 渲染可点链接(点击才跳):\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboRenderLinksHotKey" data-default-combo="ee" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 oo; 直接打开番号主站">❓ </span> 🌐 直接打开主站:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboOpenSiteHotKey" data-default-combo="oo" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ss; 依次按键触发">❓ </span> 🧲 复制磁力:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboCopyMagnetHotKey" data-default-combo="aa" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ss; 依次按键触发">❓ </span> 🔗 复制Ed2k:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboCopyEd2kHotKey" data-default-combo="qq" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n                                \n                                <div class="setting-item">\n                                    <span class="setting-label">\n                                        <span data-tip="列表页,鼠标放置图片上时可使用快捷键">❓ </span> 对视频列表页启用快捷键:\n                                    </span>\n                                    <div class="form-content">\n                                        <input type="checkbox" id="enableImageHotKey" class="mini-switch">\n                                    </div>\n                                </div>\n                            </div>\n                            \n                            <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">\n                                <div class="setting-item">\n                                    <span class="setting-label">⏩ 快进:</span>\n                                    <div class="form-content">\n                                        <input id="speedVideoHotKey" placeholder="录入快捷键" data-default-hotkey="z">\n                                    </div>\n                                </div>\n                                \n                                <div class="setting-item">\n                                    <span class="setting-label">▲ 折叠:</span>\n                                    <div class="form-content">\n                                        <input id="foldCategoryHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                \n                                <div class="setting-item">\n                                    <span class="setting-label">💻 控制台:</span>\n                                    <div class="form-content">\n                                        <input id="clogHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                            </div>\n\n\n                            <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">\n                                <span style="font-size: 14px; font-weight: bold; padding:3px">显示已鉴定内容</span>\n                                <div class="setting-item">\n                                    <span class="setting-label">屏蔽单番号:</span>\n                                    <div class="form-content">\n                                        <input id="showFilterItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">屏蔽演员:</span>\n                                    <div class="form-content">\n                                        <input id="showFilterActorItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">屏蔽关键词:</span>\n                                    <div class="form-content">\n                                        <input id="showFilterKeywordItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">收藏:</span>\n                                    <div class="form-content">\n                                        <input id="showFavoriteItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">已下载:</span>\n                                    <div class="form-content">\n                                        <input id="showHasDownItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">已观看:</span>\n                                    <div class="form-content">\n                                        <input id="showHasWatchItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">暂无资源:</span>\n                                    <div class="form-content">\n                                        <input id="showNoResourceItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">待下载:</span>\n                                    <div class="form-content">\n                                        <input id="showWaitDownItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">显示所有:</span>\n                                    <div class="form-content">\n                                        <input id="showAllItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>                                \n                            </div>\n\n                        </div>\n                        \n                        \x3c!-- 屏蔽设置面板 --\x3e\n                        <div id="filter-panel" class="content-panel" style="display: ${"filter-panel" === defaultActivePanel ? "block" : "none"};">\n                            <div class="setting-item">\n                                <span class="setting-label">\n                                     启用划词屏蔽 <span data-tip="视频详情页中, 标题或评论区选中文字, 按右键可快捷加入屏蔽词">❓ </span>\n                                </span>\n                                <div style="display: flex">\n                                    <input type="checkbox" id="enableTitleSelectFilter" class="mini-switch">\n                                </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div id="reviewKeywordContainer">\n                                <div class="setting-item">\n                                    <span class="setting-label">评论区屏蔽词:</span>\n                                    <div style="display: flex">\n                                        <input type="text" class="keyword-input" placeholder="添加屏蔽词">\n                                        <button class="add-tag-btn">添加</button>\n                                    </div>\n                                </div>\n                                <div class="tag-box"> </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div id="filterKeywordContainer">\n                                <div class="setting-item">\n                                    <span class="setting-label">视频标题屏蔽词:</span>\n                                    <div style="display: flex">\n                                        <input type="text" class="keyword-input" placeholder="添加屏蔽词">\n                                        <button class="add-tag-btn">添加</button>\n                                    </div>\n                                </div>\n                                <div class="tag-box"> </div>\n                            </div>\n                            \n                            <hr style="border: 0; height: 1px; margin:20px 0;background-image: linear-gradient(to right, rgba(0,0,0,0), rgba(159,137,137,0.75), rgba(0,0,0,0));"/>\n                            \n                            <div id="codeRuleContainer">\n                                <div class="setting-item">\n                                    <span class="setting-label">番号规则屏蔽:</span>\n                                    <div style="display: flex">\n                                        <input type="text" class="keyword-input" placeholder="添加番号前缀规则,如 ABC 或 123ABC">\n                                        <button class="add-tag-btn">添加</button>\n                                    </div>\n                                </div>\n                                <div class="tag-box"> </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">\n                                    <span data-tip="默认关闭（与旧行为一致）：命中「番号规则屏蔽」的卡片会被隐藏。勾选后不再隐藏，只保留判定不隐藏效果。">❓ </span> 显示「番号规则屏蔽」命中的卡片:\n                                </span>\n                                <div style="display: flex">\n                                    <input type="checkbox" id="showCodeRuleItem" class="mini-switch">\n                                </div>\n                            </div>\n                            <div class="setting-item">\n                                <span class="setting-label">封面换源链:</span>\n                                <div style="display: flex; flex-direction: column; gap: 6px; width: 100%;">\n                                    <textarea id="coverFallbackChain" rows="3" style="width:100%;box-sizing:border-box" placeholder="封面加载失败时的备用图地址,逗号或换行分隔,用 \${code} 代表番号;留空则不换源"></textarea>\n                                    <span style="font-size:12px;color:#888">示例: https://example.com/cover/\${code}.jpg</span>\n                                </div>\n                            </div>\n                        </div>\n                        <div id="cache-panel" class="content-panel" style="display: ${"cache-panel" === defaultActivePanel ? "block" : "none"};">\n                            <h1 style="text-align:center;font-size: 20px;font-weight: bold">以下操作, 不会对核心数据造成影响</h1>\n                            <br/>               \n                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 20px;">\n                                ${buttonsHTML}\n                            </div>    \n                            <div id="cache-data-display" style="margin-top: 20px; display: none;">\n                                <pre style="background: #f5f5f5; padding: 10px; border-radius: 5px; max-height: 400px; overflow: auto;"></pre>\n                            </div>\n                        </div>                        \n                        </div>\n                    \n                    <div style="flex-shrink: 0; padding: 15px 20px; text-align: right; border-top: 1px solid #eee; background: white;display: flex; justify-content: space-between;align-items: baseline;">   \n                        <div>JAV-MultiTag V1.0.0</div>\n                        <button id="saveBtn">保存设置</button>\n                        <button id="clean-all" style="display: none">♾️ 清理全部缓存</button>\n                    </div>\n                </div>\n            </div>\n        `;
+<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ss; 依次按键触发">❓ </span> 🔄 重扫/恢复DOM:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboRescanHotKey" data-default-combo="ss" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ss; 依次按键触发">❓ </span> 📋 复制番号:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboCopyCodeHotKey" data-default-combo="ww" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ee; 只渲染可点链接，点击番号才跳转">❓ </span> 🔗 渲染可点链接(点击才跳):\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboRenderLinksHotKey" data-default-combo="ee" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 oo; 直接打开番号主站">❓ </span> 🌐 直接打开主站:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboOpenSiteHotKey" data-default-combo="oo" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ss; 依次按键触发">❓ </span> 🧲 复制磁力:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboCopyMagnetHotKey" data-default-combo="aa" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n<div class="setting-item jv-combo-item">\n                                    <span class="setting-label">\n                                        <span data-tip="连击两键,如 ss; 依次按键触发">❓ </span> 🔗 复制Ed2k:\n                                    </span>\n                                    <div class="form-content">\n                                        <input class="jv-combo-input" data-combo-key="comboCopyEd2kHotKey" data-default-combo="qq" placeholder="录入连击键,如 ss">\n                                    </div>\n                                </div>\n                                \n                                <div class="setting-item jv-combo-item">\n                                <span class="setting-label">\n                                <span data-tip="连击两键,如 zz; 依次按键触发；把选中行的番号+发行日期+磁链按三列复制，未勾选则复制全表（仅 Sukebei）">❓ </span> 📑 复制番号+日期+磁链(仅sukebei):\n                                </span>\n                                <div class="form-content">\n                                <input class="jv-combo-input" data-combo-key="comboCopyTripleHotKey" data-default-combo="zz" placeholder="录入连击键,如 ss">\n                                </div>\n                                </div>\n                                \n                                <div class="setting-item">\n                                    <span class="setting-label">\n                                        <span data-tip="列表页,鼠标放置图片上时可使用快捷键">❓ </span> 对视频列表页启用快捷键:\n                                    </span>\n                                    <div class="form-content">\n                                        <input type="checkbox" id="enableImageHotKey" class="mini-switch">\n                                    </div>\n                                </div>\n                            </div>\n                            \n                            <div class="jv-group-title">▶️ 视频与页面操作（快进 / 折叠章节 / 控制台）</div>\n                            <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">\n                                <div class="setting-item">\n                                    <span class="setting-label">⏩ 快进:</span>\n                                    <div class="form-content">\n                                        <input id="speedVideoHotKey" placeholder="录入快捷键" data-default-hotkey="z">\n                                    </div>\n                                </div>\n                                \n                                <div class="setting-item">\n                                    <span class="setting-label">▲ 折叠:</span>\n                                    <div class="form-content">\n                                        <input id="foldCategoryHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                \n                                <div class="setting-item">\n                                    <span class="setting-label">💻 控制台:</span>\n                                    <div class="form-content">\n                                        <input id="clogHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                            </div>\n\n\n                            <div class="jv-group-title">👁 显示已鉴定内容（列表页按对应键切换显示/隐藏）</div>\n                            <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">\n                                <span style="font-size: 14px; font-weight: bold; padding:3px">显示已鉴定内容</span>\n                                <div class="setting-item">\n                                    <span class="setting-label">屏蔽单番号:</span>\n                                    <div class="form-content">\n                                        <input id="showFilterItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">屏蔽演员:</span>\n                                    <div class="form-content">\n                                        <input id="showFilterActorItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">屏蔽关键词:</span>\n                                    <div class="form-content">\n                                        <input id="showFilterKeywordItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">收藏:</span>\n                                    <div class="form-content">\n                                        <input id="showFavoriteItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">已下载:</span>\n                                    <div class="form-content">\n                                        <input id="showHasDownItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">已观看:</span>\n                                    <div class="form-content">\n                                        <input id="showHasWatchItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">暂无资源:</span>\n                                    <div class="form-content">\n                                        <input id="showNoResourceItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">待下载:</span>\n                                    <div class="form-content">\n                                        <input id="showWaitDownItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>\n                                <div class="setting-item">\n                                    <span class="setting-label">显示所有:</span>\n                                    <div class="form-content">\n                                        <input id="showAllItemHotKey" placeholder="录入快捷键">\n                                    </div>\n                                </div>                                \n                            </div>\n\n                        </div>\n                        \n                        <div id="cache-panel" class="content-panel" style="display: ${"cache-panel" === defaultActivePanel ? "block" : "none"};">\n                            <h1 style="text-align:center;font-size: 20px;font-weight: bold">以下操作, 不会对核心数据造成影响</h1>\n                            <br/>               \n                            <div class="jv-group-title">🧹 缓存清理（逐项点击清理，不影响番号库与设置）</div>\n                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 20px;">\n                                ${buttonsHTML}\n                            </div>    \n                            <div id="cache-data-display" style="margin-top: 20px; display: none;">\n                                <pre style="background: #f5f5f5; padding: 10px; border-radius: 5px; max-height: 400px; overflow: auto;"></pre>\n                            </div>\n                        </div>                        \n                        </div>\n                    \n                    <div style="flex-shrink: 0; padding: 15px 20px; text-align: right; border-top: 1px solid #eee; background: white;display: flex; justify-content: space-between;align-items: baseline;">   \n                        <div>JAV-MultiTag V1.0.0</div>\n                        <button id="saveBtn">保存设置</button>\n                        <button id="clean-all" style="display: none">♾️ 清理全部缓存</button>\n                    </div>\n                </div>\n            </div>\n        `;
         layer.open({
             type: 1,
             title: "设置",
@@ -8821,6 +9459,8 @@ class SettingPlugin extends BasePlugin {
         $("#jvLinkEmbyColor").val((settingObj.jvLinkEmbyColor || "#05b010").slice(0, 7));
         $("#enableTitleCodeLink").prop("checked", jvCfgTruthy(settingObj.enableTitleCodeLink === undefined ? YES : settingObj.enableTitleCodeLink));
         $("#autoRenderLinks").prop("checked", jvCfgTruthy(settingObj.autoRenderLinks));
+        /* 批 1-4：胶囊默认关闭，只有显式开启才勾选。 */
+        $("#capsuleEnabled").prop("checked", jvCfgTruthy(settingObj.capsuleEnabled));
         $("#savePath115").val(settingObj.savePath115 || "");
         $("#resortMaxPages").val(settingObj.resortMaxPages || 9);
         $("#resortDisplayCount").val(settingObj.resortDisplayCount || 100);
@@ -8858,9 +9498,12 @@ class SettingPlugin extends BasePlugin {
         $("#webDavUrl").val(settingObj.webDavUrl || "");
         $("#webDavUsername").val(settingObj.webDavUsername || "");
         $("#webDavPassword").val(settingObj.webDavPassword || "");
-        $("#webDavUrl2").val(settingObj.webDavUrl2 || "");
-        $("#webDavUsername2").val(settingObj.webDavUsername2 || "");
-        $("#webDavPassword2").val(settingObj.webDavPassword2 || "");
+        // 批 4-1（058 §1H 条款1）：双 WebDAV 槽砍成单槽。第 2 槽控件已删除；
+        // 用户 setting 里残留的 webDavUrl2/Username2/Password2 旧值**不主动清除**（避免抹掉老配置、误伤回滚），只不再读写。
+        // 批 4-2 / 4-3（058 §1H 条款2、3）：定时自动备份的三个控件。
+        $("#enableAutoBackup").prop("checked", settingObj.enableAutoBackup === YES);
+        $("#autoBackupInterval").val(settingObj.autoBackupInterval || 24);
+        $("#autoBackupKeep").val(settingObj.autoBackupKeep || JV_AUTO_BACKUP_KEEP);
         $("#coverFallbackChain").val(settingObj.coverFallbackChain || "");
         // 批次S P2：番号规则屏蔽命中卡片的显隐开关（此前只读不写、无控件，恒为 NO → 永远隐藏）
         $("#showCodeRuleItem").prop("checked", settingObj.showCodeRuleItem === YES);
@@ -8888,7 +9531,7 @@ class SettingPlugin extends BasePlugin {
                 $("#javDbUrl").val(javDbUrl);
                 $("#javBusUrl").val(javBusUrl);
                 $("#supJavUrl").val(supJavUrl);
-            } catch (e) { clog.warn("外部站域名回填跳过", e && e.message ? e.message : e); }
+            } catch (e) { jvWarn("外部站域名回填跳过", e && e.message ? e.message : e); }
         } else {
             urlFieldKeys.forEach((key => {
                 if (settingObj[key] !== void 0 && settingObj[key] !== null) $("#" + key).val(settingObj[key]);
@@ -8922,7 +9565,8 @@ class SettingPlugin extends BasePlugin {
         // 不在上面 "#hotkey-panel [id]" 通用回填链内；缺这一段会导致「打开设置→直接保存」把已存连击键清空。
         if (typeof JV_COMBO_KEYS !== "undefined") JV_COMBO_KEYS.forEach(function (def) {
             const comboEl = document.querySelector('.jv-combo-input[data-combo-key="' + def.k + '"]');
-            if (comboEl) comboEl.value = String(settingObj[def.k] || def.d || "").toLowerCase();
+            /* 批次 2-1（058 #5）：仅「从未保存」才回落默认；用户清空即视为关闭。 */
+            if (comboEl) { const v = settingObj[def.k]; comboEl.value = (v === undefined || v === null) ? String(def.d || "") : String(v).toLowerCase(); }
         });
         $("#enableImageHotKey").prop("checked", !!settingObj.enableImageHotKey && settingObj.enableImageHotKey === YES);
         this.renderHotkeyMap();
@@ -8976,6 +9620,15 @@ class SettingPlugin extends BasePlugin {
                 return !1;
             }
         }));
+        /* 批次 2-1（058 #5）：连击键也纳入查重 —— 旧实现只查 #hotkey-panel [id]，
+           6 个 .jv-combo-input 没有 id，故与单键撞键时不会提示。 */
+        if (!isDuplicate && hotkey) {
+            document.querySelectorAll("#hotkey-panel .jv-combo-input[data-combo-key]").forEach(function (el) {
+                if (isDuplicate) return;
+                if (el.getAttribute("data-combo-key") === currentInputId) return;
+                if (String(el.value || "").trim().toLowerCase() === hotkey) isDuplicate = !0;
+            });
+        }
         return isDuplicate;
     }
     async initSimpleSettingForm() {
@@ -9247,8 +9900,6 @@ class SettingPlugin extends BasePlugin {
         }));
         $("#webdavBackupBtn").on("click", (event => this.backupDataByWebDav(event)));
         $("#webdavBackupListBtn").on("click", (event => this.backupListBtnByWebDav(event)));
-        $("#webdavBackupBtn2").on("click", (event => this.backupDataByWebDav(event, 2)));
-        $("#webdavBackupListBtn2").on("click", (event => this.backupListBtnByWebDav(event, 2)));
         $("#saveBtn").on("click", (() => this.saveForm()));
         $(".clean-btn").on("click", (event => {
             const key = $(event.currentTarget).data("key"), cacheItem = this.cacheItems.find((item => item.key === key));
@@ -9320,6 +9971,8 @@ class SettingPlugin extends BasePlugin {
         settingObj.jvLinkEmbyColor = $("#jvLinkEmbyColor").val() || "#05b010";
         settingObj.enableTitleCodeLink = $("#enableTitleCodeLink").is(":checked") ? YES : NO;
         settingObj.autoRenderLinks = $("#autoRenderLinks").is(":checked") ? YES : NO;
+        /* 批 1-4（058 §1.2 条款2）：胶囊开关，默认 NO。 */
+        settingObj.capsuleEnabled = $("#capsuleEnabled").is(":checked") ? YES : NO;
         // 批次R：勾上「加载时自动渲染」后立刻解锁当前页门禁（不必刷新）。
         if (settingObj.autoRenderLinks === YES) { try { jvRenderArmed = true; } catch (e) {} }
         settingObj.savePath115 = $("#savePath115").val() || "";
@@ -9361,9 +10014,12 @@ class SettingPlugin extends BasePlugin {
         settingObj.webDavUrl = $("#webDavUrl").val();
         settingObj.webDavUsername = $("#webDavUsername").val();
         settingObj.webDavPassword = $("#webDavPassword").val();
-        settingObj.webDavUrl2 = $("#webDavUrl2").val();
-        settingObj.webDavUsername2 = $("#webDavUsername2").val();
-        settingObj.webDavPassword2 = $("#webDavPassword2").val();
+        // 批 4-1（058 §1H 条款1）：单槽后不再写回 webDavUrl2/Username2/Password2；
+        // 这三个旧键若存在于既有 setting，原样保留（不删键，回滚时仍可用）。
+        // 批 4-2 / 4-3（058 §1H 条款2、3）：定时自动备份配置。
+        settingObj.enableAutoBackup = $("#enableAutoBackup").is(":checked") ? YES : NO;
+        settingObj.autoBackupInterval = Math.max(1, parseInt($("#autoBackupInterval").val(), 10) || 24);
+        settingObj.autoBackupKeep = Math.max(1, parseInt($("#autoBackupKeep").val(), 10) || JV_AUTO_BACKUP_KEEP);
         settingObj.coverFallbackChain = $("#coverFallbackChain").val();
         settingObj.missAvUrl = $("#missAvUrl").val().replace(/\/$/, "");
         settingObj.jableUrl = $("#jableUrl").val().replace(/\/$/, "");
@@ -9391,7 +10047,7 @@ class SettingPlugin extends BasePlugin {
         this.renderHotkeyMap(); // E批次 #9：保存后立即刷新键位对照表（H 批次改造后同样自动反映）
         // 批次S P1：连击键写入后重启连击总线，新键位立即生效（不刷新页面）。
         // 放在 renderHotkeyMap 之后：静态门 E-9h 要求 saveSetting(settingObj); 紧跟 this.renderHotkeyMap()。
-        try { if (typeof jvComboRefresh === "function") jvComboRefresh() } catch (e) { clog.warn("连击引擎重启失败", e); }
+        try { if (typeof jvComboRefresh === "function") jvComboRefresh() } catch (e) { jvWarn("连击引擎重启失败", e); }
         // DISP-02：开关变更后立即重扫，无需刷新页面
         try { if (typeof jvRescan === "function") jvRescan(); } catch (e) {}
         // §S：番号跳转配置保存后同步刷新同步缓存，无需刷新页面即可生效。
@@ -9430,17 +10086,20 @@ class SettingPlugin extends BasePlugin {
             show.info("请先在设置里启用 EMBY 查重并保存");
             return;
         }
-        const links = Array.from(document.querySelectorAll(".jv-link[data-jv-code]"));
+        const links = Array.from(document.querySelectorAll(".jv-link[data-jv-code], .jv-title-link[data-jv-code]"));
         if (!links.length) {
             show.info("当前页面未找到可查重的番号");
             return;
         }
-        const codes = [], urlByCode = {};
+        const codes = [], urlByCode = {}, seenCode = Object.create(null);
         links.forEach(function (a) {
             const code = String(a.getAttribute("data-jv-code") || "").trim();
-            if (!code) return;
+            if (!code || seenCode[code]) return;
+            seenCode[code] = 1;
             codes.push(code);
-            if (!urlByCode[code]) urlByCode[code] = a.href || "";
+            /* 批 1-4：本体链接的 href 是 javascript:void(0)，不能当播放地址；只收真正的 http(s) 链接。 */
+            const href = String(a.getAttribute("href") || "");
+            if (/^https?:\/\//i.test(href)) urlByCode[code] = href;
         });
         if (!codes.length) {
             show.info("当前页面未找到可查重的番号");
@@ -9462,7 +10121,7 @@ class SettingPlugin extends BasePlugin {
             await storageManager.saveCarList(records); // 一次 setItem = 一次跨站广播
             show.ok(`已将 ${records.length} 部命中番标记为已下载`);
         } catch (e) {
-            clog.warn("批量标已下载失败", e && e.message ? e.message : e);
+            jvWarn("批量标已下载失败", e && e.message ? e.message : e);
             show.error("批量标注失败，请查看控制台");
         }
     }
@@ -9532,59 +10191,149 @@ class SettingPlugin extends BasePlugin {
             show.error("导入数据时出错: " + err.message);
         }
     }
-    async backupDataByWebDav(event, slot) {
-        const settingObj = await storageManager.getSetting(), sfx = slot === 2 ? "2" : "", webDavUrl = settingObj["webDavUrl" + sfx];
+    async backupDataByWebDav(event, isAuto) {
+        const settingObj = await storageManager.getSetting(), webDavUrl = settingObj.webDavUrl;
         if (!webDavUrl) {
-            show.error("请填写webDav服务地址并保存后, 再试此功能");
+            isAuto || show.error("请填写webDav服务地址并保存后, 再试此功能");
             return;
         }
-        const webDavUsername = settingObj["webDavUsername" + sfx];
+        const webDavUsername = settingObj.webDavUsername;
         if (!webDavUsername) {
-            show.error("请填写webDav用户名并保存后, 再试此功能");
+            isAuto || show.error("请填写webDav用户名并保存后, 再试此功能");
             return;
         }
-        const webDavPassword = settingObj["webDavPassword" + sfx];
+        const webDavPassword = settingObj.webDavPassword;
         if (!webDavPassword) {
-            show.error("请填写webDav密码并保存后, 再试此功能");
+            isAuto || show.error("请填写webDav密码并保存后, 再试此功能");
             return;
         }
-        let fileName = utils.getNowStr("_", "_") + ".json", uploadContent = JSON.stringify(await storageManager.exportDataSafe()), loadObj = loading();
+        // 批 4-2（058 §1H 条款2）：自动备份文件名带前缀，便于 4-3 的 prune 只认自家文件
+        const fileName = (isAuto ? JV_AUTO_BACKUP_PREFIX : "") + utils.getNowStr("_", "_") + ".json", uploadContent = JSON.stringify(await storageManager.exportDataSafe()), loadObj = isAuto ? null : loading();
         try {
-            const webDavApi = new WebDavApi(webDavUrl, webDavUsername, webDavPassword), folder = "JHS-数据备份" + (slot === 2 ? "2" : "");
+            const webDavApi = new WebDavApi(webDavUrl, webDavUsername, webDavPassword), folder = "JHS-数据备份";
             await webDavApi.backup(folder, fileName, uploadContent);
-            show.ok("备份完成");
+            if (isAuto) { try { clog.log(`定时自动备份完成: ${fileName}`); } catch (e0) { console.log("定时自动备份完成: " + fileName); } } else show.ok("备份完成");
+            // 批 4-3（058 §1H 条款3）：刚写成功才清理（先备份再删，绝不先删后备份）
+            if (isAuto) {
+                try {
+                    const keep = Math.max(1, parseInt(settingObj.autoBackupKeep, 10) || JV_AUTO_BACKUP_KEEP);
+                    await this.pruneAutoBackups(webDavApi, keep);
+                } catch (e2) {
+                    try {
+                        jvWarn("自动备份清理失败（不影响本次备份）", e2);
+                    } catch (e3) {}
+                }
+            }
+            return fileName;
         } catch (e) {
             console.error(e);
-            show.error(e.toString());
+            if (isAuto) { try { clog.error("定时自动备份失败", e); } catch (e0) { console.error("定时自动备份失败", e); } } else show.error(e.toString());
         } finally {
-            loadObj.close();
+            loadObj && loadObj.close();
         }
     }
-    async backupListBtnByWebDav(event, slot) {
-        const settingObj = await storageManager.getSetting(), sfx = slot === 2 ? "2" : "", webDavUrl = settingObj["webDavUrl" + sfx];
+    async backupListBtnByWebDav(event) {
+        const settingObj = await storageManager.getSetting(), webDavUrl = settingObj.webDavUrl;
         if (!webDavUrl) {
             show.error("请填写webDav服务地址并保存后, 再试此功能");
             return;
         }
-        const webDavUsername = settingObj["webDavUsername" + sfx];
+        const webDavUsername = settingObj.webDavUsername;
         if (!webDavUsername) {
             show.error("请填写webDav用户名并保存后, 再试此功能");
             return;
         }
-        const webDavPassword = settingObj["webDavPassword" + sfx];
+        const webDavPassword = settingObj.webDavPassword;
         if (!webDavPassword) {
             show.error("请填写webDav密码并保存后, 再试此功能");
             return;
         }
         let loadObj = loading();
         try {
-            const webDavApi = new WebDavApi(webDavUrl, webDavUsername, webDavPassword), folder = "JHS-数据备份" + (slot === 2 ? "2" : ""), fileList = await webDavApi.getBackupList(folder);
+            const webDavApi = new WebDavApi(webDavUrl, webDavUsername, webDavPassword), folder = "JHS-数据备份", fileList = await webDavApi.getBackupList(folder);
             this.openFileListDialog(fileList, webDavApi, "WebDav");
         } catch (e) {
             console.error(e);
             show.error(`发生错误: ${e ? e.message : e}`);
         } finally {
             loadObj.close();
+        }
+    }
+    /* 批 4-3（058 §1H 条款3）：只清理「本脚本自动生成的备份」，手动备份永不触碰。
+       顺序固定为「先成功写出新备份 → 再清理旧备份」（调用点在 backupDataByWebDav 成功之后），
+       绝不先删后备份。排序依据固定用 WebDAV 返回的 createTime（DAV creationdate / getlastmodified），
+       createTime 缺失或不可解析时退化为解析文件名里的时间戳（__autobak__YYYY-MM-DD_HH_MM_SS.json）。
+       单条删除失败只告警、不中断其余删除，也不回滚本次备份。 */
+    async pruneAutoBackups(webDavApi, keep) {
+        const keepNum = Math.max(1, parseInt(keep, 10) || JV_AUTO_BACKUP_KEEP);
+        const fileList = await webDavApi.getBackupList("JHS-数据备份");
+        const autos = (fileList || []).filter((f => !!(f && f.name && 0 === String(f.name).indexOf(JV_AUTO_BACKUP_PREFIX))));
+        if (autos.length <= keepNum) return 0;
+        const timeOf = (f => {
+            const raw = f && f.createTime ? Date.parse(String(f.createTime)) : NaN;
+            if (isFinite(raw)) return raw;
+            const m = /(\d{4})-(\d{2})-(\d{2})_(\d{2})_(\d{2})_(\d{2})/.exec(String((f && f.name) || ""));
+            return m ? new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`).getTime() : 0;
+        });
+        autos.sort(((a, b) => timeOf(a) - timeOf(b)));
+        const removed = autos.slice(0, autos.length - keepNum);
+        let n = 0;
+        for (const f of removed) {
+            try {
+                await webDavApi.deleteFile(f.fileId || f.name);
+                n++;
+            } catch (e) {
+                try {
+                    jvWarn("自动备份清理：删除失败，已跳过 " + (f && f.name), e);
+                } catch (e2) {}
+            }
+        }
+        return n;
+    }
+    /* 批 4-2（058 §1H 条款2）：定时自动备份调度。
+       参照 TaskPlugin 的既有模式——localStorage 记上次执行时间 + navigator.locks 抢锁，
+       避免多开标签页同时备份、也不与 TaskPlugin 的单一任务锁（checkNewActressActorFilterCar）互抢。 */
+    startAutoBackupTimer() {
+        if (window.__jvAutoBackupTimer) return;
+        window.__jvAutoBackupTimer = setInterval((() => {
+            this.checkAutoBackup().then();
+        }), 6e4);
+        this.checkAutoBackup().then();
+    }
+    async checkAutoBackup() {
+        if (window.__jvAutoBackupBusy) return;
+        window.__jvAutoBackupBusy = true;
+        try {
+            const settingObj = await storageManager.getSetting();
+            if (!settingObj || settingObj.enableAutoBackup !== YES) return;
+            if (!settingObj.webDavUrl || !settingObj.webDavUsername || !settingObj.webDavPassword) return;
+            const intervalH = Math.max(1, parseInt(settingObj.autoBackupInterval, 10) || 24), lastKey = "jhs_time_autoBackup";
+            let last = 0;
+            try {
+                last = Number(window.localStorage.getItem(lastKey) || 0) || 0;
+            } catch (e) {}
+            const now = Date.now();
+            if (last && now - last < intervalH * 36e5) return;
+            const runBackup = async () => {
+                const fileName = await this.backupDataByWebDav(null, !0);
+                if (fileName) try {
+                    window.localStorage.setItem(lastKey, String(now));
+                } catch (e) {}
+            };
+            if (navigator.locks && navigator.locks.request) {
+                await navigator.locks.request("jvAutoBackup", {
+                    ifAvailable: !0
+                }, (async lock => {
+                    if (!lock) return;
+                    await runBackup();
+                }));
+            } else await runBackup();
+        } catch (e) {
+            try {
+                jvWarn("定时自动备份检查失败", e);
+            } catch (e2) {}
+        } finally {
+            window.__jvAutoBackupBusy = !1;
         }
     }
     openFileListDialog(fileList, api, apiType) {
@@ -10330,7 +11079,7 @@ class CoverButtonPlugin extends BasePlugin {
         if (otherSitePlugin2) {
             try {
                 missAvUrl = await otherSitePlugin2.getMissAvUrl(); jableUrl = await otherSitePlugin2.getjableUrl(); avgleUrl = await otherSitePlugin2.getAvgleUrl(); av123Url = await otherSitePlugin2.getAv123Url();
-            } catch (e) { clog.warn("外部站域名读取跳过", e && e.message ? e.message : e); }
+            } catch (e) { jvWarn("外部站域名读取跳过", e && e.message ? e.message : e); }
         } else {
             const cachedUrlSetting = await storageManager.getSetting();
             missAvUrl = cachedUrlSetting.missAvUrl || ""; jableUrl = cachedUrlSetting.jableUrl || ""; avgleUrl = cachedUrlSetting.avgleUrl || ""; av123Url = cachedUrlSetting.av123Url || "";
@@ -12556,11 +13305,11 @@ const pluginManager = function() {
         duration: -1
     });
     // 第二梯队 §2：先完成 DB 迁移（JAV-JHS → JAV-MultiTag），早于插件 CSS/数据读取，避免新库被提前填充导致"不覆盖"误判
-    try { await jvMigrateDb(); } catch (e) { try { clog.warn("DB 迁移入口异常", e); } catch (e2) {} }
+    try { await jvMigrateDb(); } catch (e) { try { jvWarn("DB 迁移入口异常", e); } catch (e2) {} }
     pluginManager.processCss().then();
     pluginManager.processPlugins().then();
     try { jvLoadLinkSetting().then(() => { if (typeof jvBuildLocalCodeIndex === "function") jvBuildLocalCodeIndex(); try { jvRescan(); } catch (e) {} try { jvRefreshLocalIcons(); } catch (e) {} try { jvRescanReleaseDates(); } catch (e) {} }); } catch (e) {}
-    try { jvBindDelegates(); jvStartObserver(); setTimeout(jvRescan, 300); } catch (e) { clog.warn("jv-link 启动失败", e); }
+    try { jvBindDelegates(); jvStartObserver(); setTimeout(jvRescan, 300); } catch (e) { jvWarn("jv-link 启动失败", e); }
     try { jvSyncStartup(); } catch (e) { console.warn("跨站同步启动失败", e); }
     try { jvComboStart(); } catch (e) { console.warn("连击引擎启动失败", e); }
 }();
