@@ -45,8 +45,9 @@ ok('E-12b favoriteHotKey 默认 s', /id="favoriteHotKey"[^>]*data-default-hotkey
 ok('E-12c speedVideoHotKey 默认 z', /id="speedVideoHotKey"[^>]*data-default-hotkey="z"/.test(t));
 // hasDown/hasWatch/noRes/waitDown 源码无默认值 —— 文档曾写"已观看 k"属陈旧，本批已修文档
 [ 'hasDownHotKey', 'hasWatchHotKey', 'noResHotKey', 'waitDownHotKey' ].forEach(id => {
-  const re = new RegExp('id="' + id + '" placeholder="录入快捷键">');
-  ok('E-12d ' + id + ' 无默认值（紧跟 > 闭合）', re.test(t));
+  /* S-01 后 noResHotKey / waitDownHotKey 追加了 data-tip，标签不再紧跟 > 闭合；语义仍是「无 data-default-hotkey」。 */
+  const re = new RegExp('id="' + id + '" placeholder="录入快捷键"(?:\\s[^>]*)?>');
+  ok('E-12d ' + id + ' 无默认值（可带 data-tip，但无 data-default-hotkey）', re.test(t) && !new RegExp('id="' + id + '"[^>]*data-default-hotkey').test(t));
 });
 
 console.log('=== RESULT === pass=' + pass + ' fail=' + fail);

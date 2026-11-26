@@ -168,13 +168,13 @@ ck(count(/function jvWriteMirrorSetting/g) === 1, "R-21 写封装定义");
 ck(/typeof GM_getValue !== "function"/.test(s), "R-21 读封装对缺 GM_getValue 有保护");
 ck(/typeof GM_setValue !== "function"/.test(s), "R-21 写封装对缺 GM_setValue 有保护");
 ck(/GM_getValue\(JV_SYNC_SETTING_KEY, null\)/.test(s), "R-21 读用 GM_getValue(键, null)");
-ck(/GM_setValue\(JV_SYNC_SETTING_KEY, settingObj\)/.test(s), "R-21 写用 GM_setValue(键, settingObj)");
+ck(/GM_setValue\(JV_SYNC_SETTING_KEY, \{ __jv_ts: Date\.now\(\), data: settingObj \}\)/.test(s), "R-34 写用 GM_setValue(键, {__jv_ts, data})（带时间戳，最新写入方胜出）");
 // 拉取兜底：必须"仅在本域为空"才生效，且有非空镜像才覆盖
 const gsStart = s.indexOf("async getSetting(attribute = null, defaultVal) {");
 const gsEnd = s.indexOf("async saveSetting(settingObj) {");
 const gsBody = s.slice(gsStart, gsEnd);
 ck(gsStart > 0 && gsEnd > gsStart, "R-21 getSetting 定位");
-ck(/if \(!Object\.keys\(localObj\)\.length\)/.test(gsBody), "R-21 仅本域设置为空时才拉镜像（防反向覆盖主站）");
+ck(/if \(mirrorObj && \(mirrorObj\.ts > localTs \|\| !Object\.keys\(localObj\)\.length\)\)/.test(gsBody), "R-34 镜像比本域新（或本域为空）才采纳");
 ck(/const mirrorObj = jvReadMirrorSetting\(\)/.test(gsBody), "R-21 getSetting 调用读封装");
 ck(/await this\.forage\.setItem\(this\.setting_key, localObj\)/.test(gsBody), "R-21 拉到镜像后写回本地库（下次免再拉）");
 // 保存镜像
@@ -196,6 +196,11 @@ ck(/jvWriteMirrorSetting\(localSetting\)/.test(suBody), "R-21 用本域设置播
 ck(suBody.indexOf("jvWriteMirrorSetting").valueOf() < suBody.indexOf("await storageManager.getCarList()").valueOf(), "R-21 播种早于 car_list 同步（先有设置才能解析态）");
 // 不破坏既有 car_list 增量协议
 ck(/GM_setValue\(JV_SYNC_DELTA_KEY/g.test(s) && count(/GM_setValue\(JV_SYNC_DELTA_KEY/g) === 1, "R-21 car_list delta 写端仍唯一", "×" + count(/GM_setValue\(JV_SYNC_DELTA_KEY/g));
+ck(/const JV_SYNC_SETTING_TS_KEY = "setting_ts";/.test(s), "R-34 本域镜像时间戳键已定义");
+ck(/if \(v\.__jv_ts !== undefined\)/.test(s), "R-34 读封装识别新格式（含 __jv_ts）");
+ck(/return \{ data: v, ts: 0 \}/.test(s), "R-34 读封装兼容旧格式（纯对象按 ts=0）");
+ck(/const ts = Date\.now\(\);/.test(ssBody), "R-34 saveSetting 生成时间戳");
+ck(/await this\.forage\.setItem\(JV_SYNC_SETTING_TS_KEY, ts\)/.test(ssBody), "R-34 saveSetting 写回本域时间戳");
 
 console.log("=== RESULT ===\npass=" + pass + " fail=" + fail);
 process.exit(fail ? 1 : 0);

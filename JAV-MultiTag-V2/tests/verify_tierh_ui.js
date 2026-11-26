@@ -26,8 +26,8 @@ ok('H-tab jvCfgTruthy 统一 YES/true/"true"/1 判真', /function jvCfgTruthy\(v
 ok('H-tab 定义 jvOpenTarget(url,cfg)', /function jvOpenTarget\(url, cfg\)/.test(t));
 ok('H-tab 开启时按 URL origin 复用标签', /return new URL\(String\(url\)\)\.origin/.test(t));
 ok('H-tab 未开启回落 _blank', /return "_blank";/.test(t));
-ok('H-tab jvOpen 用 jvOpenTarget 决定 target', /if \(target === null\) target = jvOpenTarget\(url, cfg\)/.test(t));
-ok('H-tab self 模式仍强制当前页', /"self" === mode\) target = "_self"/.test(t));
+ok('H-tab jvOpen 交给 jvOpenTab 决定 target（R-29/R-30 对齐 JEL openTab）', /jvOpenTab\(jvFill\(tpl, code\), bg\)/.test(t));
+ok('H-tab self 模式 = 主站模板 + 后台新标签（不再强制当前页）', /else if \("self" === mode\) bg = true;/.test(t) && !/target = "_self"/.test(t));
 
 console.log('=== H批次 #11 FC2正则 + 修饰键可配置 ===');
 ok('H-fc2 jvIsFc2 接收 cfg 第二参', /function jvIsFc2\(code, cfg\)/.test(t));
@@ -59,9 +59,11 @@ console.log('=== H批次 UI 控件 ===');
   ok('H-UI 控件 id=' + id, new RegExp('id="' + id + '"').test(t));
 });
 ok('H-UI openLinkInSameTab 为 checkbox', /type="checkbox" id="openLinkInSameTab"/.test(t));
-ok('H-UI selfModKey 为 select', /<select id="selfModKey">/.test(t));
-ok('H-UI secondaryModKey 为 select', /<select id="secondaryModKey">/.test(t));
+ok('H-UI selfModKey 为 select', /<select id="selfModKey"[^>]*>/.test(t));
+ok('H-UI secondaryModKey 为 select', /<select id="secondaryModKey"[^>]*>/.test(t));
 ok('H-UI comboRenderLinksHotKey 连击控件存在', /data-combo-key="comboRenderLinksHotKey"/.test(t));
+ok('S-01 selfModKey 带 data-tip（用户 m05677 报漏标注）', /<select id="selfModKey" data-tip="[^"]+"/.test(t));
+ok('S-01 secondaryModKey 带 data-tip', /<select id="secondaryModKey" data-tip="[^"]+"/.test(t));
 ok('H-UI comboRenderLinksHotKey 默认 ee', /data-combo-key="comboRenderLinksHotKey" data-default-combo="ee"/.test(t));
 ok('H-UI comboOpenSiteHotKey 面板默认 oo', /data-combo-key="comboOpenSiteHotKey" data-default-combo="oo"/.test(t));
 

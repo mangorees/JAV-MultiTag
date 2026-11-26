@@ -1,3 +1,38 @@
+## 2026-11-27 — R-29~R-34 对齐 JEL（跳转语义 / 渲染 / 链接化 / 角标 / 同步）+ S-01 补标注
+
+**触发**：用户 `m06097`「你的番号链接跳转为什么就是跟之前的JLE脚本的不一致？……你去读jle的设置文件！！！看看是怎么设置的！！！！」+ `m06171`「用户最终要的是JLE在番号链接化和显示绿色菱形标志两个要求必须跟之前的JLE脚本达到一样的效果！！！然后其他问题你一并进行检查及拿出解决方案！！」+ `m06479`「同意施工」。
+
+**变更**
+- **R-29/R-30 跳转语义照抄 JEL**：新增 `function jvOpenTab(url, ctrl)`；`jvOpen` 的 `"self"` 由「当前页」改为「主站模板 + 后台新标签」（`GM_openInTab(url,{active:false,insert:true,setParent:true})`），`openLinkInSameTab` 为真时按 origin 复用同名标签，`GM_openInTab` 缺失回落 `window.open`。
+- **R-26 点击委托拆两段**：`data-jv-ours-span` 分支无条件 `preventDefault + stopPropagation` 并接管跳转（左键主站 / Shift 次站 / Ctrl 后台 / FC2 走 FC2 模板）；只有 `data-jv-keep-href`（整段 `<a>` 就是番号的就地升级）才无修饰键放行站点原 href。
+- **R-26b toast 与 title**：`已渲染可点链接，点击番号即可跳转` → `已渲染可点链接：左键主站 / Shift 次站 / Ctrl 后台新标签 / 右键复制番号`；三处 `a.title` 同步，`Ctrl 当前页` 字样清零。
+- **R-25 `jvTitleCodeRe` 支持多段横杠**：`/^([A-Za-z0-9]+)[\s\-_]*([0-9]+)$/` → 按 `/[\s\-_]+/` 切段 + 前后词边界重建正则（`(?<![A-Za-z0-9])`、`(?![0-9])`），`FC2-PPV-5014413` 不再返回 null。
+- **R-24 六态居中**：`jvWrapTitleCode` / `jvLinkifyLightTextNode` 两处 cssText 补 `display:inline-flex;align-items:center;gap:2px;vertical-align:middle`。
+- **R-27 六态恒 ⚪**：`jvInjectCard` 在 `jvTitleLinkInject` 之前把 `jvStatusFromCard(el)` 回填 `window.__jvStatusMap`（带 `if (!get(code))` 防覆盖）。
+- **R-23 javdb 封面角标**：`.tags` 空集合三级回落 —— `.tags` → `.cover` → `$box2`。
+- **R-33 sukebei 连击零渲染**：`jvRescan` 的 `window.__jvGetCarInfo` 缺失时用 `activeAdapter.cardCarNum($(el), location.href)` 兜底。
+- **R-34 设置镜像「最新写入方胜出」**：新增 `JV_SYNC_SETTING_TS_KEY="setting_ts"`；`jvReadMirrorSetting()` 返回 `{data,ts}`（旧纯对象按 `ts:0` 兼容）；`jvWriteMirrorSetting(settingObj)` 写 `{__jv_ts:Date.now(), data:settingObj}`；`getSetting()` 在 `mirrorObj.ts > localTs` 或本域为空时才采纳；`saveSetting()` 落库后连 `ts` 一起写回本地。
+- **R-32 杜绝 `<a>` 套 `<a>`**：`jvCreateLink` 增第三参 `asSpan`（用 `arguments[2]` 取，**签名锚点 `function jvCreateLink(code, status)` 字面不动**，5 道静态门与 `verify_tierc_pure` 抽取区依赖它）；host 落在站点 `<a>` 内时 `document.createElement("span")` + `data-jv-ours-span="1"` 且不写 href。
+- **S-01 补 10 个控件 `data-tip`**：`selfModKey` / `secondaryModKey` / `jvLinkOpenSite` / `jvLinkSecondarySite` / `jvLinkFc2Site` / `jvLinkColor` / `jvLinkVisitedColor` / `jvLinkExistColor` / `filterHotKey` / `noResHotKey` / `waitDownHotKey`。
+
+**为什么**
+- JEL 是用户长期使用的基准脚本，其跳转语义（Ctrl = 新标签前后台，不决定站点）与 V2 改造后的「Ctrl = 当前页」不一致，导致用户按 Ctrl 点番号跳错地方（`m05763`「为什么EE之后点击番号进入的还是 https://sukebei.nyaa.si/view/XXXXX」）。
+- `jvTitleCodeRe` 对多段横杠返回 null 使 FC2 系全部退化成兜底胶囊（真机 sukebei 75 条链接中 10 条），与 JEL「番号就是标题里那段彩色文字」不符。
+- `__jvStatusMap` 只有胶囊路径（默认关闭）与 EMBY 路径会写，标题链接恒读空串 → 六态永远 ⚪，用户 `m05568` 报「六态标识已经显示的已下载……为什么番号后面不显示小绿标」。
+- 设置镜像（R-21）原先无条件以 GM 镜像覆盖本域，导致 javdb tab 读到 `comboRenderLinksHotKey=tt`、sukebei tab 读到 `ee`（R-34），连击键行为随打开顺序变化。
+
+**未做 / 边界**
+- **本批尚未做真机复验**（需用户重装 13412 行版本）。「与 JEL 达到一样效果」是施工目标，不等于已验结论。
+- **EMBY 私网地址一律留空**（用户 `m06118`「emby的地址你也要抄么？！？！留空了！！！！！」）：源码与文档均未写入 JEL `state` 里的私网地址；用户若发现 `embyServerUrl` 不可达，属其本机设置，不在本批改动范围。
+- 绿菱形补标链路（`jvEmbyMarkVisibleLinks` 异步批量）**未新增**，本批只保证 `data-jv-emby` 与 `svg.jv-svg` 不被 span 化打断。
+- `.status-tag` 仍 `position:absolute` 贴卡片角（B 方案行内化仍为计划-item，见 `notes/061`）。
+- **S-02（删 `src/` 下 9 个 `.bak*`）与 S-03（WebDAV 自动删除真机验证）未做**。
+
+**指纹**：`src/JAV-MultiTag-V2.user.js` = **13412 行 / 975578 字节 / sha256 `306C215837D83A1CBC6B80AC8C7C3E6576F20A0F41A8F30CA2818D2F40CDF2C8`**（R-29 前 13316 行 / 965362 字节 / `6EC4C3D7…952787D`）。
+
+**验证**：`node --check` exit=0；**13 道静态门 PASS 503 / FAIL 0**（`verify_batch1to4` 76 / `verify_db_migrate` 31 / `verify_emby_dup` 42 / `verify_header_coverage` 31 / `verify_no_dead_wiring` 20 / `verify_site_samples` 12 / **`verify_sync_combo` 81** / `verify_tier1_pure` 15 / `verify_tierc_pure` 27 / `verify_tiere_ui` 19 / `verify_tierf_ui` 45 / `verify_tierg_ui` 37 / **`verify_tierh_ui` 67**）；语义探针 **234 / FAIL 0**（`_probe_batch1` 23 / `_probe_batch2` 62 / **`_probe_batch3` 86** / `_probe_batch4` 63）。
+
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/verify_sync_combo.js`、`tests/verify_tierh_ui.js`、`tests/verify_tiere_ui.js`、`tests/_probe_batch3.js`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`tests/README.md`、`notes/061-*.md`、`notes/文档索引.md`。
 ## 2026-11-26 — V2.0.1 版本号升级（首次正式发版号）+ 提交推送
 
 **触发**：用户 m05024「好的，现在可以了，提交git以及push吧。版本号升级到V2.01」；版本号写法经 `ask_user_question` 确认取三段式 **`2.0.1`**（沿用 X.Y.Z，与既有 `1.0.0` 同格式）。

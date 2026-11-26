@@ -401,15 +401,26 @@ ok('R-22 还原对 ours-span 换回文本节点（不删站点 <a>）', (functio
   return spanIdx !== -1 && spanIdx < keepIdx &&
     restoreBlock.indexOf('replaceChild(document.createTextNode(link.textContent', spanIdx) !== -1;
 })());
-ok('R-19 点击委托对 keep-href 无修饰键放行', (function () {
+ok('R-19 点击委托对 keep-href 无修饰键放行（站点自己的跳转生效）', (function () {
   const clickBlock = sliceBetween('document.addEventListener("click"', 'document.addEventListener("contextmenu"');
-  const keepIdx = clickBlock.indexOf('data-jv-keep-href');
+  /* R-26 后点击委托拆成两段：先 ours-span（必须接管跳转），再 keep-href（放行站点 href）。
+     这里只看 keep-href 那一段内部，放行判断必须在它自己的 e.preventDefault() 之前。 */
+  const keepIdx = clickBlock.indexOf('if (a.getAttribute("data-jv-keep-href"))');
   if (keepIdx === -1) return false;
-  // 只看 keep-href 分支内部：放行判断必须在它自己的 e.preventDefault() 之前
   const branch = clickBlock.slice(keepIdx);
   const preventIdx = branch.indexOf('e.preventDefault()');
   return preventIdx !== -1 && preventIdx < 400 &&
     /!jvModPressed\(e,\s*cfgKeep\.selfModKey\)\s*&&\s*!jvModPressed\(e,\s*cfgKeep\.secondaryModKey\)\)\s*return;/.test(branch);
+})());
+ok('R-26 ours-span 点击必须接管跳转（不再放行站点 href）', (function () {
+  const clickBlock = sliceBetween('document.addEventListener("click"', 'document.addEventListener("contextmenu"');
+  const spanIdx = clickBlock.indexOf('data-jv-ours-span');
+  if (spanIdx === -1) return false;
+  const branch = clickBlock.slice(spanIdx, spanIdx + 900);
+  // 该分支进入后必须先 preventDefault + stopPropagation，且期间没有任何 return 放行
+  const head = branch.slice(0, branch.indexOf('jvMarkVisited'));
+  return head.indexOf('e.preventDefault()') !== -1 && head.indexOf('e.stopPropagation()') !== -1 &&
+    !/\)\s*return;/.test(head);
 })());
 
 /* ================= 4. 三列复制 ================= */
