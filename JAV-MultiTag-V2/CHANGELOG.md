@@ -1,3 +1,39 @@
+## 2026-11-27 — 2.0.9：备份面板「数据管理」按钮行折行修复（纯 UI）
+
+**触发**：用户 `m06482`「你自查一下这次修改之后的UI是不是有问题！用户看了一下你这个结果完全难以接受！！！」+ `m06554` 附图（5 个按钮中「重置跨源授权」被挤到第二行、与左侧「数据管理」标签基线不齐）+ `m06635`「修改完了？」。
+
+**版本**：`@version 2.0.8` → `2.0.9`。指纹：1045788 字节 / 14522 个 CRLF / BARE_LF=0 / 14523 行 / sha256 `6920501E1DD64DB9AB730460EDF4009E3461F903BCF2E201678A4AA7FB38BAA4` / `node --check` exit=0。
+
+### 变更
+
+1. **新增三组 CSS**（`.menu-btn` 规则之后）：`.setting-item.jv-btn-block`（`flex-direction: column; align-items: flex-start; gap: 8px;`）、`.setting-item.jv-btn-block > .jv-btn-row`（`display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%;`）、`.setting-item.jv-btn-block > .jv-btn-row > .menu-btn`（`margin: 0;`）。
+2. **数据管理行结构**：`<div class="setting-item">` → `<div class="setting-item jv-btn-block">`，内层按钮容器 `<div>` → `<div class="jv-btn-row">`。标签「数据管理」独占一行，5 个按钮在下方一行横排。
+3. **组标题文案**：`💾 本地数据管理（导入 / 导出 / 查重命中批量标注）` → `💾 本地数据管理（导入 / 导出 / 查重命中批量标注 / 全库同步 EMBY / 重置跨源授权）`，把 2.0.8 新增的两个按钮也写进标题。
+
+### 为什么
+
+- **根因是 flex 独占行内自然换行**：5 个按钮同处一个 `.setting-item`（`display:flex; align-items:baseline; justify-content:space-between`），右侧容器无宽度约束、`.menu-btn` 无 `margin`，按钮内容宽 80+80+156+161+96=573px（含 padding 已超可用 583px 边缘），2.0.8 新增 `#fullSyncEmbyBtn` 后必然折行，第 5 个成孤行。
+- **选择「标签独占一行」而不是「缩小按钮」**：按钮文案是功能名（「查重命中批量标为已下载」156px、「全库同步 EMBY 入库状态」161px），压字号或截断会牺牲可读性；纵向留给按钮整行宽度才可持续容纳后续新增按钮。
+- **加 `.jv-btn-row` 中间层而不是直接 `flex-wrap`**：`.setting-item` 的 `justify-content:space-between` 会把标签与按钮推到两端，只有把按钮包进一个 `width:100%` 的独立 flex 行，才能既保住「标签在上」又让按钮从左开始整齐排列。
+
+### 验证
+
+- 真机 CDP（9411，`D:\SOFT\chrome R\Data`）量测：`itemDir="column"`、`rowWrap="wrap"`、`rows` 只有一行 `"209"`，5 个按钮 `importBtn@537 w80 / exportBtn@625 w80 / markDupHasDownBtn@713 w156 / fullSyncEmbyBtn@877 w161 / resetXhrAuthBtn@1046 w96` —— 同一行、不折行。
+- 真机截图 `tests/_ui_panel_fixed.png`（2560×1278）与裁剪 `tests/_ui_row_fixed2.png` 肉眼确认：组标题一行、标签一行、5 按钮一排。
+- 真机 `tests/_tm_ver.js 9411` → `version "2.0.9"`；`tests/_f1_timing.js 9411 "https://sukebei.nyaa.si/user/javsubs91?p=8" 60` → `LINKS 74 @471ms` / `FIRST SVG @1106ms` / `settled_ms=2188` / `VERDICT: PASS`。
+- **25 门全部通过**（每个 exit=0）：`verify_batch1to4` 76 / `code_key` 31 / `code_prefix` 76 / `db_migrate` 31 / `emby_cache` 33 / `emby_dup` 101 / `emby_merge` 24 / `header_coverage` 31 / `no_dead_wiring` 20 / `overwrite_guard` 32 / `panel_template` 12 / `reset_auth` 33 / `search_terms` 44 / `site_samples` 12 / `sukebei_badge_inline` 20 / `sukebei_sup_dom` 14 / `sync_combo` 81 / `tier1_pure` 15 / `tierc_pure` 27 / `tiere_ui` 19 / `tierf_ui` 45 / `tierg_ui` 37 / `tierh_ui` 74 / `write_key` 56 / `fullsync` 62。
+
+### 踩坑
+
+- **该文件的 CSS/HTML 模板内部用字面量 `\n` 而不是真实换行**：Node 补丁脚本拼接必须用 `"\\n"`；用真实 `\r\n` 会 anchor not found。
+- **`2.0.9-test.1` 装机失败**：`tests/_install_v3.js` 报 `CLICK -> "NOBTN"` 连续 21 次后 TIMEOUT，TM 里仍是旧版；升到 `2.0.9-test.2` 重新安装成功。原因是安装页按钮就绪时机偶发滞后，重装一次即恢复。
+- **不检查同一 `.setting-item` 的旧门不会拦住这类回归**：`tests/verify_reset_auth.js:21` 与 `tests/verify_fullsync.js:17-23` 只用 `indexOf` 判断「按钮顺序 + 无 `menu-group` 分隔」，加 class / 拆层都不会让它们变红 —— 折行是纯视觉问题，静态门查不出，只能靠真机量测 `getBoundingClientRect`。
+
+### 影响文件
+
+- `JAV-MultiTag-V2/src/JAV-MultiTag-V2.user.js`（CSS 3 组 + 数据管理行结构 + 组标题文案 + `@version` 2.0.9）
+- `CHANGELOG.md`、`docs/开发日志.md`、`README.md`、`tests/README.md`（版本号与指纹同步）
+
 ## 2026-11-27 — 2.0.8：F-11 / F-6 / F-8 / F-9 四项挂账一次性施工
 
 **触发**：用户 `m06008`「按照你的计划来吧，用户需要出门了。你一次性做完然后自己验证。」（承接 `m05914` 的挂账登记与 `notes/063` 的施工顺序建议）
