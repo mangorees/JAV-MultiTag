@@ -9,13 +9,30 @@ const end = t.indexOf('// ===== V2-EMBY-DUP-END =====');
 if (start < 0 || end < 0 || end <= start) { console.error('BLOCK_NOT_FOUND'); process.exit(2); }
 const block = t.slice(start, end);
 
-let lastHeaders = null, getImpl = null;
+/* F-5：jvEmbySearchTerms 依赖源码里定义在 EMBY 区块之前的 JV_CODE_PREFIX_MAP（裸形态 → 补全前缀）。
+   该定义不在 V2-EMBY-DUP 区块内，测试里必须把同一段真实源码拼进来，否则 ReferenceError 会被
+   jvEmbySearchTerms 内部的 try/catch 吞掉，表现为「补全候选永远缺失」的假绿。 */
+const pfxStart = t.indexOf('const JV_CODE_PREFIX_ROWS');
+const pfxEnd = t.indexOf('function jvNormEnabled()');
+if (pfxStart < 0 || pfxEnd < 0 || pfxEnd <= pfxStart) { console.error('PREFIX_BLOCK_NOT_FOUND'); process.exit(2); }
+const prefixBlock = t.slice(pfxStart, pfxEnd);
+
+let lastHeaders = null, getImpl = null, getCalls = 0;
 const mockWindow = {
-    gmHttp: { get: (url, params, headers) => { lastHeaders = headers; return getImpl(url, params, headers); } },
+    gmHttp: { get: (url, params, headers) => { lastHeaders = headers; getCalls++; return getImpl(url, params, headers); } },
     __jvCarCode: { key: (x) => String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, '') },
-    location: { origin: 'https://sukebei.nyaa.si' }
+    location: { origin: 'https://sukebei.nyaa.si', protocol: 'https:' }
 };
 const mockClog = { warn: () => {}, log: () => {} };
+
+/* R-42：jvEmbyGet 先走页面原生 fetch（EMBY 回 `Access-Control-Allow-Origin: *`，不需要 TM 授权），
+   失败才回落 GM_xmlhttpRequest。这里用一个可控 fetch 桩来断言两条路径。 */
+let fetchImpl = null, fetchedUrls = [];
+function mockFetch(url, opts) {
+    fetchedUrls.push(url);
+    if (!fetchImpl) return Promise.reject(new Error('no fetch in test'));
+    return fetchImpl(url, opts);
+}
 
 let api;
 try {
@@ -23,9 +40,9 @@ try {
        这里把两者桥接到 mockClog，断言语义不变。 */
     const jvWarn = (...a) => mockClog.warn(...a);
     const jvInfo = (...a) => mockClog.log(...a);
-    api = new Function('window', 'clog', 'encodeURIComponent', 'jvWarn', 'jvInfo',
-        block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbyHit, jvCheckEmby, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
-    )(mockWindow, mockClog, encodeURIComponent, jvWarn, jvInfo);
+    api = new Function('window', 'clog', 'encodeURIComponent', 'jvWarn', 'jvInfo', 'fetch', 'URLSearchParams',
+        prefixBlock + '\n' + block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbySearchTerm, jvEmbySearchTerms, jvEmbyHit, jvEmbyFetchUsable, jvEmbyIsLocalHost, jvEmbyGetTerm, jvEmbyGet, jvCheckEmby, jvEmbyCacheClear, jvEmbyCacheStore, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
+    )(mockWindow, mockClog, encodeURIComponent, jvWarn, jvInfo, mockFetch, URLSearchParams);
 } catch (e) { console.error('EVAL_FAIL: ' + e.message); process.exit(2); }
 
 function makeEl() {
@@ -59,23 +76,169 @@ function eq(label, got, want) {
     eq('query.limit', q.limit, 2);
     eq('query.includeItemTypes', q.includeItemTypes, 'Movie');
     eq('query.recursive', q.recursive, 'true');
+    /* R-41：EMBY 库里 FC2 条目名是「FC2-5008653」，没有 PPV 段，查询前必须归一。 */
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
+    console.log('=== R-41 FC2 查询词归一 ===');
+    eq('searchTerm FC2-PPV-5008653', api.jvEmbySearchTerm('FC2-PPV-5008653'), 'fc2-5008653');
+    eq('searchTerm FC2PPV-5008653', api.jvEmbySearchTerm('FC2PPV-5008653'), 'fc2-5008653');
+    eq('searchTerm fc2_ppv_5008750', api.jvEmbySearchTerm('fc2_ppv_5008750'), 'fc2-5008750');
+    eq('searchTerm FC2-5007844 已归一', api.jvEmbySearchTerm('FC2-5007844'), 'fc2-5007844');
+    eq('searchTerm 同 query 口径', api.jvEmbyQuery('FC2PPV-5007652').searchTerm, 'fc2-5007652');
+    eq('非 FC2 原样', api.jvEmbySearchTerm('HAWA-390'), 'HAWA-390');
+    eq('非 FC2 原样2', api.jvEmbySearchTerm('DLDSS-575'), 'DLDSS-575');
+    eq('空码空串', api.jvEmbySearchTerm(''), '');
+    eq('null 空串', api.jvEmbySearchTerm(null), '');
     eq('命中 Items>0', api.jvEmbyHit({ Items: [{ Name: 'x' }] }), true);
     eq('空 Items', api.jvEmbyHit({ Items: [] }), false);
     eq('无 Items 字段', api.jvEmbyHit({}), false);
 
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
     console.log('=== §4 jvCheckEmby（网络/头注入/静默跳过）===');
     getImpl = () => Promise.resolve({ Items: [{ Name: 'ABP-340' }] });
+    api.jvEmbyCacheClear();
     eq('命中 true', await api.jvCheckEmby('ABP-340', {}), true);
     eq('无 apiKey 头为空对象', JSON.stringify(lastHeaders), '{}');
     getImpl = () => Promise.resolve({ Items: [] });
+    api.jvEmbyCacheClear();
     eq('未命中 false', await api.jvCheckEmby('ABP-340', {}), false);
+    api.jvEmbyCacheClear();
     eq('空码 null', await api.jvCheckEmby('', {}), null);
     getImpl = () => Promise.reject(new Error('ECONNREFUSED'));
+    api.jvEmbyCacheClear();
     eq('连不上 null', await api.jvCheckEmby('ABP-340', {}), null);
     getImpl = (url, params, headers) => { lastHeaders = headers; return Promise.resolve({ Items: [] }); };
+    api.jvEmbyCacheClear();
     await api.jvCheckEmby('ABP-340', { apiKey: 'SECRET' });
     eq('apiKey 头注入', JSON.stringify(lastHeaders), '{"X-Emby-Token":"SECRET"}');
 
+    /* R-42：EMBY 的 CORS 是 `*`，页面原生 fetch 就能直取；不能因为 TM 的跨源授权弹窗被拒就整页没菱形。 */
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
+    console.log('=== R-42 fetch 优先 / GM 回落 ===');
+    mockWindow.location.protocol = 'http:';   // http 页面不涉及混合内容，fetch 通道应被使用
+    fetchImpl = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: [{ Name: 'ABP-340' }] }) });
+    getCalls = 0;
+    api.jvEmbyCacheClear();
+    eq('fetch 命中 true', await api.jvCheckEmby('ABP-340', {}), true);
+    eq('fetch 成功不再调 GM', getCalls, 0);
+    fetchedUrls = [];
+    api.jvEmbyCacheClear();
+    await api.jvCheckEmby('FC2PPV-5008653', {});
+    eq('fetch URL 用归一查询词', /searchTerm=fc2-5008653/.test(decodeURIComponent(fetchedUrls[0] || '')) || /searchTerm=fc2-5008653/.test(fetchedUrls[0] || ''), true);
+    fetchImpl = () => Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) });
+    getCalls = 0; getImpl = () => Promise.resolve({ Items: [{ Name: 'x' }] });
+    api.jvEmbyCacheClear();
+    eq('fetch 非 2xx 回落 GM', await api.jvCheckEmby('ABP-340', {}), true);
+    eq('回落确实调了 GM', getCalls > 0, true);
+    fetchImpl = () => Promise.reject(new Error('CORS'));
+    getCalls = 0; getImpl = () => Promise.resolve({ Items: [] });
+    api.jvEmbyCacheClear();
+    eq('fetch 抛错回落 GM', await api.jvCheckEmby('ABP-340', {}), false);
+    eq('抛错也调了 GM', getCalls > 0, true);
+    fetchImpl = () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('bad json')) });
+    getImpl = () => Promise.resolve({ Items: [{ Name: 'y' }] });
+    api.jvEmbyCacheClear();
+    eq('json 坏了回落 GM', await api.jvCheckEmby('ABP-340', {}), true);
+
+    /* F-1（062 §5.1）：原 R-42b 断言「https 页面 + http 目标 => 不走 fetch」本身是错的。
+       实测 tests/_mixed_probe.js：https 的 sukebei 页 fetch http://192.168.5.41:8096 → 6ms/200/cors，
+       Chrome 对私有地址有混合内容豁免。旧判据把 75 条全挤进 GM 通道（~1000ms/条、并发 2 → 37.5s）。 */
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
+    console.log('=== F-1 混合内容判据：私有地址豁免 ===');
+    eq('isLocalHost 127.0.0.1', api.jvEmbyIsLocalHost('127.0.0.1'), true);
+    eq('isLocalHost localhost', api.jvEmbyIsLocalHost('localhost'), true);
+    eq('isLocalHost 192.168.5.41', api.jvEmbyIsLocalHost('192.168.5.41'), true);
+    eq('isLocalHost 10.0.0.9', api.jvEmbyIsLocalHost('10.0.0.9'), true);
+    eq('isLocalHost 172.16.0.1', api.jvEmbyIsLocalHost('172.16.0.1'), true);
+    eq('isLocalHost 172.31.255.254', api.jvEmbyIsLocalHost('172.31.255.254'), true);
+    eq('isLocalHost 172.15.0.1 不是私有段', api.jvEmbyIsLocalHost('172.15.0.1'), false);
+    eq('isLocalHost 172.32.0.1 不是私有段', api.jvEmbyIsLocalHost('172.32.0.1'), false);
+    eq('isLocalHost 8.8.8.8 公网', api.jvEmbyIsLocalHost('8.8.8.8'), false);
+    eq('isLocalHost empty', api.jvEmbyIsLocalHost(''), false);
+
+    mockWindow.location.protocol = 'https:';
+    eq('https 页面 + 私有 http 目标 => 走 fetch（F-1 核心）', api.jvEmbyFetchUsable('http://192.168.5.41:8096/emby/Items'), true);
+    eq('https 页面 + 127.0.0.1 => 走 fetch', api.jvEmbyFetchUsable('http://127.0.0.1:8096/emby/Items'), true);
+    eq('https 页面 + https 目标 => 走 fetch', api.jvEmbyFetchUsable('https://emby.local/emby/Items'), true);
+    eq('https 页面 + 公网 http 目标 => 不走 fetch', api.jvEmbyFetchUsable('http://example.com/emby/Items'), false);
+    eq('https 页面 + 公网 http 域名 => 不走 fetch', api.jvEmbyFetchUsable('http://emby.example.com/emby/Items'), false);
+    mockWindow.location.protocol = 'http:';
+    eq('http 页面 + 公网 http 目标 => 走 fetch', api.jvEmbyFetchUsable('http://example.com/emby/Items'), true);
+
+    /* 私有地址在 https 页面应真的走 fetch，不再回落 GM */
+    mockWindow.location.protocol = 'https:';
+    fetchImpl = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: [{ Name: 'z' }] }) });
+    fetchedUrls = []; getCalls = 0; getImpl = () => Promise.resolve({ Items: [] });
+    api.jvEmbyCacheClear();
+    eq('https 页 + 私有地址走 fetch 并命中', await api.jvCheckEmby('ABP-340', {}), true);
+    eq('https 页 + 私有地址确实调了 fetch', fetchedUrls.length, 1);
+    eq('https 页 + 私有地址不再调 GM', getCalls, 0);
+
+    /* 公网 http 目标在 https 页面仍必须跳过 fetch */
+    getImpl = () => Promise.resolve({ Items: [{ Name: 'z' }] });
+    fetchImpl = () => { throw new Error('fetch 不该被调用'); };
+    fetchedUrls = []; getCalls = 0;
+    api.jvEmbyCacheClear();
+    eq('https 页 + 公网 http => 直连 GM 命中', await api.jvCheckEmby('ABP-340', { serverUrl: 'http://example.com' }), true);
+    eq('https 页 + 公网 http => 没有调 fetch', fetchedUrls.length, 0);
+    eq('https 页 + 公网 http => 调了 GM', getCalls > 0, true);
+    fetchImpl = null;
+
+    /* F-5（062 §5.2）：库里同一条片子可能只以「裸形态」或只以「完整前缀形态」之一存在，
+       只发一个 searchTerm 时口径相反的必然漏检。候选列表首个保持原书写形态（不改旧行为），
+       其后依次补去前缀 / 补全前缀；命中即停，全部未命中才返回最后一次响应。 */
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
+    console.log('=== F-5 前缀形态多路回退 ===');
+    eq('候选 FC2 首位 fc2-数字', JSON.stringify(api.jvEmbySearchTerms('FC2PPV-5008653')), '["fc2-5008653","5008653"]');
+    eq('候选完整前缀 → 裸形态', JSON.stringify(api.jvEmbySearchTerms('300MIUM-1410')), '["300MIUM-1410","MIUM-1410"]');
+    eq('候选裸形态 → 补全前缀', JSON.stringify(api.jvEmbySearchTerms('MIUM-689')), '["MIUM-689","300MIUM-689"]');
+    eq('候选 116SHN 去前缀', JSON.stringify(api.jvEmbySearchTerms('116SHN-789')), '["116SHN-789","SHN-789"]');
+    eq('候选 SHN 补全', JSON.stringify(api.jvEmbySearchTerms('SHN-078')), '["SHN-078","116SHN-078"]');
+    eq('候选 T38 首位保持原形态', JSON.stringify(api.jvEmbySearchTerms('T38-076')), '["T38-076"]');
+    eq('候选无前缀表项只 1 条', JSON.stringify(api.jvEmbySearchTerms('VENX-387')), '["VENX-387"]');
+    eq('候选空码为空数组', JSON.stringify(api.jvEmbySearchTerms('')), '[]');
+    eq('候选 null 为空数组', JSON.stringify(api.jvEmbySearchTerms(null)), '[]');
+    /* 多路回退的行为：第一条就命中时只发 1 次请求 */
+    mockWindow.location.protocol = 'http:';
+    fetchImpl = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: [{ Name: 'hit' }] }) });
+    fetchedUrls = []; getCalls = 0;
+    api.jvEmbyCacheClear();
+    eq('首位命中 => true', await api.jvCheckEmby('MIUM-689', {}), true);
+    eq('首位命中只发 1 次', fetchedUrls.length, 1);
+    /* 首条不命中、第二条命中：应发 2 次且返回 true */
+    let n = 0;
+    fetchImpl = () => { n++; return Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: n >= 2 ? [{ Name: 'hit2' }] : [] }) }); };
+    fetchedUrls = []; getCalls = 0; n = 0;
+    api.jvEmbyCacheClear();
+    eq('第二条命中 => true', await api.jvCheckEmby('MIUM-689', {}), true);
+    eq('第二条命中发了 2 次', fetchedUrls.length, 2);
+    eq('第二条用的是补全前缀', /searchTerm=300MIUM-689/.test(decodeURIComponent(fetchedUrls[1] || '')), true);
+    /* 两条都不命中 => false，且不该抛 */
+    fetchImpl = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: [] }) });
+    fetchedUrls = [];
+    api.jvEmbyCacheClear();
+    eq('两条都不中 => false', await api.jvCheckEmby('MIUM-689', {}), false);
+    eq('两条都不中发 2 次', fetchedUrls.length, 2);
+    /* 单候选码仍只发 1 次（零回归） */
+    fetchImpl = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: [] }) });
+    fetchedUrls = [];
+    api.jvEmbyCacheClear();
+    eq('单候选不命中 => false', await api.jvCheckEmby('VENX-387', {}), false);
+    eq('单候选只发 1 次', fetchedUrls.length, 1);
+    /* 首条抛错、第二条命中：仍应 true（不能因为第一条错就整体 null） */
+    n = 0;
+    fetchImpl = () => { n++; if (n === 1) throw new Error('boom'); return Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: [{ Name: 'x' }] }) }); };
+    getImpl = () => Promise.reject(new Error('gm down'));
+    fetchedUrls = []; getCalls = 0; n = 0;
+    api.jvEmbyCacheClear();
+    eq('首条抛错第二条命中 => true', await api.jvCheckEmby('MIUM-689', {}), true);
+    /* 全通道都失败 => null（jvCheckEmby 的不可用语义不变） */
+    fetchImpl = () => { throw new Error('boom'); };
+    getImpl = () => Promise.reject(new Error('gm down'));
+    api.jvEmbyCacheClear();
+    eq('全失败 => null', await api.jvCheckEmby('MIUM-689', {}), null);
+    fetchImpl = null;
+
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
     console.log('=== jvMapLimit（限流+保序）===');
     let active = 0, maxActive = 0;
     const mapped = await api.jvMapLimit([1, 2, 3, 4, 5], 2, async (x) => {
@@ -86,6 +249,7 @@ function eq(label, got, want) {
     eq('结果保序', JSON.stringify(mapped), '[2,4,6,8,10]');
     eq('并发上限=2', maxActive <= 2, true);
 
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
     console.log('=== §7 高亮三件套 ===');
     const el = makeEl();
     eq('描边', api.jvOutlineCard(el, '2px solid red'), true);
@@ -102,6 +266,7 @@ function eq(label, got, want) {
     api.jvOutlineCard(el2, '2px solid red'); api.jvClearOutline(el2);
     eq('还原原 outline', el2.style.getPropertyValue('outline'), '1px dashed black');
 
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
     console.log('=== §7 jvApplyHighlight（默认命中/reverse/跳过）===');
     const mk = (code) => ({ code, el: makeEl() });
     let pairs = [mk('ABP-340'), mk('YMDS-305')];
@@ -122,6 +287,7 @@ function eq(label, got, want) {
     r = api.jvApplyHighlight(pairs, hit, '2px solid red', false, true, true);
     eq('EMBY 不可用整轮跳过', r.outlined + r.cleared, 0);
 
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
     console.log('=== §6 批量记录构造 ===');
     const recs = api.jvBuildHasDownRecords(['ABP-340', 'YMDS-305', 'ED-1'], [true, false, true], (c) => 'https://x/v/' + c);
     eq('只收命中2条', recs.length, 2);
@@ -132,6 +298,7 @@ function eq(label, got, want) {
     eq('url 兜底', recs2[0].url, 'https://sukebei.nyaa.si/search?q=ABP-340');
     eq('null 结果不构造', api.jvBuildHasDownRecords(['ABP-340'], [null], null).length, 0);
 
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
     console.log('=== RESULT ===');
     console.log('pass=' + pass + ' fail=' + fail);
     process.exit(fail === 0 ? 0 : 1);

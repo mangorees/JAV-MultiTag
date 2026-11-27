@@ -3,10 +3,13 @@ const fs = require('fs');
 const path = require('path');
 const src = path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
 const t = fs.readFileSync(src, 'utf8');
+// F-4：番号提取依赖新增的 JV_CODE_SEG / *_RE / NOISE_RE / jvCodeSegAccept，它们定义在 siteExtractCode 之前（不在 JV_CODE_PATTERNS 区块），必须一并抽取。
+const f4Start = t.indexOf('const JV_CODE_SEG');
+const f4End = t.indexOf('function siteExtractCode');
 const start = t.indexOf('const JV_CODE_PATTERNS');
 const end = t.indexOf('unsafeWindow.gmHttp = window.gmHttp = new class {');
-if (start < 0 || end < 0 || end <= start) { console.error('BLOCK_NOT_FOUND'); process.exit(2); }
-let block = t.slice(start, end);
+if (f4Start < 0 || f4End <= f4Start || start < 0 || end < 0 || end <= start) { console.error('BLOCK_NOT_FOUND'); process.exit(2); }
+let block = t.slice(f4Start, f4End) + '\n' + t.slice(start, end);
 
 const mockWindow = {};
 const mockStorage = { getSetting: () => Promise.resolve({}) };

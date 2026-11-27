@@ -8,6 +8,16 @@
 _参考资料/*凭据*
 JAV-MultiTag-V2/notes/qa-backups/
 
+# 一次性调试产物（CDP 探针 / 真机抓图 / 番号库导出），可再现、不入库
+JAV-MultiTag-V2/tests/_*
+JAV-MultiTag-V2/tests/*.png
+JAV-MultiTag-V2/tests/*.jpg
+JAV-MultiTag-V2/tests/*.jpeg
+JAV-MultiTag-V2/tests/*.json
+JAV-MultiTag-V2/tests/_serve.js
+JAV-MultiTag-V2/tests/_last_report.json
+JAV-MultiTag-V2/tests/verify_*.log
+
 # 本机 / 编辑器
 .DS_Store
 Thumbs.db

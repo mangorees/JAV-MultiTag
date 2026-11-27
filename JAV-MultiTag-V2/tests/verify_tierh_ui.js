@@ -15,7 +15,13 @@ function ok(name, cond, detail) {
 function countOf(str, sub) { return str.split(sub).length - 1; }
 
 console.log('=== H批次 #6/#11 配置字段（jvLinkCfg 新增，默认零回归）===');
-ok('H-cfg openLinkInSameTab 默认 true（纠偏旧 _blank）', /openLinkInSameTab: pick\("openLinkInSameTab", "openLinkInSameTab", true\)/.test(t));
+/* R-38（用户 m00011「换个番号点击，之前打开的直接被跳转了」）：默认值必须与 JEL 原文一致 = false。
+   JEL `_参考资料/Jellyfin番号过滤/src/Jellyfin番号过滤.user.js:93` 写的就是 `openLinkInSameTab: false`，
+   所以它默认不抢已开标签。V2 之前默认 true → 走 window.open(url, origin) → 具名标签被复用 → 后点的冲掉前一个。 */
+ok('R-38 openLinkInSameTab 默认 false（逐字对齐 JEL 源 L93）', /openLinkInSameTab: pick\("openLinkInSameTab", "openLinkInSameTab", false\)/.test(t));
+ok('R-38 一次性迁移把固化的旧 true 改回 false', /const JV_OPEN_TAB_MIGRATED_FLAG = "jv_open_tab_r38_migrated";/.test(t) && /s\.openLinkInSameTab = NO;/.test(t));
+ok('R-38 迁移在 jvLoadLinkSetting 内先跑后读设置', /try \{ await jvMigrateOpenLinkInSameTab\(\); \} catch \(e\) \{\}[\s\S]{0,120}__jvLinkSettingCache = await storageManager\.getSetting\(\);/.test(t));
+ok('R-38 迁移幂等（localStorage 标记为 1）', /localStorage\.setItem\(JV_OPEN_TAB_MIGRATED_FLAG, "1"\)/.test(t));
 ok('H-cfg secondaryModKey 默认 shift', /secondaryModKey: pick\("secondaryModKey", "secondaryModKey", "shift"\)/.test(t));
 ok('H-cfg selfModKey 默认 ctrl', /selfModKey: pick\("selfModKey", "selfModKey", "ctrl"\)/.test(t));
 ok('H-cfg fc2CodePattern 默认沿用旧正则', /fc2CodePattern: pick\("fc2CodePattern", "fc2CodePattern", "\^fc2\[-_\]\?ppv\|\^fc2-"\)/.test(t));
@@ -24,7 +30,15 @@ ok('H-cfg comboIntervalMs 默认 500', /comboIntervalMs: pick\("comboIntervalMs"
 console.log('=== H批次 #6 同名标签打开（重中之重）===');
 ok('H-tab jvCfgTruthy 统一 YES/true/"true"/1 判真', /function jvCfgTruthy\(v\) \{ return v === YES \|\| v === true \|\| v === "true" \|\| v === 1 \|\| v === "1"; \}/.test(t));
 ok('H-tab 定义 jvOpenTarget(url,cfg)', /function jvOpenTarget\(url, cfg\)/.test(t));
-ok('H-tab 开启时按 URL origin 复用标签', /return new URL\(String\(url\)\)\.origin/.test(t));
+/* R-36（用户 m00011）：旧断言「开启时按 URL origin 复用标签」本身就是那个 bug ——
+   用 origin 当 window.open 的 target 会让浏览器复用同一具名标签，前一个番号页被冲掉。
+   现按 JEL openTab 原文重写断言：ctrl || !sameTabOn || sameOrigin 时 GM_openInTab(active:!ctrl)，
+   否则 window.open(url, urlObj.origin)。 */
+ok('H-tab jvOpenTab 照抄 JEL 三条件（ctrl || !sameTabOn || sameOrigin）', /if \(ctrl \|\| !sameTabOn \|\| sameOrigin\) \{/.test(t));
+ok('H-tab JEL 原样 GM_openInTab(url,{active:!ctrl,insert:true,setParent:true})', /GM_openInTab\(u, \{ active: !ctrl, insert: true, setParent: true \}\)/.test(t));
+ok('H-tab sameOrigin 由 serverUrl 非空且同源决定', /if \(serverUrl\) sameOrigin = new URL\(String\(serverUrl\)\)\.origin === new URL\(u\)\.origin;/.test(t));
+ok('H-tab 否则 window.open(url, urlObj.origin) 与 JEL 一致', /origin = new URL\(u\)\.origin;[\s\S]{0,120}window\.open\(u, origin\);/.test(t));
+ok('H-tab jvOpenTarget 不再返回 origin 当 target', !/return new URL\(String\(url\)\)\.origin/.test(t));
 ok('H-tab 未开启回落 _blank', /return "_blank";/.test(t));
 ok('H-tab jvOpen 交给 jvOpenTab 决定 target（R-29/R-30 对齐 JEL openTab）', /jvOpenTab\(jvFill\(tpl, code\), bg\)/.test(t));
 ok('H-tab self 模式 = 主站模板 + 后台新标签（不再强制当前页）', /else if \("self" === mode\) bg = true;/.test(t) && !/target = "_self"/.test(t));

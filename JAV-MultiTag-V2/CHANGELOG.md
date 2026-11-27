@@ -1,3 +1,52 @@
+## 2026-11-27 — V2.0.7 正式发版（F 系列七项：EMBY 性能 / 番号提取 / 归一 key / 覆盖保护）
+
+**触发**：用户 `m05620`「好的，这一点先记起来，然后当前的版本发布正式版吧，提交git然后PUSH」。此前 `m04683`「同意施工。」授权了 F 系列施工。
+
+**变更（七项，均为本版新增，前序版本为 `2.0.5-test.2`）**
+
+1. **F-1 EMBY 走原生 fetch**：新增 `jvEmbyIsLocalHost(host)`（127 / 10 / 192.168 / 172.16-31 / localhost）；`jvEmbyFetchUsable` 判据由「https 页一律不走 fetch」改为「https 页对**私有地址**允许 fetch」。依据：GM 通道恒定 ~1000ms/请求且与响应体大小无关（连 127.0.0.1 的 200 字节响应也 1 秒），而 Chrome 对私有地址有混合内容豁免，实测 6ms/200/cors。效果：75 条从 ~37.5s 降到 ~0.1s。
+2. **F-2 进程内响应缓存**：`JV_EMBY_CACHE_TTL = 10 分钟` + `window.__jvEmbyCache`（`jvEmbyCacheStore/Key/Get/Set/Clear`），键含 root+seg+token+term，只缓存有效响应；`jvResetXhrAuth` 同步清空。
+3. **F-3 两路合并 + in-flight 去重**：`window.__jvEmbyInflight`；新增 `jvEmbyVisibleRefresh()` 替换 `jvRescan` 尾部两个 setTimeout（原先 `jvEmbyMarkVisibleLinks` 与 `jvOutlineVisibleLinks` 各跑一遍同批番号）。
+4. **F-4 提取层认数字前缀**：新增 `JV_CODE_SEG` / `JV_CODE_PREFIX_RE` / `JV_CODE_LOOSE_RE` / `JV_CODE_NOISE_RE` / `jvCodeSegAccept`；`siteExtractCode` 与 `jvExtractCarCode` 兜底共用。效果：`?q=300MIUM` / `116SHN` / `345SIMM` / `277DCV` / `459TEN` 识别率 **0/75 → 75/75**；`[H265 1080p]` 不再被拆成假番号 `H-265`。
+5. **F-5 EMBY 查询词多路回退**：`jvEmbySearchTerms(code)` 返回候选数组（完整形态 → 去前缀形态 → 紧凑），`jvEmbyGet` 逐个查、命中即停；照抄 MediaTool `search_variants`（`magnet.py:186-218`）。效果：七条「站点完整形态 / 库内裸形态」样本 0/7 → 7/7 命中。
+6. **F-7 归一 key 口径统一 + 版本号动态**：`jvCarCodeKey` 下划线当分隔符 + 补全前缀字母段归一（`INST`/`INSTV` 同 key）；新增 `jvScriptVersion()` 读 `GM_info.script.version`，面板 footer 与日志头改动态（此前硬写 `JAV-MultiTag V2.0.1`，与实际版本不符）。
+7. **F-10 按钮 1 加覆盖保护**：新增共用函数 `jvFilterOverwritable(codes, carList)`（`JV_OVERWRITE_PROTECTED = ["filter","hasWatch"]`，用 `jvCarCodeKey` 建索引）；「查重命中批量标为已下载」写库前过滤，全受保护时提前 return。规则由用户 m04666 定稿：`favorite` / `waitDown` / `noRes` / 空 **可覆盖**，`filter` / `hasWatch` **保留**。
+
+**为什么**
+
+- **慢的不是数据量，是请求次数**：当前页 75 次 `searchTerm` vs 全库 6 次 `limit=20000` 分页；GM 通道那 ~1000ms 是**每请求固定成本**，故 `75×1000÷2=37.5s` vs `6×1000÷3=2.0s`，差 12.5× 恰等于请求数之比 75/6。EMBY 服务器本身单条只要 15ms，真正贵的是通道。
+- **「提取不出」与「归一不准」是两层**：`jvCarCodeKey` 对裸形态 100% 正确，但输入由提取层决定。提取层返回 `null`，归一层再准也救不回来——所以 F-4 必须早于 F-5。
+- **覆盖保护必须在写库之前**：`_handleSingleCar` 的 `case Status_HAS_DOWN` 是无条件赋值、无状态判断，无法在写库路径里做保护。
+
+**踩坑**
+
+1. 源文件是 **CRLF**，用 `edit` 工具做多行中文替换会 NOT FOUND，必须 `[IO.File]::ReadAllText` + 显式 `\r\n` 拼接（或 Node `fs` 归一化后写回还原）。
+2. 新门里伸手取「区块外」常量时必须把真实源码片段拼进去，否则函数内 `try/catch` 会吞掉 `ReferenceError`，表现为「候选永远缺失」的**假绿**（F-5 踩过）。
+3. 加了进程内缓存后，门里重复查同一番号会命中旧缓存 → 必须在每个 `await` 调用前插 `jvEmbyCacheClear()`（11 条断言曾因此 FAIL）。
+4. `const seen = Object.create(null)` 在全文出现多次，字符串替换插入新变量时必须用「函数名之后第一个 `seen`」定位，否则插进别的函数，运行抛 `ReferenceError`。
+5. 六个门写死了 `-test.N` 版本正则，正式版会全红 → 统一放宽为 `/2\.\d+\.\d+(-test\.\d+)?/`。
+6. Tampermonkey 升级时若弹「即将重新安装用户脚本 / 即将重置所有脚本的设置！」，**不要点**——那是重装而非升级，会清空设置。
+
+**验证**
+
+- **22 门全绿（真跑，exit 全 0）**：batch1to4 76 / code_key 31 / code_prefix 76 / db_migrate 31 / emby_cache 33 / emby_dup 101 / emby_merge 24 / header_coverage 31 / no_dead_wiring 20 / overwrite_guard 32 / panel_template 12 / reset_auth 33 / site_samples 12 / sukebei_badge_inline 20 / sukebei_sup_dom 14 / sync_combo 81 / tier1_pure 15 / tierc_pure 27 / tiere_ui 19 / tierf_ui 45 / tierg_ui 37 / tierh_ui 74 → **合计 PASS 844 / FAIL 0**。
+- `node --check` exit=0；`CRLF=14070 / BARE_LF=0`。
+- **真机实测**（profile `D:\SOFT\chrome R\Data`，TM 已装 `2.0.7`）：`?q=VENX` 页按 ee → `LINKS 75 at 341ms` / `FIRST SVG at 1969ms (svg=32)` / `VERDICT: PASS`（F-1 前同页同法要 ~40 秒）。
+- **真页识别率**（CDP 副本）：`?q=300MIUM` / `116SHN` / `345SIMM` / `277DCV` / `459TEN` 全部 `withCode 0/75 → 75/75`；`?q=T38` 75/75 且 `[H265 1080p] T38-076` 取对。
+
+**指纹**
+
+- `src/JAV-MultiTag-V2.user.js` = **14071 行 / 1017491 字节 / sha256 `4B95F20D59AE2C997D5FDB08D073C391D0B51B07CC8DDBCC0A335EBA89A4E1A7`**（上一版 13412 行 / 975584 字节 / `59D49FFF…`）。
+
+**未做·边界**
+
+- **F-6**（`_handleSingleCar` 接入 `jvCarCodeKey`，须先做 43 组存量重复合并迁移）、**F-8 + F-9**（全库同步 EMBY 入库状态按钮 + 预览确认，实测方案 6.4 秒 / 105248 条）、**F-11**（磁力搜索 / 字幕迅雷 / 字幕 SubTitleCat 三个入口未做番号归一化，实测 sukebei 上 `300MIUM-1410`=3 条 vs `MIUM-1410`=0 条）**均未施工**，方案见 `notes/062` §5.9.1 / §5.11。
+- 迅雷字幕域名 `api-shoulei-ssl.xunlei.com` 本机不可达，**未实测、不下结论**。
+
+**影响文件**
+
+- `src/JAV-MultiTag-V2.user.js`、`tests/verify_emby_dup.js`、`tests/verify_panel_template.js`、`tests/verify_tier1_pure.js`、`tests/verify_tierh_ui.js`、新增门 `tests/verify_reset_auth.js` `verify_code_prefix.js` `verify_code_key.js` `verify_emby_cache.js` `verify_emby_merge.js` `verify_overwrite_guard.js` `verify_sukebei_badge_inline.js` `verify_sukebei_sup_dom.js`、`CHANGELOG.md`、`README.md`、`tests/README.md`、`docs/开发日志.md`、`docs/技术债与待办.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/JAV-MultiTag-V2 功能验证规格书.md`、`docs/JAV-MultiTag-V2 验收测试手册.md`、`notes/062-*`、`notes/文档索引.md`
+
 ## 2026-11-27 — R-35 回归修复：设置面板打不开（`settingHtml` 模板里裸写 `${code}`）
 
 **触发**：用户 `m06761`「你改了什么？设置面板不能打开？」—— 紧随 R-29~R-34 施工报告之后，属本次施工引入的**回归**。

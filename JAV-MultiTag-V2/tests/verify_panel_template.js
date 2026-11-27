@@ -29,7 +29,7 @@ const literal = t.slice(start + 'let settingHtml = '.length, end + 1);
 
 // 2) 模板内的插值变量必须都在真实作用域里（白名单）
 //    做法：先剥掉字符串字面量（里面有 "active"/"block"/"none" 等），再抽标识符比对。
-const SCOPE = new Set(['defaultActivePanel', 'isJavDb', 'isNewSite', 'isJavBus', 'coverButtonPlugin', 'videoQualityHtml', 'buttonsHTML']);
+const SCOPE = new Set(['defaultActivePanel', 'isJavDb', 'isNewSite', 'isJavBus', 'coverButtonPlugin', 'videoQualityHtml', 'buttonsHTML', 'jvScriptVersion']);
 const KEYWORDS = new Set(['true', 'false', 'null', 'undefined', 'typeof']);
 const interps = [...new Set([...literal.matchAll(/(?<!\\)\$\{([^}]*)\}/g)].map(m => m[1]))];
 const unknownIds = new Set();
@@ -44,7 +44,7 @@ for (const expr of interps) {
 ck(unknownIds.size === 0, 'R-35 settingHtml 内插值全部在已知作用域内（未知标识符=' + unknownIds.size + (unknownIds.size ? ' :: ' + [...unknownIds].slice(0, 3).join(' | ') : '') + '）');
 
 // 3) 用真实作用域同名 stub 求值，必须不抛错
-const stubs = { defaultActivePanel: 'base-panel', isJavDb: true, isNewSite: false, isJavBus: false, coverButtonPlugin: { screenSvg: '', videoSvg: '', handleSvg: '', siteSvg: '', copySvg: '' }, videoQualityHtml: '', buttonsHTML: '' };
+const stubs = { defaultActivePanel: 'base-panel', isJavDb: true, isNewSite: false, isJavBus: false, coverButtonPlugin: { screenSvg: '', videoSvg: '', handleSvg: '', siteSvg: '', copySvg: '' }, videoQualityHtml: '', buttonsHTML: '', jvScriptVersion: () => '0.0.0-test.0' };
 let html = null, err = null;
 try {
   html = new Function(...Object.keys(stubs), 'return ' + literal + ';')(...Object.values(stubs));
