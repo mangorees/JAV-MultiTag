@@ -27,8 +27,11 @@
 | `verify_overwrite_guard.js` | F-10 自建 | `jvFilterOverwritable` 覆盖保护：favorite/waitDown/noRes/空放行、filter/hasWatch 保留、同 key 取受保护值、入参去重、空码忽略、顺序保持、整份脚本可解析 | PASS 32 / FAIL 0 |
 | `verify_sukebei_badge_inline.js` | R-39 之二自建 | 绿「📥 已下载」徽标行内化：`newSiteTagCss` static、三分支 tagHtml、`data-jv-tag-inline` 点击拦截、`splitText` 切口插入、`jvTitleCodeRe(carNum2)` 定位 | PASS 20 / FAIL 0 |
 | `verify_sukebei_sup_dom.js` | R-37 自建 | `<sup>` 拆分番号的跨节点切链接（Node 侧 DOM shim，14 条） | PASS 14 / FAIL 0 |
+| `verify_search_terms.js` | F-11 自建 | 三搜索按钮归一化：`jvSearchTerms` 定义与位置、磁力搜索候选回退接线（`terms`/`ti`、命中即停、`encodeURIComponent(term)`、缓存键用 `term`）、SubTitleCat 两处绑定与归一 key 本地比较、迅雷候选循环、14 组行为断言（前缀补全/FC2 三形态/零回归/空值去重） | PASS 44 / FAIL 0 |
+| `verify_write_key.js` | F-6 自建 | 写库归一 key：`jvCarListKeyOf`/`jvCarListKeyIndex`/`jvCarListFindByKey` 定义与接线、旧 O(n) `find` 已移除、`getCar`/`updateCarInfo`/`removeCar`/`batchRemoveCars` 全走归一、存量合并迁移 `jvMigrateDuplicateCarCodes`（幂等标记/主记录取最早/状态优先级/updateDate 取最大）、跨形态互查与索引增量 | PASS 56 / FAIL 0 |
+| `verify_fullsync.js` | F-8+F-9 自建 | 全库同步：`#fullSyncEmbyBtn` 存在/唯一/同组/已绑定、`JV_FULLSYNC_PAGE_LIMIT=20000` 与并发 3、五个函数定义、全库路径不用逐条查、`JV_OVERWRITE_PROTECTED` 跳过 filter/hasWatch、预览含真实数字与收藏红字、写前快照 `jv_fullsync_snapshot`、单次 put + 清缓存；行为断言 8 条本地库对账 | PASS 62 / FAIL 0 |
 
-> **22 门合计 PASS 844 / FAIL 0**（76 + 31 + 101 + 33 + 24 + 31 + 20 + 32 + 12 + 33 + 12 + 20 + 14 + 81 + 15 + 27 + 19 + 45 + 37 + 74 + 76 + 31）。V2.0.7 发版时全跑一遍，`node --check` exit=0。
+> **25 门合计 PASS 1006 / FAIL 0**（76 + 31 + 101 + 33 + 24 + 31 + 20 + 32 + 12 + 33 + 12 + 20 + 14 + 81 + 15 + 27 + 19 + 45 + 37 + 74 + 76 + 31 + **44 + 56 + 62**）。V2.0.7 发版时 22 门 844 全绿；F-6/F-8/F-9/F-11 施工后（2.0.8）补跑新增三门，合计 1006，`node --check` exit=0。
 > 语义探针（非门、不进 CI 口径）四支：`_probe_batch1.js` 23 / `_probe_batch2.js` 62 / `_probe_batch3.js` **86**（R-22 后重写为「就地升级 + span」五块；R-26 后点击委托断言拆成 keep-href 放行 + ours-span 接管两条，共 86 条）/ `_probe_batch4.js` 63，合计 **234** 条全 PASS，覆盖 `new Function` 抽取执行与迷你 DOM 级行为。
 > GAP 不是 FAIL：五站已适配（五站 @match 已加入），头部门 GAP 已转 0（重跑确认）。
 > 真机验证另记在 `notes/060-V1.0.0-实施方-13项决策施工记录.md` §真机验证（2026-11-26 已执行：sukebei 13 项全过、A 组 6/8 域可验），静态门不能替代真机。

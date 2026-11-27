@@ -18,7 +18,14 @@ function count(s) { return t.split(s).length - 1; }
 /* ---------- 1. 面板按钮 ---------- */
 ok("面板有 resetXhrAuthBtn 按钮", has('<a id="resetXhrAuthBtn" class="menu-btn"'));
 ok("按钮文案是「重置跨源授权」", has('<span>重置跨源授权</span>'));
-ok("按钮紧跟 markDupHasDownBtn（同一组）", /id="markDupHasDownBtn"[\s\S]{0,200}id="resetXhrAuthBtn"/.test(t));
+ok("按钮在本地数据管理组内（markDupHasDownBtn 之后、同一组）", (function () {
+        var a = t.indexOf('id="markDupHasDownBtn"'), b = t.indexOf('id="resetXhrAuthBtn"');
+        if (a < 0 || b < 0 || b <= a) return false;
+        var seg = t.slice(a, b);
+        if (seg.length > 900) return false;
+        /* F-8 之后中间多了 #fullSyncEmbyBtn，所以只要求同组且顺序在后 */
+        return !/<div class="menu-group"/.test(seg);
+    })());
 ok("按钮只出现一次（面板模板）", count('id="resetXhrAuthBtn"') === 1, "count=" + count('id="resetXhrAuthBtn"'));
 
 /* ---------- 2. 事件绑定 ---------- */

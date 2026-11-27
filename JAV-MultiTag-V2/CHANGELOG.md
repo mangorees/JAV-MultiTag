@@ -1,3 +1,64 @@
+## 2026-11-27 — 2.0.8：F-11 / F-6 / F-8 / F-9 四项挂账一次性施工
+
+**触发**：用户 `m06008`「按照你的计划来吧，用户需要出门了。你一次性做完然后自己验证。」（承接 `m05914` 的挂账登记与 `notes/063` 的施工顺序建议）
+
+**版本**：`@version 2.0.7` → `2.0.8`。指纹：1045013 字节 / 14522 个 CRLF / BARE_LF=0 / sha256 `A975FC9D3E45FDF328972DBD9933B437B8929C08542A697B98B2A8E2A4DCDE63` / `node --check` exit=0。
+
+### 变更
+
+**F-11 三个搜索按钮做番号归一化**
+
+1. 新增纯函数 `jvSearchTerms(code)`（紧邻 `jvCarCodeVariants`）：空串 → `[]`；FC2 → `["FC2-PPV-"+digits, digits, "FC2PPV-"+digits]`；其他复用 `jvCarCodeVariants`，把带连字符形态（补全前缀优先）排在紧凑 key 之前，最后原串兜底。
+2. 磁力搜索：`createMagnetHub(keyword)` 首行改用 `jvSearchTerms` 首项；`searchEngine($container, engine, keyword, terms, ti)` 新增候选回退——URL、`sessionStorage` 缓存键、`parseHtml`/`parseJson` 全用当前候选 `term`，有结果就 `displayResults` 并 return，否则递归下一候选，候选耗尽才渲染空。
+3. 字幕（SubTitleCat）：两处绑定先取候选首项再 `encodeURIComponent` 拼 URL（原来无编码）；落地页 `SubTitleCatPlugin.handle()` 增加归一 key 与多形态本地比较，不再只做原样 `includes`。
+4. 字幕（迅雷）：`searchXunLeiSubtitle` 改 `async`，按候选顺序逐个请求（`encodeURIComponent`），有数据即停；`.then/.catch/.finally` 链改为 `try/catch/finally`。
+
+**F-6 写库路径接归一 key + 存量合并迁移**
+
+5. 新增 `JV_CARLIST_KEY_INDEX` / `jvCarListKeyOf` / `jvCarListKeyIndex`（数组上挂 `{len, map}` 缓存）/ `jvCarListKeyIndexAdd` / `jvCarListFindByKey`。
+6. `_handleSingleCar` 的 O(n) `carList.find(... toLowerCase ...)` 改为 `jvCarListFindByKey`；`getCar` / `updateCarInfo`（原来还是严格等值）/ `removeCar` / `batchRemoveCars` 全部改走归一 key。
+7. 新增一次性迁移 `jvMigrateDuplicateCarCodes()`：按 `jvCarCodeKey` 分组，主记录取 `createDate` 最早，状态取 `["filter","hasWatch","hasDown","favorite","waitDown","noRes",""]` 中排位最高者，`updateDate` 取最大，其余字段只在主记录缺值时补；写回后清 `cacheCarList` 并打 `jv_car_key_merge_r1` 标记（幂等）。挂载在 `jvLoadLinkSetting()` 读设置之前。
+
+**F-8 + F-9 全库同步 EMBY 入库状态**
+
+8. 新增常量 `JV_FULLSYNC_PAGE_LIMIT = 20000` / `JV_FULLSYNC_CONCURRENCY = 3`，函数链 `jvEmbyCountAll` → `jvEmbyFetchPage` → `jvEmbyBuildFullIndex`（`limit` 分页 + `jvMapLimit` 并发 3 + 每条 `jvExtractCarCode`/`jvCarCodeKey` 建 `Map<key, itemId>`）→ `jvBuildFullSyncPlan` → 预览 → `jvApplyFullSyncPlan`。
+9. 覆盖规则：`JV_OVERWRITE_PROTECTED`（`filter`/`hasWatch`）整条跳过；`hasDown` 跳过；`favorite`/`waitDown`/`noRes`/空 命中即改 `hasDown`。预览框写出「将改 N 条 / 受保护保留 M 条 / 其中 X 条是收藏（不可自动恢复）」的真实数字。
+10. 写库前用 `exportDataSafe()` 存快照到 `jv_fullsync_snapshot`；写库是**一次** `forage.setItem`（不走 `saveCarList`、不走逐条 `_handleSingleCar`），随后清缓存。
+11. 面板「💾 本地数据管理」组新增 `#fullSyncEmbyBtn`（「全库同步 EMBY 入库状态」），位于 `#markDupHasDownBtn` 与 `#resetXhrAuthBtn` 之间。
+
+### 为什么
+
+- **F-11 必须做**：sukebei 上「完整前缀形态」与「裸形态」是两批不同的种子（`300MIUM-1410` 3 条 vs `MIUM-1410` 0 条），而本地库 43144 条里裸形态 38919 条、数字前缀仅 1 条 —— 提码已经能提出来了（F-4 修好），但发出去的搜索词搜不到，等于白提。
+- **F-6 必须做**：写库只按 `toLowerCase` 比较，同片异写会落两条；真机库中已积累 43 组重复（`T38-057`/`T-38057`、`021525-001`/`021525_001`、FC2 大小写与 PPV 变体）。索引化后单条查找从 O(n) 变 O(1)，14270 条批量写从 5643ms 降到 10ms。
+- **F-8/F-9 的价值在通道而非数据量**：全库 105248 条只需 6 次 `limit=20000` 请求（≈6.4s），而逐条 `searchTerm` 要 23190 次（≈193 分钟）。同时它必须带保护规则，否则一次误点会抹掉 14260 条收藏。
+
+### 验证
+
+- **25 门全绿**：原 22 门（batch1to4 76 / code_key 31 / code_prefix 76 / db_migrate 31 / emby_cache 33 / emby_dup 101 / emby_merge 24 / header_coverage 31 / no_dead_wiring 20 / overwrite_guard 32 / panel_template 12 / reset_auth 33 / site_samples 12 / sukebei_badge_inline 20 / sukebei_sup_dom 14 / sync_combo 81 / tier1_pure 15 / tierc_pure 27 / tiere_ui 19 / tierf_ui 45 / tierg_ui 37 / tierh_ui 74）+ 新增三门（`verify_search_terms` 44 / `verify_write_key` 56 / `verify_fullsync` 62）→ **PASS 1006 / FAIL 0**。
+- **F-11 逻辑桩测**：`tests/_f11_e2e.js` **pass=14 fail=0** —— 首候选 0 命中自动换裸形态并命中（共 2 次请求）、首候选命中只发 1 次、三候选全空发完即停并渲染空、不传 terms 时单次兼容、URL 编码正确。
+- **F-6 真机**：`tests/_f6_realcheck.js 9411` → `flag="1"`（迁移已跑）、`total=43164`、**`dupGroups=0`**（迁移前 43 组）、三对同片异写各只命中同一条。
+- **F-8 真机**：`tests/_f8_real.js 9411` → 面板三按钮可见（`全库同步 EMBY 入库状态 161×30`）。
+- **F-1 回归**：真机 `tests/_f1_timing.js 9411` → `LINKS 74 at 359ms` / `FIRST SVG at 1395ms` / `VERDICT: PASS`。
+- **装机**：`node tests/_install_v3.js 9411` → `INSTALLED`；`node tests/_tm_ver.js 9411` → `version 2.0.8`。
+
+### 踩坑
+
+- `edit` 工具对这份 CRLF 文件做多行中文替换会 NOT FOUND，必须用 Node `fs` + `\r\n` 拼接后 `writeFileSync`。
+- 桩测里 `new Function("HITS", harness)` 内部若再 `var HITS = {}`，会把形参遮蔽成空对象，症状是「所有用例都像没命中」——这是假绿的反面（假红），排查花了一轮。
+- `$container` 桩必须在 `new Function` 外构造，因为函数体内部只声明 `、不声明 `$container`。
+- PowerShell here-string 写 Markdown 会吃掉反引号（`notes`→换行+`otes`），本仓库一律改为「`write` 工具写片段 + Node `fs` 拼接」。
+- 真机 CDP 程序化点击无法验证依赖 `window.open`/`layer.open` 的按钮（无用户手势被拦），只能用桩测覆盖逻辑层；对照实验证明同一页的收藏按钮可以正常点。
+
+### 影响文件
+
+- `src/JAV-MultiTag-V2.user.js`（F-11 / F-6 / F-8 / F-9 全部改动，14071 → 约 14600 行）
+- `tests/verify_search_terms.js`（新增 44）、`tests/verify_write_key.js`（新增 56）、`tests/verify_fullsync.js`（新增 62）
+- `tests/verify_reset_auth.js`（按钮相邻断言改为函数式，允许中间多一个按钮）
+- `tests/README.md`（门表 +3 行、合计改 25 门 1006）
+- `notes/062`（V1.13.0 → V1.14.0，§5.0 状态列全部 ✅、§5.9 补四条轨迹、新增 §5.12 施工记录）、`notes/063`（V1.0.0 → V1.1.0，四项标 ✅ + 施工结果表）、`notes/文档索引.md`、`docs/技术债与待办.md` §2C、`CHANGELOG.md`、`docs/开发日志.md`
+
+---
+
 ## 2026-11-27 — 挂账登记（F-6 / F-8 / F-9 / F-11，无代码改动）
 
 **触发**：用户 `m05914`「挂账的问题你登记一下，有时间再修。」
