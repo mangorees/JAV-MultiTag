@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version      2.5.3
+// @version      2.5.4
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; 免VIP查看热播、Top250排行榜、Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -3958,7 +3958,11 @@ function jvEmbySearchTerms(code) {
 function jvEmbyQuery(code) {
     return {
         startIndex: 0,
-        limit: 2,
+        /* V2.5.4：2 → 10。判定层从「有没有条目」改成「条目里有没有本片」（jvEmbyHitFor）之后，
+           2 条上限会让真正的命中被截断在窗口外：searchTerm 是模糊匹配，服务器按 SortName
+           升序返回，本片很容易排在第 3 条以后。放宽到 10 只增大响应体、不增加请求数
+           —— 通道成本是每请求固定 ~1000ms，与响应体大小无关（notes/062 §4.4.6 实测）。 */
+        limit: 10,
         searchTerm: jvEmbySearchTerm(code),
         fields: "SortName",
         includeItemTypes: "Movie",
@@ -3970,6 +3974,54 @@ function jvEmbyQuery(code) {
 }
 function jvEmbyHit(resp) {
     return !!(resp && Array.isArray(resp.Items) && resp.Items.length > 0);
+}
+/* V2.5.4（缺陷修复 D1/D2）：命中判定从「服务器返回了任意条目」升级为「返回的条目里确有同一部片」。
+   原因（notes/062 §2.6 + 074 §8）：EMBY 的 searchTerm 是模糊匹配，
+     ① 实测 `MIUM-1` 能命中 `MIUM-1400` —— 旧判定只数 Items.length，于是 EMBY 里根本没有的片也点亮绿菱形；
+     ② `jvCheckEmbyItemRaw` 取 Items[0] 当命中条目 —— 第一条未必是本片，点进去是别人的条目。
+   这里把条目名拉回本地，走 jvExtractCarCode → jvCarCodeKey 做精确比对，与全库同步
+   jvEmbyBuildFullIndex（:4706）同一口径，两处判定从此不会再分叉。
+   兼容性（关键）：静态门沙箱里的 window.__jvCarCode 只注入 key、没有 extract（verify_emby_dup.js:24），
+   此时 jvEmbyNameKey 返回空串 = 「名字里提不出番号」→ 按保守放行处理（= 旧语义），
+   所以既有门禁的断言不需要改；真实运行时 extract 由 :3421 导出，走精确判定。 */
+function jvEmbyCodeKey(x) {
+    try {
+        const api = window && window.__jvCarCode;
+        if (api && typeof api.key === "function") {
+            const k = api.key(x);
+            if (k) return String(k);
+        }
+    } catch (e) {}
+    return String(x == null ? "" : x).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
+function jvEmbyNameKey(name) {
+    const raw = String(name == null ? "" : name);
+    if (!raw.trim()) return "";
+    try {
+        const api = window && window.__jvCarCode;
+        if (api && typeof api.extract === "function") {
+            const code = api.extract(raw);
+            if (code) return jvEmbyCodeKey(code);
+            return ""; /* 提不出番号 → 交给上层保守放行，宁可多亮一个菱形也不丢命中 */
+        }
+    } catch (e) { return ""; }
+    return "";
+}
+function jvEmbyPickItem(code, resp) {
+    const items = (resp && Array.isArray(resp.Items)) ? resp.Items : [];
+    if (!items.length) return null;
+    const want = jvEmbyCodeKey(code);
+    let loose = null;
+    for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const k = jvEmbyNameKey(it && it.Name);
+        if (!k) { if (!loose) loose = it; continue; }
+        if (k === want) return it;
+    }
+    return loose;
+}
+function jvEmbyHitFor(code, resp) {
+    return !!jvEmbyPickItem(code, resp);
 }
 /* R-42（用户 m02218 真机复验发现）：EMBY 服务器对任意来源都返回
    `Access-Control-Allow-Origin: *`（实测 `GET http://192.168.5.41:8096/emby/Items` 响应头含
@@ -4178,7 +4230,10 @@ async function jvEmbyGet(code, cfg, headers) {
             const resp = await jvEmbyGetTerm(terms[i], cfg, headers);
             last = resp;
             lastErr = null;
-            if (jvEmbyHit(resp)) return resp;
+            /* V2.5.4：命中判据换成「条目里确有本片」，见 jvEmbyHitFor 注释。
+               注意这不改变未命中时的请求数（未命中本来就要走完候选列表）；
+               只有「服务器返回了不相干条目」这一种情况会多发一条。 */
+            if (jvEmbyHitFor(code, resp)) return resp;
         } catch (e) { lastErr = e; }
     }
     if (lastErr && last === null) throw lastErr;
@@ -4192,7 +4247,8 @@ async function jvCheckEmby(code, settings) {
     const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
     try {
         const resp = await jvEmbyGet(c, cfg, headers);
-        return jvEmbyHit(resp);
+        /* V2.5.4：与 jvEmbyGet 的命中即停判据保持同一函数，避免两处判定分叉（旧 D5 缺陷）。 */
+        return jvEmbyHitFor(c, resp);
     } catch (e) {
         jvWarn("EMBY 查重失败，安静跳过: " + c, e && e.message ? e.message : e);
         return null;
@@ -4216,7 +4272,9 @@ async function jvCheckEmbyItemRaw(code, settings) {
     const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
     try {
         const resp = await jvEmbyGet(c, cfg, headers);
-        const it = (resp && Array.isArray(resp.Items)) ? resp.Items[0] : null;
+        /* V2.5.4（D2）：原取 Items[0] 当命中条目 —— 模糊匹配下第一条未必是本片，点进去是别人的条目。
+           改用 jvEmbyPickItem 按归一 key 挑出真正那一条。 */
+        const it = jvEmbyPickItem(c, resp);
         if (!it) return null;
         const root = String(cfg.root).replace(/\/+$/, "");
         return {
@@ -10535,7 +10593,7 @@ class ListPagePlugin extends BasePlugin {
         utils.time("读取数据耗时");
         const [carList, filterKeywordList, blacklist, blacklistCarList, settingObj, codeRules] = await Promise.all([ storageManager.getCarListRO(), storageManager.getTitleFilterKeyword(), storageManager.getBlacklist(), storageManager.getBlacklistCarList(), storageManager.getSetting(), storageManager.getCodeFilterRules() ]), t1 = utils.time("读取数据耗时"), carNumSets = carList.reduce(((dataMap, item) => {
             const statusKey = item.status;
-            dataMap.hasOwnProperty(statusKey) && dataMap[statusKey].add(item.carNum.toLowerCase());
+            dataMap.hasOwnProperty(statusKey) && dataMap[statusKey].add(jvCarCodeKey(item.carNum));
             return dataMap;
         }), {
             [Status_FILTER]: new Set,
@@ -10601,9 +10659,9 @@ class ListPagePlugin extends BasePlugin {
         await Promise.all(movieList.map((async ele => {
             let $box2 = $(ele);
             if (isJavBus && $box2.find(".avatar-box").length > 0) return;
-            const {carNum: carNum2, title: title} = this.getBoxCarInfo($box2), {filter: filter, noRes: noRes, favorite: favorite, hasDown: hasDown, hasWatch: hasWatch, waitDown: waitDown} = carNumSets, lowerCarNum = carNum2.toLowerCase(), lowerTitle = title.toLowerCase();
+            const {carNum: carNum2, title: title} = this.getBoxCarInfo($box2), {filter: filter, noRes: noRes, favorite: favorite, hasDown: hasDown, hasWatch: hasWatch, waitDown: waitDown} = carNumSets, lowerCarNum = carNum2.toLowerCase(), lowerTitle = title.toLowerCase(), codeKey = jvCarCodeKey(carNum2);
             lowerTitle || clog.warn(`${carNum2} 无标题`);
-            const isFavorite = favorite.has(lowerCarNum), isNoRes = noRes.has(lowerCarNum), isHasDown = hasDown.has(lowerCarNum), isHasWatch = hasWatch.has(lowerCarNum), isWaitDown = waitDown.has(lowerCarNum), isFiltered = filter.has(lowerCarNum), isFilterActorMale = actorCarNumToNameMap.has(carNum2), isFilterActorFemale = actressCarNumToNameMap.has(carNum2), isFilterActor = isFilterActorMale || isFilterActorFemale, foundKeyword = filterKeywordList.find((kw => lowerTitle.includes(kw.toLowerCase()) || lowerCarNum.startsWith(kw.toLowerCase()))), isFilterKeyword = !!foundKeyword, codeRuleHit = isCodeRuleBlocked(carNum2, codeRules), isCodeRule = codeRuleHit !== null;
+            const isFavorite = favorite.has(codeKey), isNoRes = noRes.has(codeKey), isHasDown = hasDown.has(codeKey), isHasWatch = hasWatch.has(codeKey), isWaitDown = waitDown.has(codeKey), isFiltered = filter.has(codeKey), isFilterActorMale = actorCarNumToNameMap.has(carNum2), isFilterActorFemale = actressCarNumToNameMap.has(carNum2), isFilterActor = isFilterActorMale || isFilterActorFemale, foundKeyword = filterKeywordList.find((kw => lowerTitle.includes(kw.toLowerCase()) || lowerCarNum.startsWith(kw.toLowerCase()))), isFilterKeyword = !!foundKeyword, codeRuleHit = isCodeRuleBlocked(carNum2, codeRules), isCodeRule = codeRuleHit !== null;
             if (!isSearchPage) {
                 let shouldHide = settings.showFavoriteItem === NO && isFavorite || settings.showNoResourceItem === NO && isNoRes || settings.showHasDownItem === NO && isHasDown || settings.showHasWatchItem === NO && isHasWatch || settings.showWaitDownItem === NO && isWaitDown || settings.showFilterItem === NO && isFiltered && !(isFavorite || isNoRes || isHasDown || isHasWatch || isWaitDown) || settings.showFilterActorItem === NO && isFilterActor || settings.showFilterKeywordItem === NO && isFilterKeyword || settings.showCodeRuleItem === NO && isCodeRule;
                 if ($box2.attr("data-movieShowType") !== settings.movieShowType) {
@@ -10749,7 +10807,7 @@ class ListPagePlugin extends BasePlugin {
                 if ($c.find(".status-tag").length > 0) return;
                 const {carNum: _cn} = this.getBoxCarInfo($c);
                 if (!_cn) return;
-                const _low = _cn.toLowerCase();
+                const _low = jvCarCodeKey(_cn);
                 let _tag = null;
                 if (carNumSets.filter.has(_low)) _tag = TAG_STYLES.IS_FILTERED;
                 else if (carNumSets.noRes.has(_low)) _tag = TAG_STYLES.IS_NO_RES;

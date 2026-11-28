@@ -20,7 +20,17 @@ const prefixBlock = t.slice(pfxStart, pfxEnd);
 let lastHeaders = null, getImpl = null, getCalls = 0;
 const mockWindow = {
     gmHttp: { get: (url, params, headers) => { lastHeaders = headers; getCalls++; return getImpl(url, params, headers); } },
-    __jvCarCode: { key: (x) => String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, '') },
+    /* V2.5.4：这里原来是「去非字母数字并大写」的简化桩，跟真实 jvCarCodeKeyRaw（:3166）差一条
+       关键规则——真实实现会剥掉字母段前的数字前缀，于是 300MIUM-689 与 MIUM-689 落同一个 key。
+       判定层改成按 key 比对后，桩必须复现这条规则，否则「裸形态 vs 完整前缀」永远比不中，
+       测试会以假成真地报失败（本段新增断言的意义也就在这里）。 */
+    __jvCarCode: {
+        key: (x) => {
+            let s = String(x == null ? '' : x).toUpperCase().replace(/([0-9A-Z])[_-](?=[0-9A-Z])/g, '$1-');
+            s = s.replace(/^\d*(?=[A-Z])/, '');
+            return s.replace(/[^A-Z0-9]/g, '');
+        }
+    },
     location: { origin: 'https://sukebei.nyaa.si', protocol: 'https:' }
 };
 const mockClog = { warn: () => {}, log: () => {} };
@@ -41,7 +51,7 @@ try {
     const jvWarn = (...a) => mockClog.warn(...a);
     const jvInfo = (...a) => mockClog.log(...a);
     api = new Function('window', 'clog', 'encodeURIComponent', 'jvWarn', 'jvInfo', 'fetch', 'URLSearchParams',
-        prefixBlock + '\n' + block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbySearchTerm, jvEmbySearchTerms, jvEmbyHit, jvEmbyFetchUsable, jvEmbyIsLocalHost, jvEmbyGetTerm, jvEmbyGet, jvCheckEmby, jvEmbyCacheClear, jvEmbyCacheStore, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
+        prefixBlock + '\n' + block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbySearchTerm, jvEmbySearchTerms, jvEmbyHit, jvEmbyHitFor, jvEmbyPickItem, jvEmbyCodeKey, jvEmbyNameKey, jvEmbyFetchUsable, jvEmbyIsLocalHost, jvEmbyGetTerm, jvEmbyGet, jvCheckEmby, jvEmbyCacheClear, jvEmbyCacheStore, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
     )(mockWindow, mockClog, encodeURIComponent, jvWarn, jvInfo, mockFetch, URLSearchParams);
 } catch (e) { console.error('EVAL_FAIL: ' + e.message); process.exit(2); }
 
@@ -73,7 +83,8 @@ function eq(label, got, want) {
     eq('自定义 root/apiKey', JSON.stringify(api.jvEmbyCfg({ serverUrl: 'http://x:1', apiKey: 'K' })), JSON.stringify({ root: 'http://x:1', seg: '/emby/Items', apiKey: 'K' }));
     const q = api.jvEmbyQuery('ABP-340');
     eq('query.searchTerm', q.searchTerm, 'ABP-340');
-    eq('query.limit', q.limit, 2);
+    /* V2.5.4：2 → 10。判定层改成「条目里确有本片」后，2 条窗口会把真命中截断在外面。 */
+    eq('query.limit', q.limit, 10);
     eq('query.includeItemTypes', q.includeItemTypes, 'Movie');
     eq('query.recursive', q.recursive, 'true');
     /* R-41：EMBY 库里 FC2 条目名是「FC2-5008653」，没有 PPV 段，查询前必须归一。 */
@@ -297,6 +308,54 @@ function eq(label, got, want) {
     const recs2 = api.jvBuildHasDownRecords(['ABP-340'], [true], null);
     eq('url 兜底', recs2[0].url, 'https://sukebei.nyaa.si/search?q=ABP-340');
     eq('null 结果不构造', api.jvBuildHasDownRecords(['ABP-340'], [null], null).length, 0);
+
+    try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
+    console.log('=== V2.5.4 归一判定层（jvEmbyHitFor / jvEmbyPickItem）===');
+    /* 这一段是本次缺陷修复的核心：旧判定 = Items.length>0（模糊匹配即算命中），
+       新判定 = 条目名拉回本地跑 extract→key 精确比对。
+       真实运行时 window.__jvCarCode 由 src:3421 导出 key/variants/extract 三个函数；
+       沙箱里只有 key（上文 mock），所以先断言「无 extract 时保守放行」= 旧语义，
+       再注入一个模拟 jvExtractCarCode 的 extract 验证精确判定。 */
+    eq('无 extract 时按旧语义放行', api.jvEmbyHitFor('MIUM-689', { Items: [{ Name: 'hit' }] }), true);
+    eq('无 extract 时空 Items 仍 false', api.jvEmbyHitFor('MIUM-689', { Items: [] }), false);
+    eq('无 extract 时无 Items 仍 false', api.jvEmbyHitFor('MIUM-689', {}), false);
+
+    /* 模拟真实 jvExtractCarCode：从任意文本里抽出「[数字前缀]字母段-数字」或 FC2 形态 */
+    mockWindow.__jvCarCode.extract = (raw) => {
+        const t = String(raw == null ? '' : raw);
+        const fc = /FC2[\s\-_]*(?:PPV)?[\s\-_]*(\d{6,8})/i.exec(t);
+        if (fc) return 'FC2-PPV-' + fc[1];
+        const m = /(\d{0,4})([A-Za-z]{2,12})[\-_ ]?(\d{2,7})(?![0-9])/.exec(t);
+        if (!m) return null;
+        return (m[1] || '') + m[2].toUpperCase() + '-' + m[3];
+    };
+    /* 核心一：漏检 —— EMBY 里存的是完整前缀形态，站点给的是裸形态（062 §2.6 实测的主流情形） */
+    eq('裸形态查完整前缀命中', api.jvEmbyHitFor('MIUM-689', { Items: [{ Name: '300MIUM-689 某标题' }] }), true);
+    eq('完整前缀查裸形态命中', api.jvEmbyHitFor('300MIUM-1410', { Items: [{ Name: '[HD]MIUM-1410 某标题' }] }), true);
+    eq('带标题噪声也命中', api.jvEmbyHitFor('SHN-078', { Items: [{ Name: '116SHN-078 (2023) [1080p]' }] }), true);
+    /* 核心二：误报 —— searchTerm 模糊匹配会返回不相干条目，旧判定在这里点亮了假菱形 */
+    eq('模糊返回不相干条目 => 不算命中', api.jvEmbyHitFor('MIUM-1', { Items: [{ Name: 'MIUM-1400' }] }), false);
+    eq('部分数字不算命中', api.jvEmbyHitFor('MIUM-689', { Items: [{ Name: 'MIUM-6894' }] }), false);
+    eq('字母段不同不算命中', api.jvEmbyHitFor('MIUM-689', { Items: [{ Name: 'ABP-689' }] }), false);
+    /* 核心三：命中条目要挑对，不能盲取 Items[0]（旧 D2 会让链接指向别人的条目） */
+    const mixedResp = { Items: [{ Name: 'MIUM-1400' }, { Name: '300MIUM-689' }, { Name: 'ABP-001' }] };
+    eq('多条目里挑出本片', api.jvEmbyPickItem('MIUM-689', mixedResp).Name, '300MIUM-689');
+    eq('多条目命中判定', api.jvEmbyHitFor('MIUM-689', mixedResp), true);
+    eq('全不相干则 null', api.jvEmbyPickItem('MIUM-689', { Items: [{ Name: 'MIUM-1400' }] }), null);
+    eq('提不出番号的条目保守放行', api.jvEmbyHitFor('MIUM-689', { Items: [{ Name: '' }] }), true);
+    /* 端到端：走完整 jvCheckEmby，验证模糊返回不再算命中 */
+    fetchImpl = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: [{ Name: 'MIUM-1400' }] }) });
+    fetchedUrls = [];
+    api.jvEmbyCacheClear();
+    eq('端到端：模糊返回 => false', await api.jvCheckEmby('MIUM-689', {}), false);
+    eq('端到端：两条候选都试完', fetchedUrls.length, 2);
+    fetchImpl = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ Items: [{ Name: '300MIUM-689' }] }) });
+    fetchedUrls = [];
+    api.jvEmbyCacheClear();
+    eq('端到端：归一命中 => true', await api.jvCheckEmby('MIUM-689', {}), true);
+    eq('端到端：归一命中只发 1 条', fetchedUrls.length, 1);
+    delete mockWindow.__jvCarCode.extract;
+    fetchImpl = null;
 
     try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
     console.log('=== RESULT ===');

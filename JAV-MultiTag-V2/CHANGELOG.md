@@ -1,3 +1,54 @@
+## 2026-11-28 — 2.5.4：EMBY 查重命中判定改用归一 key（"六态归一了、查重没归一"缺陷）
+
+**触发**：用户 `m00002`「之前的开发中说明该项目目前的版本已经完成了番号归一化，但是在实际使用中，用户发现六态标识功能做到的番号归一，但是 emby 查重功能好像没有」→ 组长只读取证后汇报（`m00280`，结论：缺陷成立，且不止漏检一面）→ 用户 `m00528` 要求先把性能意见落盘、再修此缺陷，并问四个修复方向推荐哪个 → 组长 `m00562` 答**推荐"判定层改归一 key"**（理由：只有它同时治漏检与误报；加候选词会翻倍请求，把 V2.5.2 刚做的 108→54 打回去；且与全库同步 `jvEmbyBuildFullIndex` 同口径）→ 用户 `m00563`「好的按照你的意见来吧，同意施工。」授权。施工记录见 `notes/075`。
+
+**版本**：`@version 2.5.3` → `2.5.4`。指纹：**1052216 字节 / 17291 行 / CR=0（纯 LF）/ sha256 `2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35`** / `node --check` exit=0 / 25 道静态门 pass=25 fail=0。对照 2.5.3（1048720 字节）净增 3496 字节。
+
+### 缺陷
+
+`jvEmbyHit(resp)`（`src/JAV-MultiTag-V2.user.js:3975`）只判 `resp.Items.length > 0`，而 EMBY `searchTerm` 是**模糊匹配**。这一处坏在两个方向：
+
+1. **误报** —— `MIUM-1` 能命中 `MIUM-1400`，EMBY 里根本没有的片也点亮绿菱形；且 `jvCheckEmbyItemRaw` 盲取 `Items[0]`，点进绿菱形是别人的条目。
+2. **漏检** —— `jvEmbySearchTerms` 是「形态回退」不是归一，候选永远是手写形态（完整前缀 / 裸形态）。`notes/062` §2.6 早已实测：EMBY 库裸形态 **38919 条**、带数字前缀仅 1 条（`91CM-248`），而站点是完整前缀 ⇒ **书写形态不可枚举**，靠加候选词永远猜不全。当时只补了 1 条候选（F-5）就收工，属已知问题、部分修补。
+
+另有三处同源分叉：`filterMovieList` 的六态 Set 用 `.toLowerCase()` 建、按 `.toLowerCase()` 查（V2.5.3 时 `:10538`/`:10662`/`:10810`），与查重是两套归一规则；`docs` 全文从未把 EMBY 查重描述为归一化查询，导致「番号归一化已完成」的误判。
+
+### 变更
+
+**判定层（只改判定，不改请求数）**：`V2-EMBY-DUP` 区块新增四函数，紧跟原 `jvEmbyHit`（其"有无条目"语义保留不动，静态门硬断言）：
+
+- `jvEmbyCodeKey(x)`：取 `window.__jvCarCode.key`，不可用时回落"去非字母数字 + 大写"；
+- `jvEmbyNameKey(name)`：对 `Items[].Name` 跑 `window.__jvCarCode.extract` 再取 key，提不出番号返回 `""`；
+- `jvEmbyPickItem(code, resp)`：遍历条目按 key **全等**挑出本片，同时记住第一个"提不出番号"的条目作 `loose` 兜底；
+- `jvEmbyHitFor(code, resp)`：`!!jvEmbyPickItem(code, resp)`。
+
+三处消费点切换：`jvEmbyGet`（`:4236`）候选循环命中判据、`jvCheckEmby`（`:4251`）返回值、`jvCheckEmbyItemRaw`（`:4277`）条目选取。`jvEmbyQuery`（`:3958`，`limit` 在 `:3965`）`limit: 2` → `10`（判定层变严后 2 条窗口会截断真命中；通道成本按**请求数**固定 ~1000ms、与响应体大小无关，故不增耗时）。
+
+**六态侧切 key（消除分叉）**：`:10596` 建集改 `jvCarCodeKey(item.carNum)`；`:10662` 新增 `codeKey = jvCarCodeKey(carNum2)`，六个 `.has()` 改用它（消费在 `:10664`）；`:10810` 轮末自愈扫描同步。`lowerCarNum` 保留给 `foundKeyword` 的 `startsWith`，行为不变。
+
+### 为什么
+
+- **不改请求数**：加候选词每加一个就是 +1 条 HTTP（`jvCarCodeVariants` 一次产四种形态，未命中即 4 条），会把 V2.5.2 刚做完的 108→54 打回去；判定层改的是"拿回来的条目怎么判"，请求数不变。
+- **同时治两个方向**：加候选词只治漏检，且仍在猜形态；判定层把服务器返回的 `Name` 拉回本地过 `jvExtractCarCode → jvCarCodeKey`，模糊匹配的误报也一并消掉。
+- **与全库同步同口径**：`jvEmbyBuildFullIndex`（`:4706`）本来就是 extract→key→Map，将来上全库索引（`notes/074` E-1）时判定代码一行不改。
+- **兼容门禁**：测试沙箱的 `window.__jvCarCode` 只注入 `key`、无 `extract`（`tests/verify_emby_dup.js:24`），此时 `jvEmbyNameKey` 恒返回 `""` → 全部条目落 `loose` → **退回旧语义**，既有门禁断言无需改；真实运行时 `extract` 由 `:3421` 导出。
+
+### 验证
+
+```
+node --check src/JAV-MultiTag-V2.user.js   → exit=0
+25 道 tests/verify_*.js                    → pass=25 fail=0（合计 1023 条断言）
+tests/verify_emby_dup.js                   → PASS 101 → 118
+```
+
+新增 18 条断言：无 extract 退回旧语义 3 条 / 跨形态漏检修复 3 条（裸↔完整前缀↔带标题噪声）/ 模糊误报修复 3 条（`MIUM-1` vs `MIUM-1400`、`MIUM-689` vs `MIUM-6894`、字母段不同）/ 多条目挑对 2 条 / 全不相干 / 空 Name 保守放行 / 端到端 4 条。
+
+**踩坑**：该门 mock 的 `__jvCarCode.key` 原先是"去非字母数字并大写"，与真实 `jvCarCodeKeyRaw` 的**剥数字前缀**规则不同（`300MIUM-689` 与 `MIUM-689` 的 key 不相等），不改 mock 则新增断言假失败。
+
+**实机验证：未验**。跨形态命中与误报消除需接入真实 EMBY 复核。
+
+---
+
 ## 2026-11-28 — 2.5.3：列表页封面六态热键补齐「暂无资源 / 待下载」
 
 **触发**：用户 `m04381`「在影片封面部分使用快捷键能够添加已观看、收藏、已下载和屏蔽的标识，但是待下载、暂无资源的标识无法添加。目前发现的有DB站点跟BUS站点，其他站点尚未测试。」组长只读取证后汇报根因（未立即动手），用户 `m04480`「好的改吧，同意施工。」授权。施工记录见 `notes/073-V0.01-组长-封面热键补齐.md`。

@@ -2,7 +2,21 @@
 
 > **面向读者**：维护者 / 二次开发者。
 > **文档性质**：实现级全景文档，逐项列支每个功能与每个小细项（做什么·怎么触发·怎么实现·边界与坑），并附使用说明。
-> **对象**：`JAV-MultiTag` v2.5.3，唯一源码 `src/JAV-MultiTag-V2.user.js`（当前 **17234 行 / 1048720 字节 / 纯 LF（CR=0） / sha256 `6794B2AF04271A2F7CEDCB30106874F687850EDE74006ABBC60BFDD24BDF1A9B`**（V2.5.3 正式发版，列表页封面六态热键补齐「暂无资源 / 待下载」，见 `notes/073`；对照 V2.5.2 1047673 字节净增 1047 字节，仅两处读取/注册与依据注释）（V2.5.2 正式发版，三项遗留缺陷收口：`addSvgBtn` 判空 + EMBY 真实请求 108→54 + `doFilter` 单飞与轮次号消除徽标并发摘除，见 `notes/072`；对照 V2.5.1 1039085 字节净增 8588 字节）（V2.5.1 正式发版，功能回归修复 + 卡顿收口 + 徽标归零，见 `notes/071`；对照 V2.5.0 1011741 字节 **净增 27344 字节** —— 本轮定位是修回归与治卡顿，体积指标由 V2.5.0 承担，已 −3.26%）（V2.5.0 正式发版，性能与体积优化批次 A 七项 + 批次 C 四项施工后，见 `notes/070`；对照 V2.0.9 基线 14522 行 / 1045788 字节 / `6920501E…BAA4` **净减 34047 字节 −3.26%**，行数增因 C-3 把 2014 处两字符 `\n` 转义改为真实换行）（V2.0.7 正式发版，F-1/F-2/F-3/F-4/F-5/F-7/F-10 七项施工后，见 `notes/062` §五）（R-29~R-34 对齐 JEL 后；上一版 13315 行 / 965362 字节 / `56B5E348…487B08D5` 为 R-22 呈现层对齐 JEL 后；再上一版 13276 行 / 961528 字节 / `32262EE8…9FF7A0` 为真机验证四修 R-17/R-19/R-20/R-21 后；上一版 13114 行 / 951590 字节 / `4FB4FBCB…511A9F` 为 13 项决策·批 4 高风险独立项后，见 `notes/060` §批 4：#10 双 WebDAV 槽砍成单槽（删「第二份备份（WebDAV 2）」整块 1814 字符 + 两条按钮绑定 + `loadForm`/`saveForm` 各 3 行，`backupDataByWebDav(event, slot)`→`(event, isAuto)`、`backupListBtnByWebDav(event, slot)`→`(event)`，目录固定 `JHS-数据备份`，旧 `webDav*2` 键值**不主动清除**且**仍留在 `getCredentialKeys()` 脱敏名单**）、新增定时自动备份（`JV_AUTO_BACKUP_PREFIX="__autobak__"`、`JV_AUTO_BACKUP_KEEP=3`、`#enableAutoBackup`/`#autoBackupInterval`/`#autoBackupKeep` 三控件、`startAutoBackupTimer()` 60s 轮询 + `checkAutoBackup()` 走 `navigator.locks` 锁名 `jvAutoBackup`）、新增 `pruneAutoBackups()` 留 3 删最早（只删 `__autobak__` 前缀、手动备份永不进候选、先备份成功再删、单条失败不中断、`Math.max(1, parseInt(keep)||KEEP)` 防删光）、安全增强四项一个不动且 `enableAutoBackup` **默认 `NO`**（破坏性行为待用户单独确认））；上一版 13009 行 / 945360 字节 / sha256 `959728C2CC75AEA471BF18BA7A4B7F8190E6A3A60C369EE2F0CD12DBAF4B142E`（13 项决策·批 3 外围扩展后，见 `notes/060` §批 3：`@match` 13→28 条接入 A 组 7 域、新增 `JV_LIGHT_SITE_HOSTS` + `isLightSite` 与轻量文本层 `jvLinkifyLightTextNode`/`jvLinkifyLightRoot`/`jvLinkifyLightPage`、`jvRescan` 加轻量站早退分支（`SITE_ADAPTERS` 保持 6 个未扩）、新增第 7 连击键 `comboCopyTripleHotKey`（默认 `zz`）与 `jvCopyTripleMagnets` sukebei 三列复制、两个发行日期开关 tip 标清为「查询总开关」/「缓存开关」并把发行日期 host 选择器扩到本体链接）；上一版 12827 行 / 933690 字节 / sha256 `609F1163151611CF51B997D34293782C05DD13B8F0FDAC18474F45EB81C694C5`（13 项决策·批 2 横切层后，见 `notes/060` §批 2：`_HotkeyManager` 修饰键白名单补 `meta`/`cmd`、`judgeHotkey` 拆 ctrl/meta 双路、`registerHotkey` 非法值不再抛错、`jvApplyHotkeyDefaults`/`jvComboPick` 改「仅 undefined/null 才回落默认」、连击键纳入查重、`.jv-group-title` 由 10 处增至 25 处覆盖 7 页签、`filter-panel` 面板 DOM 顺序对齐侧栏、新站 `#jv-newsite-entry-box` 补悬停预览与独立 CSS）；上一版 12766 行 / 926899 字节 / sha256 `E6B8E37765293C1C2A57CB0743C0859B58AE5AFDF9F1C3F53C98ADDEE500F547`（13 项决策·批 1 地基+主干后，见 `notes/060` §批 1：胶囊默认关 `capsuleEnabled`、六态牌子迁到番号本体后、六态联动①②、`ss` 改还原、选择器扩到 `jv-title-link`）；上一版 12566 行 / 913534 字节 / sha256 `A8E6DE15798989E210EC76CB21EE6C0493A5A7CC2E3F52EB817AC4F5DC39D08D`（批次T 后）（上一版 `B5CEE481…`，方案 A 后、批次S 前）（上一版 `9297EA23…`，MAP-01/MAP-02 修复后、设置分组与 DISP-02 前）（V1.0.0 验收方四项真机问题修复 + R7 布局根因补修 + D1 115 保存路径接线 + 设置位置语义整改后，见 notes/024、notes/025、notes/027、notes/028）；上一版 12221 行 / 886584 字节 / sha `A74FE1B8…AA147`（D1 修复后、分组标题前）；上一版 12221 行 / 884277 字节 / sha `A7D92BBD…BC50D4`（四项修复 + R7 补修后、D1 修复前）；更早一版 12221 行 / 883637 字节 / sha `EF7814F9…74A096`（四项修复后、R7 补修前）；更早一版 12120 行 / 866520 字节 / sha `8149D3C0…CAA12EC0`（实施方最终一次性修复，见 notes/017）；基底为 JAV-JHS 3.3.6.031 原文 10349 行 / 736439 字节）。
+> **对象**：`JAV-MultiTag` v2.5.4，唯一源码 `src/JAV-MultiTag-V2.user.js`（当前 **17291 行 / 1052216 字节 / 纯 LF（CR=0） / sha256 `2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35`**（V2.5.4 正式发版，EMBY 查重命中判定层改用归一 key（新增 `jvEmbyCodeKey`/`jvEmbyNameKey`/`jvEmbyPickItem`/`jvEmbyHitFor`）+ 六态三处切 `jvCarCodeKey`，见 `notes/075`；对照 V2.5.3 1048720 字节净增 3496 字节）（V2.5.3 正式发版，列表页封面六态热键补齐「暂无资源 / 待下载」，见 `notes/073`；对照 V2.5.2 1047673 字节净增 1047 字节，仅两处读取/注册与依据注释）（V2.5.2 正式发版，三项遗留缺陷收口：`addSvgBtn` 判空 + EMBY 真实请求 108→54 + `doFilter` 单飞与轮次号消除徽标并发摘除，见 `notes/072`；对照 V2.5.1 1039085 字节净增 8588 字节）（V2.5.1 正式发版，功能回归修复 + 卡顿收口 + 徽标归零，见 `notes/071`；对照 V2.5.0 1011741 字节 **净增 27344 字节** —— 本轮定位是修回归与治卡顿，体积指标由 V2.5.0 承担，已 −3.26%）（V2.5.0 正式发版，性能与体积优化批次 A 七项 + 批次 C 四项施工后，见 `notes/070`；对照 V2.0.9 基线 14522 行 / 1045788 字节 / `6920501E…BAA4` **净减 34047 字节 −3.26%**，行数增因 C-3 把 2014 处两字符 `\n` 转义改为真实换行）（V2.0.7 正式发版，F-1/F-2/F-3/F-4/F-5/F-7/F-10 七项施工后，见 `notes/062` §五）（R-29~R-34 对齐 JEL 后；上一版 13315 行 / 965362 字节 / `56B5E348…487B08D5` 为 R-22 呈现层对齐 JEL 后；再上一版 13276 行 / 961528 字节 / `32262EE8…9FF7A0` 为真机验证四修 R-17/R-19/R-20/R-21 后；上一版 13114 行 / 951590 字节 / `4FB4FBCB…511A9F` 为 13 项决策·批 4 高风险独立项后，见 `notes/060` §批 4：#10 双 WebDAV 槽砍成单槽（删「第二份备份（WebDAV 2）」整块 1814 字符 + 两条按钮绑定 + `loadForm`/`saveForm` 各 3 行，`backupDataByWebDav(event, slot)`→`(event, isAuto)`、`backupListBtnByWebDav(event, slot)`→`(event)`，目录固定 `JHS-数据备份`，旧 `webDav*2` 键值**不主动清除**且**仍留在 `getCredentialKeys()` 脱敏名单**）、新增定时自动备份（`JV_AUTO_BACKUP_PREFIX="__autobak__"`、`JV_AUTO_BACKUP_KEEP=3`、`#enableAutoBackup`/`#autoBackupInterval`/`#autoBackupKeep` 三控件、`startAutoBackupTimer()` 60s 轮询 + `checkAutoBackup()` 走 `navigator.locks` 锁名 `jvAutoBackup`）、新增 `pruneAutoBackups()` 留 3 删最早（只删 `__autobak__` 前缀、手动备份永不进候选、先备份成功再删、单条失败不中断、`Math.max(1, parseInt(keep)||KEEP)` 防删光）、安全增强四项一个不动且 `enableAutoBackup` **默认 `NO`**（破坏性行为待用户单独确认））；上一版 13009 行 / 945360 字节 / sha256 `959728C2CC75AEA471BF18BA7A4B7F8190E6A3A60C369EE2F0CD12DBAF4B142E`（13 项决策·批 3 外围扩展后，见 `notes/060` §批 3：`@match` 13→28 条接入 A 组 7 域、新增 `JV_LIGHT_SITE_HOSTS` + `isLightSite` 与轻量文本层 `jvLinkifyLightTextNode`/`jvLinkifyLightRoot`/`jvLinkifyLightPage`、`jvRescan` 加轻量站早退分支（`SITE_ADAPTERS` 保持 6 个未扩）、新增第 7 连击键 `comboCopyTripleHotKey`（默认 `zz`）与 `jvCopyTripleMagnets` sukebei 三列复制、两个发行日期开关 tip 标清为「查询总开关」/「缓存开关」并把发行日期 host 选择器扩到本体链接）；上一版 12827 行 / 933690 字节 / sha256 `609F1163151611CF51B997D34293782C05DD13B8F0FDAC18474F45EB81C694C5`（13 项决策·批 2 横切层后，见 `notes/060` §批 2：`_HotkeyManager` 修饰键白名单补 `meta`/`cmd`、`judgeHotkey` 拆 ctrl/meta 双路、`registerHotkey` 非法值不再抛错、`jvApplyHotkeyDefaults`/`jvComboPick` 改「仅 undefined/null 才回落默认」、连击键纳入查重、`.jv-group-title` 由 10 处增至 25 处覆盖 7 页签、`filter-panel` 面板 DOM 顺序对齐侧栏、新站 `#jv-newsite-entry-box` 补悬停预览与独立 CSS）；上一版 12766 行 / 926899 字节 / sha256 `E6B8E37765293C1C2A57CB0743C0859B58AE5AFDF9F1C3F53C98ADDEE500F547`（13 项决策·批 1 地基+主干后，见 `notes/060` §批 1：胶囊默认关 `capsuleEnabled`、六态牌子迁到番号本体后、六态联动①②、`ss` 改还原、选择器扩到 `jv-title-link`）；上一版 12566 行 / 913534 字节 / sha256 `A8E6DE15798989E210EC76CB21EE6C0493A5A7CC2E3F52EB817AC4F5DC39D08D`（批次T 后）（上一版 `B5CEE481…`，方案 A 后、批次S 前）（上一版 `9297EA23…`，MAP-01/MAP-02 修复后、设置分组与 DISP-02 前）（V1.0.0 验收方四项真机问题修复 + R7 布局根因补修 + D1 115 保存路径接线 + 设置位置语义整改后，见 notes/024、notes/025、notes/027、notes/028）；上一版 12221 行 / 886584 字节 / sha `A74FE1B8…AA147`（D1 修复后、分组标题前）；上一版 12221 行 / 884277 字节 / sha `A7D92BBD…BC50D4`（四项修复 + R7 补修后、D1 修复前）；更早一版 12221 行 / 883637 字节 / sha `EF7814F9…74A096`（四项修复后、R7 补修前）；更早一版 12120 行 / 866520 字节 / sha `8149D3C0…CAA12EC0`（实施方最终一次性修复，见 notes/017）；基底为 JAV-JHS 3.3.6.031 原文 10349 行 / 736439 字节）。
+> **2026-11-28 增补（V2.5.4｜EMBY 查重命中判定改用归一 key，详见 `notes/075`）**
+>
+> 触发：用户 `m00002`「之前的开发中说明该项目目前的版本已经完成了番号归一化，但是在实际使用中，用户发现六态标识功能做到的番号归一，但是 emby 查重功能好像没有」→ 只读取证汇报（`m00280`）→ 用户 `m00528` 要求先落盘性能意见再修此缺陷、并问四方向推荐哪个 → 组长答推荐"判定层改归一 key"（`m00562`）→ 用户 `m00563`「好的按照你的意见来吧，同意施工。」授权。
+>
+> **根因（旧口径）**：`jvEmbyHit(resp)` 只判 `resp.Items.length > 0`，而 EMBY `searchTerm` 是模糊匹配；同时 `jvEmbySearchTerms` 是"形态回退"而非归一（候选永远不含紧凑 key）。后果两面：①**漏检** —— EMBY 库存裸形态（`MIUM-689`）而站点是完整前缀（`300MIUM-1410`）时，形态猜不中即判无；`notes/062` §2.6 早已实测出该口径错配，当时只补了 1 条候选词（F-5）就收工。②**误报** —— `MIUM-1` 能命中 `MIUM-1400`，旧判定只数条目数就点亮绿菱形；且 `jvCheckEmbyItemRaw` 盲取 `Items[0]`，点进去是别人的条目。
+>
+> **修法（判定层，不改请求数）**：`V2-EMBY-DUP` 区块内新增四函数，紧跟原 `jvEmbyHit`（后者"有无条目"语义保留不动）：`jvEmbyCodeKey(x)` 取 `window.__jvCarCode.key`；`jvEmbyNameKey(name)` 对 `Items[].Name` 跑 `window.__jvCarCode.extract` 再取 key；`jvEmbyPickItem(code, resp)` 遍历条目按 key 全等挑出本片（同时记住第一个"提不出番号"的条目作 `loose` 兜底）；`jvEmbyHitFor(code, resp)` 即 `!!jvEmbyPickItem(...)`。三处消费点切换：`jvEmbyGet` 的候选循环命中判据、`jvCheckEmby` 的返回值、`jvCheckEmbyItemRaw` 的条目选取（不再盲取 `Items[0]`）。`jvEmbyQuery` 的 `limit` 由 2 放宽到 10（判定层变严后 2 条窗口会截断真命中；通道成本按请求数固定 ~1000ms、与响应体大小无关，故不增耗时）。**同时**把列表渲染三处 `toLowerCase()` 切成 `jvCarCodeKey`（`carNumSets` 建集、逐卡 `.has()`、轮末自愈扫描），消除"六态一套规则、查重另一套"的分叉。
+>
+> **兼容设计（关键）**：静态门沙箱的 `window.__jvCarCode` 仅注入 `key`、无 `extract`（`tests/verify_emby_dup.js:24`），此时 `jvEmbyNameKey` 恒返回空串 = 全部条目落入 `loose` = 退回旧语义，故既有 13 门断言无需改；真实运行时 `extract` 由 `src/JAV-MultiTag-V2.user.js:3421` 导出，走精确判定。
+>
+> **踩坑**：`tests/verify_emby_dup.js` 的 mock `key` 原先只是"去非字母数字并大写"，与真实 `jvCarCodeKeyRaw` 的**剥数字前缀**规则不同（`300MIUM-689` 与 `MIUM-689` 的 key 不相等），不改 mock 则新增断言假失败；必须把 mock 改成复现真实规则。
+>
+> **指纹**：17291 行 / 1052216 字节 / 纯 LF（CR=0）/ sha256 `2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35`；`node --check` exit=0；25 道静态门 pass=25 fail=0。**实机验证：未验**（跨形态命中与误报消除需在真实 EMBY 上复核）。
+>
 > **2026-11-28 增补（V2.5.3｜列表页封面六态热键补齐「暂无资源 / 待下载」，详见 `notes/073`）**
 >
 > 触发：用户 `m04381` 报「在影片封面部分使用快捷键能够添加已观看、收藏、已下载和屏蔽的标识，但是待下载、暂无资源的标识无法添加。目前发现的有DB站点跟BUS站点，其他站点尚未测试。」组长只读取证后先汇报根因，用户 `m04480`「好的改吧，同意施工。」授权。
@@ -639,8 +653,8 @@
 **5.B.19 §4 EMBY 单源查重（批次B）**
 - **做什么**：按番号查 EMBY 是否入库（单源最小移植）。
 - **怎么触发**：与 §7 联动自动（需 embyEnable 开）。
-- **怎么实现**：`V2-EMBY-DUP` 区块（L2147–2257）：`jvEmbyCfg()`/`jvEmbyQuery()`/`jvEmbyHit()`/`jvCheckEmby()`/`jvMapLimit()`；`gmHttp.get(root+seg, query, headers)`；seg=`embyApiPath==="/Items"?"/Items":"/emby/Items"`；仅 apiKey 真值带 `X-Emby-Token`。
-- **边界与坑**：**网络走 `window.gmHttp.get` GM 通道避 CORS/preflight**；番号归一复用 `window.__jvCarCode.key`；连不上 catch→`clog.warn` 返回 null 哨兵静默跳过；115 插件原样不动不验；API 密钥运行时由用户在设置面板填、不写码/日志/文档。
+- **怎么实现**：`V2-EMBY-DUP` 区块（`src/JAV-MultiTag-V2.user.js:3878-4787`）：`jvEmbyCfg()`/`jvEmbyQuery()`/`jvEmbyHit()`/`jvEmbyHitFor()`/`jvEmbyPickItem()`/`jvCheckEmby()`/`jvMapLimit()`；`gmHttp.get(root+seg, query, headers)`；seg=`embyApiPath==="/Items"?"/Items":"/emby/Items"`；仅 apiKey 真值带 `X-Emby-Token`。
+- **边界与坑**：**网络走 `window.gmHttp.get` GM 通道避 CORS/preflight**；番号归一复用 `window.__jvCarCode.key`（V2.5.4 起**命中判定**也走它：`jvEmbyNameKey` 对 `Items[].Name` 跑 `window.__jvCarCode.extract` 再取 key，`jvEmbyPickItem` 按 key 全等挑条目 —— 不再"返回了任意条目就算命中"）；连不上 catch→`clog.warn` 返回 null 哨兵静默跳过；115 插件原样不动不验；API 密钥运行时由用户在设置面板填、不写码/日志/文档。
 
 **5.B.20 §5/§7 全站查重 + 命中高亮（批次B）**
 - **做什么**：列表卡整轮批量查 EMBY，命中卡片描边高亮。
@@ -1127,3 +1141,56 @@ SSIS-001	2020-01-02	magnet:?xt=urn:btih:…
 | 字幕（SubTitleCat） | 原样拼 `search=${carNum2}`（无 encode）→ 页面内按 `includes(keyword)` 本地过滤 | `300MIUM-689` 服务端返 120 行、本地过滤 **0** 命中 → 直接弹「该番号无字幕!」 |
 
 修改方向：抽 `jvSearchTerms(code)` 复用 `jvCarCodeVariants` + FC2 三形态；三个入口统一先 `encodeURIComponent`，磁力搜索按「完整→裸→紧凑」逐个查命中即停，SubTitleCat 本地比较改按 `jvCarCodeKey`。
+
+---
+
+## 附录 B · V2.5.4 缺陷修复：EMBY 查重命中判定改用归一 key
+
+> 授权：用户 `m00563`「好的按照你的意见来吧，同意施工。」｜施工记录：`notes/075`｜缺陷首报：用户 `m00002`
+
+### B.1 缺陷是什么
+
+用户报告「六态标识功能做到了番号归一，但 emby 查重功能好像没有」。取证结论：**属实**，而且不止漏检一面。
+
+| 编号 | 位置（旧版行号） | 现象 | 后果 |
+|---|---|---|---|
+| D1 | `jvEmbySearchTerms`（`:3925`） | 是「形态回退」不是归一，候选永远是手写形态（完整前缀 / 裸形态） | 形态猜不中即判无；`notes/062` §2.6 实测 EMBY 库裸形态 38919 条、带数字前缀仅 1 条 `91CM-248`，而站点是完整前缀 → **形态不可枚举** |
+| D2 | `jvEmbyHit`（`:3975`） | 只判 `resp.Items.length > 0`，而 `searchTerm` 是模糊匹配 | `MIUM-1` 能命中 `MIUM-1400` → **误点亮绿菱形** |
+| D5 | `jvCheckEmbyItemRaw`（`:4212`） | 盲取 `Items[0]` | 点绿菱形进去是**别人的条目** |
+| D6 | `filterMovieList`（V2.5.3 时 `:10538`/`:10662`/`:10810`，改后 `:10596`/`:10662`/`:10810`） | 六态 Set 用 `.toLowerCase()` 建、按 `.toLowerCase()` 查 | 六态与查重**两套归一规则并行** |
+| D7 | `docs/技术债与待办.md` / 本文 §5.B.19 | 文档从未把 EMBY 查重描述为归一化查询 | 全员误以为「番号归一化已完成」 |
+
+历史脉络：`notes/062` §2.6 早在 F-5 阶段就实测出「EMBY 库 = 裸形态、站点 = 完整前缀」的口径错配，但当时只补了 1 条候选词就收工 —— 属**已知问题、部分修补**，不是新发现。
+
+### B.2 修法（只改判定层，不改请求数）
+
+`src/JAV-MultiTag-V2.user.js:3978-4025` 新增四函数，紧跟原 `jvEmbyHit`（其"有无条目"语义**保留不动**，静态门硬断言）：
+
+| 函数 | 职责 |
+|---|---|
+| `jvEmbyCodeKey(x)` | 取 `window.__jvCarCode.key`；不可用时回落「去非字母数字 + 大写」 |
+| `jvEmbyNameKey(name)` | 对 `Items[].Name` 跑 `window.__jvCarCode.extract` 再取 key；提不出番号返回 `""` |
+| `jvEmbyPickItem(code, resp)` | 遍历条目按 key **全等**挑出本片；同时记住第一个"提不出番号"的条目作 `loose` 兜底 |
+| `jvEmbyHitFor(code, resp)` | `!!jvEmbyPickItem(code, resp)` |
+
+三处消费点切换：`jvEmbyGet`（`:4236`）候选循环命中判据、`jvCheckEmby`（`:4251`）返回值、`jvCheckEmbyItemRaw`（`:4277`）条目选取。`jvEmbyQuery`（`:3958`，`limit` 在 `:3965`）`limit: 2` → `10`（判定层变严后 2 条窗口会截断真命中；通道成本按**请求数**固定 ~1000ms、与响应体大小无关，故不增耗时）。
+
+六态侧三处切 key：`carNumSets` 建集（`:10596`）、逐卡 `.has()`（`:10662` 新增 `codeKey`，`:10664` 消费）、轮末自愈扫描（`:10810`）。`lowerCarNum` 保留，供 `foundKeyword` 的 `startsWith` 用，行为不变。
+
+**为什么选判定层而不是加候选词**：
+1. 只有判定层同时治漏检**与**误报；加候选词本质是继续猜形态，而形态不可枚举。
+2. 加候选词会翻倍请求（`jvCarCodeVariants` 一次产四种形态 → 未命中即 4 条，把 V2.5.2 刚做的 108→54 打回去）；判定层请求数不变。
+3. 与全库同步 `jvEmbyBuildFullIndex`（`:4706`）同口径（已是 extract→key→Map），将来上全库索引时判定代码一行不改。
+4. 顺带消除 D5/D6 的分叉。
+
+### B.3 兼容设计（关键）
+
+静态门沙箱的 `window.__jvCarCode` 仅注入 `key`、**无 `extract`**（`tests/verify_emby_dup.js:24`）。此时 `jvEmbyNameKey` 恒返回 `""` → 全部条目落入 `loose` → **退回旧语义**，故既有门禁断言无需改。真实运行时 `extract` 由 `:3421` 的 `window.__jvCarCode` 导出，走精确判定。
+
+### B.4 门禁与验证
+
+- `tests/verify_emby_dup.js`：PASS 101 → **118**。新增「V2.5.4 归一判定层」整段 18 条（无 extract 退回旧语义 3 / 跨形态漏检修复 3 / 误报修复 3 / 多条目挑对 2 / 全不相干 / 空 Name 保守放行 / 端到端 4）；`query.limit` 期望值 2 → 10；导出表补四函数。
+- **踩坑**：该门 mock 的 `key` 原先是"去非字母数字并大写"，与真实 `jvCarCodeKeyRaw` 的**剥数字前缀**规则不同（`300MIUM-689` 与 `MIUM-689` 的 key 不相等），不改 mock 则新增断言假失败。必须让 mock 复现真实规则。
+- 全量：`node --check` exit=0；25 道静态门 pass=25 fail=0。
+- 指纹：17291 行 / 1052216 字节 / 纯 LF / sha256 `07668A1B…AD19`（对照 V2.5.3 净增 3496 字节）。
+- **实机验证：未验**（跨形态命中与误报消除需接入真实 EMBY 复核）。
