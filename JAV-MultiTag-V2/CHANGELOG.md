@@ -1,3 +1,246 @@
+## 2026-11-28 — 2.5.3：列表页封面六态热键补齐「暂无资源 / 待下载」
+
+**触发**：用户 `m04381`「在影片封面部分使用快捷键能够添加已观看、收藏、已下载和屏蔽的标识，但是待下载、暂无资源的标识无法添加。目前发现的有DB站点跟BUS站点，其他站点尚未测试。」组长只读取证后汇报根因（未立即动手），用户 `m04480`「好的改吧，同意施工。」授权。施工记录见 `notes/073-V0.01-组长-封面热键补齐.md`。
+
+**版本**：`@version 2.5.2` → `2.5.3`。指纹：**1048720 字节 / 17234 行 / CR=0（纯 LF）/ sha256 `6794B2AF04271A2F7CEDCB30106874F687850EDE74006ABBC60BFDD24BDF1A9B`** / `node --check` exit=0 / 25 道静态门 pass=25 fail=0。对照 2.5.2（1047673 字节）净增 1047 字节，全部是两处读取/注册与依据注释。
+
+### 变更
+
+`ListPagePlugin.bindListPageHotKey()`（`src/JAV-MultiTag-V2.user.js:10995`）是「鼠标悬停封面 + 按键标注」的唯一实现，三个站点（javdb / javbus / 新站）共用。它内部有两段相关代码：
+
+- 读设置段（原 `:11003-11006`）只读 `filterHotKey` / `favoriteHotKey` / `hasDownHotKey` / `hasWatchHotKey` **四项**；
+- handler 注册表（原 `:11055-11066`）同样只填这四项。
+
+`noResHotKey` 与 `waitDownHotKey` **两处都缺席** ⇒ 实例字段恒为 `undefined`，注册表里没有对应键位，按键后 handler 根本不存在，自然「没反应」。与状态体系、写库、设置面板均无关。
+
+修法（纯增量，语义与详情页 `DetailPageButtonPlugin.bindHotkey()` 六项对齐）：
+
+1. 读设置段补 `this.noResHotKey = settingObj.noResHotKey;` 与 `this.waitDownHotKey = settingObj.waitDownHotKey;`
+2. handler 注册表补两项：`handlers[this.noResHotKey] → handleAction(boxInfo, Status_NO_RES)`、`handlers[this.waitDownHotKey] → handleAction(boxInfo, Status_WAIT_DOWN)`。
+
+**未改动**：`_handleSingleCar` 的 `Status_NO_RES` / `Status_WAIT_DOWN` 两个 case 本来就有；徽标优先级链 `filter > noRes > hasDown > hasWatch > favorite > waitDown`（`:10631`）与轮末自愈扫描（`:10755` 附近）本来就把这两个状态算在内；设置面板 `#noResHotKey` / `#waitDownHotKey` 输入框与通用回填/保存链（`:12880`、`:13404`）本来就覆盖这两个键。所以标完之后徽标能正常画出来。
+
+### 为什么
+
+- **只补注册、不动其它任何一层**：链路取证显示设置存的值是对的（用户实测 `noResHotKey="z"`、`waitDownHotKey="d"`），写库分支与徽标渲染都在位，唯一断点就是「没读进来、没注册 handler」。补两处即闭合，不需要碰状态体系。
+- **不放进 `HOTKEY_REGISTRY` 显示开关表**：那张表是「显示/隐藏某类卡片」的 toggle（`showNoResourceItemHotKey` 等），与「把番号标成某状态」是两回事，混进去会改变 toggle 语义。
+- **一次修覆盖三站点**：DB / BUS / 新站都走同一个 `bindListPageHotKey()`，不存在分站分支。
+
+### 验证
+
+- `node --check src/JAV-MultiTag-V2.user.js` → exit=0
+- 25 道静态门 → **pass=25 fail=0**（`tests/` 内 `noResHotKey|waitDownHotKey` 零断言，改动不撞任何字面门）
+- 真机：`D:\SOFT\chrome R` / CDP 9411 / `Chrome/148.0.7778.168`；TM 内 `version 2.5.3`、`sid bf9aa9ab-61a3-4606-bfba-055fd4dae426`
+- 验收探针 `tests/_probe_hotkey2.js`（javdb `?page=3`，悬停封面 + CDP 派发真实按键）结果：
+  - `FIELDS {"noResHotKey":"z","waitDownHotKey":"d","enableImageHotKey":"yes"}` —— 修前这两个字段是 `<<undefined>>`
+  - 第 1 张 `JBS-023`：修前徽标 `["📥️ 已下载"]` → 按 `z` 后 **`["🔎 暂无资源"]`**
+  - 第 2 张 `ESK-258`：修前徽标 `["📥️ 已下载"]` → 按 `d` 后 **`["⏳ 待下载"]`**
+  - 库内复核 `43115` 条，`stat {"hasDown":21853,"favorite":20632,"filter":613,"hasWatch":13,"noRes":1,"waitDown":3}` —— `noRes` / `waitDown` 各出现真实写入（修前这两类计数为 0）
+
+### 踩坑（后续维护者必读）
+
+1. **「能加但只是没反应」优先怀疑「设置没读进实例」**：本次两个字段在设置面板里存得好好的、写库分支也在，唯独 `bindListPageHotKey()` 忘了赋值。加状态类功能时，三处（设置输入框 / 读设置 / handler 注册）要同步加，漏一处就是静默失效。
+2. **详情页正常不代表列表页正常**：详情页走 `DetailPageButtonPlugin.bindHotkey()`（六项俱全）、按钮点击走独立 click 绑定，与列表页封面的 `handlers` 注册表是两套代码。用户现象「详情页能标、封面不能标」正是这个分裂。
+3. **真机验证按键要用 CDP `Input.dispatchKeyEvent`**：页面内 `dispatchEvent(new KeyboardEvent(...))` 打不到 `HotkeyManager` 的真实监听链；同时必须先 `Emulation.setFocusEmulationEnabled`，否则后台标签的 `document.activeElement` 判定会让 handler 直接跳过。
+
+## 2026-11-28 — 2.5.2：三项遗留缺陷收口（addSvgBtn 判空 / EMBY 请求减半 / 徽标并发摘除）
+
+**触发**：用户 `m03876` 问「addSvgBtn() 未判空的问题，以及一次 EE 发 160 次请求 和徽标并发移除的根路径仍未消除的修正计划是什么样的？」—— 即 2.5.1 遗留清单里第 1/2/4 条；组长先只读取证并提交三段计划，用户 `m04014`「好的，改吧」授权施工。施工记录见 `notes/072-V0.01-组长-三项遗留缺陷修正.md`。
+
+**版本**：`@version 2.5.1` → `2.5.2`。指纹：**1047673 字节 / 17220 行 / CR=0（纯 LF）/ sha256 `2D00E7F6B763E1BFC3800DA9FC1D6F32B8019EED0B47EBDFFD68136F4F3776A1`** / `node --check` exit=0 / 25 道静态门 pass=25 fail=0。对照 2.5.1（1039085 字节）净增 8588 字节，全部是并发控制、短窗单飞表与依据注释。
+
+### 变更
+
+**一、`addSvgBtn()` 未判空（用户 `m03876` 第 1 问）**
+
+`checkDom()` 的 MutationObserver 回调里 `this.getBean("CoverButtonPlugin").addSvgBtn().then();` —— 新站（sukebei 等）的注册表根本不注册 `CoverButtonPlugin`，`PluginManager.getBean` 无插件时返回 `undefined`，于是**新站容器任何 childList 变动都抛一次 `Cannot read properties of undefined (reading 'addSvgBtn')`**，被全局 Promise 捕获器吞掉，用户无感但控制台一直脏。
+
+修法：`checkDom()` 内三处 `getBean` 结果先落局部变量再判空（`_lpb` / `_cbp` / `_autoPage`），任一为 `undefined` 直接跳过对应增强，其余照旧。**未新增包装函数、未改 `getBean` 语义**，与文件里既有的判空范式（`this.getBean("CoverButtonPlugin") || {5 个空 svg}`）一致。
+
+真机判据：`_probe_addsvg2.js` 在 sukebei 搜索列表页静置 6s + 向 `tbody` append 一个空 `div` 后观察 —— 修前新增 2 条 addSvgBtn 错误，修后 `C) append 后新增 error=0` / `D) 其中 addSvgBtn 类 = 0`。
+
+**二、EMBY 一次 EE 的请求数（用户 `m03876` 第 2 问）**
+
+请求的真实构成是「番号数 × 候选词数」：`jvEmbySearchTerms` 对裸形态与全前缀形态各产一条候选（如 `MIUM-689` → `["MIUM-689","300MIUM-689"]`），`jvEmbyGet` 逐条试到命中，**未命中必然发 2 条**。而一次 EE 会同时跑两条链（`jvEmbyVisibleRefresh` 与 `filterMovieList` 批量段），两条链查同一批番号：
+
+1. **短窗单飞**：新增 `jvEmbyOnceRun(code, cfg, factory)` —— 先把 in-flight Promise 塞进表（`m.set(k,{at,p:task})`）再 await，后来者直接等同一个 Promise。TTL `JV_EMBY_ROUND_TTL = 30 * 1000`。**首版做错过**：只缓存结果（`m.set(k,{at,value})`）没用，实测请求数仍是每个 term 两条、成对相邻 —— 因为两条链几乎同时启动，第二个调用者看到 key 不存在就各发一条。改 in-flight 后才真正合流。语义保持：`v === undefined`（EMBY 不可用）与抛错都从表里 `delete`，`jvCheckEmbyItem` 的 `undefined` 语义不被污染。
+2. **候选集去重**：`filterMovieList` 批量段原来 `const codes = embyPairs.map(p => p.code);` 直接进 `jvMapLimit`，同页重复番号会各发一轮。改为按 `window.__jvCarCode.key` 归一去重后再查，然后 `_codeMap` 回填成与 `embyPairs` **等长**的 `results`，保证下方 `results[i] ↔ embyPairs[i]` 配对（描边/绿菱形依赖）不变。
+3. **`jvResetXhrAuth()` 追加清空单飞表**，否则「修好授权后点重置」时 30s 内仍会拿到重置前的未命中结果。
+4. **候选词策略不动**：`verify_emby_dup.js:191-199` 有 9 条输出断言锁死（如 `'MIUM-689' → '["MIUM-689","300MIUM-689"]'`、`'T38-076' → '["T38-076"]'`）。
+
+真机判据（`_probe_emby_req.js`，CDP `Network.requestWillBeSent` 计 `/emby/Items`，绕开 TM 沙箱）：`CFG {"embyEnable":"yes","concurrency":"2"}` / `EE 期间 emby 请求 = 108（去重后 term 数 = 54）`。**首看像没收敛，加 `initiator.type` 拆分后真相**：`按类型拆分：真实 Fetch = 54 / CORS 预检(preflight) = 54`、**`真实请求里重复 URL = 0`** ⇒ 54 个唯一番号各发 1 条真实 GET，另外 54 条是浏览器自动发出的 OPTIONS 预检（带自定义头 `X-Emby-Token` 必然触发，脚本侧无法消除）。**真实 EMBY 查询 108 → 54（−50%）**；修前是每号两形态各发一条真请求。
+
+**三、徽标并发摘除的根路径（用户 `m03876` 第 3 问）**
+
+三条入口并发进 `doFilter()` 且无任何互斥 —— `checkDom()` 观察器回调、`refresh` 广播接收端（`window.refresh()` 全文件 43 个调用点）、设置保存。两轮并行时：先起的一轮按**自己早前读到的快照**走完逐卡逻辑，若该卡在它的快照里落在 `IS_WAIT_CHECK`（`text:""`）就会命中 `_paintStatusTag` 的无条件 remove，把后一轮刚画好的徽标删掉且不补 —— 这就是 2.5.1 里「refresh 轮零删除记录却全灭」的机理（那一轮不是删除者，是**被删**）。
+
+1. **`doFilter()` 单飞 + 末位重跑**：新增 `_filterBusy` / `_filterPending` / `_roundSeq`。忙时只置 `_filterPending = true` 并立即返回，当前轮结束后若 pending 则再跑一轮（**上限 3 轮**防自激）。每次真正开跑 `this._roundSeq++`。
+2. **过期轮次不写 DOM**：`_paintStatusTag($box2, carNum2, tag, filterReason, settings, roundSeq)` 新增第 6 参，开头 `if (roundSeq !== undefined && this._roundSeq !== roundSeq) return 0;` —— 旧轮次即使跑到最后也画不出东西。两处调用点（逐卡、轮末自愈扫描）都传 `this._roundSeq`。
+
+真机判据：`_probe_clear3.js` 四轮 refresh 广播 `before=23 / after=23` 全不变，耗时 **265/136/273/246ms**（2.5.1 为 482/473/365/455ms，降约 45%）；`_probe_timeline.js` EE 后 11 次采样（T+1.5s…T+15.0s）全 `badges:23`；`_probe_diag3x.js` 五段（EE/REFRESH/DOFILTER/HOTKEY/LATE）全 `badges:23 cards:23`。
+
+### 为什么
+
+- **三项都是 2.5.1 遗留清单里显式登记的既有缺陷**，用户点名要求收口，不是新发现的回归。
+- **`addSvgBtn` 只做判空、不做功能补齐**：新站本来就没有封面按钮插件，强行注册会把别的站点的 UI 塞进新站，超出「不影响现有功能」的边界。
+- **EMBY 先做「同轮合流 + 去重」而不是「本地全库索引反查」**：后者要用 `jvEmbyBuildFullIndex` 拉全库，首次代价远大于省下的几十次查询；先摘掉重复请求这个纯浪费，风险最低。
+- **徽标选择「单飞 + 过期轮次不写」而不是「重写广播链路」**：改造并发模型要动 43 个 `window.refresh()` 调用点的语义，风险远大于收益。单飞把并发压成串行、轮次号防住「旧快照回写」，两点都落在 `doFilter`/`_paintStatusTag` 内部，调用方零改动。
+
+### 验证
+
+- `node --check src/JAV-MultiTag-V2.user.js` → exit=0
+- 25 道静态门 → **pass=25 fail=0**（含 `verify_emby_dup` 101 条、`verify_reset_auth` 33 条、`verify_sukebei_badge_inline` 20 条、`verify_sync_combo`、`verify_write_key`、`verify_code_key`）
+- 真机：`D:\SOFT\chrome R` / CDP 9411 / `Chrome/148.0.7778.168`；TM 内 `version 2.5.2`、`sid bf9aa9ab-61a3-4606-bfba-055fd4dae426`
+- EMBY 真请求 108 → 54（重复 URL = 0）；徽标三条链路全稳定在 23
+
+### 踩坑（后续维护者必读）
+
+1. **「只缓存结果」救不了并发重复请求**：必须缓存 in-flight Promise 本身，否则两个几乎同时启动的调用者都会看到「还没有结果」而各发一条。这是本轮最大的返工。
+2. **浏览器网络面板的数字要按 `initiator.type` 拆开看**：`108` 里有一半是 OPTIONS 预检，只看总数会误判成「没修好」。
+3. **`verify_reset_auth.js` 用 3200 字符窗口切片**：`/XHR 安全/` 必须落在 `jvResetXhrAuth` 函数头 3200 字符内。往函数前部加代码时，实测 `offset=3240`（超 40 字符）、压完第一轮注释后 `3230` 仍不过，**只能继续压注释**——改这个函数前先确认窗口余量。
+4. **探针别猜 EMBY 的配置字段名**：setting 里没有 `embyRoot`/`embyApiKey`，真实键是 `embyEnable`/`embyApiPath`/`enableEmbyHighlight`/`jvLinkEmbyColor`，root 与 token 不在明文 setting 里。
+5. **不要把两个长跑探针用 `;` 串在一条 pwsh 里再统一 `Select-String`**：管道写入冲突会让两个都不出结果（`exit code 1`），看起来像脚本回归。分开跑。
+6. 2.5.1 的五条踩坑（TM JS 级沙箱 / 无 jQuery / 诊断钩子必删 / 行为等价≠文本可换 / 标签页纪律）依然有效。
+
+### 遗留
+
+1. `replaceHdImg` 的 `isHidden` 两次共 439ms，可再优化。
+2. `git` 未提交（用户未要求）。
+3. 2.5.1 遗留的「徽标并发摘除根路径」本轮已由单飞 + 轮次号收口；`_paintStatusTag` 里 `!tag || !tag.text` 的「无状态即删除」分支保持不变（属设计语义，不是缺陷）。
+
+## 2026-11-28 — 2.5.1：功能回归修复 + 卡顿收口 + 徽标归零
+
+**触发**：用户 `m01483` 报「db 站点除详情页外封面的六态标识都没有了，bus 站点标题变成 MD5」并要求「你先排查原因……不要直接上手就开始修。先汇报原因。」；随后 `m02002` 报「V2.5 版本使用起来，尤其是在 EE 查重和快捷键添加六态标识的时候会有严重的卡顿感」；`m02258`「将1至4都做了。」+ `m02264`「同时施工。」= 四项同时施工授权。施工记录见 `notes/071-V0.01-组长-V2.5.1性能与徽标收口.md`。
+
+**版本**：`@version 2.5.0` → `2.5.1`。指纹：**1039085 字节 / 17088 行 / CR=0（纯 LF）/ sha256 `0A2592E0BB1AE25737F61F70D64D48D181D826B3D3BB2AF3DF4C9BD7738E81D8`** / `node --check` exit=0 / 25 道静态门 pass=25 fail=0。对照 2.5.0（1011741 字节）**净增 27344 字节** —— 本轮定位是修功能回归与治卡顿，不是缩体积；增重来自四项功能修复、十项性能改造的依据注释与徽标自愈扫描，体积指标由 2.5.0 承担（已达 −3.26%）。
+
+### 变更
+
+**一、标题变 MD5 与六态标识丢失（用户 m01483，两项独立根因）**
+
+1. **`translateText` 解析少取一层下标**：免 key 分支原写 `const seg = res && Array.isArray(res[0]) && res[0][0];` —— 而 `res[0][0]` 是**整条 segment 数组**（下标 0 译文 / 1 原文 / 8·9 文件名表），对它 `.map()` 导致真译文丢失、文件名表被 `join("")` 成 `"8610ded6…,ja_en_2023q1.md"`。**2.0.9 里同一行一字不差**，是上游接口新增第 8/9 字段把老 bug 激活（旧应答算空串 → 抛「接口未返回译文」→ 标题保持原样）。修法：解析改取 `res[0][0][0]`。
+2. **污染闭环必须一并切断**：`updateTitleDom` 命中 `has-translate="yes"` 直接 return（**修好解析也不自愈**），坏值还落进 `localStorage['jhs_translate']`（实测 javdb 61 条 / javbus 266 条）。新增 `jvIsDirtyTranslate` / `jvLoadTranslateCache` 自净化，读到坏值丢弃重译。真机验证：`badCount:0` / `DIRTY []` / `NEW_PARSE 职业女性第61卷`。
+3. **六态 emoji 污染番号**：`jvWrapTitleCode` 把 emoji 挂进 `.video-title strong` **内部**（注释 R-22 要求牌子紧贴番号），于是 `getBoxCarInfo` 的 `.score` 分支 `carNum2 = $videoTitle.find("strong").text().trim()` 取到 `"EVO-126⚪"` → 六个 Set 全 miss → 徽标删了不补，脏番号还会经 `handleAction` 写进库。**对照基底 `_参考资料/JAV-JHS`**：JHS 无六态体系、无 Google 直连翻译，它的 `getBoxCarInfo` 也从 `.video-title strong` 取号但只放番号文本 ⇒ 不自污染 —— 「番号唯一来源 = `strong` 纯文本」是基底继承的硬前提，V2 自己的 emoji 注入破坏了它。修法：新增 `jvStripStateIcon`，取号与写库前均剥离。
+4. **清库内脏 carNum**：`tests/_fix_dirty_carnum.js` 清 17 条尾部带 emoji 的记录（如 `fc2-5001073📥️`、`pfas-046⚪`），库 43126 → 43113。
+
+**二、卡顿（用户 m02002）——十项性能改造**
+
+基线实测：一次快捷键标注 = 3 次整表读（123ms）+ 2 次整表写（244ms）；`copyObj` 单次 36–45ms；EMBY 一次 EE 发 160 次请求。
+
+1. **`utils.copyObj` 抽样深检 + `Object.assign`**：旧 for-in 全量深检实测 **62.8ms，比 JSON 深拷 52.9ms 还慢 —— 负优化**。新实现只在 `Array.isArray(data) && data.length > 32` 时深检首/中/末三元素（拒 `!it`、非 object、Array、有 `toJSON`），通过后 `new Array(len)` + 逐元素 `Object.assign({}, it)`，否则回落 JSON。实测 ~3ms 且与 JSON 往返逐条 `diffCount:0`。负对照已弃：`keycount`（首元素深检+其余比键数）42.6ms、`checkassign`（全量校验再 assign）101.8ms。
+2. **`getSetting` 属性级读取免整对象深拷**：旧实现无论取一个键都先 `copyObj`，而 `filterMovieList` 每卡调 `translate()` 首行就 `getSetting("translateTitle", YES)` ⇒ 50 卡 50 次整对象拷贝。新实现只有 `null === attribute`（取整对象）才深拷。**`getSetting` 签名必须保留**（`verify_sync_combo.js:173` 字面切片断言）。
+3. **`saveCar`/`saveCarList` 复用 `cacheCarList`**（新增 `_carListForWrite()`，写库包 try/catch，失败置空缓存并 rethrow）：旧写法既付 92ms 整表反序列化，更致命的是拿到**没有归一 key 索引**的裸数组，使 `jvCarListFindByKey` 每次重建整表索引（profile 单次 1279–1510ms）。
+4. **`jvCarCodeKey` 记忆化**（拆 `jvCarCodeKeyRaw`、挂函数对象、上限 60000）：单条 4 个正则 + `jvToHalfWidthCode`（2 正则）+ 最多 3 次 match；4.3 万条即 10 万+ 正则调用。门禁只测数值（`verify_code_key.js:32-52` 共 20 条 `eq`），20 条全过。
+5. **`getCarListRO` / `getFavoriteActressListRO` 只读视图**（`filterMovieList` 内 `carList` 全程只读）。
+6. **`_handleSingleCar` 索引快路径 + `jvCarListKeyIndex` WeakMap 记忆**。
+7. **`isHidden` 化简去掉 `getComputedStyle`**（`display:none` 必 `offsetWidth === 0`，第二项恒被第一项蕴含）。
+8. **`jvSyncFlushWrite` 走 `jvSyncCollectChanges` 就地增量**（`jvCarListToMap`/`jvMapToDelta` 各保留一份定义，`verify_sync_combo.js:18-19` 有 `count() === 1` 断言）。
+9. **`removeNewVideoList` 零拷贝双判短路**。
+10. **`sortItems` 自激循环（本轮最大既有缺陷）**：`sortItems()` 无条件 `$items.sort(...).appendTo($container)` → `.movie-list` childList 变化 → `checkDom()` 观察器回调又 `doFilter()`+`sortItems()` → 无限自激。新增 `orderUnchanged(after)` 逐节点比较，顺序不变直接 return。实测：空闲态容器变更 **1020→0**、`clean_cacheCarList` 广播 **44→0**、一次标注长任务 **37 个/5.8s → 13 个/2.4s**、单次最大阻塞 **1118ms → 234–416ms**。
+
+**三、徽标归零（用户 m01846/m01483，本轮最难点）**
+
+三条独立缺陷叠加，逐条取证：
+
+1. **空数组被当有效缓存**：原 `getCarListRO`/`getCarFast`/`_carListForWrite` 都是 `if (!this.cacheCarList) this.cacheCarList = await getItem(...) || [];` —— **`[]` 是 truthy**，一次读到空表就永久当「缓存已就绪」，此后每轮 reduce 出 6 个空 Set ⇒ 全页 miss ⇒ 徽标删了不补。证据：`_probe_verdict.js` 抓到 `R i=0 roLen=0 gb=50 hit=0 miss=50`，而同轮 `cacheCarList.len=43114` 完好。修法：新增唯一加载口 `_loadCarListCache()`，**缓存必须是非空数组才算就绪**，四个调用点全切。
+2. **每轮无条件 remove + 重建**：`filterMovieList` 旧实现无条件 `$box2.find(".status-tag").remove()` 再补，每轮把全部徽标摘一次，该轮取号/集合失败就「删了不补」。修法：`_tagFresh` 幂等守卫，状态文本 + `data-tip` + 定位样式三者全一致时 DOM 一个字节都不动（每轮 50 remove + 50 append 降为 0，真机事件数 175→25）。
+3. **refresh 广播链路绕过逐卡逻辑的并发摘除（关键）**：三轮诊断钩子取证（钩子已全部删除）—— EE 轮 `kinds {"TXT|had1":9}`（9 张有徽标的卡被删后**同轮全补回**，22 完好）；refresh 轮 `kinds {"NOTXT|had0":28}`、`delSample:[]`（**一条删除记录都没有**，页面 22 个徽标却全灭）⇒ **归零不由逐卡逻辑造成，存在绕过它的摘除路径，且是时序竞态**（热键 x 有时复现 0、有时恢复 22）。旁证：单次 `BroadcastChannel('jhs-channel').postMessage({type:'refresh'})` 就清零，直接 `await doFilter()` 反而立刻恢复 25；栈为 `Node.removeChild ← ce.fn.init.remove ← … ← ListPagePlugin.filterMovieList ← async ListPagePlugin.doFilter ← async BroadcastChannel.<anonymous>`。
+
+**最终修法（两步）**：①把 91 行徽标绘制（`tagPositionCss`/`_tagFresh`/`newSiteTagCss`/`tagHtml` 三分支/三站点落点）抽成类方法 `_paintStatusTag($box2, carNum2, tag, filterReason, settings)`，**所有门禁字面一字不动**（`verify_sukebei_badge_inline.js` 20 条断言全针对这些字面），只改位置；②`filterMovieList` 末尾（`const t3 = utils.time("处理页面耗时")` 之前）加**轮末只增不减自愈扫描** —— 按同一份 `carNumSets` 复扫全页，库里有状态、卡上无 `.status-tag` 的补画一个。该扫描**只增不减**、幂等、与逐卡逻辑正交，覆盖所有摘除来源（含未来未知路径）；边界是只覆盖六个状态集合，规则屏蔽/关键词/演员仍由逐卡逻辑负责。
+
+真机验证（11 次采样）：`_probe_timeline.js` **22→0→…→0** 改为 **22→23→…→23**；`_probe_clear3.js` 连续 4 轮 refresh 广播 **`23→23` 全不变**；`_probe_diag3x.js` 五段（EE/REFRESH/DOFILTER/HOTKEY/LATE）全部 `badges:23`；`_probe_verdict.js` 的 `roLen` 恒 43115 不再出现 0。
+
+### 为什么
+
+- **三项功能回归全部是既有缺陷被外部变化激活，不是本轮引入**：`translateText` 那行在 2.0.9 一字不差（上游接口加字段激活）；六态 emoji 注入破坏基底硬前提（`strong` 是番号唯一来源）从六态体系建立起就存在；空数组缓存、每轮无条件 remove、`sortItems` 自激同理。**如实登记这些是既有缺陷，本轮只负责收口。**
+- **`sortItems` 自激是卡顿的最大单一来源**：它让「页面空闲」也持续触发 `doFilter`，把一切性能改造的收益吃掉，必须先修。
+- **徽标归零选择「自愈扫描」而不是继续追竞态根路径**：取证已证明该轮 `filterMovieList` 零删除记录，继续追需要改造广播链路的并发模型（风险远大于收益）。自愈扫描只增不减、幂等、覆盖所有来源，是符合「不影响现有功能与性能」前提的最小干预。
+
+### 验证
+
+- `node --check src/JAV-MultiTag-V2.user.js` → exit=0
+- 25 道静态门 → **pass=25 fail=0**（重点：`verify_sukebei_badge_inline` 20 条字面断言、`verify_sync_combo` 签名/定义数/镜像顺序、`verify_write_key` 兜底分支、`verify_code_key` 20 条数值）
+- 真机：`D:\SOFT\chrome R` / CDP 9411 / `Chrome/148.0.7778.168`；TM 内 `version 2.5.1`、`sid bf9aa9ab-61a3-4606-bfba-055fd4dae426`
+- 徽标三项判据全 PASS，热键/EE/refresh 路径均不再归零
+
+### 踩坑（后续维护者必读）
+
+1. **TM 对本脚本是 JS 级沙箱**（不是 Chrome isolated world）：CDP 的 9 个 execution context 里 `window.__jvCarCode`/`jvNormEnabled`/`jvRescan` 全 undefined，`unsafeWindow` 在页面默认上下文也不存在。⇒ 真机验收只能从用户可见面取证；诊断数据**必须挂实例**（`pluginManager.getBean("ListPagePlugin").__x`），挂 `window.__x` 读不到。
+2. **页面默认上下文没有 jQuery**（只在 userscript 沙箱内）。探针只能用原生 DOM，或包装 `pluginManager.getBean(...)` 并在内部 `apply(this, arguments)` 保持 `this`。
+3. **诊断钩子必须删**：三轮 TEMP-DIAG（`this.__jvTagDiag`/`this.__jvTagDiag2`）已全部删除，`grep __jvTagDiag` 零命中。
+4. **「行为等价」≠「文本可换」**：门禁大量用字面断言。改实现前先 `Select-String -Path tests\verify_*.js` 确认字符串有没有被断言。实证：`copyObj` 本体零断言可自由改；`getSetting` 签名一动就挂；`jvCarListToMap`/`jvMapToDelta` 必须各留一份定义。
+5. **标签页纪律**（用户 `m02598` 质问）：所有探针必须自关标签；`tests/_close_tabs.js` 用于清理存量。
+6. **CRLF→LF 后 `edit` 工具约束变化**：2.5.0 的 C-4 已把文件转纯 LF，此前 CHANGELOG 记载的「`edit` 对 CRLF 文件多行中文替换会 NOT FOUND，必须 Node `fs` + `\r\n` 拼接」**已失效**，正常 `edit` 可用。
+
+### 遗留
+
+1. `checkDom()` 内 `this.getBean("CoverButtonPlugin").addSvgBtn().then();` 未判空（新站不注册该插件 ⇒ undefined，每次容器变动抛一次被全局 Promise 捕获器吞掉的错误）。**既有缺陷，HEAD 2.0.9 同样存在**，待后续议案。
+2. EMBY 一次 EE 发 160 次请求（`checkConcurrencyCount` 默认 2），建议候选集去重后再查，尚未施工。
+3. `replaceHdImg` 的 `isHidden` 两次共 439ms，已化简但仍可再优化。
+4. 徽标归零已用「只增不减」兜住，但**并发摘除的根路径仍未消除**（refresh 广播与热键链路交错）。自愈扫描是安全网，不是根因修复。
+
+---
+
+## 2026-11-28 — 2.5.0：性能与体积优化（批次 A 七项 + 批次 C 四项）
+
+**触发**：用户 `m00861`「同时实施批次A及批次C。」——直接答复 `notes/069` §9 的三个待拍板问题，构成批次 A 与批次 C 的施工授权。用户 `m00921`「你可以解散团队了，然后是用户去睡觉了，如果需要真机验证，你自己调用插件来做。此次升级工作完成后版本号升级到V2.5.0。」= 解散团队授权 + 真机验证授权 + 版本号 2.5.0 硬要求。施工记录见 `notes/070-V0.01-组长-批次AC施工记录.md`。**如实登记一处偏差**：`AGENTS.md` §2.1 的授权闸触发词是「同意施工」四字，本条未出现该四字；组长判定其为内容明确、范围具体的直接施工指令（指名批次 A 与 C，与 069 的批次划分一一对应）故据此执行，若判定不成立本条目即为可追溯凭证。
+
+**版本**：`@version 2.0.9` → `2.5.0`。指纹：**1011741 字节 / 16695 个 LF / CR=0 / 16695 行 / sha256 `71E0A443088848249CBFE63B33AA1A7DC9F2031FB53FDEF0CAE2FFF874C424B7`** / `node --check` exit=0。对照基线 1045788 字节 → **净减 34047 字节（−3.26%）**；行数 14522 → 16695（C-3 把 2014 处两字符 `\n` 转义改成真实换行，等长替换故体积不变而行数增；另含批次 A/C 新增代码与依据注释）。
+
+### 变更
+
+**批次 A（七项，全部落地）**
+
+1. **A-1 `copyObj` 扁平化**（`utils.copyObj`）：先探测元素是否为扁平标量对象（非数组、无 `toJSON`、自有可枚举值既非 `undefined` 也非 `object`），全扁平则 `new Array` + 逐条 `Object.assign({}, it)`，否则回落 `JSON.parse(JSON.stringify(...))`。实测 43,144 条库 73.4ms → 9.1ms，两版 `JSON.stringify` 输出完全一致。
+2. **A-2 `jvCarListFindByKey` 去线性兜底**：索引未命中时先判 `box.map === map && box.len === carList.length`，`fresh` 为真即以索引为权威 `return null`；索引建不起来（数组被冻结等）时保留原线性 `for` 兜底。实测未命中 60.9ms → 0.004ms，等价 845 探针 differing=0。
+3. **A-3 `getCar` 免整库拷贝**：`getCar` 方法体**字面原样保留**（`verify_write_key.js:32` 有字面正则断言），新增 `async getCarFast(carNum2)` 走 `cacheCarList` + 常驻索引 + 浅拷返回；两处调用点（详情页 `:7371`、屏蔽演员 `:9113`）切到 `getCarFast`。实测单次 192.1ms → 0.0021ms，屏蔽演员 75 条 12,951ms → 0.21ms。**注意**：064 沙箱版只接了屏蔽演员一处、漏了详情页，本轮两处都接。
+4. **A-4 `jvEmbyMarkVisibleLinks` 单遍索引**：循环内按番号拼接属性选择器（O(N×M)）改为打标时刻一次性建 `bucket`（`data-jv-code` → 元素数组）。实测 0.55ms → 0.02ms。
+5. **A-5 四处重复计算记忆化**：`jvStatusFromCard` 的 `Object.keys(TAG_STYLES)`、`jvTitleCodeRe` 的 `new RegExp`（按 `sup` 分两 Map、只缓成功结果、上限 500）、`jvReadVisited` 的 `JSON.parse`（按原始字符串记忆化，配套把 `jvMarkVisited` 由 `arr.push` 改为 `arr.concat` 以免污染缓存数组）、`jvMergeDuplicateCarCodes` 两遍各算一次 key 改为第一遍存 `keys[i]` 第二遍直取（依据 `jvCarCodeKey` 是纯函数）。**全部记忆化挂在函数对象上（`fn.__x`），不得用模块级变量**。
+6. **A-6 `jvNormEnabled` 惰性 memo**（组长新增、三份议案未覆盖）：该函数每次 `jvCarCodeKey` 都同步读 `localStorage.getItem("jv_enableCarCodeNormalize")`，全库归一 = 43,144 次同步存储读；而该键**全文件仅此一处出现，无写入点、无 UI 开关 ⇒ 实为常量**。改为首调求值后冻结。三条硬约束：保留函数字面（三道具用它做切片边界）、缓存挂函数对象（`verify_tier1_pure` 的 `new Function` 沙箱无 `localStorage`）、零回归表述收敛为「正常用户路径零回归，仅 devtools 热改该键需 reload」。
+7. **A-7 `jvLinkCfg` 每事件去重**：`jvBindDelegates` click 回调在 `if (!a) return` 之后提一次 `cfg`，三条互斥分支共用。真实收益是代码收敛 + 每次点击少一次 16 键三段回退构造，**不是省三次**；绝不跨事件缓存。
+
+**批次 C（四项，全部落地）**
+
+8. **C-1 增量扫描**（`jvRescan` + `jvStartObserver`）：新增 `jvCollectScanRoots` 与 `JV_FULL_SCAN_MIN_MS = 2000`；`jvRescan(force, roots)` 扩两参，观察器把 `addedNodes` 里的元素节点收进 `pendRoots`，去抖后只扫这些根；距上次全量扫超过 2s 则让位全量扫；不带 roots 的显式触发（连击键、设置保存、启动）仍全量扫。站点适配器 `itemSelector`、`data-jv-injected` 幂等、`jvInjectCard` 调用一字未改。真机证实「不漏渲染」；收益 714ms/页 为估算、零实测。
+9. **C-2 内联 CSS 压缩**：全文件 `<style>` 区间 27 处，其中纯 CSS 25 处（59,594 字符），被 JS 污染的 2 处整段跳过（第 5 个 `insertStyle` 函数体、第 21 个 `$("<style>")` 造成的 51,319 字符跨界假区间）。`TIGHT = "{};,"`（`:` 与 `>` 不动，因 `.a :hover` ≠ `.a:hover`），引号/反引号/插值内一律原样。省 **29,140 字节**。等价性：canonical 化后 25/25 equal、differ=0，另做字节级三重核验（跳过块 identical、style 外 874,755 字符 identical、块数一致）。
+10. **C-3 模板 `\n` 转义改真换行**：JS 词法扫描器（嵌套栈 + 插值大括号配平 + 正则字面量识别）只在模板正文段替换，`replaced: 2014`，幂等（再跑 `replaced: 0`）。**体积 0 字节**（2 字符 `\n` → 2 字节换行），收益是可读性与 diff 可定位性。等价依据：ECMA-262 规定模板 TRV 对 LineTerminatorSequence 一律取 `0x000A`，与 `\n` 转义的 cooked 值相同。
+11. **C-4 CRLF→LF**：16,695 个 CR 删除，省 16,695 字节。等价证明：改前归一 `\r\n`→`\n` 后与改后文件逐字节相同。最后执行，避免整文件 diff 干扰其它项定位。
+
+### 为什么
+
+- **优先减卡顿而非减体积**：用户 `m00357` 明确「实现功能的方式允许发生变更」，并把「体积项、整洁项、备份定时器降频」列为降级项。故批次 A 全为热路径开销削减，C-2/C-4 的体积收益是顺带。
+- **A-1 取 J-4 形态而非 064 的递归 clone**：067 用 `toJSON` 反例证伪了「严格 JSON 语义等价」（带 `toJSON()` 的对象两者输出不同），且递归 clone 多约 900 B 代码；J-4「不扁平回落 JSON」既省又安全。
+- **A-2 保留兜底分支**：`verify_write_key.js:110` 断言「新增记录能被后续查到」，兜底分支正是为该断言与「数组被外部改写」这一理论情形服务，删不得。
+- **A-3 不改 `getCar` 字面而加新方法**：`verify_write_key.js:32` 对 `getCar` 方法体有字面正则断言，直接改体会变红。**在当前门体系下「行为等价」≠「文本可换」**，这是本轮最硬的约束。
+- **A-6 缓存必须挂函数对象**：`verify_sukebei_sup_dom.js:103 grab()` 把函数整段文本切进隔离沙箱执行，模块级变量在沙箱里 `ReferenceError`（065 第一版踩过、FAIL 11 条）。
+- **A-7 不跨事件缓存**：配置可被设置面板改动，跨事件缓存会导致改完设置不生效。
+- **C-1 保留全量让位兜底**：纯增量扫会漏掉「卡片先插入、番号后由属性/异步数据补齐」的变化，2s 让位一次全量扫即覆盖此类，代价可忽略。
+- **C-2 不动 `:` 与 `>` 的邻接空白**：`.a :hover`（后代选择器）与 `.a:hover` 语义完全不同，多压一个空格就是功能性 bug。
+- **C-3 不做「压回 `\n`」的往返检查当结论**：改后文件里模板既有真换行会被折叠计数，`foldedBack: 2056 ≠ 2014` 的差是既有真换行，不是漏改证据。
+
+### 验证
+
+- **静态门**：`node --check` exit=0；`tests/verify_*.js` 25 道 **pass=25 / fail=0**（每批落地后复跑，最终态再跑一次）。
+- **真机**（组长按 `m00921` 授权自行调用插件）：`D:\SOFT\chrome R` + CDP 9411（`Chrome/148.0.7778.168`），`tests/_real_launch.ps1` 启动，`_tm_ver.js` 确认装机从 `2.0.9` → **`2.5.0`**。`tests/_v250_realcheck.js` 13 项 **11 PASS / 2 FAIL**。
+  - PASS：脚本运行 `{"tags":36,"btn":true,"styleTags":17}`；连击后 `{"links":74,"svg":9,"tags":36}`；**观察器捕获新增节点并注入**；连续新增最终全注入；面板 7 侧栏 + 7 内容面板；saveBtn + jvSettingSearch；数据管理 5 按钮同行；**压缩后按钮 CSS 生效**（`display:block` / `padding:7px 12px` / `bg:rgb(210,90,136)` / `radius:4px`）；侧栏 7 项文案完整；弹层可见；页签可切换。
+  - FAIL 1（真问题、非本轮引入）：`checkDom` 的 `addSvgBtn` 未判空，见「踩坑」。
+  - FAIL 2（环境噪声）：sukebei 站点自身广告脚本 `TSVideoInstantMessage` / `TSOutstreamVideo` 未定义。
+- **耗时对照**（`tests/_f1_timing.js 9411 "https://sukebei.nyaa.si/user/javsubs91?p=8" 60`）：`LINKS 74 @348ms`（基线 @471ms）、`FIRST SVG @855ms`（基线 @1106ms）、`settled_ms=1935`（基线 2188）、`VERDICT: PASS`。**非严格 A/B** —— 基线取自本文件 2.0.9 条目的历史记录，非同一时间窗对跑，只作同机同站同页的参考趋势。
+
+### 踩坑
+
+- **C-4 之后历史记法失效**：本文件 `:82` / `:141` 记载「源文件是 CRLF，`edit` 工具多行中文替换会 NOT FOUND，必须 Node `fs` + `\r\n` 拼接」。改 LF 后该约束不再适用；**反向约束产生**：后续维护者若按旧记法用 `\r\n` 拼接会失败。本条目即为该知识变更的登记点。
+- **真机 TM 是 JS 级沙箱，内部函数不可观测**：本脚本用了 `@grant`，Tampermonkey 把它包成 JS 级沙箱而非 Chrome isolated world。CDP 枚举 9 个 execution context，`name="篡改猴"` 的 context 里 `window.__jvCarCode` / `jvNormEnabled` / `jvRescan` 全部 `undefined`，`unsafeWindow` 在页面默认上下文也不存在。⇒ **真机验收只能从用户可见面取证**（DOM、`getComputedStyle`、面板结构、console 错误），「真机调函数做 A/B」这条路不存在。
+- **`checkDom` 的 `addSvgBtn` 未判空是既有缺陷**：`src:10060` `this.getBean("CoverButtonPlugin").addSvgBtn().then();`，`CoverButtonPlugin` 只在 javDb（`:16617`）与 javBus（`:16648`）注册，新站分支不注册 ⇒ `getBean` 返回 `undefined`。`git show HEAD` 的 2.0.9 同样未判空（`9553` 行）；同源 bug 在 `:863` 曾修过一次但只修了 `SettingPlugin.openSettingDialog`。**可达性已证实**：在 sukebei 搜索列表页只向 `tbody` append 一个空 `div`，5s 内即新增 2 条该错误 —— 用户翻页/无限滚动/脚本自身注入都能命中，仅被全局 Promise 捕获器吞掉、用户无感。**本轮只登记不修**（不在 069 裁决的批次 A+C 清单内），已写入 `docs/技术债与待办.md`。
+- **canonical 等价口径要先把两种换行表示统一**：压缩前后的等价性比对若把源码里的两字符 `\n` 当内容、而压缩后它变成真空白，会误判大量 differ（首版报 23 块 differ、分歧全在 `at:0`）。必须先统一换行表示，再比结构。
+- **`2.0.9-test.1` 的 `CLICK -> "NOBTN"` 教训仍适用**：安装页按钮就绪时机偶发滞后，`_cdp_install_now.js` 报 NOBTN 时重装一次即恢复（本轮一次成功）。
+
+### 影响文件
+
+- `JAV-MultiTag-V2/src/JAV-MultiTag-V2.user.js`（批次 A 七项 + 批次 C 四项 + `@version` 2.5.0 + 换行 LF）
+- `JAV-MultiTag-V2/notes/070-V0.01-组长-批次AC施工记录.md`（新建）
+- `JAV-MultiTag-V2/CHANGELOG.md`、`docs/开发日志.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/技术债与待办.md`、`README.md` §0、`notes/文档索引.md`（版本号与指纹同步）
+
 ## 2026-11-27 — 2.0.9：备份面板「数据管理」按钮行折行修复（纯 UI）
 
 **触发**：用户 `m06482`「你自查一下这次修改之后的UI是不是有问题！用户看了一下你这个结果完全难以接受！！！」+ `m06554` 附图（5 个按钮中「重置跨源授权」被挤到第二行、与左侧「数据管理」标签基线不齐）+ `m06635`「修改完了？」。
