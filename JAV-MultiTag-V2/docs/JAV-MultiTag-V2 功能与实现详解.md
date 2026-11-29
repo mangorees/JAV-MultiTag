@@ -2,12 +2,16 @@
 
 > **面向读者**：维护者 / 二次开发者。
 > **文档性质**：实现级全景文档，逐项列支每个功能与每个小细项（做什么·怎么触发·怎么实现·边界与坑），并附使用说明。
-> **对象**：`JAV-MultiTag` v2.5.4，唯一源码 `src/JAV-MultiTag-V2.user.js`（当前 **17291 行 / 1052216 字节 / 纯 LF（CR=0） / sha256 `2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35`**（V2.5.4 正式发版，EMBY 查重命中判定层改用归一 key（新增 `jvEmbyCodeKey`/`jvEmbyNameKey`/`jvEmbyPickItem`/`jvEmbyHitFor`）+ 六态三处切 `jvCarCodeKey`，见 `notes/075`；对照 V2.5.3 1048720 字节净增 3496 字节）（V2.5.3 正式发版，列表页封面六态热键补齐「暂无资源 / 待下载」，见 `notes/073`；对照 V2.5.2 1047673 字节净增 1047 字节，仅两处读取/注册与依据注释）（V2.5.2 正式发版，三项遗留缺陷收口：`addSvgBtn` 判空 + EMBY 真实请求 108→54 + `doFilter` 单飞与轮次号消除徽标并发摘除，见 `notes/072`；对照 V2.5.1 1039085 字节净增 8588 字节）（V2.5.1 正式发版，功能回归修复 + 卡顿收口 + 徽标归零，见 `notes/071`；对照 V2.5.0 1011741 字节 **净增 27344 字节** —— 本轮定位是修回归与治卡顿，体积指标由 V2.5.0 承担，已 −3.26%）（V2.5.0 正式发版，性能与体积优化批次 A 七项 + 批次 C 四项施工后，见 `notes/070`；对照 V2.0.9 基线 14522 行 / 1045788 字节 / `6920501E…BAA4` **净减 34047 字节 −3.26%**，行数增因 C-3 把 2014 处两字符 `\n` 转义改为真实换行）（V2.0.7 正式发版，F-1/F-2/F-3/F-4/F-5/F-7/F-10 七项施工后，见 `notes/062` §五）（R-29~R-34 对齐 JEL 后；上一版 13315 行 / 965362 字节 / `56B5E348…487B08D5` 为 R-22 呈现层对齐 JEL 后；再上一版 13276 行 / 961528 字节 / `32262EE8…9FF7A0` 为真机验证四修 R-17/R-19/R-20/R-21 后；上一版 13114 行 / 951590 字节 / `4FB4FBCB…511A9F` 为 13 项决策·批 4 高风险独立项后，见 `notes/060` §批 4：#10 双 WebDAV 槽砍成单槽（删「第二份备份（WebDAV 2）」整块 1814 字符 + 两条按钮绑定 + `loadForm`/`saveForm` 各 3 行，`backupDataByWebDav(event, slot)`→`(event, isAuto)`、`backupListBtnByWebDav(event, slot)`→`(event)`，目录固定 `JHS-数据备份`，旧 `webDav*2` 键值**不主动清除**且**仍留在 `getCredentialKeys()` 脱敏名单**）、新增定时自动备份（`JV_AUTO_BACKUP_PREFIX="__autobak__"`、`JV_AUTO_BACKUP_KEEP=3`、`#enableAutoBackup`/`#autoBackupInterval`/`#autoBackupKeep` 三控件、`startAutoBackupTimer()` 60s 轮询 + `checkAutoBackup()` 走 `navigator.locks` 锁名 `jvAutoBackup`）、新增 `pruneAutoBackups()` 留 3 删最早（只删 `__autobak__` 前缀、手动备份永不进候选、先备份成功再删、单条失败不中断、`Math.max(1, parseInt(keep)||KEEP)` 防删光）、安全增强四项一个不动且 `enableAutoBackup` **默认 `NO`**（破坏性行为待用户单独确认））；上一版 13009 行 / 945360 字节 / sha256 `959728C2CC75AEA471BF18BA7A4B7F8190E6A3A60C369EE2F0CD12DBAF4B142E`（13 项决策·批 3 外围扩展后，见 `notes/060` §批 3：`@match` 13→28 条接入 A 组 7 域、新增 `JV_LIGHT_SITE_HOSTS` + `isLightSite` 与轻量文本层 `jvLinkifyLightTextNode`/`jvLinkifyLightRoot`/`jvLinkifyLightPage`、`jvRescan` 加轻量站早退分支（`SITE_ADAPTERS` 保持 6 个未扩）、新增第 7 连击键 `comboCopyTripleHotKey`（默认 `zz`）与 `jvCopyTripleMagnets` sukebei 三列复制、两个发行日期开关 tip 标清为「查询总开关」/「缓存开关」并把发行日期 host 选择器扩到本体链接）；上一版 12827 行 / 933690 字节 / sha256 `609F1163151611CF51B997D34293782C05DD13B8F0FDAC18474F45EB81C694C5`（13 项决策·批 2 横切层后，见 `notes/060` §批 2：`_HotkeyManager` 修饰键白名单补 `meta`/`cmd`、`judgeHotkey` 拆 ctrl/meta 双路、`registerHotkey` 非法值不再抛错、`jvApplyHotkeyDefaults`/`jvComboPick` 改「仅 undefined/null 才回落默认」、连击键纳入查重、`.jv-group-title` 由 10 处增至 25 处覆盖 7 页签、`filter-panel` 面板 DOM 顺序对齐侧栏、新站 `#jv-newsite-entry-box` 补悬停预览与独立 CSS）；上一版 12766 行 / 926899 字节 / sha256 `E6B8E37765293C1C2A57CB0743C0859B58AE5AFDF9F1C3F53C98ADDEE500F547`（13 项决策·批 1 地基+主干后，见 `notes/060` §批 1：胶囊默认关 `capsuleEnabled`、六态牌子迁到番号本体后、六态联动①②、`ss` 改还原、选择器扩到 `jv-title-link`）；上一版 12566 行 / 913534 字节 / sha256 `A8E6DE15798989E210EC76CB21EE6C0493A5A7CC2E3F52EB817AC4F5DC39D08D`（批次T 后）（上一版 `B5CEE481…`，方案 A 后、批次S 前）（上一版 `9297EA23…`，MAP-01/MAP-02 修复后、设置分组与 DISP-02 前）（V1.0.0 验收方四项真机问题修复 + R7 布局根因补修 + D1 115 保存路径接线 + 设置位置语义整改后，见 notes/024、notes/025、notes/027、notes/028）；上一版 12221 行 / 886584 字节 / sha `A74FE1B8…AA147`（D1 修复后、分组标题前）；上一版 12221 行 / 884277 字节 / sha `A7D92BBD…BC50D4`（四项修复 + R7 补修后、D1 修复前）；更早一版 12221 行 / 883637 字节 / sha `EF7814F9…74A096`（四项修复后、R7 补修前）；更早一版 12120 行 / 866520 字节 / sha `8149D3C0…CAA12EC0`（实施方最终一次性修复，见 notes/017）；基底为 JAV-JHS 3.3.6.031 原文 10349 行 / 736439 字节）。
-> **2026-11-28 增补（V2.5.4｜EMBY 查重命中判定改用归一 key，详见 `notes/075`）**
+> **对象**：`JAV-MultiTag` v2.7.0，唯一源码 `src/JAV-MultiTag-V2.user.js`（当前 **17435 行 / 1060619 字节 / 纯 LF（CR=0） / sha256 `674057EBEA9640BA9C81F590C3E1CD7D7623CBBCBD5903BA3BC8084BA384CD52`**；**2026-11-29 增补（V2.7.0｜AVBase 站点纳入油猴启用：仅头部新增 2 条 `@match` + 1 行注释 + `@version` 改号，0 功能代码注入，avbase 属「四非」站点；真机未验，见 `CHANGELOG.md` 2.7.0。V2.6.1｜按人数重排序改为可取消：`__jvResortState` + `jvRestorePeopleResort()` + `remove()`→`detach()` 保 jQuery data/events，见 `CHANGELOG.md` 2.6.1。V2.6.0｜批次 1「斩环六项」：隐藏标签不再跑重活，并补齐切回一次性补跑，详见 `notes/V0.01/085` / `notes/V0.01/087` / `notes/V0.01/088` / `notes/V0.01/089`）**，对照 V2.5.4 净增 4631 字节 / 84 行；验证产物 `024770625AD743CEE788AF6E98C2055DCF8E1FA85540571A6AD74BFAD6586AE8`（验证时 `@version 2.5.4`）与发版产物**仅 `src:4` 一行字符串不同**，round-trip 已验；**V2.6.0 未再真机安装**，真机全部未验（见 `notes/V0.01/087` §7A / `notes/V0.01/089` §5））（V2.5.4 正式发版，EMBY 查重命中判定层改用归一 key（新增 `jvEmbyCodeKey`/`jvEmbyNameKey`/`jvEmbyPickItem`/`jvEmbyHitFor`）+ 六态三处切 `jvCarCodeKey`，见 `notes/V0.01/075`；对照 V2.5.3 1048720 字节净增 3496 字节）（V2.5.3 正式发版，列表页封面六态热键补齐「暂无资源 / 待下载」，见 `notes/V0.01/073`；对照 V2.5.2 1047673 字节净增 1047 字节，仅两处读取/注册与依据注释）（V2.5.2 正式发版，三项遗留缺陷收口：`addSvgBtn` 判空 + EMBY 真实请求 108→54 + `doFilter` 单飞与轮次号消除徽标并发摘除，见 `notes/V0.01/072`；对照 V2.5.1 1039085 字节净增 8588 字节）（V2.5.1 正式发版，功能回归修复 + 卡顿收口 + 徽标归零，见 `notes/V0.01/071`；对照 V2.5.0 1011741 字节 **净增 27344 字节** —— 本轮定位是修回归与治卡顿，体积指标由 V2.5.0 承担，已 −3.26%）（V2.5.0 正式发版，性能与体积优化批次 A 七项 + 批次 C 四项施工后，见 `notes/V0.01/070`；对照 V2.0.9 基线 14522 行 / 1045788 字节 / `6920501E…BAA4` **净减 34047 字节 −3.26%**，行数增因 C-3 把 2014 处两字符 `\n` 转义改为真实换行）（V2.0.7 正式发版，F-1/F-2/F-3/F-4/F-5/F-7/F-10 七项施工后，见 `notes/V1.0.0/062` §五）（R-29~R-34 对齐 JEL 后；上一版 13315 行 / 965362 字节 / `56B5E348…487B08D5` 为 R-22 呈现层对齐 JEL 后；再上一版 13276 行 / 961528 字节 / `32262EE8…9FF7A0` 为真机验证四修 R-17/R-19/R-20/R-21 后；上一版 13114 行 / 951590 字节 / `4FB4FBCB…511A9F` 为 13 项决策·批 4 高风险独立项后，见 `notes/V1.0.0/060` §批 4：#10 双 WebDAV 槽砍成单槽（删「第二份备份（WebDAV 2）」整块 1814 字符 + 两条按钮绑定 + `loadForm`/`saveForm` 各 3 行，`backupDataByWebDav(event, slot)`→`(event, isAuto)`、`backupListBtnByWebDav(event, slot)`→`(event)`，目录固定 `JHS-数据备份`，旧 `webDav*2` 键值**不主动清除**且**仍留在 `getCredentialKeys()` 脱敏名单**）、新增定时自动备份（`JV_AUTO_BACKUP_PREFIX="__autobak__"`、`JV_AUTO_BACKUP_KEEP=3`、`#enableAutoBackup`/`#autoBackupInterval`/`#autoBackupKeep` 三控件、`startAutoBackupTimer()` 60s 轮询 + `checkAutoBackup()` 走 `navigator.locks` 锁名 `jvAutoBackup`）、新增 `pruneAutoBackups()` 留 3 删最早（只删 `__autobak__` 前缀、手动备份永不进候选、先备份成功再删、单条失败不中断、`Math.max(1, parseInt(keep)||KEEP)` 防删光）、安全增强四项一个不动且 `enableAutoBackup` **默认 `NO`**（破坏性行为待用户单独确认））；上一版 13009 行 / 945360 字节 / sha256 `959728C2CC75AEA471BF18BA7A4B7F8190E6A3A60C369EE2F0CD12DBAF4B142E`（13 项决策·批 3 外围扩展后，见 `notes/V1.0.0/060` §批 3：`@match` 13→28 条接入 A 组 7 域、新增 `JV_LIGHT_SITE_HOSTS` + `isLightSite` 与轻量文本层 `jvLinkifyLightTextNode`/`jvLinkifyLightRoot`/`jvLinkifyLightPage`、`jvRescan` 加轻量站早退分支（`SITE_ADAPTERS` 保持 6 个未扩）、新增第 7 连击键 `comboCopyTripleHotKey`（默认 `zz`）与 `jvCopyTripleMagnets` sukebei 三列复制、两个发行日期开关 tip 标清为「查询总开关」/「缓存开关」并把发行日期 host 选择器扩到本体链接）；上一版 12827 行 / 933690 字节 / sha256 `609F1163151611CF51B997D34293782C05DD13B8F0FDAC18474F45EB81C694C5`（13 项决策·批 2 横切层后，见 `notes/V1.0.0/060` §批 2：`_HotkeyManager` 修饰键白名单补 `meta`/`cmd`、`judgeHotkey` 拆 ctrl/meta 双路、`registerHotkey` 非法值不再抛错、`jvApplyHotkeyDefaults`/`jvComboPick` 改「仅 undefined/null 才回落默认」、连击键纳入查重、`.jv-group-title` 由 10 处增至 25 处覆盖 7 页签、`filter-panel` 面板 DOM 顺序对齐侧栏、新站 `#jv-newsite-entry-box` 补悬停预览与独立 CSS）；上一版 12766 行 / 926899 字节 / sha256 `E6B8E37765293C1C2A57CB0743C0859B58AE5AFDF9F1C3F53C98ADDEE500F547`（13 项决策·批 1 地基+主干后，见 `notes/V1.0.0/060` §批 1：胶囊默认关 `capsuleEnabled`、六态牌子迁到番号本体后、六态联动①②、`ss` 改还原、选择器扩到 `jv-title-link`）；上一版 12566 行 / 913534 字节 / sha256 `A8E6DE15798989E210EC76CB21EE6C0493A5A7CC2E3F52EB817AC4F5DC39D08D`（批次T 后）（上一版 `B5CEE481…`，方案 A 后、批次S 前）（上一版 `9297EA23…`，MAP-01/MAP-02 修复后、设置分组与 DISP-02 前）（V1.0.0 验收方四项真机问题修复 + R7 布局根因补修 + D1 115 保存路径接线 + 设置位置语义整改后，见 notes/V1.0.0/024、notes/V1.0.0/025、notes/V1.0.0/027、notes/V1.0.0/028）；上一版 12221 行 / 886584 字节 / sha `A74FE1B8…AA147`（D1 修复后、分组标题前）；上一版 12221 行 / 884277 字节 / sha `A7D92BBD…BC50D4`（四项修复 + R7 补修后、D1 修复前）；更早一版 12221 行 / 883637 字节 / sha `EF7814F9…74A096`（四项修复后、R7 补修前）；更早一版 12120 行 / 866520 字节 / sha `8149D3C0…CAA12EC0`（实施方最终一次性修复，见 notes/V1.0.0/017）；基底为 JAV-JHS 3.3.6.031 原文 10349 行 / 736439 字节）。
+> **2026-11-29 增补（V2.7.0｜AVBase 站点纳入油猴启用：仅头部新增 2 条 `@match` + 1 行注释 + `@version` 改号，0 功能代码注入，avbase 属「四非」站点；真机未验，见 `CHANGELOG.md` 2.7.0）**
+>
+> **2026-11-29 增补（V2.6.1｜按人数重排序改为可取消：`__jvResortState` 状态位 + `jvRestorePeopleResort()` 还原 + `remove()`→`detach()` 保 jQuery data/events，见 `CHANGELOG.md` 2.6.1）**
+>
+> **2026-11-28 增补（V2.5.4｜EMBY 查重命中判定改用归一 key，详见 `notes/V0.01/075`）**
 >
 > 触发：用户 `m00002`「之前的开发中说明该项目目前的版本已经完成了番号归一化，但是在实际使用中，用户发现六态标识功能做到的番号归一，但是 emby 查重功能好像没有」→ 只读取证汇报（`m00280`）→ 用户 `m00528` 要求先落盘性能意见再修此缺陷、并问四方向推荐哪个 → 组长答推荐"判定层改归一 key"（`m00562`）→ 用户 `m00563`「好的按照你的意见来吧，同意施工。」授权。
 >
-> **根因（旧口径）**：`jvEmbyHit(resp)` 只判 `resp.Items.length > 0`，而 EMBY `searchTerm` 是模糊匹配；同时 `jvEmbySearchTerms` 是"形态回退"而非归一（候选永远不含紧凑 key）。后果两面：①**漏检** —— EMBY 库存裸形态（`MIUM-689`）而站点是完整前缀（`300MIUM-1410`）时，形态猜不中即判无；`notes/062` §2.6 早已实测出该口径错配，当时只补了 1 条候选词（F-5）就收工。②**误报** —— `MIUM-1` 能命中 `MIUM-1400`，旧判定只数条目数就点亮绿菱形；且 `jvCheckEmbyItemRaw` 盲取 `Items[0]`，点进去是别人的条目。
+> **根因（旧口径）**：`jvEmbyHit(resp)` 只判 `resp.Items.length > 0`，而 EMBY `searchTerm` 是模糊匹配；同时 `jvEmbySearchTerms` 是"形态回退"而非归一（候选永远不含紧凑 key）。后果两面：①**漏检** —— EMBY 库存裸形态（`MIUM-689`）而站点是完整前缀（`300MIUM-1410`）时，形态猜不中即判无；`notes/V1.0.0/062` §2.6 早已实测出该口径错配，当时只补了 1 条候选词（F-5）就收工。②**误报** —— `MIUM-1` 能命中 `MIUM-1400`，旧判定只数条目数就点亮绿菱形；且 `jvCheckEmbyItemRaw` 盲取 `Items[0]`，点进去是别人的条目。
 >
 > **修法（判定层，不改请求数）**：`V2-EMBY-DUP` 区块内新增四函数，紧跟原 `jvEmbyHit`（后者"有无条目"语义保留不动）：`jvEmbyCodeKey(x)` 取 `window.__jvCarCode.key`；`jvEmbyNameKey(name)` 对 `Items[].Name` 跑 `window.__jvCarCode.extract` 再取 key；`jvEmbyPickItem(code, resp)` 遍历条目按 key 全等挑出本片（同时记住第一个"提不出番号"的条目作 `loose` 兜底）；`jvEmbyHitFor(code, resp)` 即 `!!jvEmbyPickItem(...)`。三处消费点切换：`jvEmbyGet` 的候选循环命中判据、`jvCheckEmby` 的返回值、`jvCheckEmbyItemRaw` 的条目选取（不再盲取 `Items[0]`）。`jvEmbyQuery` 的 `limit` 由 2 放宽到 10（判定层变严后 2 条窗口会截断真命中；通道成本按请求数固定 ~1000ms、与响应体大小无关，故不增耗时）。**同时**把列表渲染三处 `toLowerCase()` 切成 `jvCarCodeKey`（`carNumSets` 建集、逐卡 `.has()`、轮末自愈扫描），消除"六态一套规则、查重另一套"的分叉。
 >
@@ -17,7 +21,7 @@
 >
 > **指纹**：17291 行 / 1052216 字节 / 纯 LF（CR=0）/ sha256 `2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35`；`node --check` exit=0；25 道静态门 pass=25 fail=0。**实机验证：未验**（跨形态命中与误报消除需在真实 EMBY 上复核）。
 >
-> **2026-11-28 增补（V2.5.3｜列表页封面六态热键补齐「暂无资源 / 待下载」，详见 `notes/073`）**
+> **2026-11-28 增补（V2.5.3｜列表页封面六态热键补齐「暂无资源 / 待下载」，详见 `notes/V0.01/073`）**
 >
 > 触发：用户 `m04381` 报「在影片封面部分使用快捷键能够添加已观看、收藏、已下载和屏蔽的标识，但是待下载、暂无资源的标识无法添加。目前发现的有DB站点跟BUS站点，其他站点尚未测试。」组长只读取证后先汇报根因，用户 `m04480`「好的改吧，同意施工。」授权。
 >
@@ -31,7 +35,7 @@
 >
 > **指纹**：17234 行 / 1048720 字节 / 纯 LF（CR=0）/ sha256 `6794B2AF04271A2F7CEDCB30106874F687850EDE74006ABBC60BFDD24BDF1A9B`；`node --check` exit=0；25 道静态门 pass=25 fail=0。
 >
-> **2026-11-28 增补（V2.5.2｜三项遗留缺陷收口，详见 `notes/072`）**
+> **2026-11-28 增补（V2.5.2｜三项遗留缺陷收口，详见 `notes/V0.01/072`）**
 >
 > 触发：用户 `m03876` 问「addSvgBtn() 未判空的问题，以及一次 EE 发 160 次请求 和徽标并发移除的根路径仍未消除的修正计划是什么样的？」—— 正是 V2.5.1 遗留清单第 1/2/4 条；组长先只读取证出计划，用户 `m04014`「好的，改吧」授权施工。
 >
@@ -43,7 +47,7 @@
 >
 > **指纹**：17220 行 / 1047673 字节 / 纯 LF（CR=0）/ sha256 `2D00E7F6B763E1BFC3800DA9FC1D6F32B8019EED0B47EBDFFD68136F4F3776A1`；`node --check` exit=0；25 道静态门 pass=25 fail=0。
 >
-> **2026-11-28 增补（V2.5.1｜功能回归修复 + 卡顿收口 + 徽标归零，详见 `notes/071`）**
+> **2026-11-28 增补（V2.5.1｜功能回归修复 + 卡顿收口 + 徽标归零，详见 `notes/V0.01/071`）**
 >
 > 触发：用户 `m01483` 报 javdb 六态标识全丢、javbus 标题变 MD5 且要求「先排查原因不要直接修」；`m02002` 报 EE 查重与热键标注严重卡顿；`m02258`/`m02264` 授权四项同时施工。
 >
@@ -57,9 +61,9 @@
 >
 > **踩坑**：TM 对本脚本是 **JS 级沙箱**（非 Chrome isolated world），CDP 9 个 context 里 `window.__jvCarCode`/`jvNormEnabled`/`jvRescan` 全 undefined，`unsafeWindow` 在页面默认上下文不存在 ⇒ 真机验收只能从用户可见面取证，诊断数据**必须挂实例**（`pluginManager.getBean("ListPagePlugin").__x`）；页面默认上下文**没有 jQuery**；三轮 TEMP-DIAG 已全部删除（`grep __jvTagDiag` 零命中）；**「行为等价」≠「文本可换」**（`getSetting` 签名、`jvCarListToMap`/`jvMapToDelta` 定义数、`getCar` 字面均被断言）；CRLF→LF 后「`edit` 对 CRLF 多行中文替换会 NOT FOUND」的旧约束**已失效**。
 >
-> **2026-11-28 增补（V2.5.0｜性能与体积优化：批次 A 七项 + 批次 C 四项，详见 `notes/070`）**
+> **2026-11-28 增补（V2.5.0｜性能与体积优化：批次 A 七项 + 批次 C 四项，详见 `notes/V0.01/070`）**
 >
-> 触发：用户要求在不影响功能与性能的前提下进一步优化，核心是缩减体积、提高效率、提升运行速度。经 3 份开发议案（`notes/064`/`065`/`066`）+ 2 份逐条评判（`notes/067`/`068`）+ 组长终裁（`notes/069`，分批次 A/B/C/D）后，用户 `m00861`「同时实施批次A及批次C。」授权 A+C 两批；`m00921` 授权自行调插件做真机验证并把版本号升至 2.5.0。指纹 1045788 → **1011741 字节（−34047，−3.26%）**；换行 CRLF → **纯 LF**。
+> 触发：用户要求在不影响功能与性能的前提下进一步优化，核心是缩减体积、提高效率、提升运行速度。经 3 份开发议案（`notes/V0.01/064`/`065`/`066`）+ 2 份逐条评判（`notes/V0.01/067`/`068`）+ 组长终裁（`notes/V0.01/069`，分批次 A/B/C/D）后，用户 `m00861`「同时实施批次A及批次C。」授权 A+C 两批；`m00921` 授权自行调插件做真机验证并把版本号升至 2.5.0。指纹 1045788 → **1011741 字节（−34047，−3.26%）**；换行 CRLF → **纯 LF**。
 >
 > **批次 A（热路径开销削减，7 项，功能与 UI 结果不变）**：①`utils.copyObj` 对扁平记录数组改逐条浅拷（探测不扁平即回落 `JSON.parse/stringify`），实测 73.4→9.1ms；②`jvCarListFindByKey` 索引未命中不再全库线性扫（先判 `box.map === map && box.len === carList.length` 确认索引新鲜才以索引为权威，索引建不起来仍保留线性兜底），实测未命中 60.9→0.004ms；③新增 `StorageManager.getCarFast`（常驻 `cacheCarList` + 索引 + 浅拷返回），详情页与屏蔽演员两处调用点切换，实测 192.1→0.0021ms、屏蔽演员 75 条 12,951→0.21ms —— **`getCar` 方法体字面原样保留**，因 `verify_write_key.js:32` 对其有字面正则断言；④`jvEmbyMarkVisibleLinks` 由逐番号拼接属性选择器（O(N×M)）改为打标时刻一次性建 `data-jv-code → 元素数组` 的 `bucket`，实测 0.55→0.02ms；⑤四处罚重复计算记忆化 —— `jvStatusFromCard` 的 `Object.keys(TAG_STYLES)`、`jvTitleCodeRe` 的 `new RegExp`（按 `sup` 分两 Map、只缓成功结果、上限 500）、`jvReadVisited` 的 `JSON.parse`（按原始字符串记忆化，配套把 `jvMarkVisited` 由 `arr.push` 改为 `arr.concat` 以免污染缓存数组）、`jvMergeDuplicateCarCodes` 原两遍各算一次 `jvCarCodeKey` 改为第一遍存 `keys[i]` 第二遍直取（依据该函数是纯函数）；⑥`jvNormEnabled` 惰性 memo —— 它每次 `jvCarCodeKey` 都同步读 `localStorage.getItem("jv_enableCarCodeNormalize")`，全库归一即 43,144 次同步存储读，而**该键全文件仅此一处出现、无写入点、无 UI 开关，实为常量**，故首调求值后冻结；⑦`jvLinkCfg` 每事件只构造一次（`jvBindDelegates` click 回调在 `if (!a) return` 之后提一次 `cfg`，三条互斥分支共用；真实收益是代码收敛而非省三次，**绝不跨事件缓存**）。
 >
@@ -73,14 +77,14 @@
 >
 > 未做：批次 B（观察器自激抑制、只读列表访问口）与批次 D 15 项按裁决不动；C-1 只在 sukebei 单站验证「不漏渲染」，其余七站真机回归未做，其 714ms/页 为估算、零真机计时。
 >
-> **2026-11-25 增补（四项修复，详见 `notes/024`）**：①**BRAND-01 去品牌去收款码**——设置侧栏 `💵 打赏作者` 及其面板（imgur 二维码 + TRC20-USDT 钱包 + 煽动文案）整块移除、`@require qrcodejs` 删除，侧栏由 8 项减为 **7 项**（`backup/base/filter/task/domain/hotkey/cache`）；②**DISP-01 EMBY 命中显示（方案B）**——`jvLinkCfg()` 新增 `embyColor`（设置键 `jvLinkEmbyColor`，默认 `#05b010`）、新增 `jvCheckEmbyItem(code,settings)`（返回 `{id,serverId,root,url}`，未命中 null、网络异常 undefined）与 `jvEmbyMark(a,item,cfg)`（设 `data-jv-emby="1"`、套 emby 色、幂等追加 `svg.jv-svg` 绿色 Emby 图标，点击进 `${root}/web/index.html#!/item?id=…&serverId=…`）；`jvCreateLink` 命中即着色挂图标，列表批量查重与详情页 `createMenuBtn` 两链路接线，`jvBindDelegates` 增加 `svg.jv-svg` 点击分支且 emby 命中时不被已访问色覆盖；**`jvCheckEmby` 的 true/false/null 契约未改**；③**UI-01** 新增 `.form-content.wide{max-width:300px}`，`embyServerUrl`/`embyApiKey`/`emphasisOutlineStyle`（原内联 260px）与 `resortPeoplePattern`（原 200px）改 `width:100%`；④**UI-02** 快捷键页 `hasWatchHotKey` 行尾补 `</div></div>` 并删除最后一个 combo 后的错位闭合（DOM 嵌套错位导致 8 个控件深度 6→4 重置）；⑤P3 `comboIntervalMs` 控件 `min` 50→100 对齐代码 `Math.max(100,ci)`。**现存 JHS 内部标识**（`jhs_*` localStorage 键、`.jhs-scrollbar` 等 CSS 类、`BroadcastChannel("jhs-channel")`、`folderName`/WebDAV 目录 `JHS-数据备份`、`name:"JAV-JHS"` legacy localforage 实例）为**数据兼容所需、故意保留**，非对外品牌残留。
-> **2026-11-25 增补（R7 布局根因补修，详见 `notes/025`）**：`notes/022` 静态审计判定 UI-01/UI-02 的**总根因**是设置面板盒模型未归一化，故追加纯 CSS 补修三处（均在设置模板 `<style>` 内）：`.form-content` 与 `.form-content.wide` 各加 `box-sizing: border-box`；`.form-content * { … }` 加 `box-sizing: border-box`，并新增 `.form-content input.mini-switch { width:40px; min-width:40px; padding:0; margin-right:0; box-sizing:border-box; }` 把开关类控件排除出 `width:100%` 规则。**根因算式**：`.form-content{max-width:160px;min-width:160px}` + `.form-content *{width:100%;padding:5px;margin-right:10px}` 在浏览器默认 `content-box` 下 = 160 + 5×2 + 10 = **180px**，故 100 个 `.form-content` 内的控件恒右溢 20px；EMBY 三件套的内联 `width:260px` 把它放大到 120px。该缺陷在 `_参考资料/JAV-JHS` 基底中一字不差存在（基底也无全局 `*{box-sizing:border-box}`），属**基底继承缺陷、非 V2 回归**，本批次顺势根治。改动不触任何静态门（`tests/verify_*.js` 零引用 `form-content`/`mini-switch`/`wide`/`box-sizing`），故 **CSS 视觉效果须真机 R7-E 复测确认**（判据：`panel.scrollWidth <= clientWidth`、子控件不越 `.form-content` 右界、`.mini-switch` 全部 40×20）。未做：P1-2 双层裁切、P1-3 移动端媒体查询、P1-5 模板排版重构。
-> **2026-11-25 增补（D1 修复，详见 `notes/027`）**：「自定义 115 离线保存路径」整条链路已接通（此前为死函数 + 形参未用 + 无控件）。① `getSavePathId(nyName)` 由「返回目录名字符串的死函数」改为**真实现**：留空 → `""`（走 115 网盘默认离线目录，保持旧行为）；否则按目录名 `searchFiles` 查同名目录并取 `cid`/`fid`/`file_id`，查不到则 `gmHttp.postFileFormData("https://webapi.115.com/files/add", {pid:0, cname:dirName})` 新建后取其 id；搜索/创建异常一律 catch 回落 `""`；支持 `{ny}`（番号）与 `{date}`（本地日期）占位。② `handleAddTask` 真正使用 `savePath`：`const wpPathId = (savePath 非空) ? savePath.trim() : await this.getSavePathId();`，并把 `add_task_url` 第 5 参由缺省改为 `wpPathId`；同时修掉 `userId = this.getUserId()` **漏 `await`** 的潜伏 bug（原会把 Promise 塞进 `uid` 表单字段）。③ `📋 定时任务` 页签顶部（「请求间隔时间」之后）新增 `#savePath115` 输入框（`form-content wide` + `width:100%`，占位「留空=默认离线目录」）。④ `loadForm`/`saveForm` 各加一行。**限制**：用户无 115 账号（m00023），真实链路（目录搜索/创建/实际落盘）**未真机验证**，仅静态 + 21 条单元探针；115 目录接口字段名待抓包确认。复测项见 `notes/018` 的 **R11**。
-> **2026-11-25 增补（MAP-01 / MAP-02 修复，详见 `notes/029`）**：用户 m03052 要求「debug 需要独立开关」+「MAP-02 也要修」。①**MAP-01**：新增设置项 `enableClogDebug`（⚙️ 基础配置页「记录调试日志」mini-switch，默认 `no`），`CLog` 模块作用域新增缓存 `let clogDebugEnabled = (await storageManager.getSetting("enableClogDebug", NO)) === YES;` 与热更新入口 `window.__jvClogDebugSet(v)`，`CLog.prototype.debug()` 首行 `if (!clogDebugEnabled) return;`（早退在 `setTimeout` 之前，关闭时既不产生日志、不占 `clogMsgCount` 配额、也不排微任务）。**语义三者解耦**：`enableClog` = 面板是否常驻显示 / `clogMsgCount` = 保留条数上限 / `enableClogDebug` = 是否产生调试日志；`warn`/`error` 不受调试开关影响。②**MAP-02**：`loadNextPage` 的读取源由死键 `localStorage.getItem("jhs_maxPage")`（全文 0 写入点、JHS 基底 0 次）改为 `Number(await storageManager.getSetting("autoPageMaxPages", 60))`；迷你悬浮面板「瀑布流模式」开关下方新增 `autoPageMaxPages` number 控件（1–60 默认 60），change 时把 `0/-5/999/abc` 规整为 `1/1/60/60` 并保存回显；保留 `c11 → 30` 站点特例与 `>0 && <=60` 校验。**两项均未真机验证**，复测用例 R12/R13 见 `notes/018` 与 `notes/029 §6`。
-> **2026-11-25 增补（设置位置语义整改，详见 `notes/028`）**：用户 m00448 反馈「有些设置的位置还是错误了」，核实为 `#domain-panel`（🌐 外部网站）**32 项平铺无分组**，其中 11 项与「域名」毫无语义关系（重排序 6 + 发行日期 2 + 本地番号 3）。采用**方案②（页内分组标题）**落地，不拆页签、不移动任何控件、不改任何 setting key：新增 `.jv-group-title` CSS（淡蓝底 + 左侧 3px 主色条）并在 `#domain-panel` 内插入 4 个分组标题——`🌐 站点域名（留空=用脚本内置默认）`（8 项域名）/ `🔗 番号跳转与配色（跳转模板 / Shift 次站 / 颜色 / 修饰键 / FC2 正则 / 连击窗口）`（8 项）/ `🔢 重排序与发行日期（javdb 列表重排序 + AVBase 发行日期查询）`（8 项）/ `🏠 本地番号清单（原 Jellyfin 的本地番号查重）`（3 项）；余下 5 项行为参数（同名标签 / 两个修饰键 / FC2 正则 / 连击窗口…）留在第三组内。标题 `div` **不带** `.setting-item` class、也无 `id`，故 `renderHotkeyMap()` 生成的「⌨️ 当前键位对照」表不受影响；32 个控件 id 与顺序一个未变。
-> **2026-11-25 增补（设置弹窗「保存设置」按钮逃逸修复 + DISP-01 解耦，详见 `notes/030`）**：①**footer 逃逸**——用户报「设置界面缺少保存按键」。真机实测 `#saveBtn` 本身 `display:block`、宽 104 高 39，但其父 footer `top=910` 正好等于 `.layui-layer` 底边 `bottom=910`、按钮底边 975 已超出视口 958 → 按钮被挤出弹窗裁剪盒。根因：设置模板（`let settingHtml = ` 起，57602 字符）HEAD 段两层 flex 包装少了一个 `</div>`（模板 `open=264 / close=263 / finalDepth=1`，HEAD 段 open=11/close=8 diff=3），对照 JAV-JHS 基底同段 `open=163 close=163 final=0 footerOpenDepth=3` 证明这是 V2 回归。修法：在 footer 起始标签**之前**补 `</div>` —— 修后模板 `open=264 close=264 finalDepth=0`、`footerOpenDepth=2`、`saveBtnDepth=3`，各面板 diff 全 0。②**DISP-01 解耦** —— 原门禁 `embyHighlightOn = embyEnable && enableEmbyHighlight` 把「链接变色 + EMBY 图标」与「卡片描边」绑死，用户关掉「高亮查重命中卡片」连图标都没了；改为 `embyOn = embyEnable`（管查重/变色/图标）+ `embyHighlightOn = embyOn && enableEmbyHighlight`（只管 `jvApplyHighlight` 描边）。
-> **2026-11-25 增补（DISP-02 番号文本本体可点 + EMBY 后缀图标，详见 `notes/031`）**：用户 m03545 明确要求「不是改胶囊，而是**前面的番号**要能点击跳转 + 增加后缀图标」，形态对齐 Jellyfin 双击 EE 的效果。落地 13 处改动（新增 1 个开关 `enableTitleCodeLink`、4 个函数、1 条 CSS）：`jvTitleCodeRe(code)` 把 `ABC-123` 编成 `ABC[\s\-_]*123`（i 标志）；`jvWrapTitleCode(root, code)` 用 `document.createTreeWalker(..., NodeFilter.SHOW_TEXT)` 找**第一段含番号的纯文本节点**（跳过 `a/script/style/textarea` 与 `a.jv-link, a.jv-title-link` 祖先），切分成 `<a class="jv-title-link" data-jv-code data-jv-title-link="1" href="javascript:void(0);">`（虚线底边、hover 实线、title 与胶囊同文案），`replaceChild` 回写；`jvTitleLinkRemember` 维护 `window.__jvTitleLinks`（番号 → 链接数组）；`jvTitleLinkInject(host, code)` 读 `jvCfgTruthy(cfg.titleCodeLink)` 且容器内已有 `.jv-title-link` 则跳过（幂等）。接入点：列表 `jvInjectCard()` 在 `host.appendChild(link)` 之后对 `.video-title` / `.photo-info` 注入；详情页 `createMenuBtn()` 在胶囊 `insertAfter` 之后对 `h1, h2.title, h2` 注入。点击/右键委托由 `.jv-link` 扩为 `.jv-link, .jv-title-link`（click + contextmenu 两处），EMBY 图标判定由 `a.jv-link svg.jv-svg` 放宽为 `svg.jv-svg`。`jvEmbyMark()` 命中后在 `jvApplyColor` 之后做**单向扇出**（仅从胶囊扇向标题，`isTitleLink` 为防递归闸门），使胶囊命中时标题番号自动同步变 `#05b010` 并追加 14px 绿色菱形 `svg.jv-svg`。设置面板在 `domain-panel` 的「🎬 EMBY 命中颜色」之前新增 `🔗 番号文本可点击` mini-switch（`enableTitleCodeLink`，默认开，undefined 视为开以便老用户升级即生效）；保存后调用 `jvRescan()` 立即生效。**已知限制**：①javbus 列表卡片标题被翻译插件替换成哈希串时抓不到番号文本（该站可能不生效）；②只处理每容器第一段命中文本（同参考项目）；③不接管站点原生 `<a>` 内文本；④EMBY 命中链路需真实 apiKey 才能在本机触发。
-> **2026-11-25 增补（批次R：渲染门禁 + DISP-02 视觉对齐旧 Jellyfin，详见 `notes/032`）**
+> **2026-11-25 增补（四项修复，详见 `notes/V1.0.0/024`）**：①**BRAND-01 去品牌去收款码**——设置侧栏 `💵 打赏作者` 及其面板（imgur 二维码 + TRC20-USDT 钱包 + 煽动文案）整块移除、`@require qrcodejs` 删除，侧栏由 8 项减为 **7 项**（`backup/base/filter/task/domain/hotkey/cache`）；②**DISP-01 EMBY 命中显示（方案B）**——`jvLinkCfg()` 新增 `embyColor`（设置键 `jvLinkEmbyColor`，默认 `#05b010`）、新增 `jvCheckEmbyItem(code,settings)`（返回 `{id,serverId,root,url}`，未命中 null、网络异常 undefined）与 `jvEmbyMark(a,item,cfg)`（设 `data-jv-emby="1"`、套 emby 色、幂等追加 `svg.jv-svg` 绿色 Emby 图标，点击进 `${root}/web/index.html#!/item?id=…&serverId=…`）；`jvCreateLink` 命中即着色挂图标，列表批量查重与详情页 `createMenuBtn` 两链路接线，`jvBindDelegates` 增加 `svg.jv-svg` 点击分支且 emby 命中时不被已访问色覆盖；**`jvCheckEmby` 的 true/false/null 契约未改**；③**UI-01** 新增 `.form-content.wide{max-width:300px}`，`embyServerUrl`/`embyApiKey`/`emphasisOutlineStyle`（原内联 260px）与 `resortPeoplePattern`（原 200px）改 `width:100%`；④**UI-02** 快捷键页 `hasWatchHotKey` 行尾补 `</div></div>` 并删除最后一个 combo 后的错位闭合（DOM 嵌套错位导致 8 个控件深度 6→4 重置）；⑤P3 `comboIntervalMs` 控件 `min` 50→100 对齐代码 `Math.max(100,ci)`。**现存 JHS 内部标识**（`jhs_*` localStorage 键、`.jhs-scrollbar` 等 CSS 类、`BroadcastChannel("jhs-channel")`、`folderName`/WebDAV 目录 `JHS-数据备份`、`name:"JAV-JHS"` legacy localforage 实例）为**数据兼容所需、故意保留**，非对外品牌残留。
+> **2026-11-25 增补（R7 布局根因补修，详见 `notes/V1.0.0/025`）**：`notes/V1.0.0/022` 静态审计判定 UI-01/UI-02 的**总根因**是设置面板盒模型未归一化，故追加纯 CSS 补修三处（均在设置模板 `<style>` 内）：`.form-content` 与 `.form-content.wide` 各加 `box-sizing: border-box`；`.form-content * { … }` 加 `box-sizing: border-box`，并新增 `.form-content input.mini-switch { width:40px; min-width:40px; padding:0; margin-right:0; box-sizing:border-box; }` 把开关类控件排除出 `width:100%` 规则。**根因算式**：`.form-content{max-width:160px;min-width:160px}` + `.form-content *{width:100%;padding:5px;margin-right:10px}` 在浏览器默认 `content-box` 下 = 160 + 5×2 + 10 = **180px**，故 100 个 `.form-content` 内的控件恒右溢 20px；EMBY 三件套的内联 `width:260px` 把它放大到 120px。该缺陷在 `_参考资料/JAV-JHS` 基底中一字不差存在（基底也无全局 `*{box-sizing:border-box}`），属**基底继承缺陷、非 V2 回归**，本批次顺势根治。改动不触任何静态门（`tests/verify_*.js` 零引用 `form-content`/`mini-switch`/`wide`/`box-sizing`），故 **CSS 视觉效果须真机 R7-E 复测确认**（判据：`panel.scrollWidth <= clientWidth`、子控件不越 `.form-content` 右界、`.mini-switch` 全部 40×20）。未做：P1-2 双层裁切、P1-3 移动端媒体查询、P1-5 模板排版重构。
+> **2026-11-25 增补（D1 修复，详见 `notes/V1.0.0/027`）**：「自定义 115 离线保存路径」整条链路已接通（此前为死函数 + 形参未用 + 无控件）。① `getSavePathId(nyName)` 由「返回目录名字符串的死函数」改为**真实现**：留空 → `""`（走 115 网盘默认离线目录，保持旧行为）；否则按目录名 `searchFiles` 查同名目录并取 `cid`/`fid`/`file_id`，查不到则 `gmHttp.postFileFormData("https://webapi.115.com/files/add", {pid:0, cname:dirName})` 新建后取其 id；搜索/创建异常一律 catch 回落 `""`；支持 `{ny}`（番号）与 `{date}`（本地日期）占位。② `handleAddTask` 真正使用 `savePath`：`const wpPathId = (savePath 非空) ? savePath.trim() : await this.getSavePathId();`，并把 `add_task_url` 第 5 参由缺省改为 `wpPathId`；同时修掉 `userId = this.getUserId()` **漏 `await`** 的潜伏 bug（原会把 Promise 塞进 `uid` 表单字段）。③ `📋 定时任务` 页签顶部（「请求间隔时间」之后）新增 `#savePath115` 输入框（`form-content wide` + `width:100%`，占位「留空=默认离线目录」）。④ `loadForm`/`saveForm` 各加一行。**限制**：用户无 115 账号（m00023），真实链路（目录搜索/创建/实际落盘）**未真机验证**，仅静态 + 21 条单元探针；115 目录接口字段名待抓包确认。复测项见 `notes/V1.0.0/018` 的 **R11**。
+> **2026-11-25 增补（MAP-01 / MAP-02 修复，详见 `notes/V1.0.0/029`）**：用户 m03052 要求「debug 需要独立开关」+「MAP-02 也要修」。①**MAP-01**：新增设置项 `enableClogDebug`（⚙️ 基础配置页「记录调试日志」mini-switch，默认 `no`），`CLog` 模块作用域新增缓存 `let clogDebugEnabled = (await storageManager.getSetting("enableClogDebug", NO)) === YES;` 与热更新入口 `window.__jvClogDebugSet(v)`，`CLog.prototype.debug()` 首行 `if (!clogDebugEnabled) return;`（早退在 `setTimeout` 之前，关闭时既不产生日志、不占 `clogMsgCount` 配额、也不排微任务）。**语义三者解耦**：`enableClog` = 面板是否常驻显示 / `clogMsgCount` = 保留条数上限 / `enableClogDebug` = 是否产生调试日志；`warn`/`error` 不受调试开关影响。②**MAP-02**：`loadNextPage` 的读取源由死键 `localStorage.getItem("jhs_maxPage")`（全文 0 写入点、JHS 基底 0 次）改为 `Number(await storageManager.getSetting("autoPageMaxPages", 60))`；迷你悬浮面板「瀑布流模式」开关下方新增 `autoPageMaxPages` number 控件（1–60 默认 60），change 时把 `0/-5/999/abc` 规整为 `1/1/60/60` 并保存回显；保留 `c11 → 30` 站点特例与 `>0 && <=60` 校验。**两项均未真机验证**，复测用例 R12/R13 见 `notes/V1.0.0/018` 与 `notes/V1.0.0/029 §6`。
+> **2026-11-25 增补（设置位置语义整改，详见 `notes/V1.0.0/028`）**：用户 m00448 反馈「有些设置的位置还是错误了」，核实为 `#domain-panel`（🌐 外部网站）**32 项平铺无分组**，其中 11 项与「域名」毫无语义关系（重排序 6 + 发行日期 2 + 本地番号 3）。采用**方案②（页内分组标题）**落地，不拆页签、不移动任何控件、不改任何 setting key：新增 `.jv-group-title` CSS（淡蓝底 + 左侧 3px 主色条）并在 `#domain-panel` 内插入 4 个分组标题——`🌐 站点域名（留空=用脚本内置默认）`（8 项域名）/ `🔗 番号跳转与配色（跳转模板 / Shift 次站 / 颜色 / 修饰键 / FC2 正则 / 连击窗口）`（8 项）/ `🔢 重排序与发行日期（javdb 列表重排序 + AVBase 发行日期查询）`（8 项）/ `🏠 本地番号清单（原 Jellyfin 的本地番号查重）`（3 项）；余下 5 项行为参数（同名标签 / 两个修饰键 / FC2 正则 / 连击窗口…）留在第三组内。标题 `div` **不带** `.setting-item` class、也无 `id`，故 `renderHotkeyMap()` 生成的「⌨️ 当前键位对照」表不受影响；32 个控件 id 与顺序一个未变。
+> **2026-11-25 增补（设置弹窗「保存设置」按钮逃逸修复 + DISP-01 解耦，详见 `notes/V1.0.0/030`）**：①**footer 逃逸**——用户报「设置界面缺少保存按键」。真机实测 `#saveBtn` 本身 `display:block`、宽 104 高 39，但其父 footer `top=910` 正好等于 `.layui-layer` 底边 `bottom=910`、按钮底边 975 已超出视口 958 → 按钮被挤出弹窗裁剪盒。根因：设置模板（`let settingHtml = ` 起，57602 字符）HEAD 段两层 flex 包装少了一个 `</div>`（模板 `open=264 / close=263 / finalDepth=1`，HEAD 段 open=11/close=8 diff=3），对照 JAV-JHS 基底同段 `open=163 close=163 final=0 footerOpenDepth=3` 证明这是 V2 回归。修法：在 footer 起始标签**之前**补 `</div>` —— 修后模板 `open=264 close=264 finalDepth=0`、`footerOpenDepth=2`、`saveBtnDepth=3`，各面板 diff 全 0。②**DISP-01 解耦** —— 原门禁 `embyHighlightOn = embyEnable && enableEmbyHighlight` 把「链接变色 + EMBY 图标」与「卡片描边」绑死，用户关掉「高亮查重命中卡片」连图标都没了；改为 `embyOn = embyEnable`（管查重/变色/图标）+ `embyHighlightOn = embyOn && enableEmbyHighlight`（只管 `jvApplyHighlight` 描边）。
+> **2026-11-25 增补（DISP-02 番号文本本体可点 + EMBY 后缀图标，详见 `notes/V1.0.0/031`）**：用户 m03545 明确要求「不是改胶囊，而是**前面的番号**要能点击跳转 + 增加后缀图标」，形态对齐 Jellyfin 双击 EE 的效果。落地 13 处改动（新增 1 个开关 `enableTitleCodeLink`、4 个函数、1 条 CSS）：`jvTitleCodeRe(code)` 把 `ABC-123` 编成 `ABC[\s\-_]*123`（i 标志）；`jvWrapTitleCode(root, code)` 用 `document.createTreeWalker(..., NodeFilter.SHOW_TEXT)` 找**第一段含番号的纯文本节点**（跳过 `a/script/style/textarea` 与 `a.jv-link, a.jv-title-link` 祖先），切分成 `<a class="jv-title-link" data-jv-code data-jv-title-link="1" href="javascript:void(0);">`（虚线底边、hover 实线、title 与胶囊同文案），`replaceChild` 回写；`jvTitleLinkRemember` 维护 `window.__jvTitleLinks`（番号 → 链接数组）；`jvTitleLinkInject(host, code)` 读 `jvCfgTruthy(cfg.titleCodeLink)` 且容器内已有 `.jv-title-link` 则跳过（幂等）。接入点：列表 `jvInjectCard()` 在 `host.appendChild(link)` 之后对 `.video-title` / `.photo-info` 注入；详情页 `createMenuBtn()` 在胶囊 `insertAfter` 之后对 `h1, h2.title, h2` 注入。点击/右键委托由 `.jv-link` 扩为 `.jv-link, .jv-title-link`（click + contextmenu 两处），EMBY 图标判定由 `a.jv-link svg.jv-svg` 放宽为 `svg.jv-svg`。`jvEmbyMark()` 命中后在 `jvApplyColor` 之后做**单向扇出**（仅从胶囊扇向标题，`isTitleLink` 为防递归闸门），使胶囊命中时标题番号自动同步变 `#05b010` 并追加 14px 绿色菱形 `svg.jv-svg`。设置面板在 `domain-panel` 的「🎬 EMBY 命中颜色」之前新增 `🔗 番号文本可点击` mini-switch（`enableTitleCodeLink`，默认开，undefined 视为开以便老用户升级即生效）；保存后调用 `jvRescan()` 立即生效。**已知限制**：①javbus 列表卡片标题被翻译插件替换成哈希串时抓不到番号文本（该站可能不生效）；②只处理每容器第一段命中文本（同参考项目）；③不接管站点原生 `<a>` 内文本；④EMBY 命中链路需真实 apiKey 才能在本机触发。
+> **2026-11-25 增补（批次R：渲染门禁 + DISP-02 视觉对齐旧 Jellyfin，详见 `notes/V1.0.0/032`）**
 >
 > 当前源码 **12447 行 / 902717 字节 / sha256 `3BA8C10754ACD8F5C00CE6000F8891018A5BBEA93F7028343B57F1EABF4ED488`**。本次变更两部分：
 >
@@ -90,8 +94,8 @@
 >
 > **已知限制**：①`sukebei` 这类「番号本来就在站点原生 `<a>` 里」的站点，DISP-02 的 TreeWalker 会跳过 `a` 内文本（放宽需处理嵌套 `<a>` 与点击冒泡，风险较大，另案评估）；②`jvRefreshLocalIcons()` 不主动补 EMBY 图标，需下轮重扫/翻页；③改 EMBY 地址后旧链接仍指旧地址，需刷新页面；④`autoRenderLinks` 默认不勾是刻意的行为变更，老用户若要旧体验需手动勾选。
 >
-> **复测入口**：`notes/018` 的 R14-1 〜 R14-10。
-> **2026-11-25 增补（十二增｜方案 A 设置界面可发现性整改，详见 notes/034）**
+> **复测入口**：`notes/V1.0.0/018` 的 R14-1 〜 R14-10。
+> **2026-11-25 增补（十二增｜方案 A 设置界面可发现性整改，详见 notes/V1.0.0/034）**
 >
 > 触发：用户反馈「看不懂 V2 的设置」「找不到自定义框线颜色」。核实后框线颜色功能一直在（⚙️基础配置 → 「描边颜色与粗细」+「高亮查重命中卡片」+「反转高亮」），但原名「描边样式」且要求手写 CSS。
 >
@@ -99,19 +103,19 @@
 >
 > 指纹：`B5CEE481EB75F9FFE0396BD17B3E1ADC83166AD29F8489B30F900C0F4396297F` / 908799 B / 12516 行（上一版 `3BA8C107…` / 902717 B / 12447 行）。
 >
-> 验证：`node --check` EXIT=0；12 静态门 379 断言 FAIL=0；模板 div 277/277；描边解析探针 16/16 PASS。**未真机验证**，复测见 notes/018 §4g R15。
+> 验证：`node --check` EXIT=0；12 静态门 379 断言 FAIL=0；模板 div 277/277；描边解析探针 16/16 PASS。**未真机验证**，复测见 notes/V1.0.0/018 §4g R15。
 
-> **2026-11-25 增补（批次S：连击键保存丢失修复 + `showCodeRuleItem` 开关补齐，详见 `notes/035`）**
+> **2026-11-25 增补（批次S：连击键保存丢失修复 + `showCodeRuleItem` 开关补齐，详见 `notes/V1.0.0/035`）**
 > ①**P1 数据丢失**：`#hotkey-panel` 内 6 个连击输入框（`comboRescanHotKey`/`comboCopyCodeHotKey`/`comboRenderLinksHotKey`/`comboOpenSiteHotKey`/`comboCopyMagnetHotKey`/`comboCopyEd2kHotKey`）只有 `class="jv-combo-input"` + `data-combo-key`，**没有 `id`**；`loadForm()` 的回填是 `$("#hotkey-panel [id]").map(...)`（按 id 选 → 跳过连击框），而 `saveForm()` 有 `document.querySelectorAll(".jv-combo-input[data-combo-key]")` 独立写入 → **只写不读**，用户「打开设置 → 什么都不改 → 点保存」即把已存连击键清空。唯一旧回填点 `jvComboStart()` 只在脚本初始化调用一次，那时设置面板未渲染（`comboCountBeforeOpen: 0`）→ `if (el)` 恒假。修复：`loadForm()` 补 `JV_COMBO_KEYS.forEach(...)` 回填；新增 `jvComboRefresh(){ return jvComboStart() }` 并在 `saveForm()` 的 `renderHotkeyMap()` 之后调用（重启连击总线，新键位免刷新生效）。
 > ②**P2 半成品**：`showCodeRuleItem` 原仅在 `shouldHide` 判定处读取且缺省 `?? NO`，**模板无控件、saveForm 无写入** → 命中「番号规则屏蔽」的卡片永远隐藏、用户无关闭入口（JAV-JHS 基底 0 次，属 V2 新增未接线）。修复：`filter-panel` 在「番号规则屏蔽」之后补 `#showCodeRuleItem` 开关（默认不勾 = 与旧行为一致）+ `loadForm`/`saveForm` 接线。
 > ③当前源码 **12530 行 / 910951 字节 / sha256 `A8E6DE15798989E210EC76CB21EE6C0493A5A7CC2E3F52EB817AC4F5DC39D08D`**（上一版 `B5CEE481EB75F9FFE0396BD17B3E1ADC83166AD29F8489B30F900C0F4396297F` / 908799 B / 12516 行）；`node --check` EXIT=0；12 静态门 **379 断言 FAIL=0**；模板 `<div>` 279/279；语义探针 25/25 PASS。
-> ④复测入口：`notes/018` 的 **R16-1 〜 R16-10**（重点 R16-3：打开设置什么都不改直接保存，6 个连击键必须原样保留）。
-> **2026-11-25 增补（批次T：描边门禁，详见 notes/036）**
+> ④复测入口：`notes/V1.0.0/018` 的 **R16-1 〜 R16-10**（重点 R16-3：打开设置什么都不改直接保存，6 个连击键必须原样保留）。
+> **2026-11-25 增补（批次T：描边门禁，详见 notes/V1.0.0/036）**
 > 用户报「什么都没操作，打开网页就出框」= 卡片描边链路漏挂渲染门禁。批次R 只给胶囊 / 标题链接 / EMBY 图标加了门禁，`embyPairs` 收集与 `jvApplyHighlight` 调用未加——`embyHighlightOn = embyOn && enableEmbyHighlight === YES` 两个开关一开就描边，与 `jvRenderArmed`/`autoRenderLinks` 无关。
 > 现改为 `(embyOn && jvRenderGateOpen()) ? [] : null` + `jvApplyHighlight(..., embyHighlightOn && jvRenderGateOpen(), ...)`，并新增 `jvOutlineVisibleLinks()` 让按 EE 后仍能补描边（`jvRescan` 尾部 `setTimeout(..., 120)` 触发，`jvOutlineVisibleBusy` 防重入）。
 > 当前源码 12566 行 / 913534 字节 / sha256 `A8E6DE15798989E210EC76CB21EE6C0493A5A7CC2E3F52EB817AC4F5DC39D08D`。
 
-> **2026-11-26 增补（真机验证四修 R-17 / R-19 / R-20 / R-21，详见 `notes/060` §真机验证）**
+> **2026-11-26 增补（真机验证四修 R-17 / R-19 / R-20 / R-21，详见 `notes/V1.0.0/060` §真机验证）**
 >
 > 背景：用户 m02757 起进入真机回归。静态门 496 条断言全绿，但真机在 sukebei（B 组）与 u3c3.com（A 组轻量站）各炸出 2 个缺陷，全部属于「只有真实页面 + 真实 Tampermonkey 沙箱才暴露」。以下四条均已落盘修复。
 >
@@ -172,7 +176,7 @@
 > 验证：`node --check` exit=0；13 静态门 **PASS 496 / FAIL 0**；四探针 **233 / FAIL 0**（`_probe_batch3` 83→85，`_probe_batch1` 保持 23）。测试侧同步 5 处：`_probe_batch1` 六态牌子断言改 `querySelector`；`_probe_batch3` 轻量站选择器去 `a` 前缀 + R-19 三块重写为 R-22 五块；`verify_batch1to4` B3-18 选择器字面同步；`verify_tierc_pure` 的 `jvApplyColor` 由「断言三属性」改为「断言只写文字色」。
 > **真机复验口径（已被 2026-11-27 增补取代：请改重装 13412 行 / `59D49FFF…0690737` 版本）**：重装 13315 行版本后，sukebei 列表应看到「番号是标题里的一段彩色文字 + 紧跟 ⚪/⭐/📥️」、**无 `🔗`、无边框圆角**；长标题行标识仍紧贴番号而非行尾；u3c3 就地升级链接仍保留原 href（`aInA=0`）。
 > 复测入口：重装 13276 行版本后，u3c3.com 按 `ee` 应出就地升级链接（`keep>0`、`aInA=0`）且 EMBY 绿菱形可见；sukebei `ss`→`ee` 后六态应保持 `⭐ 已收藏` 等而非全 `⚪`。
-> **事实来源**：源码逐行核对 + `CHANGELOG.md`（382 行）+ `README.md` §0（唯一状态源）+ `notes/11-V2-第二梯队综合施工计划.md` + 两份专项调研（基地 30 功能清单、V2 增量逐项清单）。
+> **事实来源**：源码逐行核对 + `CHANGELOG.md`（382 行）+ `README.md` §0（唯一状态源）+ `notes/V2-基地期/11-V2-第二梯队综合施工计划.md` + 两份专项调研（基地 30 功能清单、V2 增量逐项清单）。
 
 ---
 
@@ -479,7 +483,7 @@
 - **怎么触发**：详情页磁力行追加按钮、JavBus 逐行、`_WangPan115MatchPlugin`。
 - **怎么实现**：`handleAddTask` 先取 `115.com/?ct=offline` 的 `sign`/`time`，未登录报错+开窗；保存目录优先用 `getSavePathId()`（设置为空则回落 `getUserId()` 的默认离线目录）；网盘匹配 `getDownPathList`/`searchFiles` 模糊匹配。
 - **保存目录解析链（2026-11-25 D1 修复后）**：`handleAddTask` 内 `const wpPathId = (savePath 非空) ? savePath.trim() : await this.getSavePathId();` → 该值作为 `wp_path_id` 传给 `add_task_url`。`getSavePathId(nyName)`：留空 → `""`（走 115 网盘默认离线目录，保持旧行为）；否则按目录名 `searchFiles` 查同名目录取 `cid`/`fid`/`file_id`，查不到则 `postFileFormData("https://webapi.115.com/files/add", {pid:0, cname:dirName})` 新建后取其 id；搜索/创建异常一律回落 `""`（失败不影响离线任务本身）。目录名支持 `{ny}`（番号）与 `{date}`（本地日期）占位。设置入口：`📋 定时任务` 页签顶部「115 离线保存目录」`#savePath115`。
-- **边界与坑**：D1「自定义 115 保存路径」已于 2026-11-25 **接线完成**（`getSavePathId` 真实现 + `handleAddTask` 真用 `savePath` + `#savePath115` 控件 + load/save 各一行，详见 `notes/027`）。遗留限制：①因测试环境无 115 账号，真实链路（目录搜索/创建/实际落盘）**未真机验证**；②`searchFiles` 返回结构按 `data` 数组与裸数组双兼容、目录 id 字段按 `cid`/`fid`/`file_id` 三命名兼容，属防御性写法，需真机抓包确认；③同名目录仅在根目录匹配，取第一个精确同名项，深层同名目录不参与；④仍保留「无可用目录则新建 `"云下载"`」的兜底路径（属 `getUserId()` 既有行为，未改动）。历史记录：`getSavePathId`（L10827–10832）此前全文仅定义无调用（死函数），`savePath` 形参从未被引用（`wp_path_id` 恒 `""`），面板无 `#savePath115` 控件。详见 `notes/014` D1 节与 `notes/021`；接口无文档、依赖 cookie、目录树全量拉取慢、模糊匹配漏。
+- **边界与坑**：D1「自定义 115 保存路径」已于 2026-11-25 **接线完成**（`getSavePathId` 真实现 + `handleAddTask` 真用 `savePath` + `#savePath115` 控件 + load/save 各一行，详见 `notes/V1.0.0/027`）。遗留限制：①因测试环境无 115 账号，真实链路（目录搜索/创建/实际落盘）**未真机验证**；②`searchFiles` 返回结构按 `data` 数组与裸数组双兼容、目录 id 字段按 `cid`/`fid`/`file_id` 三命名兼容，属防御性写法，需真机抓包确认；③同名目录仅在根目录匹配，取第一个精确同名项，深层同名目录不参与；④仍保留「无可用目录则新建 `"云下载"`」的兜底路径（属 `getUserId()` 既有行为，未改动）。历史记录：`getSavePathId`（L10827–10832）此前全文仅定义无调用（死函数），`savePath` 形参从未被引用（`wp_path_id` 恒 `""`），面板无 `#savePath115` 控件。详见 `notes/V1.0.0/014` D1 节与 `notes/V1.0.0/021`；接口无文档、依赖 cookie、目录树全量拉取慢、模糊匹配漏。
 
 **5.A.21 WebDAV 备份**
 - **做什么**：全量数据导出 JSON 上传 WebDAV（默认坚果云），支持列出/恢复/删除；**单槽**（批 4-1 起，见 5.B.6）；可选**定时自动备份**（批 4-2）并把自动备份**留 3 删最早**（批 4-3）。
@@ -614,11 +618,11 @@
 - **怎么实现**：`jvCoverFallbackUrl()`（L1662）/ `jvCoverFallbackChain()`（L1671）/ `jvFetchImageBlob()`（L1683）/ `jvAttachCardCover()`（L1704）；设置项 `coverFallbackChain`（文本域，默认空，`${code}` 占位）。
 - **边界与坑**：无备用地址不做换源（避免无意义重试）；首版 `__jvCoverSettings` 死配置已修为三段闭环。
 
-**5.B.13 排序 B 键（跨页人数降序）**
-- **做什么**：javdb 近 N 页汇总→番号去重→评价人数降序→截断 + DOM 节点移动。
-- **怎么触发**：`#jv-resort-btn`（仅 javdb，A 键旁）。
-- **怎么实现**：`jvResortConfig()`（L1727）/ `jvResortPageUrl()`（L1754）/ `jvResortParse()`；每批并发；用 `jvCarCodeKey` 去重、保存 DOM 节点 `appendChild` 移动。原参考脚本 javdb 重排序只有源码硬编码 6 参数、无 UI；**批次F将 6 参数全部暴露为设置面板控件（🌐外部网站页）**：`resortMaxPages`（抓取页数，默认 9/上限 20）、`resortDisplayCount`（显示条数，默认 100/上限 500）、`resortStartPage`（起始页，默认 2）、`resortBatchSize`（每批并发页数，默认 3）、`resortPeoplePattern`（评价人数正则，默认 `由\s*(\d+)\s*人`，映射参考脚本 peoplePattern）、`resortPageParam`（URL 页码参数名，默认 `page`，映射 pagePattern）。`jvResortConfig()` 读这 6 项并对人数正则 try/catch 非法回落默认（`__jvResortPeopleRe`）；`jvResortPageUrl(base,page,pageParam)` 第 3 参缺省回落 `page`（兼容旧纯函数门）；抓取循环用 `cfg.startPage`/`cfg.batchSize`。
-- **边界与坑**：所有参数默认值 = 原硬编码行为，零回归；参考脚本的"跳页数 maxPageOffset+1"与"curPage 起始基准"在 V2 方案里已由"直接抓 startPage..maxPages"取代，未引入独立控件。避旧 D2——移动节点非克隆、不 `.empty()`；**B 键降序 bug 修复**：`window.__jvResorting` 设 / `if(__jvResorting) return` / finally 300ms 清除，防 MutationObserver→`sortItems`（按 date）覆盖人数降序；A 键逻辑不动。
+**5.B.13 排序 B 键（跨页人数降序，可取消）**
+- **做什么**：javdb 近 N 页汇总→番号去重→评价人数降序→截断 + DOM 节点移动；**V2.6.1 起为可 toggle 的开关**——再点一次可还原到重排前的原始顺序与全部节点。
+- **怎么触发**：`#jv-resort-btn`（仅 javdb，A 键旁）：首次点击重排（按钮变红「取消按人数重排序」），再次点击还原（按钮回绿「按人数重排序」）。
+- **怎么实现**：`jvResortConfig()`（L1727）/ `jvResortPageUrl()`（L1754）/ `jvResortParse()`；每批并发；用 `jvCarCodeKey` 去重、保存 DOM 节点 `appendChild` 移动。原参考脚本 javdb 重排序只有源码硬编码 6 参数、无 UI；**批次F将 6 参数全部暴露为设置面板控件（🌐外部网站页）**：`resortMaxPages`（抓取页数，默认 9/上限 20）、`resortDisplayCount`（显示条数，默认 100/上限 500）、`resortStartPage`（起始页，默认 2）、`resortBatchSize`（每批并发页数，默认 3）、`resortPeoplePattern`（评价人数正则，默认 `由\s*(\d+)\s*人`，映射参考脚本 peoplePattern）、`resortPageParam`（URL 页码参数名，默认 `page`，映射 pagePattern）。`jvResortConfig()` 读这 6 项并对人数正则 try/catch 非法回落默认（`__jvResortPeopleRe`）；`jvResortPageUrl(base,page,pageParam)` 第 3 参缺省回落 `page`（兼容旧纯函数门）；抓取循环用 `cfg.startPage`/`cfg.batchSize`。**V2.6.1 取消机制**：`__jvResortState`（:3323）保存 `{active,container,original}`，重排前 `Array.from($container[0].children)` 快照原始序（:3434），非保留节点用 `.detach()` 摘下（:3438，保留 jQuery data/events）；`jvRestorePeopleResort()`（:3374）用 `detach()` 摘下当前全部子节点后按快照顺序 `appendChild` 归位，并收容 autoPage 追加的新节点到尾部；重排入口幂等守卫（:3399）防二次调用二次截断。
+- **边界与坑**：所有参数默认值 = 原硬编码行为，零回归；参考脚本的"跳页数 maxPageOffset+1"与"curPage 起始基准"在 V2 方案里已由"直接抓 startPage..maxPages"取代，未引入独立控件。避旧 D2——移动节点非克隆、不 `.empty()`；**B 键降序 bug 修复**：`window.__jvResorting` 设 / `if(__jvResorting) return` / finally 300ms 清除，防 MutationObserver→`sortItems`（按 date）覆盖人数降序（还原路径同样置 300ms 防抖）；A 键逻辑不动。**为何用 detach**：`.remove()`/`.empty()` 会清 jQuery data/events，还原后六态徽标/事件失效，只有 `.detach()` 保事件。**未验**：真机还原顺序一致性、连切无累积丢失、autoPage 追加后取消不丢卡，均待真装验证。
 
 **5.B.14 跨站状态同步（GM delta 通道）**
 - **做什么**：一站点标注番号状态后，其他站点同番号自动同步。
@@ -780,7 +784,7 @@ EMBY `/emby/Items`（查重）、avbase `/works?q=`（发行日期）、JavDB �
 
 ## 8. 完整设置项清单
 
-章节标题按规范用「设置项」。设置面板共 **7** 页：💾数据备份 / ⚙️基础配置 / 🚫屏蔽配置 / 📋定时任务 / 🌐外部网站 / ⌨️快捷键配置 / 🧹清理缓存（第 8 页「💵打赏作者」已于 2026-11-25 按 BRAND-01 整块移除，见 notes/024）。下表列 V2 相关与常用项（基地 80 项完整继承、零删除零改名，扣除此打赏页）。
+章节标题按规范用「设置项」。设置面板共 **7** 页：💾数据备份 / ⚙️基础配置 / 🚫屏蔽配置 / 📋定时任务 / 🌐外部网站 / ⌨️快捷键配置 / 🧹清理缓存（第 8 页「💵打赏作者」已于 2026-11-25 按 BRAND-01 整块移除，见 notes/V1.0.0/024）。下表列 V2 相关与常用项（基地 80 项完整继承、零删除零改名，扣除此打赏页）。
 
 | 设置项 | 类型 | 默认值 | 含义 | 相关代码 |
 | --- | --- | --- | --- | --- |
@@ -818,7 +822,7 @@ EMBY `/emby/Items`（查重）、avbase `/works?q=`（发行日期）、JavDB �
 | `secondaryModKey` | select | shift | 次站打开的修饰键（shift/alt/ctrl/meta） | 5.B.29 |
 | `fc2CodePattern` | text | `^fc2[-_]?ppv\|^fc2-` | FC2 番号判定正则（非法回落默认） | 5.B.29 |
 | `comboIntervalMs` | number | 500 | 连击识别窗口毫秒（默认 500） | 5.B.29 |
-| ~~`showCodeRuleItem`~~ | — | — | **无控件**：全文仅 3 次只读（L7717 读两次、L7757 判一次），面板不存在该开关（文档口径更正，见 notes/014 五增） | 5.B.3 |
+| ~~`showCodeRuleItem`~~ | — | — | **无控件**：全文仅 3 次只读（L7717 读两次、L7757 判一次），面板不存在该开关（文档口径更正，见 notes/V1.0.0/014 五增） | 5.B.3 |
 | `code_filter_rule_list` | tags | 空 | 番号前缀屏蔽规则；**仅作 storage key**（L348/L777/L780/L826/L2584） | 5.B.3 |
 | `coverFallbackChain` | textarea | 空 | 封面换源链（`${code}` 占位） | 5.B.12 |
 | `comboRescanHotKey` 等 7 项 | text | ss/ww/ee/oo/aa/qq/zz | 连击序列（批 3-2 新增 `comboCopyTripleHotKey`，默认 `zz`） | 5.B.15 |
@@ -873,7 +877,7 @@ EMBY `/emby/Items`（查重）、avbase `/works?q=`（发行日期）、JavDB �
 
 ### 10.1 基地确证缺陷（原文遗留，V2 未改）
 
-- **D1**：~~`getSavePathId` 无 return（L8973–8977）~~ → 2026-11-25 复核重定性为「整链未接线」→ **2026-11-25 修复完成**：`getSavePathId` 改为真实现（按名查/建目录→返回目录 id，留空→默认离线目录，支持 `{ny}`/`{date}`），`handleAddTask` 真正使用 `savePath` 并作为 `wp_path_id` 传递，新增 `#savePath115` 控件 + load/save 各一行，另修 `userId` 漏 `await` 的潜伏 bug。因无 115 账号，仅静态 + 21 条单元探针验证，**待真机**（5.A.20 / notes/014 / notes/027）。
+- **D1**：~~`getSavePathId` 无 return（L8973–8977）~~ → 2026-11-25 复核重定性为「整链未接线」→ **2026-11-25 修复完成**：`getSavePathId` 改为真实现（按名查/建目录→返回目录 id，留空→默认离线目录，支持 `{ny}`/`{date}`），`handleAddTask` 真正使用 `savePath` 并作为 `wp_path_id` 传递，新增 `#savePath115` 控件 + load/save 各一行，另修 `userId` 漏 `await` 的潜伏 bug。因无 115 账号，仅静态 + 21 条单元探针验证，**待真机**（5.A.20 / notes/V1.0.0/014 / notes/V1.0.0/027）。
 - **D2**：插件 register 重名抛 `插件"undefined"已注册`（L2124）。
 - **D3**：`ImageHoverPreview.destroy` 解绑引用不一致，反复创建累积监听器（L1558–1672）。
 - **D4**：`</style` 缺 `>`（L4348）。
@@ -898,7 +902,7 @@ EMBY `/emby/Items`（查重）、avbase `/works?q=`（发行日期）、JavDB �
 - 用 `allSettled` 替代列表过滤的 `Promise.all`，避免单卡异常整页失败（5.A.1）。
 - ~~标题翻译裸 fetch 纳入 gmHttp 超时/重试~~（批次二 NEW-02 已修：专用 GM_xmlhttpRequest + 去硬编码 key + 免 key 降级，见 5.A.23）；缓存上限仍未加。
 - WebDAV 恢复前自动快照，降低破坏性风险（5.A.21）。
-- ~~115 保存路径功能接线~~（D1 已于 2026-11-25 完成：`getSavePathId` 真被调用 + `handleAddTask` 真用 `savePath` + 补 `#savePath115` 控件与 load/save，见 notes/027）；遗留：需真机抓包确认 115 目录接口字段名。
+- ~~115 保存路径功能接线~~（D1 已于 2026-11-25 完成：`getSavePathId` 真被调用 + `handleAddTask` 真用 `savePath` + 补 `#savePath115` 控件与 load/save，见 notes/V1.0.0/027）；遗留：需真机抓包确认 115 目录接口字段名。
 
 ---
 
@@ -953,6 +957,7 @@ History 100 → FoldCategory 999 → `.menu-box`/Setting 1000 → CLog low 12345
 | `javday.app` / `jav321.com` / `javranking.cc` / `fd2ppv.cc` / `fc2db.net` | 五新站，经 Shim 接入，列表/详情均可用 |
 | `sukebei.nyaa.si` | 第 6 站，支持六态 + 发行日期 + 三列批量复制 |
 | `javtrailers.com` / `subtitlecat.com` | 预告片/字幕独立模式 |
+| `avbase.net` / `www.avbase.net` | **V2.7.0 纳入启用**（`:23-24` 新增 `@match`）：此前仅作 D8 发行日期数据源（`src:5038` `jvQueryReleaseDate` 查 `avbase.net/works?q=`），不属 SITE_ADAPTERS / 轻量站 / javdb / javbus 任一分层（「四非」站点）。本次仅让油猴可启用、菜单可见，**不注入任何功能**（0 插件注册），功能待用户勾选后补（见选型表 §4.4 AVBASE 区）。 |
 | `javlibrary.com` / `jinjier.art` / `fc2cmadb.com` / `manko.fun` / `v.anxia.com` / `sehuatang.net` / `u3c3.com` / `u9a9.com` | **A 组轻量站（批次 3-1，13 项决策 #12）**：只接 #1 轻量链路——页面正文里识别出的番号就地变成可点链接、六态牌子跟在番号后、左键主站 / Shift 次站 / Ctrl 当前页 / 右键复制番号。**不进 `SITE_ADAPTERS`**：没有卡片结构、没有六态单键、没有设置入口与发行日期。fc2 类站点以更名后的 `fc2cmadb.com` 为准（JEL 配置里写的旧名 `fc2ppvdb.com` 已废弃作废）。 |
 
 > A 组轻量站不显示 `clog` 控制台面板（`clog` 只在 javdb / javbus / 五新站初始化），排错请看浏览器 console。
@@ -961,7 +966,7 @@ History 100 → FoldCategory 999 → `.menu-box`/Setting 1000 → CLog low 12345
 >
 > **A 组设置来源（R-21 起）**：A 组 8 域是独立 origin，`forage` 的 IndexedDB 与主站隔离，故设置通过 GM 跨站镜像 `jv_sync_setting` 补入（`getSetting()` 仅在本域为空时拉取，主站有设置时永不覆盖）。因此 **A 组首次访问会自动继承主站的 EMBY 配置与配色**；但历史六态（`car_list` 43109 条）不随镜像搬运，仍显示 `⚪`。
 >
-> B 组 `missav.com`、`www.avbase.net` 按 058 §1J.2 属「后期全功能」，**本轮只登记、未实施**（`@match` 未加）；`115.com` 按 #9 维持现状不补。
+> B 组 `missav.com` 按 058 §1J.2 属「后期全功能」，**本轮只登记、未实施**（`@match` 未加）；`115.com` 按 #9 维持现状不补。`www.avbase.net` 原也在「只登记未实施」之列，**V2.7.0 起已加 `@match` 纳入启用**（见上表；仅启用、暂无功能注入）。
 
 > JavDB 需切**中文语言**（英文 cookie 会报错提示）。
 
@@ -1076,7 +1081,7 @@ SSIS-001	2020-01-02	magnet:?xt=urn:btih:…
 - **WebDAV 只有一套配置**（批 4-1 起，058 §1H 条款1）：`服务地址` / `用户名` / `密码` 三个字段，备份目录固定 `JHS-数据备份`。原来的「第二份备份（WebDAV 2）」区已整块移除；若你此前填过第 2 套地址，那些旧值仍留在 `setting` 里（不主动清除，回滚旧版本即可再用），但新版界面不再读写。
 - **定时自动备份**（批 4-2）：勾选「⏰ 启用定时自动备份」并设好「⏱ 自动备份间隔(小时)」（默认 24）后，脚本每分钟检查一次、到点自动跑一次单槽备份；自动模式全静默（成功/失败只写控制台日志，不弹遮罩、不弹红字）。上次成功时间记在 `localStorage["jhs_time_autoBackup"]`，**失败不写时间戳**，所以网络抖动后 1 分钟内会重试。
 - **自动备份留 3 份、超限删最早**（批 4-3）：自动备份文件名带 `__autobak__` 前缀（形如 `__autobak__2026-11-26_04_48_45.json`），目录里超过「🗂 自动备份保留份数」（默认 3）时，脚本按时间升序删除最旧的那几份。**只删带 `__autobak__` 前缀的文件，你自己手动点的备份永远不会被自动删除**；单条删除失败只记日志、不中断其余删除、也不回滚刚做好的备份。
-- **默认关闭**：`enableAutoBackup` 出厂是 `NO`——「自动删除云端文件」属于破坏性行为，需你明确勾选后才启用（见 `notes/059` §批 4 风险条）。
+- **默认关闭**：`enableAutoBackup` 出厂是 `NO`——「自动删除云端文件」属于破坏性行为，需你明确勾选后才启用（见 `notes/V1.0.0/059` §批 4 风险条）。
 - API 密钥、WebDAV 密码等凭据请勿写入脚本或公开文档；导出时 `getCredentialKeys()` 会把 `webDavUrl`/`webDavUsername`/`webDavPassword` 与两个历史 `*2` 键一并剔除。
 
 ### 12.10 查看日志与排错
@@ -1129,7 +1134,7 @@ SSIS-001	2020-01-02	magnet:?xt=urn:btih:…
 ### 本版未做（仍挂账）
 
 - **F-6**：`_handleSingleCar` 番号比较接入 `jvCarCodeKey`（须先做 43 组存量重复合并迁移，风险中）。
-- **F-8 + F-9**：新增「全库同步 EMBY 入库状态」按钮 + 预览确认（实测 6.4 秒 / 105248 条，方案见 `notes/062` §5.9.1）。
+- **F-8 + F-9**：新增「全库同步 EMBY 入库状态」按钮 + 预览确认（实测 6.4 秒 / 105248 条，方案见 `notes/V1.0.0/062` §5.9.1）。
 - **F-11**：磁力搜索 / 字幕（迅雷）/ 字幕（SubTitleCat）三个搜索按钮**未做番号归一化**（见下节）。
 
 ### F-11 待办详情（用户 m05509 提出，只查未改）
@@ -1146,7 +1151,7 @@ SSIS-001	2020-01-02	magnet:?xt=urn:btih:…
 
 ## 附录 B · V2.5.4 缺陷修复：EMBY 查重命中判定改用归一 key
 
-> 授权：用户 `m00563`「好的按照你的意见来吧，同意施工。」｜施工记录：`notes/075`｜缺陷首报：用户 `m00002`
+> 授权：用户 `m00563`「好的按照你的意见来吧，同意施工。」｜施工记录：`notes/V0.01/075`｜缺陷首报：用户 `m00002`
 
 ### B.1 缺陷是什么
 
@@ -1154,13 +1159,13 @@ SSIS-001	2020-01-02	magnet:?xt=urn:btih:…
 
 | 编号 | 位置（旧版行号） | 现象 | 后果 |
 |---|---|---|---|
-| D1 | `jvEmbySearchTerms`（`:3925`） | 是「形态回退」不是归一，候选永远是手写形态（完整前缀 / 裸形态） | 形态猜不中即判无；`notes/062` §2.6 实测 EMBY 库裸形态 38919 条、带数字前缀仅 1 条 `91CM-248`，而站点是完整前缀 → **形态不可枚举** |
+| D1 | `jvEmbySearchTerms`（`:3925`） | 是「形态回退」不是归一，候选永远是手写形态（完整前缀 / 裸形态） | 形态猜不中即判无；`notes/V1.0.0/062` §2.6 实测 EMBY 库裸形态 38919 条、带数字前缀仅 1 条 `91CM-248`，而站点是完整前缀 → **形态不可枚举** |
 | D2 | `jvEmbyHit`（`:3975`） | 只判 `resp.Items.length > 0`，而 `searchTerm` 是模糊匹配 | `MIUM-1` 能命中 `MIUM-1400` → **误点亮绿菱形** |
 | D5 | `jvCheckEmbyItemRaw`（`:4212`） | 盲取 `Items[0]` | 点绿菱形进去是**别人的条目** |
 | D6 | `filterMovieList`（V2.5.3 时 `:10538`/`:10662`/`:10810`，改后 `:10596`/`:10662`/`:10810`） | 六态 Set 用 `.toLowerCase()` 建、按 `.toLowerCase()` 查 | 六态与查重**两套归一规则并行** |
 | D7 | `docs/技术债与待办.md` / 本文 §5.B.19 | 文档从未把 EMBY 查重描述为归一化查询 | 全员误以为「番号归一化已完成」 |
 
-历史脉络：`notes/062` §2.6 早在 F-5 阶段就实测出「EMBY 库 = 裸形态、站点 = 完整前缀」的口径错配，但当时只补了 1 条候选词就收工 —— 属**已知问题、部分修补**，不是新发现。
+历史脉络：`notes/V1.0.0/062` §2.6 早在 F-5 阶段就实测出「EMBY 库 = 裸形态、站点 = 完整前缀」的口径错配，但当时只补了 1 条候选词就收工 —— 属**已知问题、部分修补**，不是新发现。
 
 ### B.2 修法（只改判定层，不改请求数）
 

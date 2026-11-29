@@ -1,6 +1,98 @@
+## 2026-11-29 — 2.7.0：AVBase 站点纳入油猴启用（多站点第 1 步）
+
+**触发**：用户 `m00474`「你先把avbase站点填进去！！用户都启用不了脚本，怎么查看缺少什么功能！！同意施工。剩下的用户再修改。」授权，落实 `m00001` 报的 P1「多站点支持」中用户新提的 avbase.net 站点启用诉求。
+
+**版本**：`@version 2.6.1` → `2.7.0`。指纹：**17435 行 / 1060619 字节 / CR=0（纯 LF）/ sha256 `674057EBEA9640BA9C81F590C3E1CD7D7623CBBCBD5903BA3BC8084BA384CD52`**（实测回填，对照 2.6.1 净增 162 字节 / 2 行）。
+
+**根因**：avbase.net 此前只是 D8「发行日期」功能的数据源（`src:5038` `jvQueryReleaseDate()` 内 `window.gmHttp.get("https://www.avbase.net/works?q="+…)`），**不在脚本头部 `@match/@include`（原 src:9-42）**，故油猴不会在该站注入脚本、菜单不显示。它也不在 `SITE_ADAPTERS`(6)、`JV_LIGHT_SITE_HOSTS`(8)、`isJavDb/isJavBus` 任一分类中——是「四非」站点。
+
+**变更（纯加法，仅 src/JAV-MultiTag-V2.user.js 头部）**：
+1. `:4` `@version 2.6.1` → `2.7.0`。
+2. `:22` 独立注释行 `// V2.7.0 多站点：AVBase 站点启用（原仅作 D8 发行日期数据源）`。
+3. `:23-24` 新增两条 `@match https://avbase.net/*`、`@match https://www.avbase.net/*`（放在 sukebei 新站之后、轻量站之前，语义归位）。
+
+> 教训：初稿误把注释写成 `@match` 行尾内联 `//`，油猴头会把整行当 match 值（致命），已改独立注释行（见 `m00499`）。
+
+**为何安全**：avbase 落入「四非」站点——插件注册区（`src:17331/17343/17377/17403` 等 if 分支）全不命中，0 插件注入；启动入口 `:17408-17432` 中 `isDetailPage/isListPage` 三元对「四非」返回 false，其余全部 try/catch 或 allSettled 包裹，不致命崩溃。本次**只让脚本可启用，不注入任何功能**——符合用户「先能启用再看缺什么」的意图；功能注入待用户后续勾选（`docs/V2.7.0-多站点功能选型表.md` §4.4 AVBASE 区）。
+
+**验证**：`node --check` exit 0；**静态门全量 26/26 通过、0 失败**（2026-11-29 22:4x 组长补跑，配对指纹见上）。真机**未验**（§5）：avbase.net 油猴菜单应出现、页面不应报错、功能为空属预期。未勾选功能不施工。
+
+---
+
+## 2026-11-29 — 2.6.1：按人数重排序改为可取消（toggle 还原）
+
+**触发**：用户 `m00133`「先改重排序。同意施工。」授权，落实用户 `m00001` 报的 P0「按人数重排序启用后不能取消」。
+
+**版本**：`@version 2.6.0` → `2.6.1`。指纹：**1060457 字节 / 17433 行 / CR=0（纯 LF）/ sha256 `3C29A63537823C7E0B273A597DF5C65D2355DE43367CBCAFB3ACE4E5A3589869`**。
+
+**根因**：旧实现是一次性 DOM 聚合重排（跨页汇总→番号去重→人数降序→截断），`src:3399`（现 :3439）用 `$(this).remove()` 永久摘除非保留节点且清 jQuery data/events；无状态位、无原始节点备份、无还原函数、无反向分支。所谓「不能取消」并非开关卡住，而是**取消功能从未实现**。A 键 sortItems 只操作当前仍存在的节点，救不回被删卡片；刷新页面是唯一恢复手段。
+
+**变更（纯加法 + 局部替换，均在 src/JAV-MultiTag-V2.user.js）**：
+1. `:3323` 新增持久状态 `let __jvResortState = null;`（`{active, container, original}`）。
+2. `:3370-3396` 新增 `jvRestorePeopleResort()`：先收容重排期间 autoPage 追加的新节点，再 `detach()` 当前全部子节点（保留 data/events）后按原始快照顺序 `appendChild` 归位；同款 300ms `__jvResorting` 防抖防 MutationObserver 回灌；幂等，非重排态返回 false。
+3. `:3399-3403` 重排入口加幂等守卫（已 active 则先 restore 再 return，防二次截断）。
+4. `:3431-3443` 变更 DOM 前用 `Array.from($container[0].children)` 快照原始顺序；`remove()` → `detach()`（保留徽标/事件）；写入 `__jvResortState`。
+5. `:10236-10257` 按钮 handler 改 toggle：重排态再点 = 还原 + 文案回「按人数重排序」/绿色 `#5b8c00`；非重排态 = 重排 + 文案「取消按人数重排序」/红色 `#d22020`；启用闲置的 `JV_RESORT_BTN_ID` 常量取元素。
+
+**为什么 detach 而非 empty/remove**：`.remove()` 与 `.empty()` 都会清 jQuery data/events，还原后六态徽标与点击事件会失效；`.detach()` 保留引用与事件，是唯一满足「可逆」语义的原语。
+
+**验证**：`node --check` exit 0；静态 grep 确认 restore 分支/detach/toggle 守卫齐备。真机**全部未验**（按 §5）：javdb 点按钮→截断降序→再点→卡片数与顺序完全复原、连切 3 次无累积丢失；autoPage 追加页后取消不丢新卡；非 javdb 按钮仍不出现。多站点问题（仅 bus/DB 可用）本次未动，另案处理。
+
+---
+
+## 2026-11-29 — 2.6.0：多标签与 EMBY 性能批次 1「斩环六项」（隐藏标签不再跑重活）
+
+**触发**：用户 `m00115`「同意施工」授权性能优化批次 1；方案来自 `notes/V0.01/079-V0.01-组长-多标签与EMBY性能优化施工计划（审议通过）.md`（前三份议案 076 / 077 / 078 的裁决汇总）。用户 `m00163` 要求「做完优化之后，版本号进行一次升级」。
+
+**版本**：`@version 2.5.4` → `2.6.0`。指纹：**1056847 字节 / 17375 行 / CR=0（纯 LF）/ sha256 `2FE043EE68882A44C3C4507487C6548CEC5A0BB1E622C04F4D207A9D85AA88F2`**。逻辑产物（升版前、@version 仍为 2.5.4）为 `024770625AD743CEE788AF6E98C2055DCF8E1FA85540571A6AD74BFAD6586AE8`，**与本文档所述行为完全一致，两者仅差第 4 行 @version 字符串**（可用 round-trip 还原验证）。
+
+### 根治的是什么
+
+一次状态变更 → 全量广播 → **N 个标签（含隐藏标签）各跑一次全量 `doFilter`** → EMBY 命中又整库写盘 → 再广播的递归级联。改前六标签实测（`notes/V0.01/083` §4.4 / `tests/_baseline_before.json`）：单次触发 **`doFilter` 6 次、其中隐藏标签 5 次、IndexedDB 写入 6 次 / 300 条**。
+
+### 变更（六项，全部为「隐藏期不做无用功」的加法守卫）
+
+1. **GM 通道隐藏期暂存**（`jvSyncOnRemote`，`src:3702` 起）：`document.hidden` 时不拉库、不写库、不广播，把 delta 合并进 `__jvPendingRemoteDelta` 并置 `__jvSyncDirtyWhileHidden`。
+2. **BroadcastChannel 接收端隐藏期早退**（`src:5145` 起）：隐藏时只置 `window.__jvRefreshWhileHidden` 并清缓存，不跑重活。
+3. **接收端 300ms 合并窗口**：`_refreshPending = setTimeout(jvRemoteRefreshFlush, 300)`，广播风暴合并成一次（`JV_REFRESH_MERGE_MS`）。
+4. **`:5066` 判空**：`getBean('ListPagePlugin')` 取到后、任何 `doFilter` 之前判空返回。V2.5.4 原缺陷是 `await undefined.doFilter()` 抛 TypeError 导致 **async 监听器整体 reject**，同一处理器里的 history / newVideo 重绘全部不执行（功能缺失，非性能问题）。
+5. **EMBY 判定入口隐藏期短路**（`jvCheckEmbyItem`，`src:4339` 首行）：`if (document.hidden) return undefined;`。四个调用方均已处理 `undefined`（整轮跳过而非逐条失败）。
+6. **全量兜底扫描降频**（`src:2917`）：`const interval = document.hidden ? 30000 : JV_FULL_SCAN_MIN_MS;`。
+
+**切回补跑**：`jvOnVisibilityChange` 在 `visibilitychange` 时一次性补齐 —— `jvSyncApplyPending()` 重放暂存 delta（读库 / 写库 / 镜像 / 清缓存 / 广播 / 清空暂存六件事与正常路径对齐），`jvRemoteRefreshFlush()` 补跑被压掉的重活（`doFilter` + `setData` + `showNewVideoCount` + `loadData`）。
+
+### 实测收益（同一注入装置、改前改后各一遍，`notes/V0.01/087`）
+
+| 指标 | V2.5.4 | V2.6.0 |
+|---|---|---|
+| 六标签单次触发 `doFilter` 总数 | **6** | **1** |
+| 其中隐藏标签 | **5** | **0** |
+| 隐藏期窗口内 `doFilter` | 1（n=3 [1,1,1]） | **0**（n=3 [0,0,0]） |
+| 广播接收（`bc_recv`） | 1 | 1（不变） |
+
+**这三行的意义**：一触发让 5 个隐藏标签各跑一次全量筛选的放大机制被消除；可见标签的行为与改前一致（`bc_recv` 不变），属于纯加法零回归。
+
+### 为什么
+
+- **只加守卫、不改控制流**：批次 1 的定位是「纯加法」，`historyPlugin` 的裸写形态、`doFilter` 的调用形态全部保持 V2.5.4 原样，避免在斩环的同时引入行为变化。
+- **暂存而非丢弃**：隐藏期压掉的 delta 与重活必须在切回时补跑，否则「变快」是靠丢功能换来的。`jvSyncApplyPending` 的行为集逐项对齐 `jvSyncOnRemote` 正常路径（读库 / 写库 / 镜像 / 清缓存 / 广播 / 清空），静态门以集合断言强制这一条。
+- **不采用「EMBY 命中不写主库」**：用户 `m00066` 明确要求「EMBY 有的影片自动标已下载需保留」，故写库保留，只改写法与时机（批次 4 再做收口）。
+
+### 验证
+
+- 静态门 **26 道全绿**（新增 `tests/verify_cross_tab_guard.js` 69 条断言 + 35 个变异体全被拦下，另有 `tests/_equiv_probe.js` 20 个等价变体证明门不锁字形）；既有 25 道门无回归。
+- `node --check` exit 0。
+- 注入侧：改后产物 `srcSha256` 与页面内运行时读回值一致（`shaMatch=true`）。
+- **未验部分如实登记**：跨站 GM 真通道（`GM_addValueChangeListener`）、`GM_xmlhttpRequest` 预检语义、判据③六态绝对时延、真机 TM 装载 —— 这四项注入装置测不到，须真装验证；本版**未真装**，`notes/V0.01/087` §7.1 有「能证明什么 / 不能证明什么」两栏表。
+- **快捷键「失效」未被本版证实修复**：`notes/V0.01/078` E1 的推断（主线程饥饿导致 keydown 不派发、连击窗口错位）在本靶页不可复现，故本版不主张修复，只主张「已消除已识别的放大机制」。
+
+### 回滚
+
+`notes/V0.01/091` 有整份回滚命令与逐项最小撤销单元。原子块 A（①②③④ + 新增函数块，`src:3724`–`3791`）必须整块撤，单项撤回会产生孤儿函数或无人消费的标记。
+
 ## 2026-11-28 — 2.5.4：EMBY 查重命中判定改用归一 key（"六态归一了、查重没归一"缺陷）
 
-**触发**：用户 `m00002`「之前的开发中说明该项目目前的版本已经完成了番号归一化，但是在实际使用中，用户发现六态标识功能做到的番号归一，但是 emby 查重功能好像没有」→ 组长只读取证后汇报（`m00280`，结论：缺陷成立，且不止漏检一面）→ 用户 `m00528` 要求先把性能意见落盘、再修此缺陷，并问四个修复方向推荐哪个 → 组长 `m00562` 答**推荐"判定层改归一 key"**（理由：只有它同时治漏检与误报；加候选词会翻倍请求，把 V2.5.2 刚做的 108→54 打回去；且与全库同步 `jvEmbyBuildFullIndex` 同口径）→ 用户 `m00563`「好的按照你的意见来吧，同意施工。」授权。施工记录见 `notes/075`。
+**触发**：用户 `m00002`「之前的开发中说明该项目目前的版本已经完成了番号归一化，但是在实际使用中，用户发现六态标识功能做到的番号归一，但是 emby 查重功能好像没有」→ 组长只读取证后汇报（`m00280`，结论：缺陷成立，且不止漏检一面）→ 用户 `m00528` 要求先把性能意见落盘、再修此缺陷，并问四个修复方向推荐哪个 → 组长 `m00562` 答**推荐"判定层改归一 key"**（理由：只有它同时治漏检与误报；加候选词会翻倍请求，把 V2.5.2 刚做的 108→54 打回去；且与全库同步 `jvEmbyBuildFullIndex` 同口径）→ 用户 `m00563`「好的按照你的意见来吧，同意施工。」授权。施工记录见 `notes/V0.01/075`。
 
 **版本**：`@version 2.5.3` → `2.5.4`。指纹：**1052216 字节 / 17291 行 / CR=0（纯 LF）/ sha256 `2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35`** / `node --check` exit=0 / 25 道静态门 pass=25 fail=0。对照 2.5.3（1048720 字节）净增 3496 字节。
 
@@ -9,7 +101,7 @@
 `jvEmbyHit(resp)`（`src/JAV-MultiTag-V2.user.js:3975`）只判 `resp.Items.length > 0`，而 EMBY `searchTerm` 是**模糊匹配**。这一处坏在两个方向：
 
 1. **误报** —— `MIUM-1` 能命中 `MIUM-1400`，EMBY 里根本没有的片也点亮绿菱形；且 `jvCheckEmbyItemRaw` 盲取 `Items[0]`，点进绿菱形是别人的条目。
-2. **漏检** —— `jvEmbySearchTerms` 是「形态回退」不是归一，候选永远是手写形态（完整前缀 / 裸形态）。`notes/062` §2.6 早已实测：EMBY 库裸形态 **38919 条**、带数字前缀仅 1 条（`91CM-248`），而站点是完整前缀 ⇒ **书写形态不可枚举**，靠加候选词永远猜不全。当时只补了 1 条候选（F-5）就收工，属已知问题、部分修补。
+2. **漏检** —— `jvEmbySearchTerms` 是「形态回退」不是归一，候选永远是手写形态（完整前缀 / 裸形态）。`notes/V1.0.0/062` §2.6 早已实测：EMBY 库裸形态 **38919 条**、带数字前缀仅 1 条（`91CM-248`），而站点是完整前缀 ⇒ **书写形态不可枚举**，靠加候选词永远猜不全。当时只补了 1 条候选（F-5）就收工，属已知问题、部分修补。
 
 另有三处同源分叉：`filterMovieList` 的六态 Set 用 `.toLowerCase()` 建、按 `.toLowerCase()` 查（V2.5.3 时 `:10538`/`:10662`/`:10810`），与查重是两套归一规则；`docs` 全文从未把 EMBY 查重描述为归一化查询，导致「番号归一化已完成」的误判。
 
@@ -30,7 +122,7 @@
 
 - **不改请求数**：加候选词每加一个就是 +1 条 HTTP（`jvCarCodeVariants` 一次产四种形态，未命中即 4 条），会把 V2.5.2 刚做完的 108→54 打回去；判定层改的是"拿回来的条目怎么判"，请求数不变。
 - **同时治两个方向**：加候选词只治漏检，且仍在猜形态；判定层把服务器返回的 `Name` 拉回本地过 `jvExtractCarCode → jvCarCodeKey`，模糊匹配的误报也一并消掉。
-- **与全库同步同口径**：`jvEmbyBuildFullIndex`（`:4706`）本来就是 extract→key→Map，将来上全库索引（`notes/074` E-1）时判定代码一行不改。
+- **与全库同步同口径**：`jvEmbyBuildFullIndex`（`:4706`）本来就是 extract→key→Map，将来上全库索引（`notes/V0.01/074` E-1）时判定代码一行不改。
 - **兼容门禁**：测试沙箱的 `window.__jvCarCode` 只注入 `key`、无 `extract`（`tests/verify_emby_dup.js:24`），此时 `jvEmbyNameKey` 恒返回 `""` → 全部条目落 `loose` → **退回旧语义**，既有门禁断言无需改；真实运行时 `extract` 由 `:3421` 导出。
 
 ### 验证
@@ -51,7 +143,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 ## 2026-11-28 — 2.5.3：列表页封面六态热键补齐「暂无资源 / 待下载」
 
-**触发**：用户 `m04381`「在影片封面部分使用快捷键能够添加已观看、收藏、已下载和屏蔽的标识，但是待下载、暂无资源的标识无法添加。目前发现的有DB站点跟BUS站点，其他站点尚未测试。」组长只读取证后汇报根因（未立即动手），用户 `m04480`「好的改吧，同意施工。」授权。施工记录见 `notes/073-V0.01-组长-封面热键补齐.md`。
+**触发**：用户 `m04381`「在影片封面部分使用快捷键能够添加已观看、收藏、已下载和屏蔽的标识，但是待下载、暂无资源的标识无法添加。目前发现的有DB站点跟BUS站点，其他站点尚未测试。」组长只读取证后汇报根因（未立即动手），用户 `m04480`「好的改吧，同意施工。」授权。施工记录见 `notes/V0.01/073-V0.01-组长-封面热键补齐.md`。
 
 **版本**：`@version 2.5.2` → `2.5.3`。指纹：**1048720 字节 / 17234 行 / CR=0（纯 LF）/ sha256 `6794B2AF04271A2F7CEDCB30106874F687850EDE74006ABBC60BFDD24BDF1A9B`** / `node --check` exit=0 / 25 道静态门 pass=25 fail=0。对照 2.5.2（1047673 字节）净增 1047 字节，全部是两处读取/注册与依据注释。
 
@@ -96,7 +188,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 ## 2026-11-28 — 2.5.2：三项遗留缺陷收口（addSvgBtn 判空 / EMBY 请求减半 / 徽标并发摘除）
 
-**触发**：用户 `m03876` 问「addSvgBtn() 未判空的问题，以及一次 EE 发 160 次请求 和徽标并发移除的根路径仍未消除的修正计划是什么样的？」—— 即 2.5.1 遗留清单里第 1/2/4 条；组长先只读取证并提交三段计划，用户 `m04014`「好的，改吧」授权施工。施工记录见 `notes/072-V0.01-组长-三项遗留缺陷修正.md`。
+**触发**：用户 `m03876` 问「addSvgBtn() 未判空的问题，以及一次 EE 发 160 次请求 和徽标并发移除的根路径仍未消除的修正计划是什么样的？」—— 即 2.5.1 遗留清单里第 1/2/4 条；组长先只读取证并提交三段计划，用户 `m04014`「好的，改吧」授权施工。施工记录见 `notes/V0.01/072-V0.01-组长-三项遗留缺陷修正.md`。
 
 **版本**：`@version 2.5.1` → `2.5.2`。指纹：**1047673 字节 / 17220 行 / CR=0（纯 LF）/ sha256 `2D00E7F6B763E1BFC3800DA9FC1D6F32B8019EED0B47EBDFFD68136F4F3776A1`** / `node --check` exit=0 / 25 道静态门 pass=25 fail=0。对照 2.5.1（1039085 字节）净增 8588 字节，全部是并发控制、短窗单飞表与依据注释。
 
@@ -161,7 +253,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 ## 2026-11-28 — 2.5.1：功能回归修复 + 卡顿收口 + 徽标归零
 
-**触发**：用户 `m01483` 报「db 站点除详情页外封面的六态标识都没有了，bus 站点标题变成 MD5」并要求「你先排查原因……不要直接上手就开始修。先汇报原因。」；随后 `m02002` 报「V2.5 版本使用起来，尤其是在 EE 查重和快捷键添加六态标识的时候会有严重的卡顿感」；`m02258`「将1至4都做了。」+ `m02264`「同时施工。」= 四项同时施工授权。施工记录见 `notes/071-V0.01-组长-V2.5.1性能与徽标收口.md`。
+**触发**：用户 `m01483` 报「db 站点除详情页外封面的六态标识都没有了，bus 站点标题变成 MD5」并要求「你先排查原因……不要直接上手就开始修。先汇报原因。」；随后 `m02002` 报「V2.5 版本使用起来，尤其是在 EE 查重和快捷键添加六态标识的时候会有严重的卡顿感」；`m02258`「将1至4都做了。」+ `m02264`「同时施工。」= 四项同时施工授权。施工记录见 `notes/V0.01/071-V0.01-组长-V2.5.1性能与徽标收口.md`。
 
 **版本**：`@version 2.5.0` → `2.5.1`。指纹：**1039085 字节 / 17088 行 / CR=0（纯 LF）/ sha256 `0A2592E0BB1AE25737F61F70D64D48D181D826B3D3BB2AF3DF4C9BD7738E81D8`** / `node --check` exit=0 / 25 道静态门 pass=25 fail=0。对照 2.5.0（1011741 字节）**净增 27344 字节** —— 本轮定位是修功能回归与治卡顿，不是缩体积；增重来自四项功能修复、十项性能改造的依据注释与徽标自愈扫描，体积指标由 2.5.0 承担（已达 −3.26%）。
 
@@ -234,7 +326,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 ## 2026-11-28 — 2.5.0：性能与体积优化（批次 A 七项 + 批次 C 四项）
 
-**触发**：用户 `m00861`「同时实施批次A及批次C。」——直接答复 `notes/069` §9 的三个待拍板问题，构成批次 A 与批次 C 的施工授权。用户 `m00921`「你可以解散团队了，然后是用户去睡觉了，如果需要真机验证，你自己调用插件来做。此次升级工作完成后版本号升级到V2.5.0。」= 解散团队授权 + 真机验证授权 + 版本号 2.5.0 硬要求。施工记录见 `notes/070-V0.01-组长-批次AC施工记录.md`。**如实登记一处偏差**：`AGENTS.md` §2.1 的授权闸触发词是「同意施工」四字，本条未出现该四字；组长判定其为内容明确、范围具体的直接施工指令（指名批次 A 与 C，与 069 的批次划分一一对应）故据此执行，若判定不成立本条目即为可追溯凭证。
+**触发**：用户 `m00861`「同时实施批次A及批次C。」——直接答复 `notes/V0.01/069` §9 的三个待拍板问题，构成批次 A 与批次 C 的施工授权。用户 `m00921`「你可以解散团队了，然后是用户去睡觉了，如果需要真机验证，你自己调用插件来做。此次升级工作完成后版本号升级到V2.5.0。」= 解散团队授权 + 真机验证授权 + 版本号 2.5.0 硬要求。施工记录见 `notes/V0.01/070-V0.01-组长-批次AC施工记录.md`。**如实登记一处偏差**：`AGENTS.md` §2.1 的授权闸触发词是「同意施工」四字，本条未出现该四字；组长判定其为内容明确、范围具体的直接施工指令（指名批次 A 与 C，与 069 的批次划分一一对应）故据此执行，若判定不成立本条目即为可追溯凭证。
 
 **版本**：`@version 2.0.9` → `2.5.0`。指纹：**1011741 字节 / 16695 个 LF / CR=0 / 16695 行 / sha256 `71E0A443088848249CBFE63B33AA1A7DC9F2031FB53FDEF0CAE2FFF874C424B7`** / `node --check` exit=0。对照基线 1045788 字节 → **净减 34047 字节（−3.26%）**；行数 14522 → 16695（C-3 把 2014 处两字符 `\n` 转义改成真实换行，等长替换故体积不变而行数增；另含批次 A/C 新增代码与依据注释）。
 
@@ -289,7 +381,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 ### 影响文件
 
 - `JAV-MultiTag-V2/src/JAV-MultiTag-V2.user.js`（批次 A 七项 + 批次 C 四项 + `@version` 2.5.0 + 换行 LF）
-- `JAV-MultiTag-V2/notes/070-V0.01-组长-批次AC施工记录.md`（新建）
+- `JAV-MultiTag-V2/notes/V0.01/070-V0.01-组长-批次AC施工记录.md`（新建）
 - `JAV-MultiTag-V2/CHANGELOG.md`、`docs/开发日志.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/技术债与待办.md`、`README.md` §0、`notes/文档索引.md`（版本号与指纹同步）
 
 ## 2026-11-27 — 2.0.9：备份面板「数据管理」按钮行折行修复（纯 UI）
@@ -330,7 +422,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 ## 2026-11-27 — 2.0.8：F-11 / F-6 / F-8 / F-9 四项挂账一次性施工
 
-**触发**：用户 `m06008`「按照你的计划来吧，用户需要出门了。你一次性做完然后自己验证。」（承接 `m05914` 的挂账登记与 `notes/063` 的施工顺序建议）
+**触发**：用户 `m06008`「按照你的计划来吧，用户需要出门了。你一次性做完然后自己验证。」（承接 `m05914` 的挂账登记与 `notes/V1.0.0/063` 的施工顺序建议）
 
 **版本**：`@version 2.0.7` → `2.0.8`。指纹：1045013 字节 / 14522 个 CRLF / BARE_LF=0 / sha256 `A975FC9D3E45FDF328972DBD9933B437B8929C08542A697B98B2A8E2A4DCDE63` / `node --check` exit=0。
 
@@ -385,7 +477,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 - `tests/verify_search_terms.js`（新增 44）、`tests/verify_write_key.js`（新增 56）、`tests/verify_fullsync.js`（新增 62）
 - `tests/verify_reset_auth.js`（按钮相邻断言改为函数式，允许中间多一个按钮）
 - `tests/README.md`（门表 +3 行、合计改 25 门 1006）
-- `notes/062`（V1.13.0 → V1.14.0，§5.0 状态列全部 ✅、§5.9 补四条轨迹、新增 §5.12 施工记录）、`notes/063`（V1.0.0 → V1.1.0，四项标 ✅ + 施工结果表）、`notes/文档索引.md`、`docs/技术债与待办.md` §2C、`CHANGELOG.md`、`docs/开发日志.md`
+- `notes/V1.0.0/062`（V1.13.0 → V1.14.0，§5.0 状态列全部 ✅、§5.9 补四条轨迹、新增 §5.12 施工记录）、`notes/V1.0.0/063`（V1.0.0 → V1.1.0，四项标 ✅ + 施工结果表）、`notes/文档索引.md`、`docs/技术债与待办.md` §2C、`CHANGELOG.md`、`docs/开发日志.md`
 
 ---
 
@@ -395,7 +487,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **变更**：仅文档，`src` 一字未改（`@version 2.0.7` / 14071 行 / 1017491 字节 / sha256 `4B95F20D…A4E1A7` 未变）。
 
-1. 新增 `notes/063-V1.0.0-实施方-挂账问题登记-F6-F8-F9-F11.md`（V1.0.0）：逐项登记四项挂账的**现状代码位置（含行号）/ 客观依据与实测数字 / 改法要点 / 必须决策的点 / 验收判据 / 可重跑脚本 / 建议施工顺序**。
+1. 新增 `notes/V1.0.0/063-V1.0.0-实施方-挂账问题登记-F6-F8-F9-F11.md`（V1.0.0）：逐项登记四项挂账的**现状代码位置（含行号）/ 客观依据与实测数字 / 改法要点 / 必须决策的点 / 验收判据 / 可重跑脚本 / 建议施工顺序**。
 2. `docs/技术债与待办.md` §2C「仍挂账」段落补 063 指引与建议顺序。
 3. `notes/文档索引.md` 追加 063 行。
 
@@ -452,12 +544,12 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **未做·边界**
 
-- **F-6**（`_handleSingleCar` 接入 `jvCarCodeKey`，须先做 43 组存量重复合并迁移）、**F-8 + F-9**（全库同步 EMBY 入库状态按钮 + 预览确认，实测方案 6.4 秒 / 105248 条）、**F-11**（磁力搜索 / 字幕迅雷 / 字幕 SubTitleCat 三个入口未做番号归一化，实测 sukebei 上 `300MIUM-1410`=3 条 vs `MIUM-1410`=0 条）**均未施工**，方案见 `notes/062` §5.9.1 / §5.11。
+- **F-6**（`_handleSingleCar` 接入 `jvCarCodeKey`，须先做 43 组存量重复合并迁移）、**F-8 + F-9**（全库同步 EMBY 入库状态按钮 + 预览确认，实测方案 6.4 秒 / 105248 条）、**F-11**（磁力搜索 / 字幕迅雷 / 字幕 SubTitleCat 三个入口未做番号归一化，实测 sukebei 上 `300MIUM-1410`=3 条 vs `MIUM-1410`=0 条）**均未施工**，方案见 `notes/V1.0.0/062` §5.9.1 / §5.11。
 - 迅雷字幕域名 `api-shoulei-ssl.xunlei.com` 本机不可达，**未实测、不下结论**。
 
 **影响文件**
 
-- `src/JAV-MultiTag-V2.user.js`、`tests/verify_emby_dup.js`、`tests/verify_panel_template.js`、`tests/verify_tier1_pure.js`、`tests/verify_tierh_ui.js`、新增门 `tests/verify_reset_auth.js` `verify_code_prefix.js` `verify_code_key.js` `verify_emby_cache.js` `verify_emby_merge.js` `verify_overwrite_guard.js` `verify_sukebei_badge_inline.js` `verify_sukebei_sup_dom.js`、`CHANGELOG.md`、`README.md`、`tests/README.md`、`docs/开发日志.md`、`docs/技术债与待办.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/JAV-MultiTag-V2 功能验证规格书.md`、`docs/JAV-MultiTag-V2 验收测试手册.md`、`notes/062-*`、`notes/文档索引.md`
+- `src/JAV-MultiTag-V2.user.js`、`tests/verify_emby_dup.js`、`tests/verify_panel_template.js`、`tests/verify_tier1_pure.js`、`tests/verify_tierh_ui.js`、新增门 `tests/verify_reset_auth.js` `verify_code_prefix.js` `verify_code_key.js` `verify_emby_cache.js` `verify_emby_merge.js` `verify_overwrite_guard.js` `verify_sukebei_badge_inline.js` `verify_sukebei_sup_dom.js`、`CHANGELOG.md`、`README.md`、`tests/README.md`、`docs/开发日志.md`、`docs/技术债与待办.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/JAV-MultiTag-V2 功能验证规格书.md`、`docs/JAV-MultiTag-V2 验收测试手册.md`、`notes/V1.0.0/062-*`、`notes/文档索引.md`
 
 ## 2026-11-27 — R-35 回归修复：设置面板打不开（`settingHtml` 模板里裸写 `${code}`）
 
@@ -485,7 +577,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 - `b7c45c8`（R-29~R-34 施工）与本次 R-35 修复**都还没 push 成功**（github:443 连不上）。
 
 **影响文件**
-- `src/JAV-MultiTag-V2.user.js`、`tests/verify_panel_template.js`（新增）、`tests/README.md`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`notes/061-*`、`notes/文档索引.md`
+- `src/JAV-MultiTag-V2.user.js`、`tests/verify_panel_template.js`（新增）、`tests/README.md`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`notes/V1.0.0/061-*`、`notes/文档索引.md`
 
 ## 2026-11-27 — R-29~R-34 对齐 JEL（跳转语义 / 渲染 / 链接化 / 角标 / 同步）+ S-01 补标注
 
@@ -514,14 +606,14 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 - **本批尚未做真机复验**（需用户重装 13412 行版本）。「与 JEL 达到一样效果」是施工目标，不等于已验结论。
 - **EMBY 私网地址一律留空**（用户 `m06118`「emby的地址你也要抄么？！？！留空了！！！！！」）：源码与文档均未写入 JEL `state` 里的私网地址；用户若发现 `embyServerUrl` 不可达，属其本机设置，不在本批改动范围。
 - 绿菱形补标链路（`jvEmbyMarkVisibleLinks` 异步批量）**未新增**，本批只保证 `data-jv-emby` 与 `svg.jv-svg` 不被 span 化打断。
-- `.status-tag` 仍 `position:absolute` 贴卡片角（B 方案行内化仍为计划-item，见 `notes/061`）。
+- `.status-tag` 仍 `position:absolute` 贴卡片角（B 方案行内化仍为计划-item，见 `notes/V1.0.0/061`）。
 - **S-02（删 `src/` 下 9 个 `.bak*`）与 S-03（WebDAV 自动删除真机验证）未做**。
 
 **指纹**：`src/JAV-MultiTag-V2.user.js` = **13412 行 / 975578 字节 / sha256 `306C215837D83A1CBC6B80AC8C7C3E6576F20A0F41A8F30CA2818D2F40CDF2C8`**（R-29 前 13316 行 / 965362 字节 / `6EC4C3D7…952787D`；本条之后另有 R-35 修复，见文件顶部条目）。
 
 **验证**：`node --check` exit=0；**13 道静态门 PASS 503 / FAIL 0**（`verify_batch1to4` 76 / `verify_db_migrate` 31 / `verify_emby_dup` 42 / `verify_header_coverage` 31 / `verify_no_dead_wiring` 20 / `verify_site_samples` 12 / **`verify_sync_combo` 81** / `verify_tier1_pure` 15 / `verify_tierc_pure` 27 / `verify_tiere_ui` 19 / `verify_tierf_ui` 45 / `verify_tierg_ui` 37 / **`verify_tierh_ui` 67**）；语义探针 **234 / FAIL 0**（`_probe_batch1` 23 / `_probe_batch2` 62 / **`_probe_batch3` 86** / `_probe_batch4` 63）。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/verify_sync_combo.js`、`tests/verify_tierh_ui.js`、`tests/verify_tiere_ui.js`、`tests/_probe_batch3.js`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`tests/README.md`、`notes/061-*.md`、`notes/文档索引.md`。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/verify_sync_combo.js`、`tests/verify_tierh_ui.js`、`tests/verify_tiere_ui.js`、`tests/_probe_batch3.js`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`tests/README.md`、`notes/V1.0.0/061-*.md`、`notes/文档索引.md`。
 ## 2026-11-26 — V2.0.1 版本号升级（首次正式发版号）+ 提交推送
 
 **触发**：用户 m05024「好的，现在可以了，提交git以及push吧。版本号升级到V2.01」；版本号写法经 `ask_user_question` 确认取三段式 **`2.0.1`**（沿用 X.Y.Z，与既有 `1.0.0` 同格式）。
@@ -529,8 +621,8 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 **变更**
 - **`@version`**：`1.0.0` → **`2.0.1`**（`src/JAV-MultiTag-V2.user.js` L4）。
 - **CLog 面板横幅**：`title.textContent = "JAV-MultiTag V1.0.0"` → **`"JAV-MultiTag V2.0.1"`**（L3785）。
-- **文档指纹同步**：`EDA4CEB4…CEEACD5A2` → **`56B5E348010369B71B187A396E3C088E50C94B119D92DA2F6064BDED487B08D5`**，覆盖 README（1 处）、CHANGELOG（1 处）、`docs/开发日志.md`（1 处）、`docs/JAV-MultiTag-V2 功能与实现详解.md`（2 处）、`notes/060`（1 处）。
-- **当期权威文档的"当前版本"字样**：`docs/JAV-MultiTag-V2 功能与实现详解.md` 头部对象行 + §metadata 表 `@version` 行 + 复测口径横幅；`docs/JAV-MultiTag-V2 功能验证规格书.md` 六处（审计基准后的被测版本口径、P1/P3/P4 步骤、`@version` 表行、安装清单、横幅说明）；`docs/JAV-MultiTag-V2 验收测试手册.md` 三处（PRE-01 / PRE-02 / S-01）；`README.md` src metadata 行补注「当前已升至 `2.0.1`」。**历史 notes（`notes/013`…`notes/060` 正文）按原样保留 V1.0.0，不改。**
+- **文档指纹同步**：`EDA4CEB4…CEEACD5A2` → **`56B5E348010369B71B187A396E3C088E50C94B119D92DA2F6064BDED487B08D5`**，覆盖 README（1 处）、CHANGELOG（1 处）、`docs/开发日志.md`（1 处）、`docs/JAV-MultiTag-V2 功能与实现详解.md`（2 处）、`notes/V1.0.0/060`（1 处）。
+- **当期权威文档的"当前版本"字样**：`docs/JAV-MultiTag-V2 功能与实现详解.md` 头部对象行 + §metadata 表 `@version` 行 + 复测口径横幅；`docs/JAV-MultiTag-V2 功能验证规格书.md` 六处（审计基准后的被测版本口径、P1/P3/P4 步骤、`@version` 表行、安装清单、横幅说明）；`docs/JAV-MultiTag-V2 验收测试手册.md` 三处（PRE-01 / PRE-02 / S-01）；`README.md` src metadata 行补注「当前已升至 `2.0.1`」。**历史 notes（`notes/V1.0.0/013`…`notes/V1.0.0/060` 正文）按原样保留 V1.0.0，不改。**
 
 **为什么**
 - 用户已真机确认 R-22 呈现（m04988 截图：`[MP4/720p] DLDSS-586 🎬 …` 番号是行内彩色文字、无胶囊），功能面可以定版。
@@ -545,7 +637,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **验证**：`node --check` exit=0；13 门 **PASS 496 / FAIL 0**；四探针 **233 / FAIL 0**。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`README.md`、本文件、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/JAV-MultiTag-V2 功能验证规格书.md`、`docs/JAV-MultiTag-V2 验收测试手册.md`、`notes/060-V1.0.0-实施方-13项决策施工记录.md`。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`README.md`、本文件、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/JAV-MultiTag-V2 功能验证规格书.md`、`docs/JAV-MultiTag-V2 验收测试手册.md`、`notes/V1.0.0/060-V1.0.0-实施方-13项决策施工记录.md`。
 
 ---
 ## 2026-11-26 — V1.0.0 R-22 呈现层对齐 JEL（番号即彩色文字，六态图标进链接内部）
@@ -571,7 +663,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **验证**：`node --check` exit=0；`crlf=13315 barelf=0`；**13 道静态门 PASS 496 / FAIL 0**（`verify_batch1to4` 76 / `verify_db_migrate` 31 / `verify_emby_dup` 42 / `verify_header_coverage` 31 / `verify_no_dead_wiring` 20 / `verify_site_samples` 12 / `verify_sync_combo` 76 / `verify_tier1_pure` 15 / `verify_tierc_pure` 27 / `verify_tiere_ui` 19 / `verify_tierf_ui` 45 / `verify_tierg_ui` 37 / `verify_tierh_ui` 65）；四支探针 **233 / FAIL 0**（batch1 23 / batch2 62 / **batch3 85** / batch4 63）。测试侧同步 5 处：`_probe_batch1` 六态断言 `nextSibling`→`querySelector`；`_probe_batch3` 轻量站三处选择器去 `a` 前缀 + R-19 三块重写为 R-22 五块；`verify_batch1to4` B3-18 选择器字面同步；`verify_tierc_pure` 的 `jvApplyColor` 三断言改为「只写文字色」；`_probe_batch3` 的迷你 DOM `closest(sel)` 补逗号选择器组支持（原实现让幂等断言假 FAIL）。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/_probe_batch1.js`、`tests/_probe_batch3.js`、`tests/verify_batch1to4.js`、`tests/verify_tierc_pure.js`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`tests/README.md`、`notes/060`、`notes/文档索引.md`。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/_probe_batch1.js`、`tests/_probe_batch3.js`、`tests/verify_batch1to4.js`、`tests/verify_tierc_pure.js`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/架构设计.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`tests/README.md`、`notes/V1.0.0/060`、`notes/文档索引.md`。
 ## 2026-11-26 — V1.0.0 真机验证四修（R-17 / R-19 / R-20 / R-21）
 
 **触发**：用户 m02757「已经将插件更新完毕了，可以开始真机验证了」→ 进入真机回归。真机在 sukebei（B 组既有适配器）与 u3c3.com（A 组轻量站）两侧分别暴露 4 个缺陷，逐个修复并复验到「静态门全绿 + 上一缺陷真机消解」。
@@ -597,18 +689,18 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 - **A 组 u3c3.com**：按 `ee` 后番号已成链（截图为证：`PGC-864` / `FC2-PPV-5009653` / `FC2-PPV-5014413` / `HEYZO-4014` / `SAVR-1232` / `OCYCR-106` / `MDVR-459` / `MDVR-451` / `FCVR-084` / `DSVR-2031`）；`#jv-newsite-entry-box` 不存在（符合 058 §1J.3「A 组不加设置入口」）。
 - **R-21 后的绿菱形与就地升级链接的真机复验尚未做**（需要用户重装 13276 行版本）。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/verify_batch1to4.js`、`tests/verify_sync_combo.js`、`tests/_probe_batch3.js`、`tests/verify_db_migrate.js`、`tests/verify_emby_dup.js`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`notes/060-V1.0.0-实施方-13项决策施工记录.md`。
-## 2026-11-26 — V1.0.0 13 项决策·收尾 F-1~F-5（notes/060）
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/verify_batch1to4.js`、`tests/verify_sync_combo.js`、`tests/_probe_batch3.js`、`tests/verify_db_migrate.js`、`tests/verify_emby_dup.js`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`notes/V1.0.0/060-V1.0.0-实施方-13项决策施工记录.md`。
+## 2026-11-26 — V1.0.0 13 项决策·收尾 F-1~F-5（notes/V1.0.0/060）
 
-**触发**：批 4 完成后按 `notes/059` §收尾执行 F-1~F-5。真机项（F-2 后半）按用户指示排到次日，故本次收尾只覆盖静态与文档口径。
+**触发**：批 4 完成后按 `notes/V1.0.0/059` §收尾执行 F-1~F-5。真机项（F-2 后半）按用户指示排到次日，故本次收尾只覆盖静态与文档口径。
 
 **变更**
 - **F-1 #9 115 维持现状 / #11 品牌去除 回归确认**：全文扫描 `打赏`/`赞赏`/`收款`/`donate`/`usdt`/`TRC20`/`qrcode`/`QRCode` 均 **0**；侧栏 `data-panel=` 仍 **7** 项（第 8 页「💵 打赏作者」未回加）；`imgur` 6 处经逐行复核全属「以图识图」上传通道与 `imgUrl` 变量名，与品牌无关；#9 的 `getSavePathId` / `savePath115` / `handleAddTask` / `webapi.115.com` / `115离线` / `enable115Match` 六项计数与批 3 后基线一致，A 组 `@match` 不含 `115.com`。**→ 13 项施工未误动 #9/#11。**
 - **F-2 静态回归**：`node --check` exit=0；**13 道静态门全部 exit=0、FAIL=0，合计 PASS 474**；四支语义探针 23+62+79+63=**227 条全 PASS**。**真机未做，不作真机结论**（当时口径；真机已在同日执行，四修后升至 13 门 PASS 496 / 探针 231，见本条上方「真机验证四修」条目）。
-- **F-3 文档同步**：`README.md` §0 与末尾 059 段、`CHANGELOG.md`、`docs/开发日志.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`（头部 + §5.A.21 + §5.B.6 + §8 + §10.2 + §12.9）、**`docs/架构设计.md`（§1 纠正「仍是 JHS 逐字节副本」的过期表述、新增 §6「V2 增量层」四层表 + 三条边界约束）**、`tests/README.md`、`notes/059` §六。
+- **F-3 文档同步**：`README.md` §0 与末尾 059 段、`CHANGELOG.md`、`docs/开发日志.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`（头部 + §5.A.21 + §5.B.6 + §8 + §10.2 + §12.9）、**`docs/架构设计.md`（§1 纠正「仍是 JHS 逐字节副本」的过期表述、新增 §6「V2 增量层」四层表 + 三条边界约束）**、`tests/README.md`、`notes/V1.0.0/059` §六。
 - **F-4 新增静态门 `tests/verify_batch1to4.js`（75 条）**：把批 1~批 4 每一条「一旦被误改就静默失效」的结构契约固化成门（胶囊默认关 / 六态不进胶囊 / 六态② 只走 hasDown / `ss` 只还原且收回门禁 / `meta`·`cmd` 白名单 / `judgeHotkey` 双路 / 不再 throw / 空串=关闭 / 分组标题 ≥20 / 面板顺序 / 新站 hover / A 组 8 域 `@match` / `SITE_ADAPTERS` 仍 6 / 第 7 键 zz / TAB 三列 / 仅 sukebei / #8 两 tip / `webdav*2` 零残留 / 三个 `*2` 仍在脱敏名单 / `__autobak__` + KEEP=3 / 默认 NO / 锁名独立 / 先备份后 prune / 只删前缀 / keep 防删光 / 单条失败不中断 / 自动模式静默）。
 - **F-4 负对照自证**：把被测副本人为回退三处（`capsule` 默认改回 `true`、`folder` 改回 `JHS-数据备份2`、去掉 `keep` 兜底）→ **PASS 71 / FAIL 4 / exit=1**，四条对应断言（B1-1 / B4-4 / B4-5 / B4-21）全转 FAIL；恢复后回到 PASS 75 / FAIL 0。**证明该门不是空转。**
-- **F-5 进度回执**：13 项决策逐项落点表（含状态与遗留）写入 `notes/059` §六；`notes/060` 新增 §收尾（F-1~F-5 六节 + 收尾结论表）与 V1.5.0 修订行。
+- **F-5 进度回执**：13 项决策逐项落点表（含状态与遗留）写入 `notes/V1.0.0/059` §六；`notes/V1.0.0/060` 新增 §收尾（F-1~F-5 六节 + 收尾结论表）与 V1.5.0 修订行。
 - **门自身两处缺陷修正**：① `absent("fc2ppvdb.com")` 误伤——该域在 FC2 详情页外链与 `@connect` 里合法存在，改为「A 组 `@match` 区块内不含旧名」；② `SITE_ADAPTERS` 计数改用 `sliceBetween("const SITE_ADAPTERS = [", "const activeAdapter = …")` 限定区块，避免把 29 个 CSS/按钮 id 计入。
 
 **未做 / 边界**
@@ -621,12 +713,12 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **验证**：`node --check` exit=0；13 门 PASS 474 / FAIL 0（新增 `verify_batch1to4.js` 75 条）；四支探针 227 条全 PASS；负对照 4 条 FAIL 自证。
 
-**影响文件**：`tests/verify_batch1to4.js`（新增）、`tests/README.md`、`notes/059`、`notes/060`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、**`docs/架构设计.md`**、`docs/JAV-MultiTag-V2 功能与实现详解.md`。`src/` 未改。
+**影响文件**：`tests/verify_batch1to4.js`（新增）、`tests/README.md`、`notes/V1.0.0/059`、`notes/V1.0.0/060`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、**`docs/架构设计.md`**、`docs/JAV-MultiTag-V2 功能与实现详解.md`。`src/` 未改。
 
 ---
-## 2026-11-26 — V1.0.0 13 项决策·批 4 高风险独立项（notes/060）
+## 2026-11-26 — V1.0.0 13 项决策·批 4 高风险独立项（notes/V1.0.0/060）
 
-**触发**：用户 2026-11-26 给出「同意施工」并要求「从批次0直接做完，真机测验的工作明天再做」，施工依据 `notes/058`（13 项决策 §1H）与 `notes/059`（批次计划）§批 4 四项。
+**触发**：用户 2026-11-26 给出「同意施工」并要求「从批次0直接做完，真机测验的工作明天再做」，施工依据 `notes/V1.0.0/058`（13 项决策 §1H）与 `notes/V1.0.0/059`（批次计划）§批 4 四项。
 
 **变更**
 - **#10 双 WebDAV 槽砍成单槽**（058 §1H 条款1 / §1H.4）：
@@ -662,12 +754,12 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **未真机验证**：见上「未做 / 边界」。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/_probe_batch4.js`（新增）、`notes/060-V1.0.0-实施方-13项决策施工记录.md`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/_probe_batch4.js`（新增）、`notes/V1.0.0/060-V1.0.0-实施方-13项决策施工记录.md`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`。
 
 ---
-## 2026-11-26 — V1.0.0 13 项决策·批 3 外围扩展（notes/060）
+## 2026-11-26 — V1.0.0 13 项决策·批 3 外围扩展（notes/V1.0.0/060）
 
-**触发**：用户 2026-11-26 给出「同意施工」并要求「从批次0直接做完，真机测验的工作明天再做」，施工依据 `notes/058`（13 项决策 §1J / §1K / §1F）与 `notes/059`（批次计划）§批 3 三项。
+**触发**：用户 2026-11-26 给出「同意施工」并要求「从批次0直接做完，真机测验的工作明天再做」，施工依据 `notes/V1.0.0/058`（13 项决策 §1J / §1K / §1F）与 `notes/V1.0.0/059`（批次计划）§批 3 三项。
 
 **变更**
 - **#12 A 组 7 域补 JEL 级轻量功能**（058 §1J.2 / §1J.3 / §1J.4）：
@@ -694,13 +786,13 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **未真机验证**：按用户指示「真机测验明天再做」，批 3 的验收门仅静态口径通过；A 组 7 站实际渲染、sukebei 勾选复制手感、弹层第 7 输入框观感均待明日。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`；`tests/verify_header_coverage.js`；`tests/verify_tierh_ui.js`；`tests/_probe_batch3.js`（新增）；`notes/060`（§批 3）；`README.md` §0 骨架指纹行与 059 段落；本文件；`docs/开发日志.md`；`docs/JAV-MultiTag-V2 功能与实现详解.md` 头部。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`；`tests/verify_header_coverage.js`；`tests/verify_tierh_ui.js`；`tests/_probe_batch3.js`（新增）；`notes/V1.0.0/060`（§批 3）；`README.md` §0 骨架指纹行与 059 段落；本文件；`docs/开发日志.md`；`docs/JAV-MultiTag-V2 功能与实现详解.md` 头部。
 
 ---
 
-## 2026-11-26 — V1.0.0 13 项决策·批 2 横切层（notes/060）
+## 2026-11-26 — V1.0.0 13 项决策·批 2 横切层（notes/V1.0.0/060）
 
-**触发**：用户 2026-11-26 给出「同意施工」并要求「从批次0直接做完，真机测验的工作明天再做」，施工依据 `notes/058`（13 项决策 §1D / §1E）与 `notes/059`（批次计划）§批 2 三项。
+**触发**：用户 2026-11-26 给出「同意施工」并要求「从批次0直接做完，真机测验的工作明天再做」，施工依据 `notes/V1.0.0/058`（13 项决策 §1D / §1E）与 `notes/V1.0.0/059`（批次计划）§批 2 三项。
 
 **变更**
 - **#5 全键可自定义、键位不敲死**（058 §1E）：
@@ -720,13 +812,13 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **未真机验证**：按用户指示「真机测验明天再做」，批 2 的验收门仅静态口径通过；弹层目视、各站悬停手感、Mac/Win 实际键位触发均待明日。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`；`notes/060`（§批 2）；`README.md` §0 骨架指纹行与 059 段落；本文件；`docs/开发日志.md`。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`；`notes/V1.0.0/060`（§批 2）；`README.md` §0 骨架指纹行与 059 段落；本文件；`docs/开发日志.md`。
 
 ---
 
-## 2026-11-26 — V1.0.0 13 项决策·批 1 地基+主干（notes/060）
+## 2026-11-26 — V1.0.0 13 项决策·批 1 地基+主干（notes/V1.0.0/060）
 
-**触发**：用户 2026-11-26 给出「同意施工」并要求「从批次0直接做完，真机测验的工作明天再做」，施工依据 `notes/058`（13 项决策）与 `notes/059`（批次计划）§批 1 六项。
+**触发**：用户 2026-11-26 给出「同意施工」并要求「从批次0直接做完，真机测验的工作明天再做」，施工依据 `notes/V1.0.0/058`（13 项决策）与 `notes/V1.0.0/059`（批次计划）§批 1 六项。
 
 **变更**
 - **#1 胶囊默认关**（058 §1.2 条款2）：新增设置项 `🔗 显示番号胶囊`（`id="capsuleEnabled"`，默认不勾），`jvLinkCfg()` 新增 `capsule`（默认 `false`）。`jvInjectCard` / `jvDetailLinkEnsure` / 详情页 `createMenuBtn` 三处改为「先注入番号本体链接 `a.jv-title-link`，胶囊仅在开关打开或标题抓不到番号时兜底落位」，避免纯中文标题卡失去番号入口。
@@ -744,13 +836,13 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **未真机验证**：§12.2「按 `ss` 还原后 `diff=0`」、编译后 `car_list`/`setting` 条数与基线比对、各站目测——按用户指示推迟到明日（060 R-02）。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/_probe_batch1.js`（新增）、`notes/060-V1.0.0-实施方-13项决策施工记录.md`、`README.md` §0、`docs/开发日志.md`、本文件
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/_probe_batch1.js`（新增）、`notes/V1.0.0/060-V1.0.0-实施方-13项决策施工记录.md`、`README.md` §0、`docs/开发日志.md`、本文件
 
 ## 2026-11-25 — V1.0.0 批次T 描边门禁修复
 
 **触发**：用户报「用户什么都没有操作，更新完脚本之后打开网页直接显示了框」（m05473，附 su kebei 列表页截图，两行卡片带蓝色描边框）。
 
-**根因**：批次R（notes/032）给胶囊 / 标题链接 / EMBY 图标三条链路加了渲染门禁，但**漏掉了列表批量查重的「收集」与「描边」**——`const embyPairs = embyOn ? [] : null;` 只要 `embyEnable=yes` 就收集，`jvApplyHighlight(..., embyHighlightOn, ...)` 只看 `enableEmbyHighlight`，与 `jvRenderArmed`/`autoRenderLinks` 完全无关。真机实测：`autoRenderLinks="no"`、`a.jv-link=0`、`a.jv-title-link=0`、`svg.jv-svg=0`，但 `[data-jv-outline]=2`（`rgb(0,17,255) solid 5px`）。
+**根因**：批次R（notes/V1.0.0/032）给胶囊 / 标题链接 / EMBY 图标三条链路加了渲染门禁，但**漏掉了列表批量查重的「收集」与「描边」**——`const embyPairs = embyOn ? [] : null;` 只要 `embyEnable=yes` 就收集，`jvApplyHighlight(..., embyHighlightOn, ...)` 只看 `enableEmbyHighlight`，与 `jvRenderArmed`/`autoRenderLinks` 完全无关。真机实测：`autoRenderLinks="no"`、`a.jv-link=0`、`a.jv-title-link=0`、`svg.jv-svg=0`，但 `[data-jv-outline]=2`（`rgb(0,17,255) solid 5px`）。
 
 **变更**：
 - `embyPairs` 收集改为 `(embyOn && jvRenderGateOpen()) ? [] : null`
@@ -764,9 +856,9 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **未做**：未真机验证（待用户重装）；上一轮 P3 三项未动（`jv_enableCarCodeNormalize` 死读 / `#waitCheckBtn`、`#waitDownBtn` 无效代码 / `loadForm` 未走 `jvApplyHotkeyDefaults`）。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/036-V1.0.0-实施方-批次T描边门禁修复.md`
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/036-V1.0.0-实施方-批次T描边门禁修复.md`
 
-## 2026-11-25 — V1.0.0 批次S：连击键保存丢失修复 + 番号规则屏蔽开关补齐（notes/035）
+## 2026-11-25 — V1.0.0 批次S：连击键保存丢失修复 + 番号规则屏蔽开关补齐（notes/V1.0.0/035）
 
 **触发**：用户 m04921「更新后，没有发现你说的生效，而且设置完快捷键并保存之后，刷新界面后就没有了，你要严格检查，扩大检查范围，看看还又其他问题不」。
 
@@ -780,9 +872,9 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **未做 / 限制**：①`jv_enableCarCodeNormalize` 仅 `localStorage.getItem` 无 `setItem`（死读，无 UI）；②`saveForm` 里 `$("#waitCheckBtn")`/`$("#waitDownBtn")` 的 `.show()/.hide()` 是无效代码（真实控件为 `waitDownBtn2`）；③`loadForm` 的 `getSetting()` 未走 `jvApplyHotkeyDefaults()` 兜底；④javday 中文区按用户指示不再适配。以上均为 P3，本轮未动。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/035-V1.0.0-实施方-批次S连击键与番号规则开关修复.md`。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/035-V1.0.0-实施方-批次S连击键与番号规则开关修复.md`。
 
-## 2026-11-25 — V1.0.0 方案 A：设置界面可发现性整改（notes/034）
+## 2026-11-25 — V1.0.0 方案 A：设置界面可发现性整改（notes/V1.0.0/034）
 
 **触发**：用户 m04743「现在看不懂 V2 版本项目的设置了……之前 Jellyfin 番号过滤设置中有能够自定义框线颜色的地方，现在也找不到了。」用户 m04788「做A方案吧，同意施工。」
 
@@ -809,7 +901,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 - 「🌐 外部网站」34 项未进一步细分（已有 5 组）
 - 描边仅支持单色；搜索不匹配 setting key 名
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/034`、`notes/014`、`notes/018`、`notes/020`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、docs 两文档
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/034`、`notes/V1.0.0/014`、`notes/V1.0.0/018`、`notes/V1.0.0/020`、`README.md`、`CHANGELOG.md`、`docs/开发日志.md`、docs 两文档
 
 # JAV-MultiTag-V2 变更记录
 
@@ -826,23 +918,23 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 ## 2026-11-23 — 功能增减规划议案（文档治理，未开工）
 
 - **变更摘要**：用户要求把旧项目讨论过的功能增减计划按"以 JHS 为基地、其他为参考"重置一遍并落到 V2/notes。将归档 010/011/012/013/014/017 六份旧底稿重新梳理为 V2 视角议案：A 类=JHS 基地自带（默认继承，移植归零）/B 类=其他参考项目增量（逐项待拍板）/C 类=明确抛弃/D 类=未决待实机，并给出以 JHS 为准的冲突裁决建议与 P0 安全底线。
-- **影响文件**：`notes/02-V2功能增减规划-议案.md`（新建）、本 `CHANGELOG.md`。
+- **影响文件**：`notes/V2-基地期/02-V2功能增减规划-议案.md`（新建）、本 `CHANGELOG.md`。
 - **状态**：议案，非实施方案、未批准（README §0「唯一权威方案：无」）；src 未改动、未开工、未验证。
 
 ## 2026-11-23 — 功能增减规划议案补漏（二次全扫）
 
 - **变更摘要**：用户要求再查 V0.02 归档中的其他未决事项。全扫 010/011/012/013/014/015/016/017/018 及 001–008 源码摘取稿，grep「未决/待定/悬而未决/待实机/待澄清/后议」共 104 处命中并逐项甄别。补入 §4.1 规划层未决 7 项（入口位置、快捷键映射、十态定名定色、Ng/无码定义、三步走版本拆分、插件化方向、成品形态差异）、§4.2 待实机 6 项、§4B 基地继承脆弱点 7 项（MagnetHub 缓存、rateCount 中文依赖、translateText 后端、ScreenShot、JavDB 私有 API、isJavBus 宽松匹配、PluginManager undefined bug）。
 - **甄别口径**：施工/验收层历史红账（S-1 零消费键、`.remove( )` 空格变形、BroadcastChannel、34 道遗留门、D1–D4 缺陷、门禁裁定 022/042/048）属失控旧项目实施债，V2 基地为干净 JHS 原文、不存在这些债，不纳入规划。
-- **影响文件**：`notes/02-V2功能增减规划-议案.md`（补 §4.1/§4.2/§4B + 素材索引 + 审计口径）、本 `CHANGELOG.md`。
+- **影响文件**：`notes/V2-基地期/02-V2功能增减规划-议案.md`（补 §4.1/§4.2/§4B + 素材索引 + 审计口径）、本 `CHANGELOG.md`。
 - **状态**：仍为议案、未批准；src 未改动、未开工、未验证。
 
 ## 2026-11-23 — 功能取舍方案确立 + AGENTS 基底前提入宪
 
 - **变更摘要**：用户 m00415 要求整理成方案明确"留/不留/用户必加必改"，并授权改 AGENTS.md 写入"以 JHS 为基底"前提。
-  - 新建 `notes/03-V2功能取舍方案.md`：三分类——一、留（JHS 基地自带直接继承不移植 + V0.01 P0 安全零件）；二、不留（识图/按来源分颜色/悬停多图/Supabase/预告片缩略图/IIFE/旧 V0.01 架构）；三、用户必加必改（共有 11 项 + 各项目逐项 9 项 + 5 新站 + P0 安全修复）+ 未定 8 项 + 开工闸红线。
+  - 新建 `notes/V2-基地期/03-V2功能取舍方案.md`：三分类——一、留（JHS 基地自带直接继承不移植 + V0.01 P0 安全零件）；二、不留（识图/按来源分颜色/悬停多图/Supabase/预告片缩略图/IIFE/旧 V0.01 架构）；三、用户必加必改（共有 11 项 + 各项目逐项 9 项 + 5 新站 + P0 安全修复）+ 未定 8 项 + 开工闸红线。
   - `AGENTS.md` 新增 §0「基底前提（最高优先级，不可动摇）」：以 JHS 原文为基底、不得替换/重写/降格基底、旧项目失控教训、他项目仅参考、与 §2.1 并列最高约束。
   - `README.md` §0「唯一权威方案」字段：由"无"改为"功能范围已定、实施未授权"，指向功能取舍方案。
-- **影响文件**：`notes/03-V2功能取舍方案.md`（新建）、`AGENTS.md`（§0）、`README.md`（§0）、本 `CHANGELOG.md`。
+- **影响文件**：`notes/V2-基地期/03-V2功能取舍方案.md`（新建）、`AGENTS.md`（§0）、`README.md`（§0）、本 `CHANGELOG.md`。
 - **红线不变**：方案只定"做什么"、不含实施细节、不构成开工授权；src 仍为 JHS 原文、未植入功能、未改 metadata、未验、未发布；改造 src 须用户明确说出「同意施工」四字。
 
 ## 2026-11-23 — 阶段1施工（开工授权已触发，静态增量）
@@ -865,8 +957,8 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 - **触发**：用户实机安装后反馈（m00707/m00713/m00715）"详情页中还是这些，没有任何变化；鉴定记录中也没有变化"。阶段1 全是后台 P0 加固、本就不改界面，但用户明确要做可见的多标签/多态功能。此前"阶段2收口不做依赖实机项"的判断被推翻——用户已装机，必须做可见功能。
 - **决策**：做早已逐项拍板的核心可见功能——四态→六态（新增「🔎 暂无资源 noRes」「⏳ 待下载 waitDown」），完整闭环到枚举/写入/角标/详情页按钮/列表卡片/FC2弹窗/鉴定记录，杜绝旧项目 D3"只搬定义不挂载"覆辙。沿用归档已拍板常量（文案/颜色/优先级/按钮文案），不照搬旧项目分层重架构，只在 JHS 基底上最小加法（AGENTS §0）。
 - **架构事实**：四态同存单一 `car_list[].status`，运行时 reduce 构造分组 Set；新增两态不建 storage key，仅扩展枚举/switch/判定/按钮。
-- **侦察**：两路只读 subagent（锚点定位 m00504 + gap 分析 m00509）+ agent-3 六态植入点精确清单（m00800），我已逐点读原文核对一致；完整蓝图落盘 `notes/05-V2六态施工设计.md`（拍板常量、全部植入点行号+代码、5批施工计划、一次性验证计划、红线）。
-- **影响文件**：`notes/05-V2六态施工设计.md`（新建）、本 `CHANGELOG.md`。
+- **侦察**：两路只读 subagent（锚点定位 m00504 + gap 分析 m00509）+ agent-3 六态植入点精确清单（m00800），我已逐点读原文核对一致；完整蓝图落盘 `notes/V2-基地期/05-V2六态施工设计.md`（拍板常量、全部植入点行号+代码、5批施工计划、一次性验证计划、红线）。
+- **影响文件**：`notes/V2-基地期/05-V2六态施工设计.md`（新建）、本 `CHANGELOG.md`。
 - **状态**：**设计已落盘、施工未执行**；src 仍为阶段1后状态（739514B / sha256 `87A2EF29…14AC3`），未植入六态、未实机验证、未发布。施工按 §5 批次进行，完成后统一验证并回写本记录。
 
 ## 2026-11-23 — 阶段2施工完成：四态→六态可见功能（静态验证通过，实机未验）
@@ -910,7 +1002,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 - **结论**：阶段2六态功能已在真机覆盖渲染+写入闭环（两态）+鉴定记录全链路+复制番号+设置面板；1 个显示 bug 已修复（待用户重装生效）。未发布、无 dist。
 
 ## 2026-11-23 — 多站点适配评估（侦察结论，未施工）
-- **背景**：用户 m01873 追问"用户要求的多站点呢？"。做只读侦察（agent-4= V2 站点架构 / agent-5=归档适配器复用度）+ 真机探测（会话 `smyv`/`hhaq`），结论落盘 `notes/07-V2多站点适配评估.md`。
+- **背景**：用户 m01873 追问"用户要求的多站点呢？"。做只读侦察（agent-4= V2 站点架构 / agent-5=归档适配器复用度）+ 真机探测（会话 `smyv`/`hhaq`），结论落盘 `notes/V2-基地期/07-V2多站点适配评估.md`。
 - **现状**：五新站（javday/jav321/javranking/fd2ppv/fc2db.net）均未进 @match/@include，脚本不会注入；本轮六态施工未覆盖。
 - **关键发现**：① `fd2ppv` 真实域名是 `fd2ppv.cc` 非 .com；② fc2db.net 真机可达、作品卡为 Tailwind 卡片、番号=7位纯数字，与 V2 `getBoxCarInfo()`（.score/<date> 嗅探）完全不兼容；③ javday.tv 本机加载失败；④ V2 是"两布尔全局+60+处分叉"扁平架构，无统一适配器，新增一站=完整工程（8 类必改点 + 逐插件分叉）；⑤ 归档有成熟可复用资产（FC2PPVDB 的 SiteRegistry/BaseSite/fd2ppv.cc+fc2db.net 适配器、旧项目的统一适配器接口契约），但均标注"翻页待实机复核"，是静态证据。
 - **建议**：分档 A（先做唯一真机可达的 fc2db.net 走通完整闭环+真机验证，再复制 fd2ppv.cc）/ B 五站全做 / C 只加 metadata / D 暂缓。**推荐 A**，避免 javday 等不可达站造无法验证的空壳（057 教训）。等用户拍板范围，未改 src。
@@ -921,14 +1013,14 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
   1. javday 真实域名是 **`javday.app`**（旧项目 L15 @match/L273 开关/L5009 均证实），之前用 `javday.tv` 才打不开——不是不可达，是域名错。
   2. **归档已实现全部五站适配器**（旧项目 L10177-10400 `createJavdayAdapter`/`createJav321Adapter`/`createJavrankingAdapter`/`createFd2ppvAdapter`/`createFc2dbNetAdapter`），带大量"实测"DOM 采样注释——"从零自研"判断作废，选择器可直接复用实测值。
   3. V2 是 JHS 扁平架构（两布尔全局+60+处分叉，无统一适配器框架），接入仍是大工程；路 X（移植旧框架，违 §0）不取，路 Y（加 isXxx 逐处补分叉+复用归档选择器，守 §0）采用。
-- **离线样本核验**：`_参考资料/网站抓取/` 发现五站真实 HTML 样本，pwsh 逐站统计选择器命中——javday（jpnum 详情×1/列表×0，印证 detailCarNum）、jav321（panel-info×26/col-xs-6×213/img-responsive×201）、javranking（video-grid×9/video-card×1504/data-video-card-code×64，但 next 选择器×0 待复核）、fc2db.net（gap-4×20/bg-card×31/wp-post-image×20）4 站核心选择器命中；fd2ppv 样本仅 artist 页，work 选择器未覆盖待复核。落盘 `notes/07-V2多站点适配评估.md` §8/§9。
+- **离线样本核验**：`_参考资料/网站抓取/` 发现五站真实 HTML 样本，pwsh 逐站统计选择器命中——javday（jpnum 详情×1/列表×0，印证 detailCarNum）、jav321（panel-info×26/col-xs-6×213/img-responsive×201）、javranking（video-grid×9/video-card×1504/data-video-card-code×64，但 next 选择器×0 待复核）、fc2db.net（gap-4×20/bg-card×31/wp-post-image×20）4 站核心选择器命中；fd2ppv 样本仅 artist 页，work 选择器未覆盖待复核。落盘 `notes/V2-基地期/07-V2多站点适配评估.md` §8/§9。
 - **硬障碍**：真机探测会话 sites/sites2/diag/xkmi/oeuz 连续 `net::ERR_CONNECTION_CLOSED`；curl 测试仅 fc2db.net 返回 200，其余含 javdb 全部 000；Chrome DevTools 导航对可达站也失败——浏览器进程网络栈故障（非站点问题），自动化层无法修复。**未把离线命中冒充真机通过，未硬写无法真机验证的站点适配（057 教训）**。src 未改。
 - **下一步**：请用户恢复浏览器网络（重启浏览器/检查代理）→ 用正确域名 javday.app 逐站真机探测 → 按路 Y 施工 → 逐站真机验证挂载（D3 教训）→ 落盘交付。
 
 ## 2026-11-23 — V0.02 归档可复用内容盘点（只读，未改 src）
 - **背景**：用户 m02156："你看看V0.02的文档跟代码，找找有没有可以用的内容"。V0.02 已整体降级归档到 `_参考资料/JAV-MultiTag/`，全部 md 带"已废止"横幅。
 - **盘点方式**：归档结构盘点（顶层 dist/docs/notes/src/state/tests；src 634817B+bak；notes/V0.02 共 57 份；docs 6 份；tests 51 个 verify + v02gates 8 工具）+ 三路只读侦察（agent-6 测试脚本 / agent-7 文档规格 / 我独立核代码层）。
-- **四类高价值可复用内容**（详见 `notes/08-V2-V0.02可复用内容盘点.md`）：
+- **四类高价值可复用内容**（详见 `notes/V2-基地期/08-V2-V0.02可复用内容盘点.md`）：
   1. **番号跳转样板**（V2 完全缺失、用户旧 017 要但 V2 方案漏列）：三色链接 + 五种跳转，056 真机 PASS。移植时按用户要求去掉 Alt 查 115。
   2. **033 三新站素材蒸馏**：javday/jav321/javranking 逐文件实测选择器（46 断言全 PASS）+ 038 captain 裁定；javday 真域名 javday.app 非 .tv。
   3. **归档五站适配器源码**：旧项目 L10177-10400 五站全实现带实测注释，路 Y 复用的选择器金矿；fc2db.net 纯数字番号需给 V2 getBoxCarInfo 加分支。
@@ -944,7 +1036,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
   1. `tests/verify_header_coverage.js`：从归档同名门做架构无关改造。supported（javdb/javbus 必绿）+ planned（五站 GAP 明示不计 FAIL）+ H-5 反向自证幽灵域名。实跑 **PASS 8 / FAIL 0 / GAP 5**，exit 0。印证 metadata @match 仅 javdb/javbus（L9-10），五站确实不注入。
   2. `tests/verify_no_dead_wiring.js`：从归档同名门（1083 行深绑旧架构）精简为 V2 六态"定义即挂载"静态配对门。16 项全 PASS：Status_NO_RES/WAIT_DOWN×18、IS_NO_RES/IS_WAIT_DOWN×2、两计数器×4、noResOne/waitDownOne×3、noResBtn/waitDownBtn2×17、importDataSafe/exportDataSafe×3、GM_setClipboard×3 + 反向自证旧重架构符号 buildStatusButtonsHtml/mountDetailStatusButtons 均×0。exit 0。直击 057 D3 教训。
   3. `tests/README.md`：两门索引 + 事实纪律（GAP≠FAIL、静态门≠真机）。
-- **新建 `notes/09-V2-用户拍板14项缺口核对.md`**：符号计数基线表 + 14 项逐项核对 + 汇总 + 优先级建议。
+- **新建 `notes/V2-基地期/09-V2-用户拍板14项缺口核对.md`**：符号计数基线表 + 14 项逐项核对 + 汇总 + 优先级建议。
   - 🟢 已完成/自带 5 项：#3 复制番号（真机 PASS）、#7 翻10页、#10 设置面板、#13 JHS独有留9、#6 历史十列（JHS 原生待语义核对）。
   - 🟡 部分/需核对 6 项：#5 排序 B 键、#6 历史十列、#8 规则屏蔽、#9 双 WebDAV、#11 识图取舍、#12 快捷键冲突、#14 014 十二项。
   - 🔴 完全缺失 3 项（均大工程）：#1 五新站、#2 番号跳转、#4 四源查重。
@@ -953,12 +1045,12 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 - **事实纪律**：本轮全程只读，V2 src 未改（仍 752497B/10589 行/sha256 `0F6558…4AC95D8`）；静态符号计数 ≠ 功能完整 ≠ 真机通过；五站"全做"授权（m02009）有效但浏览器真机故障未解除前不硬写（057 教训）。
 
 ## 2026-11-23 — 7 个🟡需核对项深度核对（只读，未改 src）
-- **背景**：用户 m02346："先做需核对 6 项"（实为 7 个🟡项 #5/#6/#8/#9/#11/#12/#14）。三路只读 subagent 逐行实读 V2 src + 归档拍板文档（011/014/017/018），落盘 `notes/10-V2-需核对项深度核对.md`。
+- **背景**：用户 m02346："先做需核对 6 项"（实为 7 个🟡项 #5/#6/#8/#9/#11/#12/#14）。三路只读 subagent 逐行实读 V2 src + 归档拍板文档（011/014/017/018），落盘 `notes/V2-基地期/10-V2-需核对项深度核对.md`。
 - **两项重要改判/澄清**：
-  1. **#6 历史十列改判🟢已实现**：JHS 原生 HistoryPlugin L4733-4863 已 10 列含选择框(L4734-4746)+备注(L4841)，批量 L4584-4617，静态满足、无需施工。已同步修正 `09-V2-用户拍板14项缺口核对.md` #6 判定与汇总计数（🟢5 项 / 🟡7 项 / 🔴3 项）。
+  1. **#6 历史十列改判🟢已实现**：JHS 原生 HistoryPlugin L4733-4863 已 10 列含选择框(L4734-4746)+备注(L4841)，批量 L4584-4617，静态满足、无需施工。已同步修正 `notes/V2-基地期/09-V2-用户拍板14项缺口核对.md` #6 判定与汇总计数（🟢5 项 / 🟡7 项 / 🔴3 项）。
   2. **#11 识图对象澄清**：用户"识图不要"= `ImageRecognitionPlugin`（以图搜图，类 L7927/入口 L3670-3692,L8114-8124/注册 L10516,L10544），**不是** `ScreenShotPlugin`（缩略图 L9052-9094）。删前者须用户单独点头（触碰 AGENTS §0 基底不可动摇）。
 - **各项核心结论**：#5 排序 B 键完全缺（A 键完整），可做但须避 D1 无番号去重/D2 重建丢 jv-link 注入链；#8 缺规则屏蔽整类（`isCodeRuleBlocked`/`buildBlockSources` 0），**静态可施工度最高、最宜优先**；#9 文件导出+单 WebDAV 在，自动同步+双 WebDAV 全缺，唯一强依赖真实凭据；#12 有统一页框架但无连击体系、冲突检测仅精确字符串，连击键映射须 lead 拍板；#14 十二项中真正须新增 8 项（①封面换源③双WebDAV④保留原标记⑤发行日期⑥白名单⑦人数染红⑧查重高亮⑩alist图标），⑦可复用现有正则+CSS。
-- **发现一处方案措辞误导**：`03-V2功能取舍方案.md` 把⑫数字前缀变体列为 §1.2"历史已定保留"P0 零件，但 V2 src 根本未实现（`carCodeKey`/58 表 0）——实际须按新增落地，建议 lead 在方案中澄清（本轮不改方案）。
+- **发现一处方案措辞误导**：`notes/V2-基地期/03-V2功能取舍方案.md` 把⑫数字前缀变体列为 §1.2"历史已定保留"P0 零件，但 V2 src 根本未实现（`carCodeKey`/58 表 0）——实际须按新增落地，建议 lead 在方案中澄清（本轮不改方案）。
 - **附带核实**：AGENTS §0 L8"逐字节副本/identical"是建立时基线指纹（736439B/sha `64967D54…`），与阶段1/2净增不矛盾，README §0 已如实登记当前指纹；可选在 AGENTS §0 补注避免误读（本轮不改，AGENTS §6.9 须 §10 登记）。
 - **事实纪律**：全程只读，V2 src 未改（752497B/10589 行/sha `0F6558…4AC95D8`）；任何功能施工须重新确认 §2.1「同意施工」；静态行号存在 ≠ 功能完整 ≠ 真机通过。
 
@@ -978,7 +1070,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 ## 2026-11-23 — 施工：#2 番号跳转 + #9 双 WebDAV（静态验证通过，未真机）
 - **授权**：m02609"做 #2 番号跳转，然后是 #9 双 WebDAV，凭据放参考资料中"→ m02612「同意施工」（§2.1 触发词，本次施工闸已过）。用户 m02611 前置声明已确认：#2 先补方案留痕再照 054 样板（去 Alt 查 115、D3 门验注入链）；#9 凭据只脚本配置引用、不打印不外泄、写操作不覆盖真实网盘数据；两项浏览器故障未恢复只能静态验证，#9 双份同步最终须真机+服务器验。
-- **方案留痕**：`notes/03-V2功能取舍方案.md` 新增 §3.5——番号跳转系"用户旧 017 要、V2 方案漏列、现补入"（非新增需求），依据 054 样板/056 真机 PASS。
+- **方案留痕**：`notes/V2-基地期/03-V2功能取舍方案.md` 新增 §3.5——番号跳转系"用户旧 017 要、V2 方案漏列、现补入"（非新增需求），依据 054 样板/056 真机 PASS。
 - **#2 番号跳转（三色链接 + 多站跳转）**：
   - 三色：普通 `#236ED0FF` / 点过 `#424F5FFF` / 查重命中 `#2A7B5FFF`（8 位带 alpha 原值），查重命中优先点过色；点过记录写 sessionStorage `javmt_link_visited` 并广播刷新。
   - **抗 D2 设计（旧项目未修的"卡片重建后 jv-link 全丢"）**：不照抄归档逐链接绑定，改用 **document 级事件委托（绑一次）+ 幂等注入（`data-jv-injected` 标记）+ MutationObserver 重扫 + 连击键重扫**，任何卡片重建后自动重注入。
@@ -1007,14 +1099,14 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 ## 2026-11-23 — #1 五新站真机可达性探测（浏览器故障解除，未施工）
 
 - **背景**：用户 m02971"先做#1 五新站适配"。动 src 需 §2.1「同意施工」四字，本轮先做不需施工闸的只读真机可达性探测。会话 `sijo` 逐站探测——**§8.4 的浏览器 `net::ERR_CONNECTION_CLOSED` 故障已完全解除**，五站全部打开成功。
-- **五站真机可达 + 归档选择器命中**（详见 `notes/07-V2多站点适配评估.md` §10）：
+- **五站真机可达 + 归档选择器命中**（详见 `notes/V2-基地期/07-V2多站点适配评估.md` §10）：
   - **javday.app**（真域名非 .tv，§8.1 更正坐实）：`.videoGroup`×7/`.col-style`×101/`.videoBox-cover`×101；`span.jpnum`×0（详情专属，印证 detailCarNum）。
   - **jav321.com**：`panel-info`×26/`col-xs-6.col-md-3`×92/`a[href^="/video/"]`×92/`img-responsive`×140。
   - **javranking.cc**：`ol.video-grid`×9/`article.video-card[data-video-card]`×56/`span[data-video-card-code]`×64/`cover-art img`×72；next 选择器首页×0（待复核，与离线样本一致）。
   - **fc2db.net**：`.grid.gap-4`×1/`.bg-card`×41/`img.wp-post-image`×40；卡片链接 7 位纯数字番号（须加 getBoxCarInfo 分支）。
   - **fd2ppv.cc**：`.artist-list`×1/`.artist-card`×24/`carousel-slide img`×282；work 卡片选择器首页×0（首页是 artist 页，待进内页复核）。
 - **结论**：五站"真机可达 + 核心选择器命中"证据齐备，路 Y 施工（加 `isXxx` 逐处补分叉+复用归档实测选择器，守 AGENTS §0）的前置障碍已清除。但**可达+命中≠注入后挂载验证通过**，施工后仍须逐站真机验挂载（D3 教训）。
-- **影响文件**：`notes/07-V2多站点适配评估.md`（新增 §10）、本 `CHANGELOG.md`。src 未改（仍 764821B/10778行/sha 83C2…3B88B），会话 `sijo` 已 stop。下一步待用户「同意施工」四字后按路 Y 施工。
+- **影响文件**：`notes/V2-基地期/07-V2多站点适配评估.md`（新增 §10）、本 `CHANGELOG.md`。src 未改（仍 764821B/10778行/sha 83C2…3B88B），会话 `sijo` 已 stop。下一步待用户「同意施工」四字后按路 Y 施工。
 
 ## 2026-11-23 — #1 五新站适配施工（路 Y，静态+样本通过，真机待用户重装）
 - **背景/授权**：用户 m03069 指出 `_参考资料/网站抓取/` 有手动抓取 HTML 样本 + "同意施工了"（§2.1 触发词，m02009"全做"延续）。
@@ -1132,7 +1224,7 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
 ## 2026-11-24 — 施工计划修订并更名为《11-V2-第二梯队综合施工计划.md》（纯文档，未施工）
 - **用户指令**：m05520"汇总一下吧，然后将按照实际情况将 V2-改名与查重Sukebei施工计划.md 文档进行修订，然后重新改一个名字"。
 - **背景**：原标题只涵盖"改名+查重+Sukebei"3 块，实际累积到 11 件——用户 m05282 提出"设置体系补全"是核心被漏项（新参数无 UI、只能改源码、须复用 JHS 界面去品牌改 JAV-MultiTag）、m05405 追加 javdb 红线 + 五新站入口缺失缺口。
-- **动作**：新建 `notes/11-V2-第二梯队综合施工计划.md`（20878 字节 / 174 行，自包含 11 件：§S 设置体系补全（核心）+ §1 改名 + §2 DB 迁移 + §3 广播节流 + §4 EMBY 查重 + §5 查重全站可用 + §6 命中批量标已下载 + §7 卡片高亮 + §8 Sukebei 发行日期 + §9 Sukebei 六态 + §9.5 五新站入口修复；含 §0 背景时间线、事实基线 sha `EF54F…`、§10 一次性统一验证、§11 文档同步、§12 红线），删除旧 `notes/V2-改名与查重Sukebei施工计划.md`（更名替换，非两份并存）。
+- **动作**：新建 `notes/V2-基地期/11-V2-第二梯队综合施工计划.md`（20878 字节 / 174 行，自包含 11 件：§S 设置体系补全（核心）+ §1 改名 + §2 DB 迁移 + §3 广播节流 + §4 EMBY 查重 + §5 查重全站可用 + §6 命中批量标已下载 + §7 卡片高亮 + §8 Sukebei 发行日期 + §9 Sukebei 六态 + §9.5 五新站入口修复；含 §0 背景时间线、事实基线 sha `EF54F…`、§10 一次性统一验证、§11 文档同步、§12 红线），删除旧 `notes/V2-改名与查重Sukebei施工计划.md`（更名替换，非两份并存）。
 - **本轮纯文档治理**（用户"修订计划"不属 §2.1 开工授权），src 未改（仍 803228 字节 / 11162 行 / sha `EF54F…`）。11 件施工均待用户「同意施工」四字。未发布、无 dist。
 
 ## 2026-11-24 — 第二梯队批次A施工完成（§3 广播节流 + §9 Sukebei 六态 + §9.5 五新站入口；静态验证全绿，实机未验）
@@ -1248,8 +1340,8 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
 
 ## 2026-11-24 — V1.0.0 验收方静态确认项局部修复（11 项，十二门全绿）
 
-- **授权**：用户 m00001「同意施工」——§2.1 开工闸满足，授权范围**仅** `notes/014-V1.0.0-验收方-问题登记册.md` 静态确认项的局部修复；纯局部修复、不改功能语义、不替换 JHS 基底结构。
-- **变更摘要**（逐项修改前后见 `notes/016`）：
+- **授权**：用户 m00001「同意施工」——§2.1 开工闸满足，授权范围**仅** `notes/V1.0.0/014-V1.0.0-验收方-问题登记册.md` 静态确认项的局部修复；纯局部修复、不改功能语义、不替换 JHS 基底结构。
+- **变更摘要**（逐项修改前后见 `notes/V1.0.0/016`）：
   1. **D1(P1)** `getSavePathId` 计算 savePath115 后补 `return savePath115;`（115 无账号，仅静态修复）。
   2. **NEW-01(P1)** 设置面板主 `webDavPassword` 输入框补 `type="password"`（与 webDavPassword2 一致）。
   3. **D2(P2)** `PluginManager.register` 重名抛错引用未定义 `name` → 改为查已有实例 `const existing = this.plugins.get(lowerName); if (existing) return existing;`（幂等返回，避免重复初始化中断，修正 `name` 未定义）。
@@ -1263,13 +1355,13 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
   11. **D6(P3)** `parseBTSOW` 死代码不删，上方加"保留兼容/暂未启用"注释。
 - **指纹**：11959 行 / 854997 字节 / sha `33F12E37…34A156C90` → **11968 行 / 855543 字节 / sha256 `1E6F0FA641C53CC24C764BBFACE2D933E229148638B5795FB80B45ABFB31D78B`**。
 - **验证**：`node --check` EXIT=0；十二静态门全 exit=0（header 13/0/0、dead-wiring 20/20、site-samples 12/12、sync-combo 55/55、tier1_pure 15/15、emby_dup 42/42、tierc_pure 27/27、db_migrate 31/31、tiere_ui 19/19、tierf_ui 45/45、tierg_ui 37/37、tierh_ui 63/63，合计 379 条 FAIL=0）。**Tampermonkey 未安装此版，真机未验**（翻译通道/webDavPassword 遮蔽/开关样式等效果待用户重装复验）。
-- **不属本轮**：DOC-01..04/NEW-03/NEW-04/D7 为文档或真机项，本轮未改源码；`notes/013`、`notes/014` 为验收方文档，未改动。
-- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`README.md`、本文件、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/开发日志.md`、`notes/016-V1.0.0-实施方-静态确认项修复记录.md`（新建）。
+- **不属本轮**：DOC-01..04/NEW-03/NEW-04/D7 为文档或真机项，本轮未改源码；`notes/V1.0.0/013`、`notes/V1.0.0/014` 为验收方文档，未改动。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`README.md`、本文件、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/开发日志.md`、`notes/V1.0.0/016-V1.0.0-实施方-静态确认项修复记录.md`（新建）。
 
 ## 2026-11-25 — V1.0.0 实施方最终一次性修复批次（11 项，十二门全绿）
 
 - **授权**：用户「同意施工！」，AGENTS.md §2.1 持续有效；本批次为最终一次性修复，用户只重装一次。只改磁盘源码，不动浏览器安装版。
-- **变更摘要**（逐项前后代码/行号/证据见 `notes/017-V1.0.0-实施方-最终修复记录.md`）：
+- **变更摘要**（逐项前后代码/行号/证据见 `notes/V1.0.0/017-V1.0.0-实施方-最终修复记录.md`）：
   1. **HOTKEY-DEFAULT(P2)** 新增 `jvApplyHotkeyDefaults()`，a/s/z 空值开箱兜底（4 处读取点包裹）。
   2. **NEW-04(P3)** `comboIntervalMs` 下限钳制 100ms（规格书 §5.3「100ms 窗口」可测）。
   3. **T2-CASEDEDUP(P2)** carNum 去重比较+存库统一小写归一化。
@@ -1283,27 +1375,27 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
   11. **NEW-05(P3)** 设置底部旧品牌文案→`JAV-MultiTag V1.0.0`；**NEW-03** 仅文档修正（jvFill 安全替换，源码不改）。
 - **指纹**：11968 行 / 855543 字节 / sha `1E6F0FA6…31D78B`（第一批交付）→ **12120 行 / 866520 字节 / sha256 `8149D3C0637EBE2F50DA3A02FE57E2431E7F6F76DF15C0DFACEDA1FCFAA12EC0`**。
 - **验证**：`node --check` EXIT=0；12 静态门全 EXIT=0、FAIL=0、合计 379 断言（`verify_tierh_ui` 中 NEW-04 断言随 `Math.max(100,ci)` 更新为等价新形式）。**真机复测待用户/验收方重装后执行**。
-- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/verify_tierh_ui.js`（1 条断言随 NEW-04 更新）、`notes/014`、`notes/017`（新建）、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/JAV-MultiTag-V2 功能验证规格书.md`、`README.md`、`docs/开发日志.md`。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`tests/verify_tierh_ui.js`（1 条断言随 NEW-04 更新）、`notes/V1.0.0/014`、`notes/V1.0.0/017`（新建）、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/JAV-MultiTag-V2 功能验证规格书.md`、`README.md`、`docs/开发日志.md`。
 
 ## 2026-11-25 — V1.0.0 验收方四项真机问题修复（BRAND-01 / DISP-01 / UI-01 / UI-02 + P3 一致性）
 
 - **授权**：用户 m01198「用户要去睡觉了……验收测试完毕之后授权你或者子智能体直接修」——明确授权在验收测试完毕后直接修，不再逐项等「同意施工」确认（早期 m00031「同意施工！」本就对本轮及后续修复持续有效）。
-- **来源**：`notes/014-V1.0.0-验收方-问题登记册.md` 四条真机确认项（用户 m00537 三张截图 + 五项新要求），以及 R5/R7 设置界面全页扫描新增证据。
-- **变更摘要**（逐项前后代码/行号/证据见 `notes/024-V1.0.0-实施方-四项修复记录.md`）：
+- **来源**：`notes/V1.0.0/014-V1.0.0-验收方-问题登记册.md` 四条真机确认项（用户 m00537 三张截图 + 五项新要求），以及 R5/R7 设置界面全页扫描新增证据。
+- **变更摘要**（逐项前后代码/行号/证据见 `notes/V1.0.0/024-V1.0.0-实施方-四项修复记录.md`）：
   1. **BRAND-01(P2) 去品牌/去收款码**：删除 `@require qrcodejs`、设置侧栏 `💵 打赏作者` 入口、`tip-author-panel` 整块（imgur 二维码 + TRC20-USDT 钱包地址 + 煽动文案）。修复后 `tip-author`/`打赏`/`如果JAV`/`TRC20`/`AvF0r3r`/钱包地址/`qrcode` 全文 **0 次**；设置侧栏由 8 项减为 **7 项**。
   2. **DISP-01(P2) Jellyfin 显示方式（方案B，用户 m00665 拍板）**：`jvLinkCfg()` 新增 `embyColor`（设置键 `jvLinkEmbyColor`，默认 `#05b010`，外部网站页可自定义）；新增 `jvCheckEmbyItem(code,settings)`（返回 `{id,serverId,root,url}`）与 `jvEmbyMark(a,item,cfg)`（`data-jv-emby="1"` + 绿色 Emby 菱形 `svg.jv-svg`，点击直达 `${root}/web/index.html#!/item?id=…&serverId=…`，幂等）；`jvCreateLink` 命中即着 emby 色 + 挂图标；列表批量查重与详情页 `createMenuBtn` 两链路接线（一次请求同时得命中集合与播放信息）；`jvBindDelegates` 增加 `svg.jv-svg` 点击分支，并把"点击即改 visitedColor"改为 emby 命中时不覆盖。**`jvCheckEmby` 的 true/false/null 契约未改**。
   3. **UI-01(P2) 设置输入框横向溢出**：新增 `.form-content.wide{max-width:300px;min-width:300px}`；`#embyServerUrl`/`#embyApiKey`/`#emphasisOutlineStyle`（原内联 260px）与 `#resortPeoplePattern`（原 200px）改 `width:100%` + `form-content wide` 父容器。修复后 `width:260px`/`width:200px` 全文 **0 次**。
   4. **UI-02(P2) 快捷键页行错位**：真根因是 **DOM 嵌套错位**（`:8417` 行尾 `hasWatchHotKey` 后缺一对 `</div></div>`，被错放到 `:8431` 最后一个 combo 之后），导致 noRes/waitDown + 6 个 combo 控件被多套 2 层 div 而塌成 160px 宽。修复＝行尾补闭合 + 删除错位的那一对（只补不移会 diff=-2 过度闭合，已在副本验证）。修复后 8 个受影响控件包裹深度 **6→4**，hotkey-panel 段 `open=55 close=55 diff=0`。
   5. **P3 一致性**：`#comboIntervalMs` 控件 `min="50"` → `min="100"`，对齐代码 `Math.max(100, ci)`。
 - **指纹**：`8149D3C0…CAA12EC0`（866520 字节 / 12120 行）→ **`EF7814F99EFB7AB99254ED9CEE5EB37DF29FC0AAF0F00D7F8F6508573874A096`（883637 字节 / 12221 行）**。
-- **验证**：`node --check` EXIT=0；12 静态门全 EXIT=0、FAIL=0、合计 **379** 断言（与修复前一致；`verify_emby_dup.js` 42 条含 `jvCheckEmby` true/false/null 契约硬断言全绿）；`<div>` 配平差 2（历史遗留，未扩大）；残留串全 0。**真机复测待用户重装后执行**（R7/R8/R1/R2/R3，方案见 `notes/018`、入口见 `notes/024 §6`）。
+- **验证**：`node --check` EXIT=0；12 静态门全 EXIT=0、FAIL=0、合计 **379** 断言（与修复前一致；`verify_emby_dup.js` 42 条含 `jvCheckEmby` true/false/null 契约硬断言全绿）；`<div>` 配平差 2（历史遗留，未扩大）；残留串全 0。**真机复测待用户重装后执行**（R7/R8/R1/R2/R3，方案见 `notes/V1.0.0/018`、入口见 `notes/V1.0.0/024 §6`）。
 - **未做（如实登记）**：①P2-NEW-CN-CARD（javday 中文区 38/101 卡片无番号入口，根因 `siteExtractCode` 只认 `XXX-123` 形状）属产品决策，未改；②JHS 内部标识类残留（`jhs_*` localStorage 键、`folderName "JHS-数据备份"`、WebDAV 目录名、`name:"JAV-JHS"` legacy 实例）**故意不改**——改键名会破坏用户已有数据兼容，属内部标识非对外品牌；③DISP-01 已知限制：异步刷新只覆盖列表批量查重与详情页两链路，`jvRefreshLocalIcons()` 不主动补 emby 图标（需下轮重扫/翻页），图标 URL 为命中时缓存（改 EMBY 地址后需刷新页面）。
-- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/014`（4 条状态列更新）、`notes/018`（基线变更 + 版本判据）、`notes/020`（交接单同步）、`notes/024`（新建）、`CHANGELOG.md`、`README.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/开发日志.md`。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/014`（4 条状态列更新）、`notes/V1.0.0/018`（基线变更 + 版本判据）、`notes/V1.0.0/020`（交接单同步）、`notes/V1.0.0/024`（新建）、`CHANGELOG.md`、`README.md`、`docs/JAV-MultiTag-V2 功能与实现详解.md`、`docs/开发日志.md`。
 ---
 
 ## 2026-11-25 — V1.0.0 R7 布局根因补修（设置面板盒模型归一化）
 
-- **触发**：`notes/022-V1.0.0-验收方-R7-设置布局静态审计.md` 判定 UI-01/UI-02 的**总根因**不是个别手误，而是设置面板盒模型未归一化（P1-1 / P1-4）。用户 m01198 已授权「验收测试完毕后直接修」，故在四项修复之后追加本批次。
+- **触发**：`notes/V1.0.0/022-V1.0.0-验收方-R7-设置布局静态审计.md` 判定 UI-01/UI-02 的**总根因**不是个别手误，而是设置面板盒模型未归一化（P1-1 / P1-4）。用户 m01198 已授权「验收测试完毕后直接修」，故在四项修复之后追加本批次。
 - **根因**：设置模板 CSS `.form-content * { width:100%; padding:5px; margin-right:10px; }` 与 `.form-content{ max-width:160px; min-width:160px; }` 在浏览器默认 `content-box` 下，子控件实际占宽 = 160 + 5×2 + 10 = **180px**，故 100 个 `.form-content` 里的控件**恒定右溢 20px**；EMBY 三件套额外内联 `width:260px` 把溢出放大到 120px。该缺陷在 `_参考资料/JAV-JHS` 基底中一字不差存在（JHS 也无全局 `*{box-sizing:border-box}`），属**基底继承缺陷，非 V2 回归**。
 - **变更（3 处，全在设置模板 `<style>` 内）**：
   1. `.form-content{ ... }` 增加 `box-sizing: border-box;`
@@ -1313,21 +1405,21 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
 - **验证**：`node --check` EXIT=0；12 静态门逐门自报合计 **379 断言 / FAIL=0**（db_migrate 31 / emby_dup 42 / header_coverage 13 / no_dead_wiring 20 / site_samples 12 / sync_combo 55 / tier1_pure 15 / tierc_pure 27 / tiere_ui 19 / tierf_ui 45 / tierg_ui 37 / tierh_ui 63）。静态门对本次改动零覆盖（全部 `tests/verify_*.js` 均不引用 `form-content`/`mini-switch`/`wide`/`box-sizing`/`padding: 5px`），故**CSS 效果只能由真机 R7-E 复测确认**。
 - **编码教训**：设置面板 HTML 是单行超长模板字符串，内部换行是**字面量 `\n`（反斜杠+n）**而非真实换行；第一版补丁用真实多行串匹配 3 处全部 `hits=0`，改用字面量拼接后 3 处 `hits=1`。文件其余部分仍为真实 CRLF。
 - **未做（如实登记）**：①P1-2 双层裁切（`.content-panel{overflow-x:hidden}`）未动，控件已不溢出故无害，但若将来再现溢出仍会静默被裁；②P1-3 移动端适配（无媒体查询，460px 硬宽度）未做，用户本轮未提移动端诉求；③P1-5 模板排版密度未重构（`domain-panel` 一行 18 个 setting-item）；④未做真实浏览器渲染验证（环境无 jsdom）。
-- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/025-V1.0.0-实施方-R7布局根因补修记录.md`（新建）、`notes/014`（四次增补 + UI-01/UI-02 状态列）、`notes/018`（R7-E 用例 + 当前状态/下一步）、`README.md`、`CHANGELOG.md`。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/025-V1.0.0-实施方-R7布局根因补修记录.md`（新建）、`notes/V1.0.0/014`（四次增补 + UI-01/UI-02 状态列）、`notes/V1.0.0/018`（R7-E 用例 + 当前状态/下一步）、`README.md`、`CHANGELOG.md`。
 
 ## 2026-11-25 — V1.0.0 D1 修复（115 离线保存路径整链接线）
 
-- **触发**：`notes/021` 复核证伪前批「补 return」修复 → `notes/014` 五增重开为 P1 未修。实测 `getSavePathId` 全文仅 1 次（死函数）、`savePath115` 7 次全在死函数内、`handleAddTask` 的 `savePath` 形参零引用、`wp_path_id` 恒 `""`、设置面板 `#savePath115` 控件数 0 → 「自定义 115 离线保存路径」能力**从未接通**。授权：用户 m01198「验收测试完毕后授权你或者子智能体直接修」。
+- **触发**：`notes/V1.0.0/021` 复核证伪前批「补 return」修复 → `notes/V1.0.0/014` 五增重开为 P1 未修。实测 `getSavePathId` 全文仅 1 次（死函数）、`savePath115` 7 次全在死函数内、`handleAddTask` 的 `savePath` 形参零引用、`wp_path_id` 恒 `""`、设置面板 `#savePath115` 控件数 0 → 「自定义 115 离线保存路径」能力**从未接通**。授权：用户 m01198「验收测试完毕后授权你或者子智能体直接修」。
 - **变更摘要**：①`getSavePathId(nyName)` 由「返回目录名字符串的死函数」改为**真实现**——留空返回 `""`（走网盘默认离线目录，保持旧行为）；否则按目录名 `searchFiles` 查同名目录取 `cid`/`fid`/`file_id`，查不到则 `gmHttp.postFileFormData("https://webapi.115.com/files/add", {pid:0, cname:dirName})` 新建后取其 id；搜索/创建异常一律 catch 回落 `""`；支持 `{ny}`/`{date}` 占位。②`handleAddTask` 真正使用 `savePath`：新增 `const wpPathId = (savePath 非空) ? savePath.trim() : await this.getSavePathId();`，并把 `add_task_url` 的第 5 参由缺省改为 `wpPathId`；同时修掉 `userId = this.getUserId()` **漏 `await`** 的潜伏 bug（原会把 Promise 塞进 `uid` 表单字段）。③`📋 定时任务` 页签顶部（「请求间隔时间」之后）新增「115 离线保存目录」`#savePath115`（`form-content wide` + `width:100%`，占位「留空=默认离线目录」，`❓` tooltip 说明占位符与自动创建）。④`loadForm`/`saveForm` 各加一行。
 - **为什么选这个方案**：参考项目 `_参考资料/Jellyfin番号过滤` 让用户直接填 115 目录 id（`cid`，一长串数字）——那是它的缺陷不是优点。本次改为「用户填目录名，程序自动查/建目录再取 id」，既接通链路又符合用户「能自定义的尽量自定义」的诉求；留空回落原行为，不破坏既有用户。
 - **指纹**：`12221 行 / 886584 字节 / sha256 A74FE1B8545103BED908EA4716E2292C0CA182C7C685E4696E1F21EB758AA147`（上一版 `A7D92BBD…BC50D4` / 884277 字节）。
 - **验证**：`node --check` EXIT=0；12 静态门逐门自报合计 **379 断言 / FAIL=0**；task-panel `<div>` 配平 26/26；`#savePath115` 包裹深度 2（与相邻 `#checkRequestSleep` 一致）；全文 `<div>` 配平 open=565/close=563（差 2 为历史遗留，与修复前一致未扩大）；另加 **21 条单元探针全 PASS**（15 条目录解析：留空/命中/新建/占位符/搜索异常/双异常/数组形态；6 条接线：缺省取默认/显式优先/不重复查/空白回退/url 编码/uid 已 await）。
 - **未做（如实登记）**：①用户无 115 账号（m00023「115 无账号，仅作离线测试」），真实链路（目录搜索/创建/实际落盘位置）**未真机验证**；②`searchFiles` 返回字段名按 `cid`/`fid`/`file_id` 三命名防御性兼容，需真机抓包确认；③同名目录仅根目录匹配、取第一个精确同名项，深层同名不参与；④`getUserId()` 中「无可用目录则新建 `"云下载"`」的兜底路径未改动。
-- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/027-V1.0.0-实施方-D1-115保存路径修复记录.md`（新建）、`notes/014`（七增段 + D1 总表行 + §4 D1 状态块）、`docs/JAV-MultiTag-V2 功能与实现详解.md`（5.A.20 / 10.1 / 10.2）、`docs/JAV-MultiTag-V2 功能验证规格书.md`（8.1 D1 行）、`README.md` §0、`docs/开发日志.md`、本文件。
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/027-V1.0.0-实施方-D1-115保存路径修复记录.md`（新建）、`notes/V1.0.0/014`（七增段 + D1 总表行 + §4 D1 状态块）、`docs/JAV-MultiTag-V2 功能与实现详解.md`（5.A.20 / 10.1 / 10.2）、`docs/JAV-MultiTag-V2 功能验证规格书.md`（8.1 D1 行）、`README.md` §0、`docs/开发日志.md`、本文件。
 
-## 2026-11-25 — V1.0.0 设置位置语义整改（domain-panel 分组标题，notes/028）
+## 2026-11-25 — V1.0.0 设置位置语义整改（domain-panel 分组标题，notes/V1.0.0/028）
 
-**触发**：验收方用户诉求 (b)「有些设置的位置还是错误了，完全不能用」；`notes/021` 实测 `#domain-panel` 内 32 项平铺无分组，其中 11 项与「域名」毫无语义关系（重排序 6 + 发行日期 2 + 本地番号 3）。
+**触发**：验收方用户诉求 (b)「有些设置的位置还是错误了，完全不能用」；`notes/V1.0.0/021` 实测 `#domain-panel` 内 32 项平铺无分组，其中 11 项与「域名」毫无语义关系（重排序 6 + 发行日期 2 + 本地番号 3）。
 
 **授权**：用户 m01198「验收测试完毕后授权你或者子智能体直接修」。
 
@@ -1344,9 +1436,9 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
 
 **验证**：`node --check` EXIT=0；12 静态门 **379 断言 / FAIL=0**；`#domain-panel` 段 `.setting-item` 仍 32 个、该段 div 配平 69/69 diff=0、全文 569/567 diff=2（与改动前同为历史遗留差 2，未扩大）；32 个 id 完整无增减。
 
-**未做**：未拆页签（方案①仍可选）；未真机目视（需重装后按 notes/018 的 R7-F/R7-G/R7-H 复测）；MAP-01/MAP-02 不在本批次。
+**未做**：未拆页签（方案①仍可选）；未真机目视（需重装后按 notes/V1.0.0/018 的 R7-F/R7-G/R7-H 复测）；MAP-01/MAP-02 不在本批次。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/028` 新建；README / CHANGELOG / docs 开发日志 / 详解 / 规格书 / notes 014、018、020、026 同步。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/028` 新建；README / CHANGELOG / docs 开发日志 / 详解 / 规格书 / notes 014、018、020、026 同步。
 
 ## 2026-11-25 — V1.0.0 MAP-01 / MAP-02 修复（调试日志独立开关 + 瀑布流最大页数可配）
 
@@ -1360,9 +1452,9 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
 
 **验证**：`node --check` EXIT=0；12 静态门 **379 断言 / FAIL=0**；符号 `enableClogDebug`×7、`autoPageMaxPages`×8、`jhs_maxPage`×**0**；base-panel `.setting-item` 27→28、迷你面板 15→16；`#enableClogDebug` 深度 7（= `#clogMsgCount`）、`#autoPageMaxPages` 深度 6（= `#autoPage`）；全文 `<div>` 573/571（改动前 569/567，历史遗留差 2 未扩大）。
 
-**未做**：两项均未真机验证（需用户重装后按 notes/018 的 R12/R13 确认）；`clogMsgCount` 调小不回收已有日志（既有行为）；`autoPageMaxPages` 只作用于瀑布流自动翻页，手动「下一页」不受限；未开放 `Beyond60Plugin` 分支（notes/021 MAP-03）。
+**未做**：两项均未真机验证（需用户重装后按 notes/V1.0.0/018 的 R12/R13 确认）；`clogMsgCount` 调小不回收已有日志（既有行为）；`autoPageMaxPages` 只作用于瀑布流自动翻页，手动「下一页」不受限；未开放 `Beyond60Plugin` 分支（notes/V1.0.0/021 MAP-03）。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/029` 新建；README / CHANGELOG / docs 开发日志 / 详解 / 规格书 / notes 014、018、020、021 同步。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/029` 新建；README / CHANGELOG / docs 开发日志 / 详解 / 规格书 / notes 014、018、020、021 同步。
 
 ## 2026-11-25 — V1.0.0 批次R 渲染门禁 + DISP-02 视觉对齐旧 Jellyfin
 
@@ -1378,7 +1470,7 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
 - **指纹**：`61E4C0EF…` / 896833 B / 12362 行 → **`3BA8C10754ACD8F5C00CE6000F8891018A5BBEA93F7028343B57F1EABF4ED488` / 902717 B / 12447 行**
 - **验证**：`node --check` EXIT=0；12 静态门 **379 断言 / FAIL=0**；设置模板 div 配平 268/268；`_qa_probe_gate.js` 30 条语义探针全 PASS
 - **未做**：sukebei 这类「番号本来就在 `<a>` 里」的站点仍未生成标题链接（TreeWalker 跳过 a 内文本，结构差异，风险较大单独评估）；EMBY 地址变更后旧链接仍指旧地址；`autoRenderLinks` 默认不勾属刻意行为变更
-- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/032` 及本文件同步
+- **影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/032` 及本文件同步
 
 ## 2026-11-25 — V1.0.0 DISP-02 番号文本本体可点 + EMBY 后缀图标
 
@@ -1402,4 +1494,4 @@ ode --check=SYNTAX_OK；符号 JV_STATE_ICONS×2/jvStateIcon×2/jvApplyColor×2/
 
 **未做 / 限制**：①本机测试配置未启用 EMBY（`embyEnable=false`、apiKey 空），命中变色+图标无法本机触发；②javbus 列表卡片标题被翻译插件替换成哈希串，该站可能抓不到番号文本（胶囊正常）；③只处理每容器第一段命中文本（与参考项目一致）；④不接管站点原生 `<a>` 内文本。
 
-**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/031-V1.0.0-实施方-DISP-02番号文本可点+EMBY图标.md`。
+**影响文件**：`src/JAV-MultiTag-V2.user.js`、`notes/V1.0.0/031-V1.0.0-实施方-DISP-02番号文本可点+EMBY图标.md`。

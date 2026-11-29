@@ -1,0 +1,6505 @@
+{
+  "meta": {
+    "version": "2.5.4",
+    "srcPath": "tests/_src_v254_frozen.js",
+    "srcUrl": "/tests/_src_v254_frozen.js",
+    "srcBytes": 1052216,
+    "srcSha256": "2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35",
+    "sha256": "2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35",
+    "runtimeSha256": "2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35",
+    "hashMatch": true,
+    "ts": "2026-11-29T06:17:23.705Z",
+    "reps": 5,
+    "page": "http://127.0.0.1:8791/tests/_bench_page.html?site=javbus&n=50&codes=SSIS-121%2CSSIS-042%2CSSIS-631%2CSSIS-579%2CSSIS-788%2CSSIS-524%2CSSIS-674%2CSSIS-748%2CSSIS-827%2CSSIS-898%2CSSIS-935%2CSSIS-238%2CSSIS-266%2CSSIS-677%2CSSIS-633%2CSSIS-790%2CSSIS-638%2CSSIS-569%2CSSIS-712%2CSSIS-751%2CSSIS-828%2CSSIS-862%2CSSIS-900%2CSSIS-972%2CSSIS-523%2CSSIS-433%2CSSIS-492%2CSSIS-378%2CSSIS-505%2CSSIS-474%2CSSIS-418%2CSSIS-446%2CSSIS-100%2CSSIS-412%2CSSIS-074%2CSSIS-127%2CSSIS-386%2CSSIS-156%2CSSIS-049%2CSSIS-279%2CSSIS-333%2CSSIS-360%2CSSIS-221%2CSSIS-830%2CSSIS-792%2CSSIS-864%2CSSIS-939%2CSSIS-376%2CSSIS-521%2CSSIS-431&src=%2Ftests%2F_src_v254_frozen.js",
+    "port": 9344,
+    "site": "javbus",
+    "cards": 50,
+    "codes": [
+      "SSIS-121",
+      "SSIS-042",
+      "SSIS-631",
+      "SSIS-579",
+      "SSIS-788",
+      "SSIS-524",
+      "SSIS-674",
+      "SSIS-748",
+      "SSIS-827",
+      "SSIS-898",
+      "SSIS-935",
+      "SSIS-238",
+      "SSIS-266",
+      "SSIS-677",
+      "SSIS-633",
+      "SSIS-790",
+      "SSIS-638",
+      "SSIS-569",
+      "SSIS-712",
+      "SSIS-751",
+      "SSIS-828",
+      "SSIS-862",
+      "SSIS-900",
+      "SSIS-972",
+      "SSIS-523",
+      "SSIS-433",
+      "SSIS-492",
+      "SSIS-378",
+      "SSIS-505",
+      "SSIS-474",
+      "SSIS-418",
+      "SSIS-446",
+      "SSIS-100",
+      "SSIS-412",
+      "SSIS-074",
+      "SSIS-127",
+      "SSIS-386",
+      "SSIS-156",
+      "SSIS-049",
+      "SSIS-279",
+      "SSIS-333",
+      "SSIS-360",
+      "SSIS-221",
+      "SSIS-830",
+      "SSIS-792",
+      "SSIS-864",
+      "SSIS-939",
+      "SSIS-376",
+      "SSIS-521",
+      "SSIS-431"
+    ],
+    "fresh": true,
+    "embyKeyPresent": true,
+    "gmLatency": 0,
+    "scenario": "S1(本机真实通道)",
+    "protocol": "boot(render=yes,emby=no)->assert(cache0,links>0)->emby hot-on->A first / B second / C refresh / D hotkey",
+    "userJsBytes": 971554,
+    "bootMs": 679.6,
+    "stat": {
+      "isJavDb": null,
+      "isListPage": true,
+      "itemCount": 50,
+      "hasStorage": true,
+      "hasPM": true,
+      "hasLP": true,
+      "hasRefresh": true
+    },
+    "boots": [
+      {
+        "rep": 1,
+        "cache": 0,
+        "links": 50,
+        "hash": "2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35",
+        "bytes": 971554,
+        "bootOk": true,
+        "hashOk": true,
+        "stat": {
+          "isJavDb": null,
+          "isListPage": true,
+          "itemCount": 50,
+          "hasStorage": true,
+          "hasPM": true,
+          "hasLP": true,
+          "hasRefresh": true
+        },
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 287.2,
+          "jitBefore": 287.2,
+          "pass": true
+        }
+      },
+      {
+        "rep": 2,
+        "cache": 0,
+        "links": 50,
+        "hash": "2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35",
+        "bytes": 971554,
+        "bootOk": true,
+        "hashOk": true,
+        "stat": {
+          "isJavDb": null,
+          "isListPage": true,
+          "itemCount": 50,
+          "hasStorage": true,
+          "hasPM": true,
+          "hasLP": true,
+          "hasRefresh": true
+        },
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 292.7,
+          "jitBefore": 292.7,
+          "pass": true
+        }
+      },
+      {
+        "rep": 3,
+        "cache": 0,
+        "links": 50,
+        "hash": "2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35",
+        "bytes": 971554,
+        "bootOk": true,
+        "hashOk": true,
+        "stat": {
+          "isJavDb": null,
+          "isListPage": true,
+          "itemCount": 50,
+          "hasStorage": true,
+          "hasPM": true,
+          "hasLP": true,
+          "hasRefresh": true
+        },
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 291.4,
+          "jitBefore": 291.4,
+          "pass": true
+        }
+      },
+      {
+        "rep": 4,
+        "cache": 0,
+        "links": 50,
+        "hash": "2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35",
+        "bytes": 971554,
+        "bootOk": true,
+        "hashOk": true,
+        "stat": {
+          "isJavDb": null,
+          "isListPage": true,
+          "itemCount": 50,
+          "hasStorage": true,
+          "hasPM": true,
+          "hasLP": true,
+          "hasRefresh": true
+        },
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 299.4,
+          "jitBefore": 299.4,
+          "pass": true
+        }
+      },
+      {
+        "rep": 5,
+        "cache": 0,
+        "links": 50,
+        "hash": "2D6B187AA2E04C5C0102142BFD41A99DBA98F998B2C6DC153270CCAB5F541C35",
+        "bytes": 971554,
+        "bootOk": true,
+        "hashOk": true,
+        "stat": {
+          "isJavDb": null,
+          "isListPage": true,
+          "itemCount": 50,
+          "hasStorage": true,
+          "hasPM": true,
+          "hasLP": true,
+          "hasRefresh": true
+        },
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 298.3,
+          "jitBefore": 298.3,
+          "pass": true
+        }
+      }
+    ],
+    "wrapFailures": [],
+    "wrapOk": [
+      "bc.postMessage",
+      "bc.addEventListener",
+      "forage.setItem",
+      "doFilter",
+      "filterMovieList",
+      "window.refresh",
+      "gmHttp.*",
+      "window.fetch",
+      "storageManager.saveCarList",
+      "storageManager.saveCar"
+    ],
+    "harnessErrors": [],
+    "selfTests": [
+      {
+        "rep": 1,
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 287.2,
+          "jitBefore": 287.2,
+          "pass": true
+        }
+      },
+      {
+        "rep": 2,
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 292.7,
+          "jitBefore": 292.7,
+          "pass": true
+        }
+      },
+      {
+        "rep": 3,
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 291.4,
+          "jitBefore": 291.4,
+          "pass": true
+        }
+      },
+      {
+        "rep": 4,
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 299.4,
+          "jitBefore": 299.4,
+          "pass": true
+        }
+      },
+      {
+        "rep": 5,
+        "selfTest": {
+          "blockedCdpStack": 300,
+          "ltCdpStack": 0,
+          "ltCdpStackVals": [],
+          "blockedPageTask": 300,
+          "ltPageTask": 1,
+          "ltPageTaskVals": [
+            300
+          ],
+          "ltPageTaskMax": 300,
+          "jitMax": 298.3,
+          "jitBefore": 298.3,
+          "pass": true
+        }
+      }
+    ],
+    "controls": [
+      {
+        "rep": 1
+      },
+      {
+        "rep": 2
+      },
+      {
+        "rep": 3
+      },
+      {
+        "rep": 4
+      },
+      {
+        "rep": 5
+      }
+    ],
+    "gaps": [],
+    "complete": true
+  },
+  "stages": {
+    "bc_post_ms": {
+      "median": 0,
+      "min": 0,
+      "max": 0.2,
+      "n": 20,
+      "samples": [
+        0,
+        0,
+        0.1,
+        0,
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.2,
+        0.1,
+        0.1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.1,
+        0,
+        0,
+        0
+      ]
+    },
+    "bc_wake_ms": {
+      "median": 3.3,
+      "min": 0.1,
+      "max": 7.4,
+      "n": 20,
+      "samples": [
+        0.4,
+        7.4,
+        0.2,
+        6.9,
+        0.4,
+        5.4,
+        0.3,
+        6.2,
+        0.6,
+        5.7,
+        0.1,
+        5.7,
+        0.2,
+        5.4,
+        1.2,
+        5.7,
+        0.3,
+        6.5,
+        0.4,
+        5.4
+      ]
+    },
+    "blocking_data_valid": {
+      "median": 1,
+      "min": 1,
+      "max": 1,
+      "n": 30,
+      "samples": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "blocking_max_ms": {
+      "median": 0.9,
+      "min": 0.6,
+      "max": 18.7,
+      "n": 30,
+      "samples": [
+        18.7,
+        11.9,
+        5.6,
+        1,
+        1.1,
+        5.6,
+        0.7,
+        0.6,
+        0.7,
+        1.5,
+        0.7,
+        0.9,
+        6.6,
+        0.6,
+        0.6,
+        1.1,
+        0.7,
+        4.8,
+        0.9,
+        0.8,
+        0.7,
+        1.2,
+        1.1,
+        0.6,
+        6.9,
+        0.6,
+        0.8,
+        1.8,
+        0.9,
+        0.7
+      ]
+    },
+    "cascade_bc_post_hotkey": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "cascade_bc_post_per_trigger": {
+      "median": 2,
+      "min": 2,
+      "max": 2,
+      "n": 5,
+      "samples": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "cascade_bc_recv_per_trigger": {
+      "median": 2,
+      "min": 2,
+      "max": 2,
+      "n": 5,
+      "samples": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "cascade_dofilter_hotkey": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "cascade_dofilter_per_trigger": {
+      "median": 1,
+      "min": 1,
+      "max": 1,
+      "n": 5,
+      "samples": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "cascade_idb_items_per_trigger": {
+      "median": 50,
+      "min": 50,
+      "max": 50,
+      "n": 5,
+      "samples": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ]
+    },
+    "cascade_idb_set_per_trigger": {
+      "median": 1,
+      "min": 1,
+      "max": 1,
+      "n": 5,
+      "samples": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "cascade_save_per_trigger": {
+      "median": 1,
+      "min": 1,
+      "max": 1,
+      "n": 5,
+      "samples": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "control_action_ms": {
+      "median": 5.6,
+      "min": 5.4,
+      "max": 10.6,
+      "n": 5,
+      "samples": [
+        10.6,
+        5.5,
+        6.9,
+        5.4,
+        5.6
+      ]
+    },
+    "control_emby_get_count": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "dofilter_compute_only_ms": {
+      "median": 5.5,
+      "min": 5.5,
+      "max": 5.5,
+      "n": 1,
+      "samples": [
+        5.5
+      ]
+    },
+    "dofilter_first_ms": {
+      "median": 176.8,
+      "min": 147.1,
+      "max": 222.5,
+      "n": 5,
+      "samples": [
+        222.5,
+        176.8,
+        188.2,
+        153.6,
+        147.1
+      ]
+    },
+    "dofilter_ms": {
+      "median": 13.9,
+      "min": 5.2,
+      "max": 222.5,
+      "n": 20,
+      "samples": [
+        222.5,
+        22.3,
+        23,
+        10.4,
+        176.8,
+        13.9,
+        14,
+        5.4,
+        188.2,
+        13.3,
+        13.9,
+        6.7,
+        153.6,
+        12.4,
+        12.3,
+        5.2,
+        147.1,
+        16.1,
+        11.9,
+        5.5
+      ]
+    },
+    "dofilter_off_control_ms": {
+      "median": 5.5,
+      "min": 5.2,
+      "max": 10.4,
+      "n": 5,
+      "samples": [
+        10.4,
+        5.4,
+        6.7,
+        5.2,
+        5.5
+      ]
+    },
+    "dofilter_refresh_ms": {
+      "median": 13.9,
+      "min": 11.9,
+      "max": 23,
+      "n": 5,
+      "samples": [
+        23,
+        14,
+        13.9,
+        12.3,
+        11.9
+      ]
+    },
+    "dofilter_second_ms": {
+      "median": 13.9,
+      "min": 12.4,
+      "max": 22.3,
+      "n": 5,
+      "samples": [
+        22.3,
+        13.9,
+        13.3,
+        12.4,
+        16.1
+      ]
+    },
+    "emby_get_count": {
+      "median": 50,
+      "min": 50,
+      "max": 50,
+      "n": 5,
+      "samples": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ]
+    },
+    "emby_get_count_second_entry": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "emby_http_total": {
+      "median": 100,
+      "min": 100,
+      "max": 100,
+      "n": 5,
+      "samples": [
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    "emby_ms": {
+      "median": 5.4,
+      "min": 3.9,
+      "max": 11.9,
+      "n": 250,
+      "samples": [
+        11.4,
+        11.9,
+        5.7,
+        5.2,
+        5.3,
+        6.2,
+        5.9,
+        6.5,
+        5.9,
+        5.8,
+        5.9,
+        6.6,
+        6.2,
+        6.4,
+        6.6,
+        6.6,
+        6.5,
+        6,
+        5.3,
+        5.2,
+        5.4,
+        5.4,
+        5.8,
+        6.3,
+        5.9,
+        6.4,
+        6.7,
+        6.7,
+        6.5,
+        5.5,
+        5.3,
+        7,
+        8.2,
+        6.9,
+        5.6,
+        6.4,
+        6.8,
+        6,
+        6.1,
+        6.2,
+        6.3,
+        6.3,
+        7,
+        6.1,
+        6.1,
+        6.4,
+        6.4,
+        6.1,
+        5.9,
+        6.2,
+        6.9,
+        7.5,
+        4.7,
+        4.8,
+        4.6,
+        4.9,
+        4.9,
+        4.7,
+        4.9,
+        5.3,
+        4.6,
+        4.7,
+        4.7,
+        5.5,
+        7.3,
+        6.5,
+        5,
+        5.4,
+        5.4,
+        5.5,
+        5.5,
+        5.4,
+        6.1,
+        7.7,
+        6.8,
+        6.8,
+        6.6,
+        6.8,
+        6.9,
+        6.9,
+        6.2,
+        6.2,
+        6.6,
+        7,
+        7.3,
+        5.2,
+        5.5,
+        6.2,
+        5.2,
+        5.3,
+        5.3,
+        5.6,
+        6.4,
+        6.4,
+        6,
+        5.4,
+        5,
+        5.7,
+        5.8,
+        4.5,
+        5.4,
+        5.4,
+        5,
+        5.1,
+        4.9,
+        5.5,
+        5.1,
+        5.9,
+        5.3,
+        5.3,
+        5.3,
+        5.5,
+        6.1,
+        6.5,
+        6.1,
+        7.3,
+        7.3,
+        6.5,
+        6.2,
+        5.6,
+        6.6,
+        7.2,
+        6.2,
+        6.7,
+        6.5,
+        6.8,
+        7.2,
+        5.7,
+        6.7,
+        6.6,
+        6.8,
+        5.9,
+        5.7,
+        5.8,
+        6,
+        6.6,
+        5.9,
+        6.2,
+        6.5,
+        6.5,
+        5.6,
+        5.6,
+        6,
+        7,
+        6.4,
+        6.3,
+        5.5,
+        6.2,
+        7.2,
+        6.7,
+        5.5,
+        6,
+        4.8,
+        5,
+        4.8,
+        5,
+        4.5,
+        4.5,
+        4.8,
+        4.9,
+        4.8,
+        4.7,
+        4.6,
+        4.6,
+        5.2,
+        5.4,
+        4.9,
+        4.7,
+        4.7,
+        4.6,
+        4.9,
+        5.1,
+        5,
+        4.5,
+        4.6,
+        5,
+        4.9,
+        4.9,
+        5.7,
+        4.6,
+        4.5,
+        5.1,
+        4.5,
+        5,
+        4.6,
+        5.3,
+        4.3,
+        5,
+        4.8,
+        5.3,
+        4.6,
+        4.4,
+        5,
+        5.7,
+        5.5,
+        5.3,
+        5.2,
+        4.7,
+        4.1,
+        4.6,
+        5.5,
+        5.9,
+        4.8,
+        5,
+        4.6,
+        4.3,
+        5,
+        4.4,
+        4.1,
+        4.5,
+        4.3,
+        4,
+        4.5,
+        4.4,
+        5,
+        4.9,
+        4.3,
+        4.2,
+        4.7,
+        4.4,
+        3.9,
+        4.3,
+        4.1,
+        4.5,
+        5.4,
+        5.9,
+        5,
+        5.5,
+        4.4,
+        4.3,
+        4.7,
+        4.5,
+        4.1,
+        4.5,
+        4.5,
+        4.3,
+        4.8,
+        4.6,
+        4.1,
+        4.6,
+        4.9,
+        5.1,
+        4.4,
+        4.2,
+        4.6,
+        4.4,
+        4.2,
+        4.6,
+        4.2,
+        4.7
+      ]
+    },
+    "emby_options_count": {
+      "median": 50,
+      "min": 50,
+      "max": 50,
+      "n": 5,
+      "samples": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ]
+    },
+    "emby_options_count_second_entry": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "emby_share_pct": {
+      "median": 96.9,
+      "min": 96.9,
+      "max": 96.9,
+      "n": 1,
+      "samples": [
+        96.9
+      ]
+    },
+    "emby_wait_apportioned_ms": {
+      "median": 171.3,
+      "min": 171.3,
+      "max": 171.3,
+      "n": 1,
+      "samples": [
+        171.3
+      ]
+    },
+    "filterMovieList_ms": {
+      "median": 12.55,
+      "min": 3.8,
+      "max": 220.2,
+      "n": 20,
+      "samples": [
+        220.2,
+        20.9,
+        21.7,
+        9.1,
+        175.6,
+        12.6,
+        12.5,
+        4.1,
+        186.7,
+        12.2,
+        12.6,
+        5.1,
+        152.3,
+        11.1,
+        11.2,
+        3.8,
+        146,
+        14.5,
+        10.9,
+        4.4
+      ]
+    },
+    "hotkey_action_ms": {
+      "median": 479,
+      "min": 478.6,
+      "max": 497.6,
+      "n": 5,
+      "samples": [
+        497.6,
+        479,
+        480.1,
+        478.8,
+        478.6
+      ]
+    },
+    "hotkey_dispatch_ms": {
+      "median": 70.1,
+      "min": 65.3,
+      "max": 88.1,
+      "n": 5,
+      "samples": [
+        88.1,
+        69.3,
+        77.4,
+        70.1,
+        65.3
+      ]
+    },
+    "hotkey_dom_churn": {
+      "median": 2,
+      "min": 2,
+      "max": 2,
+      "n": 5,
+      "samples": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "hotkey_first_mutation_ms": {
+      "median": 70.1,
+      "min": 65.3,
+      "max": 88.2,
+      "n": 5,
+      "samples": [
+        88.2,
+        69.4,
+        77.5,
+        70.1,
+        65.3
+      ]
+    },
+    "hotkey_links_after": {
+      "median": 50,
+      "min": 50,
+      "max": 50,
+      "n": 5,
+      "samples": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ]
+    },
+    "hotkey_links_before": {
+      "median": 50,
+      "min": 50,
+      "max": 50,
+      "n": 5,
+      "samples": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ]
+    },
+    "hotkey_links_delta": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "idb_first_ms": {
+      "median": 1,
+      "min": 0.8,
+      "max": 1.6,
+      "n": 5,
+      "samples": [
+        1.3,
+        1,
+        1.6,
+        1,
+        0.8
+      ]
+    },
+    "idb_set_ms": {
+      "median": 6,
+      "min": 0.8,
+      "max": 7.9,
+      "n": 15,
+      "samples": [
+        1.3,
+        7.9,
+        7.7,
+        1,
+        6.2,
+        6.5,
+        1.6,
+        6.1,
+        6.7,
+        1,
+        5.9,
+        6,
+        0.8,
+        7.1,
+        5.8
+      ]
+    },
+    "idle_bc_post_per_3s": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "idle_dofilter_per_3s": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "idle_mutations_3s": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "longtask_count": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 30,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "longtask_max_ms": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 30,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_A_first_count": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_A_first_max_ms": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_B_second_count": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_B_second_max_ms": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_C_refresh_count": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_C_refresh_max_ms": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_D_hotkey_count": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_D_hotkey_max_ms": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_E_idle_count": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_E_idle_max_ms": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_F_control_count": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "lt_F_control_max_ms": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 5,
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "mtabs_amplification": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 5,
+      "samples": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "mtabs_bc_post_total_per_trigger": {
+      "median": 7,
+      "min": 7,
+      "max": 7,
+      "n": 5,
+      "samples": [
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    },
+    "mtabs_bc_recv_total_per_trigger": {
+      "median": 42,
+      "min": 42,
+      "max": 42,
+      "n": 5,
+      "samples": [
+        42,
+        42,
+        42,
+        42,
+        42
+      ]
+    },
+    "mtabs_cold_amplification": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 2,
+      "samples": [
+        6,
+        6
+      ]
+    },
+    "mtabs_cold_bc_post_total_per_trigger": {
+      "median": 7,
+      "min": 7,
+      "max": 7,
+      "n": 2,
+      "samples": [
+        7,
+        7
+      ]
+    },
+    "mtabs_cold_bc_recv_total_per_trigger": {
+      "median": 42,
+      "min": 42,
+      "max": 42,
+      "n": 2,
+      "samples": [
+        42,
+        42
+      ]
+    },
+    "mtabs_cold_dofilter_total_per_trigger": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 2,
+      "samples": [
+        6,
+        6
+      ]
+    },
+    "mtabs_cold_emby_get_hidden_total": {
+      "median": 250,
+      "min": 250,
+      "max": 250,
+      "n": 2,
+      "samples": [
+        250,
+        250
+      ]
+    },
+    "mtabs_cold_emby_get_total_per_trigger": {
+      "median": 300,
+      "min": 300,
+      "max": 300,
+      "n": 2,
+      "samples": [
+        300,
+        300
+      ]
+    },
+    "mtabs_cold_emby_options_total_per_trigger": {
+      "median": 300,
+      "min": 300,
+      "max": 300,
+      "n": 2,
+      "samples": [
+        300,
+        300
+      ]
+    },
+    "mtabs_cold_hidden_dofilter_per_trigger": {
+      "median": 5,
+      "min": 5,
+      "max": 5,
+      "n": 2,
+      "samples": [
+        5,
+        5
+      ]
+    },
+    "mtabs_cold_hidden_idb_items_per_trigger": {
+      "median": 250,
+      "min": 250,
+      "max": 250,
+      "n": 2,
+      "samples": [
+        250,
+        250
+      ]
+    },
+    "mtabs_cold_idb_items_total_per_trigger": {
+      "median": 300,
+      "min": 300,
+      "max": 300,
+      "n": 2,
+      "samples": [
+        300,
+        300
+      ]
+    },
+    "mtabs_cold_idb_set_total_per_trigger": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 2,
+      "samples": [
+        6,
+        6
+      ]
+    },
+    "mtabs_cold_save_total_per_trigger": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 2,
+      "samples": [
+        6,
+        6
+      ]
+    },
+    "mtabs_cold_tabs": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 2,
+      "samples": [
+        6,
+        6
+      ]
+    },
+    "mtabs_dofilter_total_per_trigger": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 5,
+      "samples": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "mtabs_emby_get_hidden_total": {
+      "median": 0,
+      "min": 0,
+      "max": 250,
+      "n": 5,
+      "samples": [
+        250,
+        250,
+        0,
+        0,
+        0
+      ]
+    },
+    "mtabs_emby_get_total_per_trigger": {
+      "median": 0,
+      "min": 0,
+      "max": 300,
+      "n": 5,
+      "samples": [
+        300,
+        300,
+        0,
+        0,
+        0
+      ]
+    },
+    "mtabs_emby_options_total_per_trigger": {
+      "median": 0,
+      "min": 0,
+      "max": 300,
+      "n": 5,
+      "samples": [
+        300,
+        300,
+        0,
+        0,
+        0
+      ]
+    },
+    "mtabs_hidden_dofilter_per_trigger": {
+      "median": 5,
+      "min": 5,
+      "max": 5,
+      "n": 5,
+      "samples": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    "mtabs_hidden_idb_items_per_trigger": {
+      "median": 250,
+      "min": 250,
+      "max": 250,
+      "n": 5,
+      "samples": [
+        250,
+        250,
+        250,
+        250,
+        250
+      ]
+    },
+    "mtabs_idb_items_total_per_trigger": {
+      "median": 300,
+      "min": 300,
+      "max": 300,
+      "n": 5,
+      "samples": [
+        300,
+        300,
+        300,
+        300,
+        300
+      ]
+    },
+    "mtabs_idb_set_total_per_trigger": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 5,
+      "samples": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "mtabs_tabs": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 5,
+      "samples": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "mtabs_warm_amplification": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 3,
+      "samples": [
+        6,
+        6,
+        6
+      ]
+    },
+    "mtabs_warm_bc_post_total_per_trigger": {
+      "median": 7,
+      "min": 7,
+      "max": 7,
+      "n": 3,
+      "samples": [
+        7,
+        7,
+        7
+      ]
+    },
+    "mtabs_warm_bc_recv_total_per_trigger": {
+      "median": 42,
+      "min": 42,
+      "max": 42,
+      "n": 3,
+      "samples": [
+        42,
+        42,
+        42
+      ]
+    },
+    "mtabs_warm_dofilter_total_per_trigger": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 3,
+      "samples": [
+        6,
+        6,
+        6
+      ]
+    },
+    "mtabs_warm_emby_get_hidden_total": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 3,
+      "samples": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mtabs_warm_emby_get_total_per_trigger": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 3,
+      "samples": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mtabs_warm_emby_options_total_per_trigger": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "n": 3,
+      "samples": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mtabs_warm_hidden_dofilter_per_trigger": {
+      "median": 5,
+      "min": 5,
+      "max": 5,
+      "n": 3,
+      "samples": [
+        5,
+        5,
+        5
+      ]
+    },
+    "mtabs_warm_hidden_idb_items_per_trigger": {
+      "median": 250,
+      "min": 250,
+      "max": 250,
+      "n": 3,
+      "samples": [
+        250,
+        250,
+        250
+      ]
+    },
+    "mtabs_warm_idb_items_total_per_trigger": {
+      "median": 300,
+      "min": 300,
+      "max": 300,
+      "n": 3,
+      "samples": [
+        300,
+        300,
+        300
+      ]
+    },
+    "mtabs_warm_idb_set_total_per_trigger": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 3,
+      "samples": [
+        6,
+        6,
+        6
+      ]
+    },
+    "mtabs_warm_save_total_per_trigger": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 3,
+      "samples": [
+        6,
+        6,
+        6
+      ]
+    },
+    "mtabs_warm_tabs": {
+      "median": 6,
+      "min": 6,
+      "max": 6,
+      "n": 3,
+      "samples": [
+        6,
+        6,
+        6
+      ]
+    },
+    "refresh_sync_ms": {
+      "median": 0.1,
+      "min": 0,
+      "max": 0.1,
+      "n": 5,
+      "samples": [
+        0.1,
+        0.1,
+        0.1,
+        0,
+        0
+      ]
+    },
+    "save_first_ms": {
+      "median": 10.7,
+      "min": 8.8,
+      "max": 21.7,
+      "n": 5,
+      "samples": [
+        21.7,
+        10.7,
+        11.6,
+        8.8,
+        8.9
+      ]
+    },
+    "save_ms": {
+      "median": 7.4,
+      "min": 6,
+      "max": 21.7,
+      "n": 15,
+      "samples": [
+        21.7,
+        8.3,
+        7.9,
+        10.7,
+        6.6,
+        6.9,
+        11.6,
+        6.4,
+        7,
+        8.8,
+        6.2,
+        6.1,
+        8.9,
+        7.4,
+        6
+      ]
+    },
+    "trigger_action_ms": {
+      "median": 177,
+      "min": 147.2,
+      "max": 222.7,
+      "n": 5,
+      "samples": [
+        222.7,
+        177,
+        188.2,
+        153.6,
+        147.2
+      ]
+    }
+  },
+  "mtabs": {
+    "n": 6,
+    "coldReps": 3,
+    "warmReps": 3,
+    "rows": [
+      {
+        "rep": 2,
+        "phase": "cold",
+        "valid": true,
+        "tabs": 6,
+        "hiddenTabs": 5,
+        "visIdx": 5,
+        "resetOk": true,
+        "resets": [
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 824.4,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 999.6,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 997.9,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 998.2,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 997,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 152.9,
+            "err": null
+          }
+        ],
+        "quietSelfCheck": [
+          {
+            "idx": 0,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 1,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 2,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 3,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 4,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 5,
+            "emby_get": 0,
+            "emby_options": 0
+          }
+        ],
+        "quietDofilter": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "triggerActionMs": 0.2,
+        "doFilter_total": 6,
+        "idb_set_total": 6,
+        "idb_items_total": 300,
+        "save_total": 6,
+        "bc_post_total": 7,
+        "bc_recv_total": 42,
+        "emby_get_total": 300,
+        "emby_options_total": 300,
+        "emby_get_hidden_total": 250,
+        "hidden_dofilter_total": 5,
+        "hidden_idb_items_total": 250,
+        "doFilter_visible": 1,
+        "boots": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          }
+        ],
+        "notes": [
+          "cold rep1 作废: resetOk=false quietOk=true"
+        ],
+        "perTab": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              502
+            ],
+            "wake": [
+              0,
+              0.8,
+              1.1,
+              1.1,
+              1.1,
+              0.1,
+              0.5
+            ],
+            "idb": [
+              1.2
+            ]
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              492.6
+            ],
+            "wake": [
+              0.1,
+              0.8,
+              0.9,
+              5.6,
+              5.5,
+              0.3,
+              0.5
+            ],
+            "idb": [
+              1.1
+            ]
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              500.1
+            ],
+            "wake": [
+              0.1,
+              1.3,
+              1.3,
+              0.4,
+              0.5,
+              0.3,
+              5.7
+            ],
+            "idb": [
+              6.6
+            ]
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              492.4
+            ],
+            "wake": [
+              0.1,
+              0.9,
+              0.9,
+              5.3,
+              5.3,
+              0.4,
+              0.6
+            ],
+            "idb": [
+              1.5
+            ]
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              500.1
+            ],
+            "wake": [
+              0,
+              1.5,
+              1.4,
+              0.4,
+              0.3,
+              0.4,
+              5.8
+            ],
+            "idb": [
+              6.7
+            ]
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "visibility": "visible",
+            "isTrigger": true,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 2,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              498.2
+            ],
+            "wake": [
+              0.2,
+              7.4,
+              7.3,
+              5.8,
+              5.7,
+              0.6,
+              0.7
+            ],
+            "idb": [
+              3
+            ]
+          }
+        ]
+      },
+      {
+        "rep": 3,
+        "phase": "cold",
+        "valid": true,
+        "tabs": 6,
+        "hiddenTabs": 5,
+        "visIdx": 5,
+        "resetOk": true,
+        "resets": [
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 241.2,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 1000.9,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 997.3,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 996.6,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 1000.6,
+            "err": null
+          },
+          {
+            "ok": true,
+            "assert": {
+              "embyCacheSize": 0,
+              "embyOnceSize": 0,
+              "statusMapSize": 0,
+              "carListLen": 0
+            },
+            "t": 155.7,
+            "err": null
+          }
+        ],
+        "quietSelfCheck": [
+          {
+            "idx": 0,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 1,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 2,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 3,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 4,
+            "emby_get": 0,
+            "emby_options": 0
+          },
+          {
+            "idx": 5,
+            "emby_get": 0,
+            "emby_options": 0
+          }
+        ],
+        "quietDofilter": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "triggerActionMs": 0.2,
+        "doFilter_total": 6,
+        "idb_set_total": 6,
+        "idb_items_total": 300,
+        "save_total": 6,
+        "bc_post_total": 7,
+        "bc_recv_total": 42,
+        "emby_get_total": 300,
+        "emby_options_total": 300,
+        "emby_get_hidden_total": 250,
+        "hidden_dofilter_total": 5,
+        "hidden_idb_items_total": 250,
+        "doFilter_visible": 1,
+        "boots": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          }
+        ],
+        "notes": [
+          "cold rep1 作废: resetOk=false quietOk=true"
+        ],
+        "perTab": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              490.9
+            ],
+            "wake": [
+              -0.1,
+              0.2,
+              0.3,
+              0.5,
+              0.5,
+              4,
+              0.1
+            ],
+            "idb": [
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              491.1
+            ],
+            "wake": [
+              0.1,
+              0.2,
+              0.6,
+              0.6,
+              0.6,
+              4.3,
+              0.3
+            ],
+            "idb": [
+              1.8
+            ]
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              486.1
+            ],
+            "wake": [
+              0.1,
+              0.2,
+              1.6,
+              1.6,
+              1.5,
+              0.5,
+              0.3
+            ],
+            "idb": [
+              2.4
+            ]
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              490.8
+            ],
+            "wake": [
+              0.1,
+              0.3,
+              0.7,
+              0.7,
+              0.6,
+              4,
+              0.3
+            ],
+            "idb": [
+              1.3
+            ]
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              497.6
+            ],
+            "wake": [
+              0,
+              0.3,
+              0.6,
+              0.6,
+              0.5,
+              0.4,
+              0.2
+            ],
+            "idb": [
+              5.5
+            ]
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "visibility": "visible",
+            "isTrigger": true,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 2,
+            "bc_recv": 7,
+            "fetch_calls": 50,
+            "emby_fetch": 50,
+            "emby_get": 50,
+            "emby_options": 50,
+            "emby_cache_size": 50,
+            "df": [
+              495.5
+            ],
+            "wake": [
+              0.2,
+              0.6,
+              7,
+              7,
+              6.9,
+              5.2,
+              0.4
+            ],
+            "idb": [
+              1.1
+            ]
+          }
+        ]
+      },
+      {
+        "rep": 1,
+        "phase": "warm",
+        "valid": true,
+        "tabs": 6,
+        "hiddenTabs": 5,
+        "visIdx": 5,
+        "resetOk": null,
+        "resets": [],
+        "quietSelfCheck": [],
+        "quietDofilter": [],
+        "triggerActionMs": null,
+        "doFilter_total": 6,
+        "idb_set_total": 6,
+        "idb_items_total": 300,
+        "save_total": 6,
+        "bc_post_total": 7,
+        "bc_recv_total": 42,
+        "emby_get_total": 0,
+        "emby_options_total": 0,
+        "emby_get_hidden_total": 0,
+        "hidden_dofilter_total": 5,
+        "hidden_idb_items_total": 250,
+        "doFilter_visible": 1,
+        "boots": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          }
+        ],
+        "notes": [
+          "cold rep1 作废: resetOk=false quietOk=true"
+        ],
+        "perTab": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              13.8
+            ],
+            "wake": [
+              0,
+              0.9,
+              0.4,
+              0.4,
+              0.5,
+              0.3,
+              0.2
+            ],
+            "idb": [
+              2.5
+            ]
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              19.8
+            ],
+            "wake": [
+              0.2,
+              2.1,
+              1.6,
+              1.6,
+              1.3,
+              1.1,
+              0.4
+            ],
+            "idb": [
+              7.2
+            ]
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              14.3
+            ],
+            "wake": [
+              0.1,
+              1.2,
+              0.8,
+              0.8,
+              0.6,
+              0.5,
+              0.3
+            ],
+            "idb": [
+              2.8
+            ]
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              14.8
+            ],
+            "wake": [
+              0.1,
+              0.5,
+              0.3,
+              0.5,
+              0.6,
+              0.5,
+              0.4
+            ],
+            "idb": [
+              2.5
+            ]
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              13.8
+            ],
+            "wake": [
+              0.1,
+              0.8,
+              0.4,
+              0.7,
+              0.5,
+              0.4,
+              0.3
+            ],
+            "idb": [
+              2.3
+            ]
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "visibility": "visible",
+            "isTrigger": true,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 2,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              18.1
+            ],
+            "wake": [
+              0.2,
+              7.7,
+              7.2,
+              7.3,
+              7.1,
+              6.9,
+              6.2
+            ],
+            "idb": [
+              7.3
+            ]
+          }
+        ]
+      },
+      {
+        "rep": 2,
+        "phase": "warm",
+        "valid": true,
+        "tabs": 6,
+        "hiddenTabs": 5,
+        "visIdx": 5,
+        "resetOk": null,
+        "resets": [],
+        "quietSelfCheck": [],
+        "quietDofilter": [],
+        "triggerActionMs": 0.1,
+        "doFilter_total": 6,
+        "idb_set_total": 6,
+        "idb_items_total": 300,
+        "save_total": 6,
+        "bc_post_total": 7,
+        "bc_recv_total": 42,
+        "emby_get_total": 0,
+        "emby_options_total": 0,
+        "emby_get_hidden_total": 0,
+        "hidden_dofilter_total": 5,
+        "hidden_idb_items_total": 250,
+        "doFilter_visible": 1,
+        "boots": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          }
+        ],
+        "notes": [
+          "cold rep1 作废: resetOk=false quietOk=true"
+        ],
+        "perTab": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              25.7
+            ],
+            "wake": [
+              0.1,
+              2.5,
+              0.8,
+              0.5,
+              0.3,
+              0.1,
+              0.2
+            ],
+            "idb": [
+              5.7
+            ]
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              27.3
+            ],
+            "wake": [
+              0.2,
+              2.7,
+              1,
+              0.8,
+              0.7,
+              0.4,
+              0.2
+            ],
+            "idb": [
+              5.9
+            ]
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              24.7
+            ],
+            "wake": [
+              0.2,
+              2.3,
+              0.6,
+              0.4,
+              0.4,
+              0.3,
+              0.3
+            ],
+            "idb": [
+              5.4
+            ]
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              26.4
+            ],
+            "wake": [
+              0.2,
+              3.3,
+              1.8,
+              1.5,
+              1.3,
+              1,
+              0.4
+            ],
+            "idb": [
+              5.6
+            ]
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              24.2
+            ],
+            "wake": [
+              0.2,
+              2.2,
+              0.7,
+              0.4,
+              0.4,
+              0.2,
+              0.2
+            ],
+            "idb": [
+              5.1
+            ]
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "visibility": "visible",
+            "isTrigger": true,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 2,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              22.7
+            ],
+            "wake": [
+              0.3,
+              6.1,
+              4.4,
+              4.1,
+              3.9,
+              3.6,
+              3
+            ],
+            "idb": [
+              6.6
+            ]
+          }
+        ]
+      },
+      {
+        "rep": 3,
+        "phase": "warm",
+        "valid": true,
+        "tabs": 6,
+        "hiddenTabs": 5,
+        "visIdx": 5,
+        "resetOk": null,
+        "resets": [],
+        "quietSelfCheck": [],
+        "quietDofilter": [],
+        "triggerActionMs": 0.1,
+        "doFilter_total": 6,
+        "idb_set_total": 6,
+        "idb_items_total": 300,
+        "save_total": 6,
+        "bc_post_total": 7,
+        "bc_recv_total": 42,
+        "emby_get_total": 0,
+        "emby_options_total": 0,
+        "emby_get_hidden_total": 0,
+        "hidden_dofilter_total": 5,
+        "hidden_idb_items_total": 250,
+        "doFilter_visible": 1,
+        "boots": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 50
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "isListPage": true,
+            "links": 50,
+            "cacheSize": 0
+          }
+        ],
+        "notes": [
+          "cold rep1 作废: resetOk=false quietOk=true"
+        ],
+        "perTab": [
+          {
+            "idx": 0,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              26.8
+            ],
+            "wake": [
+              0,
+              14.1,
+              2.2,
+              2.3,
+              2.4,
+              0.3,
+              0.2
+            ],
+            "idb": [
+              2.3
+            ]
+          },
+          {
+            "idx": 1,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              25.2
+            ],
+            "wake": [
+              0.1,
+              12.2,
+              0.4,
+              0.8,
+              0.9,
+              0.3,
+              0.2
+            ],
+            "idb": [
+              3.2
+            ]
+          },
+          {
+            "idx": 2,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              25.5
+            ],
+            "wake": [
+              0.1,
+              12.1,
+              0.5,
+              0.7,
+              0.9,
+              0.3,
+              0.3
+            ],
+            "idb": [
+              3.6
+            ]
+          },
+          {
+            "idx": 3,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              26.8
+            ],
+            "wake": [
+              0.1,
+              14.3,
+              2.4,
+              2.5,
+              2.6,
+              0.5,
+              0.3
+            ],
+            "idb": [
+              2.4
+            ]
+          },
+          {
+            "idx": 4,
+            "hidden": true,
+            "visibility": "hidden",
+            "isTrigger": false,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 1,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              26
+            ],
+            "wake": [
+              0.1,
+              12,
+              0.5,
+              0.7,
+              0.8,
+              0.4,
+              0.3
+            ],
+            "idb": [
+              3.7
+            ]
+          },
+          {
+            "idx": 5,
+            "hidden": false,
+            "visibility": "visible",
+            "isTrigger": true,
+            "doFilter_enter": 1,
+            "idb_set_calls": 1,
+            "idb_set_items": 50,
+            "save_saveCarList": 1,
+            "bc_post": 2,
+            "bc_recv": 7,
+            "fetch_calls": 0,
+            "emby_fetch": 0,
+            "emby_get": 0,
+            "emby_options": 0,
+            "emby_cache_size": 50,
+            "df": [
+              22.6
+            ],
+            "wake": [
+              0.2,
+              5,
+              0.8,
+              1,
+              1,
+              0.6,
+              0.4
+            ],
+            "idb": [
+              14.9
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "rounds": [
+    {
+      "rep": 1,
+      "phase": "A_first",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 2736,
+      "actionMs": 222.7,
+      "quietMs": 2500,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "gm_xhr_total": 50,
+        "gm_xhr_m1s": 50,
+        "fetch_calls": 100,
+        "emby_fetch": 50,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 150,
+        "emby_get": 50,
+        "emby_options": 50,
+        "emby_other": 0,
+        "other": 50,
+        "statuses": {
+          "200": 100
+        },
+        "byType": {
+          "Fetch": 100,
+          "Other": 50
+        },
+        "urls": [
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-121&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-042&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-631&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-579&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-788&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-524&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen"
+        ]
+      },
+      "samples": {
+        "emby_ms": [
+          11.400000005960464,
+          11.900000005960464,
+          5.699999988079071,
+          5.199999988079071,
+          5.300000011920929,
+          6.200000017881393,
+          5.9000000059604645,
+          6.5,
+          5.9000000059604645,
+          5.800000011920929,
+          5.9000000059604645,
+          6.600000023841858,
+          6.199999988079071,
+          6.4000000059604645,
+          6.5999999940395355,
+          6.5999999940395355,
+          6.5,
+          6,
+          5.299999982118607,
+          5.200000017881393,
+          5.4000000059604645,
+          5.399999976158142,
+          5.799999982118607,
+          6.299999982118607,
+          5.9000000059604645,
+          6.4000000059604645,
+          6.699999988079071,
+          6.700000017881393,
+          6.5,
+          5.5,
+          5.299999982118607,
+          7,
+          8.200000017881393,
+          6.9000000059604645,
+          5.5999999940395355,
+          6.4000000059604645,
+          6.800000011920929,
+          6,
+          6.0999999940395355,
+          6.200000017881393,
+          6.300000011920929,
+          6.299999982118607,
+          7,
+          6.0999999940395355,
+          6.0999999940395355,
+          6.399999976158142,
+          6.4000000059604645,
+          6.0999999940395355,
+          5.9000000059604645,
+          6.199999988079071
+        ],
+        "bc_post_ms": [
+          0
+        ],
+        "bc_wake_ms": [
+          0.39990234375
+        ],
+        "idb_set_ms": [
+          1.2999999821186066
+        ],
+        "save_ms": [
+          21.700000017881393
+        ],
+        "filterMovieList_ms": [
+          220.2000000178814
+        ],
+        "doFilter_ms": [
+          222.5
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 18.7,
+        "n": 61,
+        "samples": [
+          0.5,
+          0.1,
+          0.2,
+          0.4,
+          18.7,
+          1.9,
+          0.5,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.3,
+          0.1,
+          0.6,
+          0.1,
+          0.1,
+          0.1,
+          0.3,
+          0.2,
+          0.2,
+          0.1,
+          0.6,
+          0.1,
+          0.2,
+          0.2,
+          0.3,
+          0.6,
+          0.3,
+          0.3,
+          0.2,
+          0.4,
+          0.5,
+          0.1,
+          0.1,
+          0.3,
+          0.2,
+          0.3,
+          0.2,
+          0.3,
+          0.5
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 1,
+      "phase": "B_second",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1226.4,
+      "actionMs": 22.3,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "gm_xhr_total": 50,
+        "gm_xhr_m1s": 50,
+        "fetch_calls": 50,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 50,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 50,
+        "statuses": {},
+        "byType": {
+          "Fetch": 50
+        },
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0
+        ],
+        "bc_wake_ms": [
+          7.400146484375
+        ],
+        "idb_set_ms": [
+          7.9000000059604645
+        ],
+        "save_ms": [
+          8.300000011920929
+        ],
+        "filterMovieList_ms": [
+          20.900000005960464
+        ],
+        "doFilter_ms": [
+          22.30000001192093
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 11.9,
+        "n": 27,
+        "samples": [
+          11.9,
+          0.1,
+          0.1,
+          0.5,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.6,
+          0.1,
+          0.2,
+          0.5,
+          0.3,
+          0.3,
+          0.2,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.5,
+          0.1,
+          0.4,
+          0.3,
+          0.3,
+          0.4,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 1,
+      "phase": "C_refresh",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1858.5,
+      "actionMs": 0.2,
+      "quietMs": 1800,
+      "hotkey": null,
+      "counts": {
+        "bc_post": 2,
+        "bc_post_refresh": 1,
+        "refresh_calls": 1,
+        "bc_recv": 2,
+        "bc_recv_refresh": 1,
+        "doFilter_enter": 1,
+        "gm_xhr_total": 50,
+        "gm_xhr_m1s": 50,
+        "fetch_calls": 50,
+        "save_saveCarList": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 50,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 50,
+        "statuses": {},
+        "byType": {
+          "Fetch": 50
+        },
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0.09999999403953552,
+          0
+        ],
+        "refresh_sync_ms": [
+          0.09999999403953552
+        ],
+        "bc_wake_ms": [
+          0.2001953125,
+          6.89990234375
+        ],
+        "idb_set_ms": [
+          7.699999988079071
+        ],
+        "save_ms": [
+          7.9000000059604645
+        ],
+        "filterMovieList_ms": [
+          21.69999998807907
+        ],
+        "doFilter_ms": [
+          23
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 5.6,
+        "n": 44,
+        "samples": [
+          5.6,
+          0.5,
+          0.1,
+          0.7,
+          0.5,
+          0.5,
+          0.1,
+          0.3,
+          0.1,
+          0.3,
+          0.3,
+          0.1,
+          0.3,
+          0.1,
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.5,
+          0.1,
+          0.7,
+          1.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.2,
+          0.4,
+          0.4,
+          0.3,
+          0.4,
+          0.3,
+          0.3,
+          0.4
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 1,
+      "phase": "D_hotkey",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1097.9,
+      "actionMs": 497.6,
+      "quietMs": 600,
+      "hotkey": {
+        "linksBefore": 50,
+        "t0": 8179.0999999940395,
+        "firstMutationMs": 88.2,
+        "linksAfter": 50,
+        "churn": 2,
+        "dispatchMs": 88.1,
+        "linksDelta": 0,
+        "t1": 497.2
+      },
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 1,
+        "n": 33,
+        "samples": [
+          0.1,
+          0.1,
+          0.5,
+          0.1,
+          0.7,
+          0.1,
+          0.2,
+          0.4,
+          0.3,
+          0.6,
+          0.3,
+          0.1,
+          0.3,
+          0.3,
+          0.1,
+          1,
+          0.5,
+          0.5,
+          0.5,
+          0.3,
+          0.3,
+          0.2,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.1,
+          0.1,
+          0.4,
+          0.2,
+          0.4,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 1,
+      "phase": "E_idle",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 3837.5,
+      "actionMs": 3004.2,
+      "quietMs": 800,
+      "mutations": 0,
+      "hotkey": null,
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 1.1,
+        "n": 109,
+        "samples": [
+          0.1,
+          0.1,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.6,
+          0.5,
+          0.4,
+          0.3,
+          0.4,
+          0.4,
+          0.1,
+          0.1,
+          0.3,
+          0.3,
+          0.4,
+          0.1,
+          0.5,
+          0.5,
+          0.4,
+          0.5,
+          0.2,
+          0.4,
+          0.3,
+          0.2,
+          0.3,
+          0.1,
+          0.3,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.4,
+          0.1,
+          0.1,
+          0.4,
+          0.3,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 1,
+      "phase": "F_control",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1247.4,
+      "actionMs": 10.6,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "gm_xhr_total": 37,
+        "gm_xhr_m1s": 37,
+        "fetch_calls": 37,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 37,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 37,
+        "statuses": {},
+        "byType": {
+          "Fetch": 37
+        },
+        "urls": []
+      },
+      "samples": {
+        "filterMovieList_ms": [
+          9.100000023841858
+        ],
+        "doFilter_ms": [
+          10.399999976158142
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 5.6,
+        "n": 26,
+        "samples": [
+          5.6,
+          0.3,
+          0.1,
+          0.4,
+          1,
+          0.1,
+          0.3,
+          0.5,
+          0.2,
+          0.5,
+          0.2,
+          0.2,
+          0.1,
+          0.6,
+          0.5,
+          0.2,
+          0.4,
+          1.6,
+          0.2,
+          0.3,
+          0.2,
+          0.4,
+          0.5,
+          0.2,
+          0.5,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 2,
+      "phase": "A_first",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 2694.1,
+      "actionMs": 177,
+      "quietMs": 2500,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "fetch_calls": 50,
+        "emby_fetch": 50,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 100,
+        "emby_get": 50,
+        "emby_options": 50,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {
+          "200": 100
+        },
+        "byType": {
+          "Fetch": 50,
+          "Other": 50
+        },
+        "urls": [
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-121&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-042&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-631&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-579&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-788&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-524&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen"
+        ]
+      },
+      "samples": {
+        "emby_ms": [
+          6.899999976158142,
+          7.5,
+          4.699999988079071,
+          4.799999982118607,
+          4.5999999940395355,
+          4.9000000059604645,
+          4.9000000059604645,
+          4.699999988079071,
+          4.9000000059604645,
+          5.299999982118607,
+          4.5999999940395355,
+          4.699999988079071,
+          4.699999988079071,
+          5.5,
+          7.299999982118607,
+          6.5,
+          5,
+          5.4000000059604645,
+          5.4000000059604645,
+          5.5,
+          5.5,
+          5.399999976158142,
+          6.0999999940395355,
+          7.700000017881393,
+          6.800000011920929,
+          6.799999982118607,
+          6.5999999940395355,
+          6.800000011920929,
+          6.9000000059604645,
+          6.9000000059604645,
+          6.199999988079071,
+          6.200000017881393,
+          6.5999999940395355,
+          7,
+          7.300000011920929,
+          5.199999988079071,
+          5.5,
+          6.199999988079071,
+          5.199999988079071,
+          5.300000011920929,
+          5.300000011920929,
+          5.5999999940395355,
+          6.4000000059604645,
+          6.4000000059604645,
+          6,
+          5.4000000059604645,
+          5,
+          5.699999988079071,
+          5.799999982118607,
+          4.5
+        ],
+        "bc_post_ms": [
+          0.09999999403953552
+        ],
+        "bc_wake_ms": [
+          0.400146484375
+        ],
+        "idb_set_ms": [
+          1
+        ],
+        "save_ms": [
+          10.700000017881393
+        ],
+        "filterMovieList_ms": [
+          175.59999999403954
+        ],
+        "doFilter_ms": [
+          176.80000001192093
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.7,
+        "n": 59,
+        "samples": [
+          0.5,
+          0.1,
+          0.3,
+          0.4,
+          0.2,
+          0.1,
+          0.1,
+          0.6,
+          0.4,
+          0.1,
+          0.5,
+          0.7,
+          0.1,
+          0.5,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.3,
+          0.1,
+          0.5,
+          0.3,
+          0.4,
+          0.3,
+          0.6,
+          0.2,
+          0.2,
+          0.4,
+          0.4,
+          0.2,
+          0.2,
+          0.4,
+          0.1,
+          0.2,
+          0.1,
+          0.5,
+          0.4,
+          0.5,
+          0.4,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 2,
+      "phase": "B_second",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1217.1,
+      "actionMs": 14.1,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0.09999999403953552
+        ],
+        "bc_wake_ms": [
+          5.39990234375
+        ],
+        "idb_set_ms": [
+          6.199999988079071
+        ],
+        "save_ms": [
+          6.600000023841858
+        ],
+        "filterMovieList_ms": [
+          12.599999994039536
+        ],
+        "doFilter_ms": [
+          13.899999976158142
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.6,
+        "n": 26,
+        "samples": [
+          0.5,
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.2,
+          0.1,
+          0.1,
+          0.3,
+          0.4,
+          0.3,
+          0.3,
+          0.1,
+          0.1,
+          0.4,
+          0.6,
+          0.3,
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.1,
+          0.1,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 2,
+      "phase": "C_refresh",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1858.2,
+      "actionMs": 0.2,
+      "quietMs": 1800,
+      "hotkey": null,
+      "counts": {
+        "bc_post": 2,
+        "bc_post_refresh": 1,
+        "refresh_calls": 1,
+        "bc_recv": 2,
+        "bc_recv_refresh": 1,
+        "doFilter_enter": 1,
+        "save_saveCarList": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0.09999999403953552,
+          0.09999999403953552
+        ],
+        "refresh_sync_ms": [
+          0.09999999403953552
+        ],
+        "bc_wake_ms": [
+          0.300048828125,
+          6.2001953125
+        ],
+        "idb_set_ms": [
+          6.5
+        ],
+        "save_ms": [
+          6.9000000059604645
+        ],
+        "filterMovieList_ms": [
+          12.5
+        ],
+        "doFilter_ms": [
+          14
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.7,
+        "n": 40,
+        "samples": [
+          0.1,
+          0.7,
+          0.1,
+          0.1,
+          0.5,
+          0.3,
+          0.5,
+          0.1,
+          0.3,
+          0.2,
+          0.4,
+          0.5,
+          0.5,
+          0.1,
+          0.4,
+          0.3,
+          0.4,
+          0.2,
+          0.4,
+          0.1,
+          0.1,
+          0.2,
+          0.5,
+          0.1,
+          0.4,
+          0.1,
+          0.1,
+          0.2,
+          0.7,
+          0.1,
+          0.1,
+          0.6,
+          0.5,
+          0.2,
+          0.4,
+          0.5,
+          0.1,
+          0.1,
+          0.4,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 2,
+      "phase": "D_hotkey",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1139,
+      "actionMs": 479,
+      "quietMs": 600,
+      "hotkey": {
+        "linksBefore": 50,
+        "t0": 8073.699999988079,
+        "firstMutationMs": 69.4,
+        "linksAfter": 50,
+        "churn": 2,
+        "dispatchMs": 69.3,
+        "linksDelta": 0,
+        "t1": 478.4
+      },
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 1.5,
+        "n": 27,
+        "samples": [
+          0.1,
+          0.6,
+          1.1,
+          1.5,
+          0.5,
+          0.6,
+          0.6,
+          0.3,
+          0.1,
+          0.3,
+          0.2,
+          0.5,
+          0.2,
+          0.1,
+          0.2,
+          0.2,
+          0.3,
+          0.1,
+          0.4,
+          0.3,
+          0.2,
+          0.5,
+          0.5,
+          0.4,
+          0.4,
+          0.1,
+          0.3
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 2,
+      "phase": "E_idle",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 3858,
+      "actionMs": 3014.6,
+      "quietMs": 800,
+      "mutations": 0,
+      "hotkey": null,
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 0.7,
+        "n": 112,
+        "samples": [
+          0.1,
+          0.7,
+          0.2,
+          0.7,
+          0.5,
+          0.1,
+          0.5,
+          0.2,
+          0.3,
+          0.6,
+          0.2,
+          0.5,
+          0.1,
+          0.5,
+          0.2,
+          0.5,
+          0.1,
+          0.4,
+          0.1,
+          0.2,
+          0.5,
+          0.1,
+          0.1,
+          0.4,
+          0.4,
+          0.2,
+          0.3,
+          0.2,
+          0.3,
+          0.1,
+          0.2,
+          0.3,
+          0.2,
+          0.4,
+          0.2,
+          0.1,
+          0.1,
+          0.3,
+          0.1,
+          0.3
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 2,
+      "phase": "F_control",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1259.1,
+      "actionMs": 5.5,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "filterMovieList_ms": [
+          4.0999999940395355
+        ],
+        "doFilter_ms": [
+          5.4000000059604645
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.9,
+        "n": 37,
+        "samples": [
+          0.9,
+          0.2,
+          0.3,
+          0.2,
+          0.3,
+          0.2,
+          0.5,
+          0.1,
+          0.3,
+          0.4,
+          0.2,
+          0.5,
+          0.3,
+          0.3,
+          0.1,
+          0.2,
+          0.7,
+          0.1,
+          0.2,
+          0.3,
+          0.3,
+          0.3,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.4,
+          0.4,
+          0.4,
+          0.1,
+          0.3,
+          0.6,
+          0.4,
+          0.5,
+          0.3
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 3,
+      "phase": "A_first",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 2697.3,
+      "actionMs": 188.2,
+      "quietMs": 2500,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "fetch_calls": 50,
+        "emby_fetch": 50,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 100,
+        "emby_get": 50,
+        "emby_options": 50,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {
+          "200": 100
+        },
+        "byType": {
+          "Fetch": 50,
+          "Other": 50
+        },
+        "urls": [
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-121&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-042&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-631&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-579&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-788&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-524&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen"
+        ]
+      },
+      "samples": {
+        "emby_ms": [
+          5.4000000059604645,
+          5.399999976158142,
+          5,
+          5.0999999940395355,
+          4.9000000059604645,
+          5.5,
+          5.0999999940395355,
+          5.899999976158142,
+          5.300000011920929,
+          5.300000011920929,
+          5.299999982118607,
+          5.5,
+          6.0999999940395355,
+          6.5,
+          6.0999999940395355,
+          7.299999982118607,
+          7.300000011920929,
+          6.5,
+          6.199999988079071,
+          5.5999999940395355,
+          6.5999999940395355,
+          7.200000017881393,
+          6.199999988079071,
+          6.699999988079071,
+          6.5,
+          6.800000011920929,
+          7.199999988079071,
+          5.699999988079071,
+          6.700000017881393,
+          6.5999999940395355,
+          6.800000011920929,
+          5.9000000059604645,
+          5.699999988079071,
+          5.800000011920929,
+          6,
+          6.5999999940395355,
+          5.9000000059604645,
+          6.199999988079071,
+          6.5,
+          6.5,
+          5.600000023841858,
+          5.5999999940395355,
+          6,
+          7,
+          6.4000000059604645,
+          6.300000011920929,
+          5.5,
+          6.199999988079071,
+          7.199999988079071,
+          6.700000017881393
+        ],
+        "bc_post_ms": [
+          0.19999998807907104
+        ],
+        "bc_wake_ms": [
+          0.60009765625
+        ],
+        "idb_set_ms": [
+          1.5999999940395355
+        ],
+        "save_ms": [
+          11.599999994039536
+        ],
+        "filterMovieList_ms": [
+          186.69999998807907
+        ],
+        "doFilter_ms": [
+          188.19999998807907
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 6.6,
+        "n": 75,
+        "samples": [
+          0.5,
+          0.2,
+          0.7,
+          6.6,
+          0.3,
+          0.1,
+          0.2,
+          0.1,
+          0.5,
+          0.2,
+          0.5,
+          0.1,
+          0.2,
+          0.2,
+          0.6,
+          0.2,
+          0.4,
+          0.2,
+          0.3,
+          0.1,
+          0.4,
+          0.3,
+          0.2,
+          0.2,
+          0.4,
+          0.5,
+          0.1,
+          0.3,
+          0.1,
+          0.1,
+          0.4,
+          0.2,
+          0.1,
+          0.1,
+          0.5,
+          0.3,
+          0.1,
+          0.1,
+          0.3,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 3,
+      "phase": "B_second",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1218.1,
+      "actionMs": 13.4,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0.10000002384185791
+        ],
+        "bc_wake_ms": [
+          5.699951171875
+        ],
+        "idb_set_ms": [
+          6.0999999940395355
+        ],
+        "save_ms": [
+          6.4000000059604645
+        ],
+        "filterMovieList_ms": [
+          12.199999988079071
+        ],
+        "doFilter_ms": [
+          13.300000011920929
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.6,
+        "n": 35,
+        "samples": [
+          0.4,
+          0.4,
+          0.5,
+          0.3,
+          0.1,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.2,
+          0.1,
+          0.2,
+          0.1,
+          0.3,
+          0.2,
+          0.5,
+          0.1,
+          0.1,
+          0.1,
+          0.3,
+          0.1,
+          0.2,
+          0.2,
+          0.5,
+          0.1,
+          0.6,
+          0.2,
+          0.2,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 3,
+      "phase": "C_refresh",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1918.9,
+      "actionMs": 0.1,
+      "quietMs": 1800,
+      "hotkey": null,
+      "counts": {
+        "bc_post": 2,
+        "bc_post_refresh": 1,
+        "refresh_calls": 1,
+        "bc_recv": 2,
+        "bc_recv_refresh": 1,
+        "doFilter_enter": 1,
+        "save_saveCarList": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0.09999999403953552,
+          0
+        ],
+        "refresh_sync_ms": [
+          0.09999999403953552
+        ],
+        "bc_wake_ms": [
+          0.099853515625,
+          5.7001953125
+        ],
+        "idb_set_ms": [
+          6.699999988079071
+        ],
+        "save_ms": [
+          7
+        ],
+        "filterMovieList_ms": [
+          12.599999994039536
+        ],
+        "doFilter_ms": [
+          13.899999976158142
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.6,
+        "n": 48,
+        "samples": [
+          0.3,
+          0.3,
+          0.1,
+          0.1,
+          0.3,
+          0.2,
+          0.5,
+          0.2,
+          0.3,
+          0.3,
+          0.4,
+          0.2,
+          0.4,
+          0.1,
+          0.6,
+          0.2,
+          0.1,
+          0.1,
+          0.2,
+          0.1,
+          0.5,
+          0.2,
+          0.5,
+          0.2,
+          0.5,
+          0.4,
+          0.3,
+          0.5,
+          0.2,
+          0.1,
+          0.5,
+          0.4,
+          0.1,
+          0.2,
+          0.2,
+          0.2,
+          0.1,
+          0.2,
+          0.1,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 3,
+      "phase": "D_hotkey",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1137.3,
+      "actionMs": 480.1,
+      "quietMs": 600,
+      "hotkey": {
+        "linksBefore": 50,
+        "t0": 8135.5,
+        "firstMutationMs": 77.5,
+        "linksAfter": 50,
+        "churn": 2,
+        "dispatchMs": 77.4,
+        "linksDelta": 0,
+        "t1": 479.1
+      },
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 1.1,
+        "n": 24,
+        "samples": [
+          0.1,
+          0.5,
+          0.6,
+          1,
+          0.1,
+          1,
+          0.5,
+          0.6,
+          1.1,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.7,
+          0.1,
+          0.5,
+          0.5,
+          0.5,
+          0.5,
+          0.3,
+          0.1,
+          0.5,
+          0.4
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 3,
+      "phase": "E_idle",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 3838.8,
+      "actionMs": 3001.6,
+      "quietMs": 800,
+      "mutations": 0,
+      "hotkey": null,
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 0.7,
+        "n": 90,
+        "samples": [
+          0.2,
+          0.5,
+          0.5,
+          0.5,
+          0.6,
+          0.4,
+          0.5,
+          0.7,
+          0.1,
+          0.4,
+          0.1,
+          0.1,
+          0.4,
+          0.3,
+          0.5,
+          0.3,
+          0.1,
+          0.5,
+          0.1,
+          0.1,
+          0.1,
+          0.3,
+          0.1,
+          0.1,
+          0.3,
+          0.2,
+          0.1,
+          0.4,
+          0.2,
+          0.1,
+          0.3,
+          0.3,
+          0.4,
+          0.3,
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.5
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 3,
+      "phase": "F_control",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1264.3,
+      "actionMs": 6.9,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "filterMovieList_ms": [
+          5.0999999940395355
+        ],
+        "doFilter_ms": [
+          6.699999988079071
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 4.8,
+        "n": 37,
+        "samples": [
+          4.8,
+          0.3,
+          0.1,
+          0.1,
+          0.5,
+          0.4,
+          0.2,
+          1,
+          0.4,
+          0.1,
+          0.3,
+          0.1,
+          0.5,
+          0.4,
+          0.1,
+          0.2,
+          0.1,
+          0.3,
+          0.2,
+          0.1,
+          0.1,
+          0.2,
+          0.1,
+          0.2,
+          0.3,
+          0.1,
+          0.5,
+          0.5,
+          0.4,
+          0.1,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.2,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 4,
+      "phase": "A_first",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 2676.6,
+      "actionMs": 153.6,
+      "quietMs": 2500,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "fetch_calls": 50,
+        "emby_fetch": 50,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 100,
+        "emby_get": 50,
+        "emby_options": 50,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {
+          "200": 100
+        },
+        "byType": {
+          "Fetch": 50,
+          "Other": 50
+        },
+        "urls": [
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-121&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-042&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-631&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-579&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-788&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-524&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen"
+        ]
+      },
+      "samples": {
+        "emby_ms": [
+          5.5,
+          6,
+          4.799999982118607,
+          5,
+          4.800000011920929,
+          5,
+          4.5,
+          4.5,
+          4.800000011920929,
+          4.899999976158142,
+          4.800000011920929,
+          4.700000017881393,
+          4.600000023841858,
+          4.5999999940395355,
+          5.199999988079071,
+          5.399999976158142,
+          4.9000000059604645,
+          4.699999988079071,
+          4.699999988079071,
+          4.5999999940395355,
+          4.9000000059604645,
+          5.0999999940395355,
+          5,
+          4.5,
+          4.600000023841858,
+          5,
+          4.899999976158142,
+          4.9000000059604645,
+          5.700000017881393,
+          4.5999999940395355,
+          4.5,
+          5.0999999940395355,
+          4.5,
+          5,
+          4.5999999940395355,
+          5.299999982118607,
+          4.300000011920929,
+          5,
+          4.799999982118607,
+          5.299999982118607,
+          4.5999999940395355,
+          4.4000000059604645,
+          5,
+          5.700000017881393,
+          5.5,
+          5.300000011920929,
+          5.199999988079071,
+          4.699999988079071,
+          4.0999999940395355,
+          4.5999999940395355
+        ],
+        "bc_post_ms": [
+          0
+        ],
+        "bc_wake_ms": [
+          0.199951171875
+        ],
+        "idb_set_ms": [
+          1
+        ],
+        "save_ms": [
+          8.800000011920929
+        ],
+        "filterMovieList_ms": [
+          152.2999999821186
+        ],
+        "doFilter_ms": [
+          153.59999999403954
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.9,
+        "n": 73,
+        "samples": [
+          0.1,
+          0.6,
+          0.1,
+          0.9,
+          0.3,
+          0.1,
+          0.3,
+          0.5,
+          0.4,
+          0.4,
+          0.5,
+          0.1,
+          0.1,
+          0.5,
+          0.1,
+          0.3,
+          0.4,
+          0.1,
+          0.6,
+          0.4,
+          0.5,
+          0.5,
+          0.5,
+          0.6,
+          0.2,
+          0.5,
+          0.1,
+          0.1,
+          0.1,
+          0.5,
+          0.3,
+          0.4,
+          0.4,
+          0.3,
+          0.1,
+          0.4,
+          0.3,
+          0.3,
+          0.5,
+          0.3
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 4,
+      "phase": "B_second",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1217,
+      "actionMs": 12.5,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0
+        ],
+        "bc_wake_ms": [
+          5.39990234375
+        ],
+        "idb_set_ms": [
+          5.9000000059604645
+        ],
+        "save_ms": [
+          6.199999988079071
+        ],
+        "filterMovieList_ms": [
+          11.099999994039536
+        ],
+        "doFilter_ms": [
+          12.400000005960464
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.8,
+        "n": 32,
+        "samples": [
+          0.5,
+          0.2,
+          0.2,
+          0.4,
+          0.3,
+          0.3,
+          0.8,
+          0.3,
+          0.3,
+          0.2,
+          0.1,
+          0.4,
+          0.1,
+          0.5,
+          0.4,
+          0.2,
+          0.1,
+          0.3,
+          0.2,
+          0.1,
+          0.2,
+          0.1,
+          0.4,
+          0.1,
+          0.4,
+          0.3,
+          0.1,
+          0.4,
+          0.1,
+          0.1,
+          0.5,
+          0.2
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 4,
+      "phase": "C_refresh",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1917.3,
+      "actionMs": 0.1,
+      "quietMs": 1800,
+      "hotkey": null,
+      "counts": {
+        "bc_post": 2,
+        "bc_post_refresh": 1,
+        "refresh_calls": 1,
+        "bc_recv": 2,
+        "bc_recv_refresh": 1,
+        "doFilter_enter": 1,
+        "save_saveCarList": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0,
+          0
+        ],
+        "refresh_sync_ms": [
+          0
+        ],
+        "bc_wake_ms": [
+          1.199951171875,
+          5.7001953125
+        ],
+        "idb_set_ms": [
+          6
+        ],
+        "save_ms": [
+          6.100000023841858
+        ],
+        "filterMovieList_ms": [
+          11.200000017881393
+        ],
+        "doFilter_ms": [
+          12.299999982118607
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.7,
+        "n": 53,
+        "samples": [
+          0.5,
+          0.3,
+          0.7,
+          0.4,
+          0.2,
+          0.5,
+          0.1,
+          0.1,
+          0.4,
+          0.4,
+          0.1,
+          0.5,
+          0.3,
+          0.4,
+          0.6,
+          0.5,
+          0.4,
+          0.3,
+          0.4,
+          0.3,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.3,
+          0.4,
+          0.1,
+          0.2,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.4,
+          0.1,
+          0.2,
+          0.1,
+          0.3,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 4,
+      "phase": "D_hotkey",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1137.9,
+      "actionMs": 478.8,
+      "quietMs": 600,
+      "hotkey": {
+        "linksBefore": 50,
+        "t0": 8158.5999999940395,
+        "firstMutationMs": 70.1,
+        "linksAfter": 50,
+        "churn": 2,
+        "dispatchMs": 70.1,
+        "linksDelta": 0,
+        "t1": 478.4
+      },
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 1.2,
+        "n": 27,
+        "samples": [
+          0.4,
+          0.3,
+          0.5,
+          0.1,
+          1,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          1.2,
+          0.8,
+          0.6,
+          0.4,
+          0.2,
+          0.4,
+          0.6,
+          0.3,
+          0.6,
+          0.1,
+          0.1,
+          0.5,
+          0.5,
+          1,
+          0.2
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 4,
+      "phase": "E_idle",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 3859.2,
+      "actionMs": 3012.4,
+      "quietMs": 800,
+      "mutations": 0,
+      "hotkey": null,
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 1.1,
+        "n": 78,
+        "samples": [
+          0.4,
+          0.1,
+          0.5,
+          1.1,
+          0.1,
+          0.6,
+          0.5,
+          0.1,
+          0.1,
+          0.6,
+          0.1,
+          0.5,
+          0.1,
+          0.1,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          1.1,
+          0.1,
+          0.1,
+          0.3,
+          0.4,
+          0.2,
+          0.5,
+          0.2,
+          0.1,
+          0.4,
+          0.1,
+          0.2,
+          0.4
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 4,
+      "phase": "F_control",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1256.6,
+      "actionMs": 5.4,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "filterMovieList_ms": [
+          3.800000011920929
+        ],
+        "doFilter_ms": [
+          5.199999988079071
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.6,
+        "n": 39,
+        "samples": [
+          0.3,
+          0.1,
+          0.1,
+          0.2,
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.1,
+          0.2,
+          0.1,
+          0.5,
+          0.5,
+          0.3,
+          0.4,
+          0.3,
+          0.4,
+          0.1,
+          0.4,
+          0.3,
+          0.3,
+          0.2,
+          0.4,
+          0.1,
+          0.2,
+          0.6,
+          0.3,
+          0.2,
+          0.1,
+          0.2,
+          0.5,
+          0.3,
+          0.3,
+          0.1,
+          0.4,
+          0.5,
+          0.4,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 5,
+      "phase": "A_first",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 2657.4,
+      "actionMs": 147.2,
+      "quietMs": 2500,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "fetch_calls": 50,
+        "emby_fetch": 50,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 100,
+        "emby_get": 50,
+        "emby_options": 50,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {
+          "200": 100
+        },
+        "byType": {
+          "Fetch": 50,
+          "Other": 50
+        },
+        "urls": [
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-121&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-042&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-631&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-579&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-788&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen",
+          "http://127.0.0.1:8096/emby/Items?startIndex=0&limit=10&searchTerm=SSIS-524&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascen"
+        ]
+      },
+      "samples": {
+        "emby_ms": [
+          5.5,
+          5.9000000059604645,
+          4.800000011920929,
+          5,
+          4.5999999940395355,
+          4.299999982118607,
+          5,
+          4.4000000059604645,
+          4.100000023841858,
+          4.5,
+          4.300000011920929,
+          4,
+          4.5,
+          4.399999976158142,
+          5,
+          4.9000000059604645,
+          4.299999982118607,
+          4.199999988079071,
+          4.700000017881393,
+          4.4000000059604645,
+          3.9000000059604645,
+          4.300000011920929,
+          4.100000023841858,
+          4.5,
+          5.4000000059604645,
+          5.899999976158142,
+          5,
+          5.5,
+          4.4000000059604645,
+          4.300000011920929,
+          4.699999988079071,
+          4.5,
+          4.0999999940395355,
+          4.5,
+          4.5,
+          4.299999982118607,
+          4.799999982118607,
+          4.5999999940395355,
+          4.0999999940395355,
+          4.600000023841858,
+          4.9000000059604645,
+          5.0999999940395355,
+          4.4000000059604645,
+          4.199999988079071,
+          4.5999999940395355,
+          4.4000000059604645,
+          4.200000017881393,
+          4.5999999940395355,
+          4.199999988079071,
+          4.699999988079071
+        ],
+        "bc_post_ms": [
+          0.09999999403953552
+        ],
+        "bc_wake_ms": [
+          0.300048828125
+        ],
+        "idb_set_ms": [
+          0.7999999821186066
+        ],
+        "save_ms": [
+          8.899999976158142
+        ],
+        "filterMovieList_ms": [
+          146
+        ],
+        "doFilter_ms": [
+          147.09999999403954
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 6.9,
+        "n": 64,
+        "samples": [
+          0.5,
+          0.9,
+          0.6,
+          6.9,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.5,
+          0.1,
+          0.6,
+          0.2,
+          0.1,
+          0.1,
+          0.4,
+          0.1,
+          0.3,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.5,
+          0.2,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.1,
+          0.4,
+          0.5,
+          0.1,
+          0.1,
+          0.2,
+          0.4,
+          0.1,
+          0.5
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 5,
+      "phase": "B_second",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1217.5,
+      "actionMs": 16.2,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "save_saveCarList": 1,
+        "bc_post": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv": 1,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0
+        ],
+        "bc_wake_ms": [
+          6.5
+        ],
+        "idb_set_ms": [
+          7.0999999940395355
+        ],
+        "save_ms": [
+          7.4000000059604645
+        ],
+        "filterMovieList_ms": [
+          14.5
+        ],
+        "doFilter_ms": [
+          16.099999994039536
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.6,
+        "n": 33,
+        "samples": [
+          0.2,
+          0.2,
+          0.1,
+          0.5,
+          0.5,
+          0.1,
+          0.2,
+          0.5,
+          0.1,
+          0.6,
+          0.4,
+          0.1,
+          0.3,
+          0.1,
+          0.3,
+          0.1,
+          0.2,
+          0.2,
+          0.2,
+          0.4,
+          0.1,
+          0.1,
+          0.1,
+          0.3,
+          0.2,
+          0.4,
+          0.3,
+          0.1,
+          0.1,
+          0.4,
+          0.4,
+          0.3,
+          0.2
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 5,
+      "phase": "C_refresh",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1918.5,
+      "actionMs": 0,
+      "quietMs": 1800,
+      "hotkey": null,
+      "counts": {
+        "bc_post": 2,
+        "bc_post_refresh": 1,
+        "refresh_calls": 1,
+        "bc_recv": 2,
+        "bc_recv_refresh": 1,
+        "doFilter_enter": 1,
+        "save_saveCarList": 1,
+        "bc_post_clean_cacheCarList": 1,
+        "idb_set_calls": 1,
+        "idb_set_items": 50,
+        "bc_recv_clean_cacheCarList": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "bc_post_ms": [
+          0,
+          0
+        ],
+        "refresh_sync_ms": [
+          0
+        ],
+        "bc_wake_ms": [
+          0.400146484375,
+          5.39990234375
+        ],
+        "idb_set_ms": [
+          5.800000011920929
+        ],
+        "save_ms": [
+          6
+        ],
+        "filterMovieList_ms": [
+          10.900000005960464
+        ],
+        "doFilter_ms": [
+          11.899999976158142
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.8,
+        "n": 52,
+        "samples": [
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.1,
+          0.4,
+          0.6,
+          0.5,
+          0.1,
+          0.1,
+          0.7,
+          0.1,
+          0.2,
+          0.1,
+          0.1,
+          0.3,
+          0.1,
+          0.1,
+          0.2,
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.2,
+          0.8,
+          0.2,
+          0.5,
+          0.2,
+          0.1,
+          0.1,
+          0.2,
+          0.8,
+          0.5,
+          0.3,
+          0.2,
+          0.1,
+          0.3,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 5,
+      "phase": "D_hotkey",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1138,
+      "actionMs": 478.6,
+      "quietMs": 600,
+      "hotkey": {
+        "linksBefore": 50,
+        "t0": 8134.0999999940395,
+        "firstMutationMs": 65.3,
+        "linksAfter": 50,
+        "churn": 2,
+        "dispatchMs": 65.3,
+        "linksDelta": 0,
+        "t1": 477.9
+      },
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 1.8,
+        "n": 25,
+        "samples": [
+          0.3,
+          0.1,
+          0.6,
+          0.6,
+          0.1,
+          1.2,
+          1.8,
+          0.9,
+          0.5,
+          0.5,
+          0.5,
+          0.4,
+          0.1,
+          0.1,
+          0.5,
+          0.5,
+          0.1,
+          0.3,
+          0.1,
+          0.2,
+          0.3,
+          0.5,
+          0.2,
+          0.1,
+          0.6
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 5,
+      "phase": "E_idle",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 3838,
+      "actionMs": 3005.6,
+      "quietMs": 800,
+      "mutations": 0,
+      "hotkey": null,
+      "counts": {},
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {},
+      "longtasks": [],
+      "blocking": {
+        "max": 0.9,
+        "n": 85,
+        "samples": [
+          0.1,
+          0.1,
+          0.2,
+          0.5,
+          0.1,
+          0.5,
+          0.9,
+          0.1,
+          0.5,
+          0.5,
+          0.1,
+          0.5,
+          0.2,
+          0.3,
+          0.3,
+          0.3,
+          0.1,
+          0.1,
+          0.3,
+          0.3,
+          0.3,
+          0.1,
+          0.1,
+          0.2,
+          0.4,
+          0.3,
+          0.1,
+          0.4,
+          0.5,
+          0.4,
+          0.1,
+          0.2,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.9,
+          0.3
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    },
+    {
+      "rep": 5,
+      "phase": "F_control",
+      "valid": true,
+      "ok": true,
+      "err": null,
+      "wallMs": 1254.9,
+      "actionMs": 5.6,
+      "quietMs": 1200,
+      "hotkey": null,
+      "counts": {
+        "doFilter_enter": 1,
+        "doFilter_done": 1
+      },
+      "net": {
+        "total": 0,
+        "emby_get": 0,
+        "emby_options": 0,
+        "emby_other": 0,
+        "other": 0,
+        "statuses": {},
+        "byType": {},
+        "urls": []
+      },
+      "samples": {
+        "filterMovieList_ms": [
+          4.4000000059604645
+        ],
+        "doFilter_ms": [
+          5.5
+        ]
+      },
+      "longtasks": [],
+      "blocking": {
+        "max": 0.7,
+        "n": 37,
+        "samples": [
+          0.1,
+          0.1,
+          0.6,
+          0.4,
+          0.5,
+          0.5,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.5,
+          0.7,
+          0.3,
+          0.4,
+          0.2,
+          0.5,
+          0.1,
+          0.2,
+          0.6,
+          0.3,
+          0.3,
+          0.2,
+          0.1,
+          0.3,
+          0.1,
+          0.1,
+          0.1,
+          0.4,
+          0.4,
+          0.1,
+          0.1,
+          0.5,
+          0.1,
+          0.5,
+          0.2,
+          0.1,
+          0.1
+        ],
+        "dataValid": true,
+        "pageHidden": false
+      },
+      "errors": []
+    }
+  ]
+}

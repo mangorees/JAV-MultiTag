@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version      2.5.4
+// @version      2.7.0
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; 免VIP查看热播、Top250排行榜、Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -19,6 +19,9 @@
 // @match        https://fc2db.net/*
 // @match        https://www.fc2db.net/*
 // @match        https://sukebei.nyaa.si/*
+// V2.7.0 多站点：AVBase 站点启用（原仅作 D8 发行日期数据源）
+// @match        https://avbase.net/*
+// @match        https://www.avbase.net/*
 // @match        https://www.javlibrary.com/*
 // @match        https://javlibrary.com/*
 // @match        https://jinjier.art/*
@@ -2914,7 +2917,10 @@ function jvRescan(force, roots) {
     let nodes = null;
     if (Array.isArray(roots) && roots.length) {
         const now = Date.now();
-        if (now - jvLastFullScanAt < JV_FULL_SCAN_MIN_MS) nodes = jvCollectScanRoots(roots, sel);
+        /* 批次1 项⑥：隐藏期把「全量兜底扫描」的让位窗口从 2s 放宽到 30s（切回立刻恢复 2s）。
+           只影响这一层兜底；不动 :2906 轻量站早退、不动 :2946 的 EMBY 单一调度点。 */
+        const interval = document.hidden ? 30000 : JV_FULL_SCAN_MIN_MS;
+        if (now - jvLastFullScanAt < interval) nodes = jvCollectScanRoots(roots, sel);
         else { jvLastFullScanAt = now; nodes = null; }
     } else jvLastFullScanAt = Date.now();
     if (!nodes) nodes = document.querySelectorAll(sel);
@@ -3315,6 +3321,9 @@ const JV_RESORT_PEOPLE_RE = /由\s*(\d+)\s*人/;
 const JV_RESORT_BTN_ID = "jv-resort-btn";
 // 重排序运行期人数正则：默认沿用 JV_RESORT_PEOPLE_RE；用户可在设置面板改 resortPeoplePattern（非法正则回落默认）
 let __jvResortPeopleRe = JV_RESORT_PEOPLE_RE;
+/* V2.6.1 可取消重排序：保存重排前的原始 DOM 节点与容器，供「取消」时原样还原。
+   active=true 表示当前列表处于人数降序重排状态；null/false 表示未重排。 */
+let __jvResortState = null;
 function jvResortConfig() {
     return storageManager.getSetting().then(function (s) {
         s = s || {};
@@ -3361,8 +3370,42 @@ function jvResortParse(html) {
     });
     return out;
 }
+/* V2.6.1 取消按人数重排序：把列表还原到重排前的原始节点与顺序。
+   幂等：未处于重排态时返回 false；有快照则清空容器后按原顺序 appendChild 归位。
+   与重排同款 300ms __jvResorting 防抖，避免还原过程中的 childList 触发
+   MutationObserver → doFilter/sortItems 把顺序又改回去（:10587）。 */
+function jvRestorePeopleResort() {
+    if (!__jvResortState || !__jvResortState.active) return false;
+    const state = __jvResortState, $container = state.container;
+    if (!$container || !$container.length || !$container[0].isConnected) {
+        __jvResortState = null;
+        return false;
+    }
+    /* 收容重排期间由 autoPage 等追加进来的新节点（不在原始快照里），
+       还原后补到尾部，避免「取消」把后来加载的卡片弄丢。 */
+    const originalSet = new Set(state.original), extra = [];
+    $container.children().each(function () { if (!originalSet.has(this)) extra.push(this); });
+    window.__jvResorting = true;
+    try {
+        /* 用 detach（而非 empty）摘下当前全部子节点，保留其 jQuery data/events；
+           否则 shown 节点会被 empty 清掉徽标/事件后再 append 回来导致功能失效。 */
+        $container.children().detach();
+        state.original.forEach(function (el) { $container[0].appendChild(el); });
+        extra.forEach(function (el) { $container[0].appendChild(el); });
+    } finally {
+        setTimeout(function () { window.__jvResorting = false; }, 300);
+    }
+    state.active = false;
+    __jvResortState = null;
+    return true;
+}
 async function jvResortByPeopleCount() {
     if (!isJavDb) return { ok: false, reason: "仅 javdb 支持按人数重排序" };
+    /* V2.6.1 幂等守卫：若已处于重排态，先还原再返回，防止别处二次调用造成重复截断。 */
+    if (__jvResortState && __jvResortState.active) {
+        jvRestorePeopleResort();
+        return { ok: false, reason: "已取消重排序（重复调用）" };
+    }
     const cfg = await jvResortConfig();
     const $container = $(".movie-list");
     if (!$container.length) return { ok: false, reason: "找不到列表容器" };
@@ -3390,11 +3433,17 @@ async function jvResortByPeopleCount() {
     });
     uniq.sort((a, b) => b.peopleCnt - a.peopleCnt);
     const shown = uniq.slice(0, cfg.displayCount);
+    /* V2.6.1 取消重排序：变更 DOM 前先快照原始子节点顺序（即服务端返回序），
+       并用 detach（而非 remove）摘下非保留节点 —— detach 保留 jQuery data/events，
+       还原后徽标/点击事件仍然有效。 */
+    const originalChildren = Array.from($container[0].children);
     window.__jvResorting = true;
     try {
     const keep = new Set(shown.map(r => r.el));
-    $container.children().each(function () { if (!keep.has(this)) $(this).remove(); });
+    $container.children().each(function () { if (!keep.has(this)) $(this).detach(); });
     shown.forEach(function (r) { $container[0].appendChild(r.el); });
+    /* V2.6.1 记录重排态，供按钮 toggle 与 restore 使用。 */
+    __jvResortState = { active: true, container: $container, original: originalChildren };
     const fresh = shown.filter(r => r.fresh);
     if (fresh.length) {
         try {
@@ -3696,6 +3745,14 @@ function jvSyncFlushWrite(carList){
 async function jvSyncOnRemote(delta){
   if(!delta || delta.from === jvInstanceId) return;
   const changes = delta.changes||{}; if(!Object.keys(changes).length) return;
+  /* 批次1 项①：隐藏期不拉库/不写库/不广播（任一标签写库会唤醒所有 origin 的所有标签，
+     跨站放大比同站更严重，且接收端那道守卫挡不住它）。只把 delta 合并进暂存，
+     切回由 jvSyncApplyPending 一次性应用。 */
+  if (document.hidden) {
+    __jvPendingRemoteDelta = Object.assign(__jvPendingRemoteDelta || {}, changes);
+    __jvSyncDirtyWhileHidden = true;
+    return;
+  }
   try{
     const cur = await storageManager.getCarList();
     const mirror = window.__jvSyncMirror||{};
@@ -3710,6 +3767,74 @@ async function jvSyncOnRemote(delta){
     }
   }catch(e){ jvSyncWarn('跨站同步合并失败', e); }
 }
+/* ===== 批次1 项①新增块 START（模块顶层；唯一合法落点见 notes/084 §2.1）===== */
+/* 隐藏期暂存（项①）：jvSyncOnRemote 在 document.hidden 时只合并到这里，不写库不广播。 */
+let __jvPendingRemoteDelta = null;
+let __jvSyncDirtyWhileHidden = false;
+/* 项③ 接收端 300ms 合并窗口句柄（在 §5 使用，声明必须落在模块顶层，故与本块同处）。 */
+let _refreshPending = null;
+/* 项③④的合并窗口回调：窗口到期后跑一次重活（筛选 + 历史/新片重绘）。
+   抽成具名函数是为了让「清句柄 → 跑重活」的顺序可被静态检查（门的 D6/L12 判据）。 */
+async function jvRemoteRefreshFlush() {
+    _refreshPending = null;
+    const listPagePlugin = window.pluginManager.getBean("ListPagePlugin");
+    /* 项④：非列表站 getBean 返回 undefined，原来 await undefined.doFilter() 抛 TypeError，
+       导致下面的历史/新片重绘全不执行。判空后退出。 */
+    if (!listPagePlugin) return;
+    await listPagePlugin.doFilter();
+    const historyPlugin = window.pluginManager.getBean("HistoryPlugin");
+    historyPlugin.tableObj && historyPlugin.tableObj.setData();
+    const newVideoPlugin = window.pluginManager.getBean("NewVideoPlugin");
+    if (newVideoPlugin) {
+        newVideoPlugin.showNewVideoCount().then();
+        newVideoPlugin.loadData();
+    }
+}
+
+/* 项①切回补跑：把隐藏期累积的 delta 一次性应用进 car_list，并同步镜像/缓存。
+   必须用 __jvSyncWriting 包住写库，否则被包装过的 set_item 会再触发
+   jvSyncOnWrite → 跨标签回环（:3666 的闸就是为这个存在的）。 */
+async function jvSyncApplyPending(){
+  if (document.hidden) return;
+  const ch = __jvPendingRemoteDelta;
+  if (!ch || !Object.keys(ch).length) return;
+  __jvPendingRemoteDelta = null;
+  __jvSyncDirtyWhileHidden = false;
+  try{
+    const cur = await storageManager.getCarList();
+    const mirror = window.__jvSyncMirror || {};
+    const r = jvApplyDeltaToList(cur, ch, mirror);
+    if (!r.changed) return;
+    __jvSyncWriting = true;
+    try{ await storageManager.forage.setItem(storageManager.car_list_key, r.list); } finally { __jvSyncWriting = false; }
+    Object.keys(ch).forEach(function(c){ mirror[c] = ch[c]; });
+    window.__jvSyncMirror = mirror;
+    window.clean_cacheCarList && window.clean_cacheCarList();
+    window.refresh && window.refresh();
+  }catch(e){
+    /* 失败不丢数据：把本批并回暂存（隐藏期新到的 delta 优先），下次切回再试。 */
+    __jvPendingRemoteDelta = Object.assign(ch, __jvPendingRemoteDelta || {});
+    __jvSyncDirtyWhileHidden = true;
+    jvSyncWarn('切回补跑合并失败', e);
+  }
+}
+
+/* 项①②共用的切回处理器：先补跑同步，再补跑一次筛选（收敛隐藏期所有 refresh 广播）。 */
+function jvOnVisibilityChange(){
+  if (document.hidden) return;
+  try{
+    if (__jvSyncDirtyWhileHidden || __jvPendingRemoteDelta) jvSyncApplyPending();
+  }catch(e){ jvSyncWarn('切回补跑同步失败', e); }
+  try{
+    if (window.__jvRefreshWhileHidden) {
+      window.__jvRefreshWhileHidden = false;
+      if (_refreshPending) { clearTimeout(_refreshPending); _refreshPending = null; }
+      jvRemoteRefreshFlush();
+    }
+  }catch(e){}
+}
+document.addEventListener("visibilitychange", jvOnVisibilityChange);
+/* ===== 批次1 项①新增块 END ===== */
 async function jvSyncStartup(){
   try{
     /* R-21：设置镜像一次性播种 —— GM 里还没有设置镜像、而本域已有设置时，把本域设置写成跨站基准。
@@ -4260,6 +4385,9 @@ async function jvCheckEmby(code, settings) {
    072③：本函数加了一层 30s 短窗单飞（jvEmbyOnceRun），两条链（filterMovieList 批量段与
    jvEmbyMarkVisibleLinks）对同一番号只真发一次；jvCheckEmbyItemRaw 保持原样，供需要绕过短窗时用。 */
 async function jvCheckEmbyItem(code, settings) {
+    /* 批次1 项⑤：隐藏期直接判「通道不可用」，不发请求、不进 30s 单飞缓存。
+       三条调用链已把 undefined 解释为「本轮不清描边」，语义与 :4258 注释一致。 */
+    if (document.hidden) return undefined;
     const c = String(code == null ? "" : code).trim();
     if (!c) return null;
     const cfg = jvEmbyCfg(settings);
@@ -5063,15 +5191,17 @@ window.clean_cacheCarList = function() {
 new BroadcastChannel("jhs-channel").addEventListener("message", (async event => {
     let dataType = event.data.type;
     if ("refresh" === dataType) {
-        const listPagePlugin = window.pluginManager.getBean("ListPagePlugin");
-        await listPagePlugin.doFilter();
-        const historyPlugin = window.pluginManager.getBean("HistoryPlugin");
-        historyPlugin.tableObj && historyPlugin.tableObj.setData();
-        const newVideoPlugin = window.pluginManager.getBean("NewVideoPlugin");
-        if (newVideoPlugin) {
-            newVideoPlugin.showNewVideoCount().then();
-            newVideoPlugin.loadData();
+        /* 项②：隐藏期不跑重活（筛选 / 重绘）。只留标记 + 清本页内存缓存，
+           切回由 jvOnVisibilityChange 一次性补跑（见 §4.2）。 */
+        if (document.hidden) {
+            window.__jvRefreshWhileHidden = true;
+            storageManager.cacheCarList && (storageManager.cacheCarList = null);
+            return;
         }
+        /* 项③：300ms 合并窗口 —— 窗口内多次广播只跑最后一批重活（写库侧已有 500ms 防抖，
+           接收端此前没有）。 */
+        if (_refreshPending) clearTimeout(_refreshPending);
+        _refreshPending = setTimeout(jvRemoteRefreshFlush, 300);
     } else "clean_cacheBlacklistCarList" === dataType ? storageManager.cacheBlacklistCarList && (storageManager.cacheBlacklistCarList = null) : "clean_cacheSettingObj" === dataType ? storageManager.cacheSettingObj && (storageManager.cacheSettingObj = null) : "clean_cacheFavoriteActressList" === dataType ? storageManager.cacheFavoriteActressList && (storageManager.cacheFavoriteActressList = null) : "clean_cacheCarList" === dataType && storageManager.cacheCarList && (storageManager.cacheCarList = null);
 }));
 
@@ -10110,8 +10240,22 @@ class ListPageButtonPlugin extends BasePlugin {
         }));
         $("#jv-resort-btn").on("click", (async () => {
             if (!isJavDb) { show.info("仅 javdb 支持按人数重排序"); return; }
+            /* V2.6.1 toggle：重排态下再点 = 取消还原（绿色「按人数重排序」），
+               非重排态 = 执行重排（红色「取消按人数重排序」）。按钮 ID 恒定，
+               用 JV_RESORT_BTN_ID 常量取元素，避免硬编码选择器漂移。 */
+            const $btn = $("#" + JV_RESORT_BTN_ID);
+            if (__jvResortState && __jvResortState.active) {
+                try { jvRestorePeopleResort(); }
+                catch (e) { console.error("[B键取消重排序]", e); show.error("取消重排序失败"); return; }
+                $btn.text(" 按人数重排序 ").css("background-color", "#5b8c00 !important");
+                show.info("已取消按人数重排序，列表已还原");
+                return;
+            }
             const ld = loading();
-            try { await jvResortByPeopleCount(); }
+            try {
+                const ret = await jvResortByPeopleCount();
+                if (ret && ret.ok) $btn.text(" 取消按人数重排序 ").css("background-color", "#d22020 !important");
+            }
             catch (e) { console.error("[B键重排序]", e); show.error("重排序失败"); }
             finally { ld.close(); }
         }));

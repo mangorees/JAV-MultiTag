@@ -18,6 +18,17 @@ JAV-MultiTag-V2/tests/_serve.js
 JAV-MultiTag-V2/tests/_last_report.json
 JAV-MultiTag-V2/tests/verify_*.log
 
+# 交付物白名单（组长裁定，批次1）：基线证据与门的夹具必须入库，否则交付物不可复现
+# 依据：用户 m00028 要求"改前必须采数、改后要能说明效果"；基线脚本与 JSON 是唯一原始证据
+# 其余 _* 仍按一次性调试产物忽略，白名单放行以下 7 个（批次1 交付物；_bench_codes.txt 为改前改后共用的 50 个真实番号）
+!JAV-MultiTag-V2/tests/_bench_batch0.js
+!JAV-MultiTag-V2/tests/_fixture_cross_tab_guard.js
+!JAV-MultiTag-V2/tests/_baseline_before.json
+!JAV-MultiTag-V2/tests/_baseline_after.json
+!JAV-MultiTag-V2/tests/_baseline_noise_run2.json
+!JAV-MultiTag-V2/tests/_equiv_probe.js
+!JAV-MultiTag-V2/tests/_bench_codes.txt
+
 # 本机 / 编辑器
 .DS_Store
 Thumbs.db

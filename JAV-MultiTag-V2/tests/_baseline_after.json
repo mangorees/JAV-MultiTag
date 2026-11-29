@@ -1,0 +1,4453 @@
+{
+ "meta": {
+  "version": "2.5.4",
+  "srcPath": "D:\\Software development\\Tampermonkey Userscript\\JAV-MultiTag-V2\\src\\JAV-MultiTag-V2.user.js",
+  "srcUrl": "/src/JAV-MultiTag-V2.user.js",
+  "srcBytes": 1056847,
+  "srcSha256": "024770625AD743CEE788AF6E98C2055DCF8E1FA85540571A6AD74BFAD6586AE8",
+  "sha256": "024770625AD743CEE788AF6E98C2055DCF8E1FA85540571A6AD74BFAD6586AE8",
+  "runtimeSha256": "024770625AD743CEE788AF6E98C2055DCF8E1FA85540571A6AD74BFAD6586AE8",
+  "hashMatch": true,
+  "ts": "2026-11-29T11:24:19.827Z",
+  "reps": {
+   "A": 9,
+   "B": 3,
+   "C": 4,
+   "E": 2,
+   "D": 0
+  },
+  "page": "http://127.0.0.1:8792/v1/?site=javbus&n=50",
+  "port": 9333,
+  "site": "javbus",
+  "cards": 50,
+  "codes": [],
+  "fresh": null,
+  "embyKeyPresent": false,
+  "gmLatency": null,
+  "scenario": "A/B/C/E 四场景（D 热键未跑，F 对照未实现）",
+  "protocol": "注入装置 tests/_verify_batch1_inject.js；触发一律页面任务 taskSource=page-task(setTimeout)",
+  "userJsBytes": 1056847,
+  "bootMs": null,
+  "stat": {
+   "isListPage": true,
+   "itemCount": 50,
+   "hasStorage": true,
+   "hasPM": true,
+   "hasLP": true,
+   "hasRefresh": true
+  },
+  "boots": [],
+  "wrapFailures": [],
+  "wrapOk": {
+   "ok": [
+    "BroadcastChannel.postMessage",
+    "BroadcastChannel.addEventListener",
+    "forage.setItem",
+    "doFilter",
+    "filterMovieList",
+    "window.refresh",
+    "window.fetch",
+    "storageManager.saveCarList",
+    "storageManager.saveCar"
+   ],
+   "bad": []
+  },
+  "harnessErrors": [],
+  "selfTests": [
+   {
+    "rep": 1,
+    "selfTest": {
+     "probeMs": 300,
+     "newLongtasks": [
+      {
+       "d": 300,
+       "start": 22086
+      }
+     ],
+     "max": 300
+    }
+   }
+  ],
+  "controls": [],
+  "gaps": [
+   "EMBY 服务未运行（--armEmby 0）→ 判据④ 与所有 emby 计数不可测",
+   "D 热键场景未跑",
+   "F_control 对照场景未实现",
+   "setData / showNewVideoCount / loadData 三个钩子未挂上（boot 后 tableObj 尚未创建）→ 三者计数恒 0 不代表未被调用，属不可测",
+   "冷/温态分列未做（需 EMBY 复位协议）",
+   "级联（cascade_*）口径装置未实现"
+  ],
+  "complete": false,
+  "noiseFloor": {
+   "metric": "dofilter_first_ms",
+   "sessions": [
+    111.5,
+    153.6,
+    176.8
+   ],
+   "median": 153.6,
+   "rangeMs": 65.3,
+   "note": "三次会话中位数，极差 65.3ms；小于此极差的差异不判显著"
+  },
+  "windowEvidence": {
+   "note": "C13 假零陷阱：任何『改后为 0』必须同时给『窗口确实开了』的正向证据。winKeys/flipWindow 为 null 表示未开窗，数值不可用；为 {} 或含计数表示已开窗。",
+   "b_hidden_window": [
+    {
+     "rep": 0,
+     "stage": "B_hidden_trigger",
+     "openWindows": 1,
+     "winKeys": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "hiddenDoFilter": 0
+    },
+    {
+     "rep": 1,
+     "stage": "B_hidden_trigger",
+     "openWindows": 2,
+     "winKeys": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "hiddenDoFilter": 0
+    },
+    {
+     "rep": 2,
+     "stage": "B_hidden_trigger",
+     "openWindows": 3,
+     "winKeys": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "hiddenDoFilter": 0
+    }
+   ],
+   "b_verdict": "全部 3 轮窗口已开（winKeys 非 null）",
+   "c_flip_window": [
+    {
+     "rep": 0,
+     "opened": true,
+     "flipWindow": {
+      "doFilter_enter": 1,
+      "doFilter_done": 1
+     },
+     "vc": [
+      "visible",
+      "hidden",
+      "visible"
+     ]
+    },
+    {
+     "rep": 1,
+     "opened": true,
+     "flipWindow": {
+      "doFilter_enter": 1,
+      "doFilter_done": 1
+     },
+     "vc": [
+      "visible",
+      "hidden",
+      "visible",
+      "hidden",
+      "visible"
+     ]
+    }
+   ],
+   "c_verdict": "全部 2 轮切回窗口已开"
+  },
+  "sourceFiles": [
+   "tests/_v1_A_after.json",
+   "tests/_v1_B_after.json",
+   "tests/_v1_C_after.json",
+   "tests/_v1_E_after.json"
+  ],
+  "srcSha256ByIdentity": {
+   "declared": "024770625AD743CEE788AF6E98C2055DCF8E1FA85540571A6AD74BFAD6586AE8",
+   "injected": "024770625AD743CEE788AF6E98C2055DCF8E1FA85540571A6AD74BFAD6586AE8",
+   "pageRead": "024770625AD743CEE788AF6E98C2055DCF8E1FA85540571A6AD74BFAD6586AE8",
+   "pageVersion": "2.5.4",
+   "pageBytes": 1056847,
+   "match": true
+  }
+ },
+ "stages": {
+  "bc_post_ms": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 12,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "bc_wake_ms": {
+   "median": 0.35,
+   "min": 0.2,
+   "max": 0.7,
+   "n": 12,
+   "samples": [
+    0.2,
+    0.2,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.4,
+    0.5,
+    0.5,
+    0.6,
+    0.6,
+    0.7
+   ]
+  },
+  "blocking_data_valid": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本轮装置未采集该量（before 有此键，after 无对应采集点）"
+  },
+  "blocking_max_ms": {
+   "median": 0.7,
+   "min": 0.5,
+   "max": 10.8,
+   "n": 11,
+   "samples": [
+    0.5,
+    0.5,
+    0.5,
+    0.6,
+    0.6,
+    0.7,
+    0.7,
+    1,
+    1.1,
+    1.2,
+    10.8
+   ],
+   "note": "只取可见标签轮（hidden 标签 setInterval 迟到量是被节流伪影≈985ms，不作判据）"
+  },
+  "cascade_bc_post_hotkey": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "cascade_bc_post_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "级联口径装置未实现，未测"
+  },
+  "cascade_bc_recv_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "级联口径装置未实现，未测"
+  },
+  "cascade_dofilter_hotkey": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "cascade_dofilter_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "级联口径装置未实现，未测"
+  },
+  "cascade_idb_items_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "级联口径装置未实现，未测"
+  },
+  "cascade_idb_set_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "级联口径装置未实现，未测"
+  },
+  "cascade_save_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "级联口径装置未实现，未测"
+  },
+  "control_action_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "F_control 对照场景装置未实现，未测"
+  },
+  "control_emby_get_count": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "F_control 对照场景装置未实现，未测"
+  },
+  "dofilter_compute_only_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "装置未拆纯计算口径"
+  },
+  "dofilter_first_ms": {
+   "median": 7,
+   "min": 6.3,
+   "max": 25.5,
+   "n": 3,
+   "samples": [
+    6.3,
+    7,
+    25.5
+   ]
+  },
+  "dofilter_ms": {
+   "median": 6.95,
+   "min": 6.1,
+   "max": 25.5,
+   "n": 10,
+   "samples": [
+    6.1,
+    6.3,
+    6.4,
+    6.6,
+    6.9,
+    7,
+    7.1,
+    7.2,
+    7.5,
+    25.5
+   ]
+  },
+  "dofilter_off_control_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "F_control 对照场景装置未实现，未测"
+  },
+  "dofilter_refresh_ms": {
+   "median": 6.4,
+   "min": 6.1,
+   "max": 7.5,
+   "n": 3,
+   "samples": [
+    6.1,
+    6.4,
+    7.5
+   ]
+  },
+  "dofilter_second_ms": {
+   "median": 6.4,
+   "min": 6.1,
+   "max": 7.5,
+   "n": 3,
+   "samples": [
+    6.1,
+    6.4,
+    7.5
+   ]
+  },
+  "emby_get_count": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本机 EMBY 服务未运行（127.0.0.1:8096 拒连），本轮 --armEmby 0，判据④与所有 emby 量不可测"
+  },
+  "emby_get_count_second_entry": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本机 EMBY 服务未运行（127.0.0.1:8096 拒连），本轮 --armEmby 0，判据④与所有 emby 量不可测"
+  },
+  "emby_http_total": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本机 EMBY 服务未运行（127.0.0.1:8096 拒连），本轮 --armEmby 0，判据④与所有 emby 量不可测"
+  },
+  "emby_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本机 EMBY 服务未运行（127.0.0.1:8096 拒连），本轮 --armEmby 0，判据④与所有 emby 量不可测"
+  },
+  "emby_options_count": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本机 EMBY 服务未运行（127.0.0.1:8096 拒连），本轮 --armEmby 0，判据④与所有 emby 量不可测"
+  },
+  "emby_options_count_second_entry": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本机 EMBY 服务未运行（127.0.0.1:8096 拒连），本轮 --armEmby 0，判据④与所有 emby 量不可测"
+  },
+  "emby_share_pct": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本机 EMBY 服务未运行（127.0.0.1:8096 拒连），本轮 --armEmby 0，判据④与所有 emby 量不可测"
+  },
+  "emby_wait_apportioned_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本机 EMBY 服务未运行（127.0.0.1:8096 拒连），本轮 --armEmby 0，判据④与所有 emby 量不可测"
+  },
+  "filterMovieList_ms": {
+   "median": 5.55,
+   "min": 4.8,
+   "max": 22.7,
+   "n": 10,
+   "samples": [
+    4.8,
+    5.1,
+    5.2,
+    5.4,
+    5.5,
+    5.6,
+    5.6,
+    5.7,
+    5.7,
+    22.7
+   ]
+  },
+  "hotkey_action_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "hotkey_dispatch_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "hotkey_dom_churn": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "hotkey_first_mutation_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "hotkey_links_after": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "hotkey_links_before": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "hotkey_links_delta": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "idb_first_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本轮无 IDB/save 写入（EMBY 未运行），无计时样本"
+  },
+  "idb_set_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本轮无 IDB/save 写入（EMBY 未运行），无计时样本"
+  },
+  "idle_bc_post_per_3s": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "idle_dofilter_per_3s": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "idle_mutations_3s": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "longtask_count": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 18,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "longtask_max_ms": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 18,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_A_first_count": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_A_first_max_ms": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_B_second_count": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_B_second_max_ms": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_C_refresh_count": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_C_refresh_max_ms": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_D_hotkey_count": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "lt_D_hotkey_max_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "热键 D 场景本轮未跑（t14 收口令：不再扩场景），此项未测，不得写作「已修复」或「无变化」"
+  },
+  "lt_E_idle_count": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_E_idle_max_ms": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ]
+  },
+  "lt_F_control_count": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "F_control 对照场景装置未实现，未测"
+  },
+  "lt_F_control_max_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "F_control 对照场景装置未实现，未测"
+  },
+  "mtabs_amplification": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "需 EMBY 请求数做分母，EMBY 未运行不可算"
+  },
+  "mtabs_bc_post_total_per_trigger": {
+   "median": 1,
+   "min": 1,
+   "max": 1,
+   "n": 2,
+   "samples": [
+    1,
+    1
+   ],
+   "note": "逐标签 counts.bc_post 求和；同上已重算"
+  },
+  "mtabs_bc_recv_total_per_trigger": {
+   "median": 6,
+   "min": 6,
+   "max": 6,
+   "n": 2,
+   "samples": [
+    6,
+    6
+   ],
+   "note": "逐标签 counts.bc_recv 求和（6 标签合计）；原聚合键曾误取可见标签单值，已按 perTab 重算"
+  },
+  "mtabs_cold_amplification": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_bc_post_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_bc_recv_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_dofilter_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_emby_get_hidden_total": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_emby_get_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_emby_options_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_hidden_dofilter_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_hidden_idb_items_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_idb_items_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_idb_set_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_save_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_cold_tabs": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_dofilter_total_per_trigger": {
+   "median": 1,
+   "min": 1,
+   "max": 1,
+   "n": 2,
+   "samples": [
+    1,
+    1
+   ]
+  },
+  "mtabs_emby_get_hidden_total": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "EMBY 未运行"
+  },
+  "mtabs_emby_get_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "EMBY 未运行"
+  },
+  "mtabs_emby_options_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "EMBY 未运行"
+  },
+  "mtabs_hidden_dofilter_per_trigger": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 2,
+   "samples": [
+    0,
+    0
+   ]
+  },
+  "mtabs_hidden_idb_items_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "同上"
+  },
+  "mtabs_idb_items_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "同上：idb_set_items 全 0（无 carList 写入）"
+  },
+  "mtabs_idb_set_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "EMBY 未运行(--armEmby 0)+装置未做逐标签 idb 聚合：本轮 idb_set_calls 全 0，无法给出该量"
+  },
+  "mtabs_tabs": {
+   "median": 6,
+   "min": 6,
+   "max": 6,
+   "n": 2,
+   "samples": [
+    6,
+    6
+   ]
+  },
+  "mtabs_warm_amplification": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_bc_post_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_bc_recv_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_dofilter_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_emby_get_hidden_total": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_emby_get_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_emby_options_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_hidden_dofilter_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_hidden_idb_items_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_idb_items_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_idb_set_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_save_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "mtabs_warm_tabs": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "冷/温分列需 EMBY 复位协议（081 §6），本轮 EMBY 未运行未做；六标签只给合并口径"
+  },
+  "refresh_sync_ms": {
+   "median": 0.1,
+   "min": 0,
+   "max": 0.1,
+   "n": 12,
+   "samples": [
+    0,
+    0,
+    0,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "save_first_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本轮无 IDB/save 写入（EMBY 未运行），无计时样本"
+  },
+  "save_ms": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "本轮无 IDB/save 写入（EMBY 未运行），无计时样本"
+  },
+  "trigger_action_ms": {
+   "median": 0.3,
+   "min": 0.1,
+   "max": 3013.3,
+   "n": 16,
+   "samples": [
+    0.1,
+    0.1,
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.3,
+    0.3,
+    0.3,
+    0.5,
+    6.4,
+    7.2,
+    25.8,
+    3002.9,
+    3003.8,
+    3013.3
+   ]
+  },
+  "dofilter_enter": {
+   "median": 1,
+   "min": 0,
+   "max": 1,
+   "n": 18,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "bc_post": {
+   "median": 1,
+   "min": 0,
+   "max": 1,
+   "n": 18,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "bc_recv": {
+   "median": 1,
+   "min": 0,
+   "max": 1,
+   "n": 18,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "refresh_calls": {
+   "median": 1,
+   "min": 0,
+   "max": 1,
+   "n": 18,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "idb_set_calls": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 18,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "idb_set_items": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 18,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "mtabs_save_total_per_trigger": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "同上：本轮无 save 调用"
+  },
+  "hidden_window_dofilter": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 3,
+   "samples": [
+    0,
+    0,
+    0
+   ],
+   "note": "隐藏期 5000ms 窗口内 doFilter 进入次数；winKeys 为 null 表示窗口未开（不可用）"
+  },
+  "hidden_window_refresh": {
+   "median": 1,
+   "min": 1,
+   "max": 1,
+   "n": 3,
+   "samples": [
+    1,
+    1,
+    1
+   ]
+  },
+  "flip_window_dofilter": {
+   "median": 1,
+   "min": 1,
+   "max": 1,
+   "n": 2,
+   "samples": [
+    1,
+    1
+   ]
+  },
+  "flip_window_setdata": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 2,
+   "samples": [
+    0,
+    0
+   ],
+   "unmeasured": "装置未挂上 HistoryPlugin.tableObj.setData 钩子（boot 完成后 tableObj 尚未创建），该计数不成立"
+  },
+  "flip_window_showcount": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 2,
+   "samples": [
+    0,
+    0
+   ],
+   "unmeasured": "同上：NewVideoPlugin.showNewVideoCount 钩子未挂上"
+  },
+  "flip_window_loaddata": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 2,
+   "samples": [
+    0,
+    0
+   ],
+   "unmeasured": "同上：NewVideoPlugin.loadData 钩子未挂上"
+  },
+  "flip_window_ok": {
+   "median": 1,
+   "min": 1,
+   "max": 1,
+   "n": 2,
+   "samples": [
+    1,
+    1
+   ]
+  },
+  "e_perTab_doFilter_sum": {
+   "median": 1,
+   "min": 1,
+   "max": 1,
+   "n": 2,
+   "samples": [
+    1,
+    1
+   ]
+  },
+  "e_perTab_doFilter_max": {
+   "median": 0,
+   "min": 0,
+   "max": 1,
+   "n": 12,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1
+   ]
+  },
+  "e_perTab_setData_sum": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "钩子未挂上"
+  },
+  "e_perTab_showCount_sum": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "钩子未挂上"
+  },
+  "e_perTab_loadData_sum": {
+   "median": null,
+   "min": null,
+   "max": null,
+   "n": 0,
+   "samples": [],
+   "unmeasured": "钩子未挂上"
+  },
+  "e_perTab_hidden_nonzero": {
+   "median": 0,
+   "min": 0,
+   "max": 0,
+   "n": 2,
+   "samples": [
+    0,
+    0
+   ]
+  }
+ },
+ "mtabs": {
+  "n": 6,
+  "coldReps": 0,
+  "warmReps": 2,
+  "rows": [
+   {
+    "rep": 1,
+    "phase": "E_six",
+    "valid": true,
+    "tabs": 6,
+    "hiddenTabs": 5,
+    "visIdx": 0,
+    "resetOk": null,
+    "resets": [],
+    "quietSelfCheck": [],
+    "quietDofilter": [],
+    "triggerActionMs": 0.3,
+    "doFilter_total": 1,
+    "hidden_dofilter_total": 0,
+    "doFilter_visible": 1,
+    "bc_post_total": 1,
+    "bc_recv_total": 1,
+    "idb_set_total": null,
+    "idb_items_total": null,
+    "save_total": null,
+    "emby_get_total": null,
+    "emby_options_total": null,
+    "emby_get_hidden_total": null,
+    "hidden_idb_items_total": null,
+    "boots": [
+     {
+      "idx": 0,
+      "hidden": false,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 1,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 2,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 3,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 4,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 5,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     }
+    ],
+    "notes": [
+     "EMBY 未运行：idb/save/emby 合计不可测；逐标签 doFilter 见 perTab"
+    ],
+    "perTab": [
+     {
+      "idx": 0,
+      "hidden": false,
+      "visibility": "visible",
+      "isTrigger": true,
+      "doFilter_enter": 1,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 1,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 1,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 2,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 3,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 4,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 5,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     }
+    ]
+   },
+   {
+    "rep": 2,
+    "phase": "E_six",
+    "valid": true,
+    "tabs": 6,
+    "hiddenTabs": 5,
+    "visIdx": 0,
+    "resetOk": null,
+    "resets": [],
+    "quietSelfCheck": [],
+    "quietDofilter": [],
+    "triggerActionMs": 0.2,
+    "doFilter_total": 1,
+    "hidden_dofilter_total": 0,
+    "doFilter_visible": 1,
+    "bc_post_total": 1,
+    "bc_recv_total": 1,
+    "idb_set_total": null,
+    "idb_items_total": null,
+    "save_total": null,
+    "emby_get_total": null,
+    "emby_options_total": null,
+    "emby_get_hidden_total": null,
+    "hidden_idb_items_total": null,
+    "boots": [
+     {
+      "idx": 0,
+      "hidden": false,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 1,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 2,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 3,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 4,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     },
+     {
+      "idx": 5,
+      "hidden": true,
+      "isListPage": true,
+      "links": 50,
+      "cacheSize": null
+     }
+    ],
+    "notes": [
+     "EMBY 未运行：idb/save/emby 合计不可测；逐标签 doFilter 见 perTab"
+    ],
+    "perTab": [
+     {
+      "idx": 0,
+      "hidden": false,
+      "visibility": "visible",
+      "isTrigger": true,
+      "doFilter_enter": 1,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 1,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 1,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 2,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 3,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 4,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     {
+      "idx": 5,
+      "hidden": true,
+      "visibility": "hidden",
+      "isTrigger": false,
+      "doFilter_enter": 0,
+      "setData": 0,
+      "showCount": 0,
+      "loadData": 0,
+      "bc_recv": 1,
+      "refresh": 0,
+      "emby_get": 0,
+      "hooksBad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "rounds": [
+  {
+   "kind": "dobatch",
+   "ok": true,
+   "err": null,
+   "wallMs": 1279.1,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 25.8,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950757798.7,
+    "trigger": 1795950757799,
+    "doFilter_enter": 1795950757799.1
+   },
+   "counts": {
+    "doFilter_enter": 1,
+    "gm_xhr": 50,
+    "fetch_calls": 50,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "filterMovieList_ms": [
+     22.7
+    ],
+    "doFilter_ms": [
+     25.5
+    ],
+    "gm_xhr_ms": [
+     533.7,
+     788,
+     789.8,
+     790.3,
+     791.1,
+     790.7,
+     790.6,
+     790.6,
+     790.2,
+     790.7,
+     872,
+     873.1,
+     876.1,
+     891.1,
+     892.5,
+     893,
+     894.3,
+     892.3,
+     894.1,
+     892.9,
+     898.7,
+     895.4,
+     896.4,
+     895.3,
+     899.2,
+     897.9,
+     899,
+     901.9,
+     899.4,
+     900,
+     899.1,
+     898.5,
+     899.7,
+     899.2,
+     900.4,
+     896.4,
+     898.1,
+     898.4,
+     897.2,
+     897.8,
+     897.1,
+     901.6,
+     899.7,
+     902.2,
+     899.6,
+     898.2,
+     897.3,
+     897.9,
+     898.8,
+     897.8,
+     436.1,
+     439.5,
+     435.6,
+     505.6,
+     506.2,
+     754.7,
+     756.8,
+     755,
+     755.6,
+     756.6,
+     755.5,
+     759.9,
+     757.1,
+     757.7,
+     760.6,
+     755.9,
+     755.7,
+     761.6,
+     755.8,
+     756.3,
+     755.6,
+     755.2,
+     756.6,
+     767.6,
+     771.2,
+     771.3,
+     771.4,
+     771.4,
+     770.7,
+     772.8,
+     771.5,
+     773.4,
+     771.6,
+     771.6,
+     772.1,
+     771.2,
+     771.3,
+     772.5,
+     771.6,
+     770.8,
+     770.7,
+     771,
+     770.7,
+     771,
+     770.5,
+     770.1,
+     770.6,
+     770.1,
+     770.4,
+     771.8
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 10.8,
+    "n": 33,
+    "samples": [
+     10.8,
+     0.1,
+     0.1,
+     1,
+     0.1,
+     0.5,
+     0.1,
+     1.1,
+     4.6,
+     0.1,
+     0.3,
+     0.1,
+     0.1,
+     0.2,
+     0.2,
+     0.2,
+     0.3,
+     0.2,
+     0.3,
+     0.3,
+     0.4,
+     0.3,
+     0.1,
+     0.5,
+     0.3,
+     0.1,
+     0.1,
+     0.1,
+     0.3,
+     0.1,
+     0.1,
+     0.5,
+     0.5
+    ]
+   },
+   "ev": [
+    {
+     "ev": "doFilter_enter",
+     "at": 1795950757799.1
+    },
+    {
+     "ev": "doFilter_done",
+     "ms": 25.5,
+     "at": 1795950757824.5
+    }
+   ],
+   "errors": [],
+   "before": {
+    "gm_xhr": 50
+   },
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 50,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 50,
+    "urls": [],
+    "byType": {
+     "GET": 50
+    }
+   },
+   "rep": 0,
+   "stage": "A_dobatch"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 1557.7,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.2,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950759080.3,
+    "trigger": 1795950759080.4,
+    "bc_recv": 1795950759080.8,
+    "doFilter_enter": 1795950759382.8
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.4
+    ],
+    "filterMovieList_ms": [
+     5.1
+    ],
+    "doFilter_ms": [
+     6.4
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 0.6,
+    "n": 41,
+    "samples": [
+     0.6,
+     0.5,
+     0.5,
+     0.5,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.3,
+     0.1,
+     0.2,
+     0.4,
+     0.1,
+     0.2,
+     0.4,
+     0.2,
+     0.1,
+     0.4,
+     0.6,
+     0.3,
+     0.6,
+     0.4,
+     0.4,
+     0.5,
+     0.2,
+     0.4,
+     0.1,
+     0.2,
+     0.2,
+     0.2,
+     0.1,
+     0.4,
+     0.4,
+     0.1,
+     0.4,
+     0.5,
+     0.3
+    ]
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795950759080.4001
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795950759080.8
+    },
+    {
+     "ev": "doFilter_enter",
+     "at": 1795950759382.8
+    },
+    {
+     "ev": "doFilter_done",
+     "ms": 6.4,
+     "at": 1795950759389.2
+    }
+   ],
+   "errors": [],
+   "before": {
+    "doFilter_enter": 1,
+    "gm_xhr": 50,
+    "fetch_calls": 50,
+    "doFilter_done": 1
+   },
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "rep": 0,
+   "stage": "A_refresh"
+  },
+  {
+   "kind": "idle",
+   "ok": true,
+   "err": null,
+   "wallMs": 4218,
+   "taskSource": "page-task(setTimeout)",
+   "mutations": 0,
+   "mutSelector": "#masonry",
+   "mutTargets": [],
+   "actionMs": 3013.3,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950760639.5,
+    "trigger": 1795950760639.6
+   },
+   "counts": {},
+   "samples": {},
+   "longtasks": [],
+   "blocking": {
+    "max": 1.1,
+    "n": 102,
+    "samples": [
+     0.2,
+     0.4,
+     0.1,
+     0.3,
+     0.1,
+     0.1,
+     0.4,
+     0.6,
+     0.1,
+     0.1,
+     0.2,
+     0.1,
+     0.4,
+     0.1,
+     0.4,
+     0.5,
+     0.1,
+     0.4,
+     0.1,
+     0.5,
+     0.3,
+     0.1,
+     0.1,
+     0.2,
+     0.5,
+     0.1,
+     0.2,
+     0.4,
+     0.1,
+     0.6,
+     0.3,
+     0.3,
+     0.3,
+     0.1,
+     0.3,
+     0.1,
+     0.1,
+     0.4,
+     0.1,
+     0.1
+    ]
+   },
+   "ev": [],
+   "errors": [],
+   "before": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "rep": 0,
+   "stage": "A_idle"
+  },
+  {
+   "kind": "dobatch",
+   "ok": true,
+   "err": null,
+   "wallMs": 1257.8,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 7.2,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950764860.1,
+    "trigger": 1795950764860.2,
+    "doFilter_enter": 1795950764860.2
+   },
+   "counts": {
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "filterMovieList_ms": [
+     5.4
+    ],
+    "doFilter_ms": [
+     7
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 0.5,
+    "n": 18,
+    "samples": [
+     0.1,
+     0.3,
+     0.1,
+     0.5,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ]
+   },
+   "ev": [
+    {
+     "ev": "doFilter_enter",
+     "at": 1795950764860.2
+    },
+    {
+     "ev": "doFilter_done",
+     "ms": 7.1,
+     "at": 1795950764867.3
+    }
+   ],
+   "errors": [],
+   "before": {},
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "rep": 1,
+   "stage": "A_dobatch"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 1617.8,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.2,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950766119.7,
+    "trigger": 1795950766119.8,
+    "bc_recv": 1795950766120.1,
+    "doFilter_enter": 1795950766427.8
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.3
+    ],
+    "filterMovieList_ms": [
+     5.7
+    ],
+    "doFilter_ms": [
+     7.5
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 0.7,
+    "n": 21,
+    "samples": [
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.2,
+     0.1,
+     0.1,
+     0.1,
+     0.2,
+     0.1,
+     0.1,
+     0.7,
+     0.1,
+     0.1,
+     0.4,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ]
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795950766119.8
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795950766120.1
+    },
+    {
+     "ev": "doFilter_enter",
+     "at": 1795950766427.9001
+    },
+    {
+     "ev": "doFilter_done",
+     "ms": 7.5,
+     "at": 1795950766435.3
+    }
+   ],
+   "errors": [],
+   "before": {
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "rep": 1,
+   "stage": "A_refresh"
+  },
+  {
+   "kind": "idle",
+   "ok": true,
+   "err": null,
+   "wallMs": 4258.6,
+   "taskSource": "page-task(setTimeout)",
+   "mutations": 0,
+   "mutSelector": "#masonry",
+   "mutTargets": [],
+   "actionMs": 3002.9,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950767739,
+    "trigger": 1795950767739
+   },
+   "counts": {},
+   "samples": {},
+   "longtasks": [],
+   "blocking": {
+    "max": 1.2,
+    "n": 93,
+    "samples": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.1,
+     0.4,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.2,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.3,
+     0.1,
+     0.3,
+     0.6,
+     0.2,
+     0.4,
+     0.4,
+     0.1,
+     0.4,
+     0.5,
+     0.2,
+     0.1,
+     0.1,
+     0.1,
+     0.3,
+     0.1,
+     0.3,
+     0.1,
+     0.1,
+     0.1,
+     0.4,
+     0.3,
+     0.5,
+     0.5,
+     0.2
+    ]
+   },
+   "ev": [],
+   "errors": [],
+   "before": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "rep": 1,
+   "stage": "A_idle"
+  },
+  {
+   "kind": "dobatch",
+   "ok": true,
+   "err": null,
+   "wallMs": 1258.2,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 6.4,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950771999.1,
+    "trigger": 1795950771999.2,
+    "doFilter_enter": 1795950771999.2
+   },
+   "counts": {
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "filterMovieList_ms": [
+     5.2
+    ],
+    "doFilter_ms": [
+     6.3
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 0.5,
+    "n": 21,
+    "samples": [
+     0.5,
+     0.1,
+     0.3,
+     0.2,
+     0.4,
+     0.4,
+     0.2,
+     0.3,
+     0.2,
+     0.1,
+     0.4,
+     0.1,
+     0.5,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.2,
+     0.4,
+     0.5,
+     0.5
+    ]
+   },
+   "ev": [
+    {
+     "ev": "doFilter_enter",
+     "at": 1795950771999.2
+    },
+    {
+     "ev": "doFilter_done",
+     "ms": 6.3,
+     "at": 1795950772005.5
+    }
+   ],
+   "errors": [],
+   "before": {},
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "rep": 2,
+   "stage": "A_dobatch"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 1559,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.2,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950773258.5,
+    "trigger": 1795950773258.6,
+    "bc_recv": 1795950773258.8,
+    "doFilter_enter": 1795950773568.4
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.2
+    ],
+    "filterMovieList_ms": [
+     4.8
+    ],
+    "doFilter_ms": [
+     6.1
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 0.6,
+    "n": 27,
+    "samples": [
+     0.6,
+     0.4,
+     0.4,
+     0.4,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.5,
+     0.1,
+     0.5,
+     0.5,
+     0.1,
+     0.1,
+     0.1,
+     0.4,
+     0.1,
+     0.1,
+     0.1,
+     0.3,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.5,
+     0.1
+    ]
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795950773258.6
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795950773258.8
+    },
+    {
+     "ev": "doFilter_enter",
+     "at": 1795950773568.4001
+    },
+    {
+     "ev": "doFilter_done",
+     "ms": 6.2,
+     "at": 1795950773574.6
+    }
+   ],
+   "errors": [],
+   "before": {
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "rep": 2,
+   "stage": "A_refresh"
+  },
+  {
+   "kind": "idle",
+   "ok": true,
+   "err": null,
+   "wallMs": 4258.8,
+   "taskSource": "page-task(setTimeout)",
+   "mutations": 0,
+   "mutSelector": "#masonry",
+   "mutTargets": [],
+   "actionMs": 3003.8,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950774818.7,
+    "trigger": 1795950774818.9
+   },
+   "counts": {},
+   "samples": {},
+   "longtasks": [],
+   "blocking": {
+    "max": 0.5,
+    "n": 72,
+    "samples": [
+     0.1,
+     0.1,
+     0.2,
+     0.3,
+     0.1,
+     0.5,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.5,
+     0.3,
+     0.5,
+     0.4,
+     0.2,
+     0.4,
+     0.2,
+     0.3,
+     0.2,
+     0.3,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.5,
+     0.1,
+     0.5,
+     0.5,
+     0.4,
+     0.1,
+     0.1,
+     0.2,
+     0.5,
+     0.4,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ]
+   },
+   "ev": [],
+   "errors": [],
+   "before": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "vis": "visible",
+   "vc": [
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "A",
+    "vis": "visible",
+    "vc": [
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "rep": 2,
+   "stage": "A_idle"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 2171.1,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.3,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795951269846.5,
+    "trigger": 1795951269846.7,
+    "bc_recv": 1795951269847.1
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.3
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 982.8,
+    "n": 3,
+    "samples": [
+     584.8,
+     982.8,
+     966.2
+    ],
+    "note": "hidden 标签定时器被节流，setInterval 迟到量不可与可见页比较（仅记录，不作判据）"
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795951269846.8
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795951269847.1
+    }
+   ],
+   "errors": [],
+   "before": {
+    "gm_xhr": 50
+   },
+   "vis": "hidden",
+   "vc": [
+    "visible",
+    "hidden"
+   ],
+   "mut": 0,
+   "windows": [
+    {
+     "name": "hidden_trigger",
+     "startAt": 1795951269846.5,
+     "endAt": null,
+     "ms": 5000,
+     "keys": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "open": true
+    }
+   ],
+   "winKeys": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "tab": {
+    "tag": "B-hid",
+    "vis": "hidden",
+    "vc": [
+     "visible",
+     "hidden"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "hiddenDoFilter": 0,
+   "peerCounts": {
+    "gm_xhr": 50,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "peerNet": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "visibilityDuring": "hidden",
+   "rep": 0,
+   "stage": "B_hidden_trigger"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 2792.9,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.1,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795951273236.6,
+    "trigger": 1795951273236.7,
+    "bc_recv": 1795951273237
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0
+    ],
+    "bc_wake_ms": [
+     0.3
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 987.2,
+    "n": 3,
+    "samples": [
+     966.1,
+     987.2,
+     980.3
+    ],
+    "note": "hidden 标签定时器被节流，setInterval 迟到量不可与可见页比较（仅记录，不作判据）"
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795951273236.7
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795951273237
+    },
+    {
+     "ev": "window_close",
+     "name": "hidden_trigger",
+     "keys": {
+      "refresh_calls": 2,
+      "bc_post": 2,
+      "bc_post_refresh": 2,
+      "bc_recv": 2,
+      "bc_recv_refresh": 2
+     },
+     "at": 1795951275029.3
+    }
+   ],
+   "errors": [],
+   "before": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "vis": "hidden",
+   "vc": [
+    "visible",
+    "hidden"
+   ],
+   "mut": 0,
+   "windows": [
+    {
+     "name": "hidden_trigger",
+     "startAt": 1795951269846.5,
+     "endAt": 1795951275029.3,
+     "ms": 5000,
+     "keys": {
+      "refresh_calls": 2,
+      "bc_post": 2,
+      "bc_post_refresh": 2,
+      "bc_recv": 2,
+      "bc_recv_refresh": 2
+     },
+     "open": false
+    },
+    {
+     "name": "hidden_trigger",
+     "startAt": 1795951273236.6,
+     "endAt": null,
+     "ms": 5000,
+     "keys": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "open": true
+    }
+   ],
+   "winKeys": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "tab": {
+    "tag": "B-hid",
+    "vis": "hidden",
+    "vc": [
+     "visible",
+     "hidden"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "hiddenDoFilter": 0,
+   "peerCounts": {
+    "gm_xhr": 50,
+    "bc_recv": 2,
+    "bc_recv_refresh": 2,
+    "doFilter_enter": 2,
+    "doFilter_done": 2
+   },
+   "peerNet": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "visibilityDuring": "hidden",
+   "rep": 1,
+   "stage": "B_hidden_trigger"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 2789.7,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.1,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795951277235.3,
+    "trigger": 1795951277235.4,
+    "bc_recv": 1795951277236.1
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0
+    ],
+    "bc_wake_ms": [
+     0.7
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 984.2,
+    "n": 3,
+    "samples": [
+     984.2,
+     979.8,
+     982
+    ],
+    "note": "hidden 标签定时器被节流，setInterval 迟到量不可与可见页比较（仅记录，不作判据）"
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795951277235.4
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795951277236.1
+    },
+    {
+     "ev": "window_close",
+     "name": "hidden_trigger",
+     "keys": {
+      "refresh_calls": 2,
+      "bc_post": 2,
+      "bc_post_refresh": 2,
+      "bc_recv": 2,
+      "bc_recv_refresh": 2
+     },
+     "at": 1795951279023.1
+    }
+   ],
+   "errors": [],
+   "before": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "vis": "hidden",
+   "vc": [
+    "visible",
+    "hidden"
+   ],
+   "mut": 0,
+   "windows": [
+    {
+     "name": "hidden_trigger",
+     "startAt": 1795951269846.5,
+     "endAt": 1795951275029.3,
+     "ms": 5000,
+     "keys": {
+      "refresh_calls": 2,
+      "bc_post": 2,
+      "bc_post_refresh": 2,
+      "bc_recv": 2,
+      "bc_recv_refresh": 2
+     },
+     "open": false
+    },
+    {
+     "name": "hidden_trigger",
+     "startAt": 1795951273236.6,
+     "endAt": 1795951279023.1,
+     "ms": 5000,
+     "keys": {
+      "refresh_calls": 2,
+      "bc_post": 2,
+      "bc_post_refresh": 2,
+      "bc_recv": 2,
+      "bc_recv_refresh": 2
+     },
+     "open": false
+    },
+    {
+     "name": "hidden_trigger",
+     "startAt": 1795951277235.3,
+     "endAt": null,
+     "ms": 5000,
+     "keys": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "open": true
+    }
+   ],
+   "winKeys": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "tab": {
+    "tag": "B-hid",
+    "vis": "hidden",
+    "vc": [
+     "visible",
+     "hidden"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "hiddenDoFilter": 0,
+   "peerCounts": {
+    "gm_xhr": 50,
+    "bc_recv": 3,
+    "bc_recv_refresh": 3,
+    "doFilter_enter": 3,
+    "doFilter_done": 3
+   },
+   "peerNet": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "visibilityDuring": "hidden",
+   "rep": 2,
+   "stage": "B_hidden_trigger"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 2809.3,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.5,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950713215.7,
+    "trigger": 1795950713215.9,
+    "bc_recv": 1795950713216.6
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.6
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 984.4,
+    "n": 3,
+    "samples": [
+     971.6,
+     984.4,
+     982.1
+    ]
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795950713215.9001
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795950713216.5
+    }
+   ],
+   "errors": [],
+   "before": {
+    "gm_xhr": 6
+   },
+   "vis": "hidden",
+   "vc": [
+    "visible",
+    "hidden"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "C-tgt",
+    "vis": "hidden",
+    "vc": [
+     "visible",
+     "hidden"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "phase": "hidden",
+   "rep": 0,
+   "stage": "C_hidden"
+  },
+  {
+   "kind": "restore",
+   "phase": "restore",
+   "ok": true,
+   "taskSource": "page-task(visibilitychange)",
+   "visBefore": "hidden",
+   "visAfter": "visible",
+   "vcLenBefore": 2,
+   "vc": [
+    "visible",
+    "hidden",
+    "visible"
+   ],
+   "frontMs": 100,
+   "counts": {
+    "refresh_calls": 0,
+    "bc_post": 0,
+    "bc_post_refresh": 0,
+    "bc_recv": 0,
+    "bc_recv_refresh": 0,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.6
+    ],
+    "filterMovieList_ms": [
+     5.6
+    ],
+    "doFilter_ms": [
+     7.2
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": null,
+    "n": 0,
+    "note": "snap 的 jitMax 是累计值，切回窗口内看 counts.ev 与 longtasks"
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "flipWindow": {
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "winOnVisible": 500,
+   "rep": 0,
+   "stage": "C_restore"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 2381.3,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.3,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795950718648.3,
+    "trigger": 1795950718648.4,
+    "bc_recv": 1795950718648.9
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.5
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 986.9,
+    "n": 3,
+    "samples": [
+     686.1,
+     986.9,
+     984.6
+    ]
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795950718648.4001
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795950718648.9001
+    }
+   ],
+   "errors": [],
+   "before": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "vis": "hidden",
+   "vc": [
+    "visible",
+    "hidden",
+    "visible",
+    "hidden"
+   ],
+   "mut": 0,
+   "windows": [
+    {
+     "name": "flip",
+     "startAt": 1795950716096,
+     "endAt": 1795950716611.4001,
+     "ms": 500,
+     "keys": {
+      "doFilter_enter": 1,
+      "doFilter_done": 1
+     },
+     "open": false
+    }
+   ],
+   "tab": {
+    "tag": "C-tgt",
+    "vis": "hidden",
+    "vc": [
+     "visible",
+     "hidden",
+     "visible",
+     "hidden"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "phase": "hidden",
+   "rep": 1,
+   "stage": "C_hidden"
+  },
+  {
+   "kind": "restore",
+   "phase": "restore",
+   "ok": true,
+   "taskSource": "page-task(visibilitychange)",
+   "visBefore": "hidden",
+   "visAfter": "visible",
+   "vcLenBefore": 4,
+   "vc": [
+    "visible",
+    "hidden",
+    "visible",
+    "hidden",
+    "visible"
+   ],
+   "frontMs": 100,
+   "counts": {
+    "refresh_calls": 0,
+    "bc_post": 0,
+    "bc_post_refresh": 0,
+    "bc_recv": 0,
+    "bc_recv_refresh": 0,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.5
+    ],
+    "filterMovieList_ms": [
+     5.6
+    ],
+    "doFilter_ms": [
+     6.6
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": null,
+    "n": 0,
+    "note": "snap 的 jitMax 是累计值，切回窗口内看 counts.ev 与 longtasks"
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "flipWindow": {
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "winOnVisible": 500,
+   "rep": 1,
+   "stage": "C_restore"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 1568.1,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.3,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795951319657.9,
+    "trigger": 1795951319658.1,
+    "bc_recv": 1795951319658.5,
+    "doFilter_enter": 1795951319966.1
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0.1
+    ],
+    "bc_wake_ms": [
+     0.3
+    ],
+    "filterMovieList_ms": [
+     5.7
+    ],
+    "doFilter_ms": [
+     7.1
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 0.7,
+    "n": 28,
+    "samples": [
+     0.6,
+     0.1,
+     0.5,
+     0.1,
+     0.1,
+     0.3,
+     0.2,
+     0.5,
+     0.1,
+     0.5,
+     0.1,
+     0.1,
+     0.1,
+     0.5,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.4,
+     0.5,
+     0.5,
+     0.2,
+     0.1,
+     0.1,
+     0.7,
+     0.3,
+     0.1,
+     0.1
+    ]
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795951319658.0999
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795951319658.4
+    },
+    {
+     "ev": "doFilter_enter",
+     "at": 1795951319966.0999
+    },
+    {
+     "ev": "doFilter_done",
+     "ms": 7.1,
+     "at": 1795951319973.0999
+    }
+   ],
+   "errors": [],
+   "before": {},
+   "vis": "visible",
+   "vc": [
+    "visible",
+    "hidden",
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "E0",
+    "vis": "visible",
+    "vc": [
+     "visible",
+     "hidden",
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "perTab": [
+    {
+     "tab": "E0",
+     "vis": "visible",
+     "counts": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1,
+      "doFilter_enter": 1,
+      "doFilter_done": 1
+     },
+     "delta": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1,
+      "doFilter_enter": 1,
+      "doFilter_done": 1
+     },
+     "steps": {
+      "doFilter": 1,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 1
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden",
+      "visible"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E1",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E2",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E3",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E4",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E5",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    }
+   ],
+   "stepTotals": {
+    "doFilter": 1,
+    "setData": 0,
+    "showNewVideoCount": 0,
+    "loadData": 0
+   },
+   "rep": 0,
+   "stage": "E_six"
+  },
+  {
+   "kind": "refresh",
+   "ok": true,
+   "err": null,
+   "wallMs": 1614.5,
+   "taskSource": "page-task(setTimeout)",
+   "actionMs": 0.2,
+   "quietMs": 1200,
+   "marks": {
+    "dispatch": 1795951322450.9,
+    "trigger": 1795951322451,
+    "bc_recv": 1795951322451.2,
+    "doFilter_enter": 1795951322765.7
+   },
+   "counts": {
+    "refresh_calls": 1,
+    "bc_post": 1,
+    "bc_post_refresh": 1,
+    "bc_recv": 1,
+    "bc_recv_refresh": 1,
+    "doFilter_enter": 1,
+    "doFilter_done": 1
+   },
+   "samples": {
+    "bc_post_ms": [
+     0
+    ],
+    "refresh_sync_ms": [
+     0
+    ],
+    "bc_wake_ms": [
+     0.2
+    ],
+    "filterMovieList_ms": [
+     5.5
+    ],
+    "doFilter_ms": [
+     6.9
+    ]
+   },
+   "longtasks": [],
+   "blocking": {
+    "max": 1,
+    "n": 18,
+    "samples": [
+     0.9,
+     0.2,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.6,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     1,
+     0.1,
+     0.1
+    ]
+   },
+   "ev": [
+    {
+     "ev": "bc_post",
+     "type": "refresh",
+     "at": 1795951322451
+    },
+    {
+     "ev": "bc_recv",
+     "type": "refresh",
+     "at": 1795951322451.2
+    },
+    {
+     "ev": "doFilter_enter",
+     "at": 1795951322765.7998
+    },
+    {
+     "ev": "doFilter_done",
+     "ms": 6.9,
+     "at": 1795951322772.5999
+    }
+   ],
+   "errors": [],
+   "before": {},
+   "vis": "visible",
+   "vc": [
+    "visible",
+    "hidden",
+    "visible"
+   ],
+   "mut": 0,
+   "windows": [],
+   "tab": {
+    "tag": "E0",
+    "vis": "visible",
+    "vc": [
+     "visible",
+     "hidden",
+     "visible"
+    ]
+   },
+   "net": {
+    "total": 0,
+    "emby_get": 0,
+    "emby_options": 0,
+    "emby_other": 0,
+    "other": 0,
+    "urls": [],
+    "byType": {}
+   },
+   "perTab": [
+    {
+     "tab": "E0",
+     "vis": "visible",
+     "counts": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1,
+      "doFilter_enter": 1,
+      "doFilter_done": 1
+     },
+     "delta": {
+      "refresh_calls": 1,
+      "bc_post": 1,
+      "bc_post_refresh": 1,
+      "bc_recv": 1,
+      "bc_recv_refresh": 1,
+      "doFilter_enter": 1,
+      "doFilter_done": 1
+     },
+     "steps": {
+      "doFilter": 1,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 1
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden",
+      "visible"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E1",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E2",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E3",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E4",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    },
+    {
+     "tab": "E5",
+     "vis": "hidden",
+     "counts": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "delta": {
+      "bc_recv": 1,
+      "bc_recv_refresh": 1
+     },
+     "steps": {
+      "doFilter": 0,
+      "setData": 0,
+      "showNewVideoCount": 0,
+      "loadData": 0,
+      "embyGet": 0,
+      "bc_recv": 1,
+      "refresh": 0
+     },
+     "net": {
+      "total": 0,
+      "emby_get": 0,
+      "emby_options": 0,
+      "emby_other": 0,
+      "other": 0,
+      "urls": [],
+      "byType": {}
+     },
+     "vc": [
+      "visible",
+      "hidden"
+     ],
+     "hooks": {
+      "ok": [],
+      "bad": [
+       "HistoryPlugin.tableObj.setData 缺失",
+       "NewVideoPlugin.showNewVideoCount 缺失",
+       "NewVideoPlugin.loadData 缺失"
+      ]
+     },
+     "errors": []
+    }
+   ],
+   "stepTotals": {
+    "doFilter": 1,
+    "setData": 0,
+    "showNewVideoCount": 0,
+    "loadData": 0
+   },
+   "rep": 1,
+   "stage": "E_six"
+  }
+ ]
+}
