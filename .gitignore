@@ -29,6 +29,10 @@ JAV-MultiTag-V2/tests/verify_*.log
 !JAV-MultiTag-V2/tests/_equiv_probe.js
 !JAV-MultiTag-V2/tests/_bench_codes.txt
 
+# 网页「全文件另存」的伴生素材目录（<页面名>_files/ 下的站点 CSS/JS 与封面缩略图）
+# 体积大、可重新访问站点获得；只入库 .html 快照本身，不入库这些伴生素材
+_参考资料/网站抓取/**/*_files/
+
 # 本机 / 编辑器
 .DS_Store
 Thumbs.db

@@ -111,8 +111,9 @@ ok("B2-12 新站预览绑定 mouseenter", /on\("mouseenter", "#jv-newsite-entry-
   "预览仍只是一部分，点击才进完整弹窗——但 hover 必须存在");
 
 console.log("\n== 批 3：A 组轻量站 / sukebei 三列复制 / #8 两开关标清 ==");
-// 3-1 A 组 7 域（8 个 host）加 @match，且绝不进 SITE_ADAPTERS
-const LIGHT = ["javlibrary.com", "jinjier.art", "fc2cmadb.com", "manko.fun", "v.anxia.com", "sehuatang.net", "u3c3.com", "u9a9.com"];
+// 3-1 A 组 7 域加 @match，且绝不进 SITE_ADAPTERS
+// V2.7.0（用户 m01098 拍板）：v.anxia.com 域名已废弃，站点整体删除，故本清单同步去掉它。
+const LIGHT = ["javlibrary.com", "jinjier.art", "fc2cmadb.com", "manko.fun", "sehuatang.net", "u3c3.com", "u9a9.com"];
 const matchBlock = sliceBetween("// @match", "// @include");
 LIGHT.forEach((d, i) => {
   ok(`B3-1.${i + 1} @match 覆盖 ${d}`, matchBlock.indexOf("https://" + d + "/*") !== -1 || matchBlock.indexOf("// @match        https://" + d + "/*") !== -1,
@@ -123,12 +124,20 @@ LIGHT.forEach((d, i) => {
 ok("B3-2 A 组 @match 未用废弃旧名 fc2ppvdb.com", matchBlock.indexOf("fc2ppvdb.com") === -1,
   "JEL CONFIG 里写的是旧名，用户告知已废弃更名；A 组 @match 须以 fc2cmadb.com 为准");
 const adaptersBlock = sliceBetween("const SITE_ADAPTERS = [", "const activeAdapter = SITE_ADAPTERS.find");
-ok("B3-3 SITE_ADAPTERS 仍是 6 个",
-  (adaptersBlock.match(/\bid:\s*['"][^'"]+['"]/g) || []).length === 6,
-  "058 §1J.4 条款1：补站 ≠ 给每站写全功能适配器，绝不新增条目");
+/* V2.7.0（用户 m00930 拍板）：avbase 升为样板站，正式新建 adapter 纳入 isNewSite，条目数 6 变 7。
+   V2.7.2（用户 m01098 拍板）：onejav 纳入，条目数 7 变 8。
+   这里保留原契约的意图（不许为「补站」把轻量站硬塞进适配器），
+   改为断言「恰好 8 个，且新增的只有 avbase 与 onejav」。 */
+ok("B3-3 SITE_ADAPTERS 恰为 8 个（V2.7.0 起含 avbase，V2.7.2 起含 onejav）",
+  (adaptersBlock.match(/\bid:\s*['"][^'"]+['"]/g) || []).length === 8,
+  "058 §1J.4 条款1 原为 6；后续用户拍板新增 avbase/onejav，A 组轻量站仍不得进入");
+ok("B3-3b 新增 adapter 只有 avbase 与 onejav",
+  /id:\s*'avbase'/.test(adaptersBlock) && /id:\s*'onejav'/.test(adaptersBlock) &&
+  !/id:\s*'(javlibrary|jinjier|fc2cmadb|manko|sehuatang|u3c3|u9a9)'/.test(adaptersBlock),
+  "轻量站一律走轻量层，避免适配器膨胀；v.anxia 已按 m01098 删除");
 ok("B3-4 轻量站判定存在", /const JV_LIGHT_SITE_HOSTS = Object\.freeze\(\[/.test(T) && /const isLightSite = /.test(T),
   "A 组走独立轻量文本层，不依赖 window.__jvGetCarInfo");
-ok("B3-5 jvRescan 为轻量站早退", /if \(isLightSite\) \{[\s\S]{0,200}jvLinkifyLightPage\(\)/.test(T),
+ok("B3-5 jvRescan 为轻量站早退", /if \(isLightSite\) \{[\s\S]{0,240}jvLinkifyLightPage\((?:roots)?\)/.test(T),
   "A 组无 getter，不进这个分支的话整个 forEach 空转，页面上一个番号都不会变链");
 before("B3-6 轻量分支在选择器遍历之前", "if (isLightSite) {", "const sel = isNewSite ? activeAdapter.selectors.itemSelector",
   "早退必须在 forEach 之前，否则等于没退");

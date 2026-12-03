@@ -1,3 +1,824 @@
+## 2026-12-03 — 2.9.10：115 审查复核返修
+
+- 修复重复 `jvReadImportJournal` 覆盖、租约 owner 释放不一致与基线/写后校验边界；导入、清空及恢复成功通知统一带原始操作时间，清空不再回写空 car_list。
+- 恢复时快照缺失/读取失败保留 journal，不删除现场；无 `startedAt` 的旧单键不永久阻塞；SPA 监听可卸载、history 包装可还原，详情身份和慢 DOM 重试保留。
+- 预览移出/销毁取消 rAF，列表悬停改文档级委托；JavBus 高度集中复位、测量、写入；轻量站识图入口和设置输入监听完成防重绑。
+- `node --check` 通过；40 门 **1790 PASS / 0 FAIL**。四道旧协议/版本断言已按实际生产链更新，不删除行为断言。Tampermonkey 实机未验；0 外部进程、无需 Sweep。
+- 当前指纹：20887 行 / 1297100 字节 / CR=0 / sha256 `7ED446A7B7600ACA024F6FEC4864E576A43CBE934DA4BD76A180179015E39192`。复核意见与反馈见 `notes/V2.9.2/116-V2.9.10-实施方-115复核返修记录.md`。
+
+---
+
+
+
+**触发**：用户 `m00925` 明确「同意施工，现在你的身份转变为实施方，原先实施方的工作由你来进行。阶段2+3+4需要一次性做完。做完后落盘文档。」；本次不改既有审查报告。
+
+**阶段2（数据与凭据安全）**：Web Locks 同源互斥，不支持时使用带 owner 的短租约；journal/rollback 按 owner+startedAt 隔离并兼容旧键；导入前后固定基线摘要校验；写后读回、digest、restored 幂等收尾与失败保留现场；`importData([])` 清空和 `importDataSafe` 成功后通知空表/新表，失败不广播半截数据。深层及循环凭据递归脱敏、白名单保持不含全库同步快照，番号清理预判/实删共用同源集合。
+
+**阶段3（生命周期与监听）**：history 导航、popstate/pageshow 合并为 80ms SPA 刷新；轻量站扫描支持 roots 增量；热键和识图入口使用命名空间防重复绑定；MutationObserver 只积累新增根并定时扫描。
+
+**阶段4（性能）**：预览 mousemove 合帧并缓存尺寸；链接移入移出走文档级委托；JavBus 高度批量写入、集中测量、再恢复，减少读写交错；保留现有缓存、索引、同步语义与站点范围，不新增 `@require`。
+
+**验证**：`node --check` EXIT=0；`verify_v296_stage2.js` 155 PASS / 0 FAIL；`verify_batch1to4.js` 76 PASS / 0 FAIL。仅 Node 静态/行为沙箱，**Tampermonkey 实机未验**；没有启动浏览器或其他外部进程，0 实例、无需 Sweep。
+
+**指纹**：20817 行 / 1291411 字节 / CR=0 / sha256 `E69BCC87AFF8BC70ACE8A86237BF84A56344A57F455DE39E010773A004DDF33F`。施工记录：`notes/V2.9.2/114-V2.9.9-实施方-阶段2至4施工记录.md`。
+
+---
+
+
+
+**触发**：用户 `m03505` 催办后开工，承接 `m03485`「110 审查方出具了意见」。依据 `notes/V2.9.2/110` §三 N1/N2/N3 与 §五 五条最小反例门，做一轮局部收尾，**不进入阶段3**。
+
+**版本**：`@version 2.9.7` → `2.9.8`。指纹：**20734 行 / 1286687 字节 / CR=0（纯 LF）/ sha256 `ED5035B82B50E4D979D25D743A2894E15F398339CCA7139028C2184DF31FFC0F`**（110 基线 20543 行 / 1273655 字节 / `1AF2F04F…`，+191 行 / +13032 字节）。
+
+**§三 N1 — 恢复链不再把失败当成功**（原 `src:2416-2417` `keys()` 失败直接 `return`、`src:2424` 删键无汇总、`src:2484-2485` 删两键 `catch{}`）：
+- `jvImportRestoreRollback`（`src:2465`）：`forage.keys()` 抛错或不可用 → 抛 `err.code="JV_RESTORE_KEYS_UNREADABLE"`（「回滚快照已写回，但无法枚举现存键，恢复未完成」/「当前存储不支持枚举键」）；逐键删多余键时收集 `pruneFailed[]`，非空 → 抛 `err.code="JV_RESTORE_PRUNE_FAILED"`、`err.failed` 带明细（「有 N 个多余键删除失败，恢复未完成」）。
+- 新增 `jvImportCleanupMarks(msg)`（`src:2579`）：统一收尾且在递归时返 false 保留现场并记「下次启动只做收尾、不会重放旧快照」；**先删 journal 再删快照**（顺序理由：反过来会落到「无快照」分支误报「数据可能不完整」）；快照删失败 → 返回 true + 告警「已无标记指向，不会被自动使用」。
+- 新增 **`restored` 阶段**：恢复成功后先 `setItem(journal,{phase:"restored",keys,owner,startedAt,restoredAt})` 再清标记；启动遇 `restored`（`src:2596`）只做 `jvImportStillOwner` 复核 + 幂等收尾，**绝不调 `jvImportRestoreRollback`**。原实现的真实丢数据路径：恢复成功但 journal 删失败 → 下次启动按 `writing` 重放旧快照 → **覆盖恢复后新增的收藏**。阶段推进失败 → 告警 + return false（下次重复一次幂等恢复，不丢数据）。
+
+**§三 N2 — `written` 不再是完整性的唯一凭证**（原 `src:2452-2455` 仅凭标记就删唯一快照）：
+- 新增 `jvImportDigestOf(value)`（`src:2442`，FNV-1a 32 位 + ":" + JSON 长度）、`jvImportDigestOfKeys(sm,keys)`（`src:2453`，逐键 `k=digest|` 拼接再整体摘要，任一键读不到返回 null）、`jvImportVerifyWritten(journal)`（`src:2553`）、`jvImportStillOwner(journal)`（`src:2571`，owner+startedAt 比对）。
+- write 侧 `phase:"written"` 落库前算摘要，算不出即抛「导入写入校验失败：无法计算写后摘要（有键读不出来）」。校验表：无 keys → 不通过；`keys` 空且 `clearAll:true` → 通过；`keys` 空无 clearAll → 不通过；无 owner / 无 digest → 不通过；digest 重算不一致 → 不通过并告警实际值与标记值。不符则**保留 rollback 并告警**，不再静默删快照。
+- clear-all 特例：`StorageManager.importData`（`src:2003`）写 `{phase:"written",keys:[],clearAll:true,owner,startedAt}`——否则每次「清空所有数据」后首次启动都误判校验不通过、快照永久残留。
+
+**§三 N3 — 读失败与「确认没有」分家**：`jvReadImportJournal`（`src:2401`）catch 改返回 `{__readError:true,message}` 哨兵，正常无记录仍返回 `null`。四处互斥判据全部先判哨兵并抛「无法读取导入互斥标记，为安全起见已中止本次导入（未改动本地数据）」：`src:2011`（clear-all）/ `src:2136`（首判）/ `src:2153`（二次复核）/ `src:2175`（提交前复核）；`jvImportRecoverIfNeeded`（`src:2599`）读失败告警「本次不做任何恢复（避免误伤数据），下次启动会重试」并 return false；`jvImportStillOwner`（`src:2572`）读失败视为「不是我了」。
+
+**同族自查 3 处**（用户 m02545 要求「避免下次再审又出问题」）：clear-all 成功、clear-all 失败回滚后、`importDataSafe` 失败回滚后三条清理路径全部改走 `jvImportCleanupMarks`，失败回滚后先把阶段推到 `restored` 再清——原实现这三处都是 `catch(e0){}` 静默，同样会把「没清成」当成「清完了」。
+
+**门**：`tests/verify_v296_stage2.js` 129 → **155** 条（新增 §14 恢复辅助键失败 5 条 / §15 journal 删失败→restored→重启不重放 6 条（含「★恢复后新增收藏没被旧快照覆盖」核心反例）/ §16 written 摘要校验 6 条 / §17 journal 读失败 5 条 / §18 双 owner 争用 3 条）；mock 新增 `keysFail`、`removeFailKeys[]` 故障注入；其余 39 门**零修订、零放宽**。
+
+**验证**：`node --check` EXIT=0；**40 门 TOTAL_PASS=1790 / FAIL=0**。
+
+**未验（全部只有静态门/行为沙箱）**：TM 实机「失败导入→恢复→继续保存→重启」全链路；恢复后 4 缓存自洽；双标签同时导入让行；`restored` 阶段跨标签可见性；摘要函数在大库（数千条）下的耗时。
+
+---
+
+## 2026-12-02 — 2.9.7：阶段2 二次返修（审查方 108 §二 R1~R4 + §三 边界）
+
+**触发**：用户 `m02545`「审查方已经出具了审查意见！根据审查意见开始修改」——按 `notes/V2.9.2/108` §五 做一轮局部返修，**不进入阶段3**。用户同一句还点名「每次审查都必然会发现问题」，故本轮额外做同族自查（§六）。
+
+**版本**：`@version 2.9.6` → `2.9.7`。指纹：**20543 行 / 1273655 字节 / CR=0（纯 LF）/ sha256 `1AF2F04F95A139692DB62126A38F5C6DC1FCCADD0E0A66BEE38E80F4729B80D1`**（对照 108 审查基线 20351 行 / 1257246 字节 / `E0716187…`：+192 行、+16409 字节）。
+
+施工记录：`notes/V2.9.2/109-V2.9.7-组长-阶段2二次返修施工记录.md`。
+
+### 一、R1 恢复失败必须保住 journal 与回滚快照（高）
+
+| 项    | 内容                                                                                                                                                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 现象   | `jvImportRestoreRollback` 先 `forage.clear()` 再逐键恢复：第 N 个键写失败 → 库停在半截空库，而 `jvImportRecoverIfNeeded` 的后续无条件 `removeItem` 又把 `jv_import_journal` 与 `jv_import_rollback` 一起删掉。108 注入证据 `PROBE_RECOVERY_WRITE_FAILURE {"returned":false,"hasOriginal":false,"hasPartial":false,"hasJournal":false,"hasRollback":false}` |
+| 修法   | ①**删掉先 clear**，改「先逐键 `jvSetItemCore(…,{noSync:true})` 写回快照 → 再用 `forage.keys()` 枚举删除『快照里没有的键』」；②两枚元数据键永不删，保住重试能力；③**只有恢复成功才清两键**；④catch 分支故意不删任何键，日志改为「导入中断恢复失败，已保留恢复标记与快照，下次启动会重试」；⑤无快照分支先复核 `owner`+`startedAt`，被别的标签改写就不替它清；⑥恢复末尾 `cacheSettingObj=null; _settingVer=null`，避免旧版本元组继续沿用回滚前设置                     |
+| 语义澄清 | 108 已澄清这**不是永久不可恢复**；真正的坑是「第一次失败到第二次启动之间库可能是空的、恢复标记却已消失」                                                                                                                                                                                                                                                           |
+
+### 二、R2 原库读取失败不得当成空库（高）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `importDataSafe` 里 `try { rollbackData = await this.exportData(); } catch (eEmpty) { rollbackData = {}; }` 把「读失败」与「空库」混成一个结果：IDB 暂时读不出来时也拿 `{}` 当快照，接着照常导入 → 原库被覆盖，唯一救命快照是空的 |
+| 修法 | ①`exportData(opts)`（`src:2047`）先判 `!this.forage \|\| typeof this.forage.iterate !== "function"` → 抛「无法读取本地数据库（存储实例不可用），已中止导出」；真空库造 `errEmpty.code = "JV_EXPORT_EMPTY"`，`allowEmpty` 时返回 `{}`；②新增 `snapshotForImport()`（`src:2067`），任何读异常重抛「读取原库失败，已中止导入（本地数据与回滚快照均未改动）：…」；③`importDataSafe`（`src:2137`）改单行 `const rollbackData = await this.snapshotForImport();`，**动库之前就中止**，不覆盖原库也不覆盖已有快照 |
+
+### 三、R3 深度上限与循环引用必须安全替换（高）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `jvSanitizeCredentials` 里 `if (__d > JV_SANITIZE_MAX_DEPTH) return value;` 把超深子树**原样**写进导出文件 —— 108 注入 12 层对象内的 `apiKey` 得 `PROBE_DEEP_CREDENTIAL {"leaked":true}` |
+| 修法 | ①超深返回占位 `JV_SANITIZE_OMIT_DEEP = "[已省略：嵌套过深]"`（`src:2300`）；②新增 `__st.__path` Set 判环，命中返回 `JV_SANITIZE_OMIT_CYCLE = "[已省略：循环引用]"`（`src:2304-2314`），离开时 `delete` 使同层重复引用（非环）仍正常展开；③占位**不增** `stats.removed`（它统计的是剥键数，混进去会让日志数字对不上） |
+
+### 四、R4 启动恢复必须是第一个碰库的动作（高）
+
+原顺序 `jvBuildStatusSnapshot`(`:20332`) → `jvLoadLinkSetting`(`:20333`) → `jvBindDelegates/jvStartObserver`(`:20334`) → `await jvImportRecoverIfNeeded()`(`:20341`) → `jvSyncStartup`(`:20342`)：半截库会先被这些流程读进内存，之后恢复修好了库，内存里却还是旧值。
+
+**修法**：`try { await jvImportRecoverIfNeeded(); } catch (e) {…}` 提到启动 IIFE **最前**（`src:20519`），先于 `jvMigrateDb()`（`src:20521`）、`pluginManager.processCss/processPlugins`（`src:20522-20523`）、`jvBuildStatusSnapshot()`（`src:20526`）、`jvLoadLinkSetting().then`（`src:20527`）、`jvBindDelegates(); jvStartObserver();`（`src:20528`）、`jvBindLightSiteHotKey()`（`src:20531`）；原位置改注释说明已上移、不再重复调用。恢复成功路径同时清 4 个缓存（`src:2487-2490`）。
+
+### 五、§三 同域多标签互斥：只到「缩小窗口」这一层
+
+在原有的一次 busy 判断之外，加「取快照之后、写自己 rollback 之前」复核（`src:2140-2143` `__againJournal`）与「队列任务内、动键之前」复核（`src:2159-2162` `const __j3`），命中即抛「已让行（未改动本地数据）」；恢复侧两处清理前也复核 `owner`+`startedAt`。**如实声明**：`jv_import_rollback` 是单键、GM 无真 CAS，三次复核把窗口压到最小但**不是消除**。
+
+### 六、同族自查（用户 m02545 点名要求，不只修被点名的四条）
+
+| # | 位置 | 同族缺陷 | 处置 |
+| --- | --- | --- | --- |
+| 1 | `jvMigrateDb`（`src:7605-7652`） | 与 R2 同型：`try { newSnap[k]=await nf.getItem(k) } catch { newSnap[k]=null }` 把读失败当空库 → `jvDbShouldMigrate` 误判可迁移并覆盖新库 | **已改**：加 `newReadFail`/`oldReadFail` 计数，任一读失败即放弃本轮迁移（不改任何数据、不写幂等标记） |
+| 2 | `exportDataSafe`（`src:2223-2258`） | 与 R3 同型：B6 只脱敏 `setting` 一段，其余 8 个白名单键原样进备份 | **已改**：所有白名单键统一跑 `jvSanitizeCredentials`，白名单外的键也过一遍 |
+| 3 | `StorageManager.importData`（`src:2003-2040`） | 与 R1 同型：旧清库路径 `forage.clear()` 无快照无回滚 | **已改**：非 `[]` 入参转 `importDataSafe`；`[]` 走「快照 → journal → 原子清空 → 失败恢复」 |
+| 4 | `#cleanJhsDataBtn`（`src:16381-16393`） | 清空失败静默（外层只包同步段） | **已改**：补 `try/catch` → `show.error("清空失败："+…)` 并 return（不 reload） |
+| 5 | `jvSetItemCore` 不清 `JV_SYNC_SETTING_VER_KEY` | 疑似同族 | **判定不改**：常规路径由 `saveSetting`/`patchSetting` 维护版本元组，恢复路径已单独清 `_settingVer`；在 core 里无条件清会让每次普通设置写入都触发镜像重采纳探测。理由留档 `notes/V2.9.2/109` §11.1 |
+
+### 七、门（成对修订，不是放宽）
+
+- `verify_v296_stage2.js`：87 → **129** 条 / 13 节。新增 §4B（8 条，恢复中途 `setAfter=2` 写失败 → 返回 false、journal+快照仍在、快照未污染、解除注入后重试成功且收敛、只有成功才清两键）、§4C（2 条，`getItem` 钩子在第二次读 journal 时返回 `INST-B@2` → 不冒充成功、不替别人清）、§11B（13 条，含 `new Function` 行为仿真：`iterate` 抛 `IDB_BOOM` 时中止、既有快照保留、原库未改、真空库仍允许空快照）、§13（5 条，迁移读失败放弃分支）；§7 深度上限用例由「不抛异常」重写为「深层值零外流 + 显式占位 + 数组套娃 + 环占位且有界」；§11 顺序门扩为逐项比位次；§1 补 2 条 §三 双重复核结构断言。
+- `verify_db_migrate.js`：31 → **37** 条。新增「新库读失败 → 完全不写新库、不写幂等标记、有放弃日志」「旧库读失败且其余为空 → 不迁不标记」「旧库部分读失败但仍有数据 → 仍迁移」。
+- 其余 38 门条数不变（含 `verify_v294_rework` 63、`verify_sync_combo` 86、`verify_cross_tab_guard` 69）。
+- **坑**：门的次序断言必须用 `s.lastIndexOf(...)`，用 `indexOf` 会命中文件前半部分同名调用造成假 FAIL（本轮踩过一次）。
+
+### 八、验证与未验
+
+- `node --check` → **SYNTAX=0**。
+- 全量门（脚本在 `%TEMP%\jv_run_all.js`，不在项目内）：**GATES=40 BAD=0 TOTALPASS=1764**（108 基线 1716）。
+- **未验（全部只有静态门 + 门内行为仿真）**：TM 实机「失败导入 → 恢复 → 继续保存」全链路、恢复后 4 缓存与页面自洽、双标签同时导入让行、深度>8 的真实备份往返、清空全部数据失败后自动恢复、旧版（2.9.6 及更早）共存。
+
+---
+
+## 2026-12-02 — 2.9.6：阶段2「数据与凭据安全」（G4 + M-10，批次 B5/B6/B7/B8）
+
+**触发**：用户 `m01904`「现在先不进行真机验证，现在开始阶段2的施工。同意实施阶段2。请抓紧时间！」——**跳过阶段1 真机六项验收，直接进阶段2**。范围依 `notes/V2.9.2/102` §4：B5 导入原子化、B6 凭据过滤补全、B7 白名单与快照策略、B8 `removeNewVideoList` 判据同源。
+
+**版本**：`@version 2.9.5` → `2.9.6`。指纹：**20351 行 / 1257246 字节 / CR=0（纯 LF）/ sha256 `E07161879908DD031A800004A2E241D9ABC2FC2F79829E721F7CAE3D9C3965E4`**（对照 2.9.5：+331 行、+24407 字节，全部来自新增实现、注释与门）。
+
+施工记录：`notes/V2.9.2/107-V2.9.6-组长-阶段2施工记录.md`。
+
+### 一、B5 导入原子化 + 回滚（治 P1-1 / M-04）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `importDataSafe` 先 `await this.forage.clear()` 再逐键写：键名在白名单、值类型全错的备份（`{"car_list":{}}`）也会先把库清空；clear 与写入之间无事务，任一键失败留「半截库」；且每个 `setItem_fn` 各排一次队列，别的标签读得到中间态；失败后没有任何回滚点 |
+| 修法 | ①校验（格式/版本/白名单/**值 schema**）全部前移到动库之前（`src:2049` 起）；②**不再整库 clear**，只清「本次要写的白名单键」，`jv_fullsync_snapshot`/`setting_ts`/同步墓碑等非白名单键原样保留；③「清 → 逐键写 → 逐键读回校验」整段跑在**同一个 `jvSerialWrite` 任务**里，写入走不入队的 `jvSetItemCore` 且一律 `{noSync:true}`（`src:2083-2104`）；④新增 `jv_import_rollback`（全库快照，空库时存 `{}`）+ `jv_import_journal`（`prepared/clearing/writing/written`，含 `keys/owner/startedAt`）双键（`src:2215-2216`）；⑤失败 → 用快照整库恢复 → 删标记 → 抛可读错误（`src:2105-2119`）；⑥成功 → journal 置 `written` → 删 journal 与快照 → **队外只补发一次** delta（`src:2120-2124`） |
+| 启动兜底 | 新增 `jvImportRecoverIfNeeded()`（`src:2309`），接线在 `jvSyncStartup()` **之前**、外层 `try/catch` 包住。`phase==="written"` 只清残留（数据其实已导入成功，**不回滚**）；其它 phase + 有快照 → 整库恢复 + 清四缓存 + `jvWarn`；其它 phase + 无快照 → 清标记 + 提示重新导入（不装成功）。覆盖「clear 之后浏览器崩了/断电」这类连 catch 都跑不到的情况 |
+| 跨标签互斥 | `jvImportJournalBusy()`（`src:2260`）三段「与」才判占用：phase ∈ {prepared,clearing,writing} ∧ owner 的 `jvInstanceId` 不是自己 ∧ `Date.now()-startedAt < 5 分钟`。若「见 journal 就拒」，一次中途崩溃会让本标签在恢复逻辑跑起来前**永久**无法导入 |
+| 记录一处真错 | 初版 `jvReadImportJournal()` 用 `GM_getValue` 读、journal 却写进 `forage`（本域 IDB）。GM 值**跨 origin 共享** ⇒ A 站的中断 journal 会被 B 站读到，B 站找不到自己的快照时会连标记一起清掉，**顺手删掉 A 站真正救命的快照**。已改为 `jvReadImportJournal(sm)` 从 `forage` 读（`src:2244`），并把这条错误写进注释防回退 |
+| 调用点配套 | 本地文件导入（`src:16485-16497`）原为**裸 await**、外层 try/catch 只包同步段 ⇒ 失败是未捕获 rejection、用户什么都看不到，补 `catch` + `show.error("导入失败："+message)`；WebDAV 导入（`src:16752-16760`）由 `show.error(err)`（显示 `[object Object]`）改为透传 `err.message` |
+
+### 二、B6 凭据过滤补全（治 P1-2 / M-05）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `exportDataSafe` 只对 `setting` 做一层 `delete`，且名单里**没有 `apiKey`/`translateApiKey`**（EMBY `X-Emby-Token`、翻译服务 Key）⇒ 直接写进备份文件；嵌套对象/数组里的 token 也全部漏网 |
+| 修法 | ①`getCredentialKeys()`（`src:2026`）在 `webDavUrl2/webDavUsername2/webDavPassword2` **三连之后**追加 `apiKey, translateApiKey, apikey, api_key, apiSecret, secret, credential, credentials, authorization, cookie`（10→20 项；三连相邻顺序被 `verify_batch1to4` B4-7 锁死，不能拆散）；②新增正则兜底 `JV_SANITIZE_KEY_RE`（`src:2175`，含 `api[_-]?key/apikey/access[_-]?token/token/password/passwd/pwd/secret/credential/authorization/cookie/private[_-]?key/signature/session`）+ 键名归一 `jvSanitizeKeyName`（小写、去空格/下划线/短横/点）；③`jvSanitizeCredentials`（`src:2189`）对 `setting` **递归**脱敏：数组逐元素、对象逐键判定，深度上限 `JV_SANITIZE_MAX_DEPTH=8` 防环，**返回新对象不改入参**；④`exportDataSafe`（`src:2157`）只打印「已剥离敏感设置项 N 个」+ 最多 8 个键名，**不打印任何值** |
+
+### 三、B7 白名单与快照策略（Q-1 裁定，行为零变化）
+
+`getSafeDataKeys()`（`src:2019`）本就是 9 项、不含 `jv_fullsync_snapshot`，UI 也早有对用户明说的文案（`src:14483`「导出 / 云备份不包含全库同步回滚快照」）。本批**不改任何行为**，只在 `src:2014-2017` 把裁定与理由写进代码旁，并由新门 §9 锁死「9 项且不含该键」，防止将来被"顺手"加进去。
+
+### 四、B8 `removeNewVideoList` 判据同源（治 P2-1 / M-10）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 预判（零拷贝）用 `codeRaw.indexOf(nv[j]) !== -1 \|\| codeSet.has(String(nv[j]))`，实删（整表深拷贝之后）用 `carNumList.includes(carNumString)`。后者是 SameValueZero，`"123"` 与 `123` 不相等 ⇒ 调用方传 `["123"]`、女优表存 `[123]` 时**预判真、实删空**，白付整表深拷贝（真机量级 1,145 条 / 454ms）却一条没删 |
+| 修法 | 抽唯一归一集合 `const jvRemoveKeys = new Set((carNumList \|\| []).map(x => String(x == null ? "" : x)))`（`src:1522`）：预判 `src:1528`、实删 `src:1539` 共用；删掉旧 `codeSet`/`codeRaw`，全文不再出现 `carNumList.includes(`。归一后 `123`≡`"123"`，**预判真 ⇒ 实删必命中**；「无改动不写库」语义不变（未命中仍直接 return，不给热路径加负担） |
+| 连带（原设计没有，施工中发现的必然项） | 摘女优表**一直排在写队列之外**：`saveCar`（`src:1386-1393`）原在队列块结束后另排一次队列、`saveCarList`（`src:1478-1490`）每条记录各调一次、`batchSaveBlacklistCarList`（`src:1679-1682`）同样在队列外。现全部收进各自 `jvSerialWrite` 槽位内、写后调 core：`removeNewVideoList`（`src:1501`）保留为公开入口自己入队，实际逻辑搬进 `_removeNewVideoListCore`（`src:1505`，core 内**不再入队**，否则任务内再入队会抛错），落库由 `setItem_fn` 改走 `jvSetItemCore`（`src:1555`）。`saveCarList` 先攒 `_nvNums` 再一次性调 core，避免每条记录各付一次整表深拷贝。三处调用均 `try/catch` 吞错并记 `clog.log`——主记录已落库成功，不该因衍生数据失败而判整个保存失败 |
+| 刻意不动 | `saveTitleFilterKeyword` 里同款 `setItem_fn` 调女优表（`src:1817` 附近）按**关键词前缀**删、不是番号判据，不在 B8 范围，且不在队列内调用（走 `setItem_fn` 入队是正确语义） |
+
+### 五、门与验证
+
+| 项 | 结果 |
+| --- | --- |
+| 新增门 | `tests/verify_v296_stage2.js`，**87 条 / 12 节**。行为断言不是复刻源码，而是把**真实源码切片**用 `new Function` 装配成隔离沙箱再执行（源码改坏、门跟着红）：B5「`{car_list:{}}` 被拒」「writing 阶段真的恢复成快照那一刻」「written 阶段**不回滚**」「无快照不装成功」「成功只广播一次」；B6 递归脱敏（两层嵌套 + 数组内对象 + `api_key`/`API-KEY`/`xApiKey`/`mySecret`/`dbPasswd`、不改入参、深度上限与自引用不炸）；B8 用源码里取出的三个表达式跑「传 `"123"` / 存 `123`」断言 `pred === del === true`（旧实现 `pred=true / del=false`） |
+| 门的自我约束 | ①「不再 `forage.clear()`」断言先剥 `/* */` 与 `//` 注释再判（注释里正当地引用了旧写法）；②`new Function` 不能直接塞 `nv[j]`（沙箱无 `j`），把预判表达式里的 `nv[j]` 换成单元素参数 `x` 后求值，并额外断言「表达式确实取到了」，取不到直接 FAIL 而非静默通过；③切片锚点全部先判非空 |
+| 其余门 | 39 门**零修订、零放宽**；`verify_no_dead_wiring` W-12/W-13、`verify_batch1to4` B4-7/B4-8、`verify_fullsync`、`verify_sync_combo`、`verify_v292_sync_protocol` 四条硬约束全部满足 |
+| 命令 | `node --check` → SYNTAX=0；40 门 → **GATES=40 BAD=0 TOTALPASS=1716**（对照 2.9.5：39 门 1629，增量 87 全部来自新门） |
+
+### 六、未验（全部只有静态门 / 行为沙箱，**未真机**）
+
+1. 真机导入类型非法的备份（`car_list` 为对象）→ 应弹「导入数据字段类型非法…（未改动本地数据）」且库原封不动；
+2. 真机导入中途拔网/强杀标签 → 重启后自动恢复并弹 `jvWarn`，恢复后与导入前一致；
+3. 真机导出/云备份文件里**搜不到** EMBY `apiKey` / `translateApiKey` 的值；
+4. 真机两标签同时点导入 → 第二个提示「另一个标签正在导入数据…」；
+5. 导入成功后收藏列表跨站同步（一次 delta）；
+6. 「传 `["123"]` / 女优表存 `123`」场景下摘番号真的删掉，且不再白付深拷贝；
+7. 导入后重载设置不丢（V2.7.2 修复段在 B5 改动后仍成立）。
+
+> 未验 = 未验。以上任一项真机跑通前，本条目与文档都不得写「已修复/已验证」。
+
+---
+
+## 2026-12-02 — 2.9.5：阶段1 二次返修（审查方 105 §三/§四）
+
+**触发**：审查方 `105` 判定 2.9.4 四项返工"有效、原反例已关闭"，但仍有 2 项必须返修，令「只做一次局部返修……停手，先做 TM 实机六项验收，暂不签收，不进入阶段2」。用户 `m01614`「审查方意见出来了」＝按 105 §六 执行本轮**局部返修**，改完停手，不进入阶段2。
+
+**版本**：`@version 2.9.4` → `2.9.5`。指纹：**20020 行 / 1232839 字节 / CR=0（纯 LF）/ sha256 `56430D0BFC0B11579C769B587D32991E970AB255233012CA300DE058072ABB19`**（对照 2.9.4：行数不变，+1 字节来自一行注释内的门节号修正）。
+
+施工记录：`notes/V2.9.2/106-V2.9.5-组长-阶段1二次返修施工记录.md`。
+
+### 一、§三 重复 delta 发布（治「一次收藏发两次 delta」）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `jvSetItemCore` `:969-971` 落库后立刻发第一次 delta（镜像尚未反映本次保存），`setItem_fn` 外层包装 `:5725-5728` 再 diff 一次又 `GM_setValue`；跨 origin ping 已在 core 内先发，别的标签可能赶在第二次发布前开始合并，可见标签也没有 oid 去重保证 |
+| 修法 | 删外层包装的 car_list 触发，包装退回**纯转发**（现 `:5749-5751`，上方 `:5741-5748` 留注释说明为何会发两次、为何不叠加"近似可重入"标志）；唯一发布点收敛到 core，全文 `jvSyncOnWrite(data)` 计数 = 1 |
+| 不整段删包装的理由 | `verify_cross_tab_guard`/`verify_sync_combo` 靠 `const __jvOrigSetItemFn = setItem_fn;` + `setItem_fn = async function(key, data){` 文本切片定位写库路径，整段删会让门失去锚点变成恒真假绿 |
+
+### 二、§四 远端 RMW 整体入队（治「读/合并在队列外」）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 原顺序「丢缓存 → await getCarList() → jvApplyDeltaToList → 进 jvSerialWrite → 替换」中，本地 saveCar 可落在"远端读完之后、远端入队之前"被整表覆盖 |
+| 修法 | 「丢缓存 / 读最新 / 合并 / 替换」整段放进同一个 `jvSerialWrite` 任务（`jvSyncOnRemote` `:5608-5615`、`jvSyncApplyPending` `:5665-5672`）；`jvReplaceCarListCore` 自身不入队故不自锁 |
+| 队外边界 | `jvSyncUpdateMirror`、`__jvSyncMirror` 赋值、`clean_cacheCarList`、`window.refresh()` 留在队外 —— 纯内存态与 UI 重活，不与本地写竞争，留队内只会拉长队列占用 |
+
+### 三、同族自查：全库同步写现状表（105 未列，主动补）
+
+`jvApplyFullSyncPlan` `:6920-6972` 原来写的是 `jvFullSyncEmby` 在拉 EMBY 索引（5~10s）+ 用户确认框**之前**读到的 `carList`，整表替换会抹掉这段时间的增删。现改为写库前重新 `await storageManager.getCarList()` 得 `baseList`，按 `jvCarListKeyOf` 归一 key 建 `planKeys` 再遍历现状表逐条 `jvFullSyncMarkItem`（新具名函数 `:6906-6919`）重定位；落不到现状表的计入 `staleSkipped` 跳过（不复活已删记录），一条都没对上则整批不改；写 `jvReplaceCarListCore(baseList)`，提示补"确认期间已消失跳过 N 条"。
+
+### 四、门（成对修订，非放宽）
+
+- `verify_v294_rework.js` 47 → **63** 条：新增 §9「单次写只发一次 delta / 一次 ping」8 条（沙箱装配 `jvSerialWrite`+`jvSetItemCore`+源码原文包装做行为计数：`sync×1 / ping×1 / writes×1`，连续第二次仍 ×1，`noSync` 时 ×0）、§10「远端合并与本地 save 交错两边都不丢」4 条（交错时序仿真 + 两条结构断言）、§11「全库同步写入基准」4 条。
+- `verify_cross_tab_guard.js` A4：判据从外层包装改到 core 的 `if (!__o.noSync)` 分支 + 全文计数 === 1。
+- `verify_sync_combo.js`：断言对象改 core，并新增"剥掉两种注释后包装体内不得含 `jvSyncOnWrite`"与调用点唯一。
+- `verify_fullsync.js`：`jvReplaceCarListCore(carList)` → `(baseList)`，且要求 `const fresh = await storageManager.getCarList();`。
+
+### 五、验证与未验
+
+- `node --check` EXIT=0；**39 门 TOTAL_PASS=1629 / FAIL=0**（2.9.4 为 1610）。
+- **未验**：105 定的真机六项（双标签并发标注、跨站新增/删除、旧版收新版 delta 不崩溃、设置两 origin 同毫秒、全库同步后旧缓存写回、墓碑到期）+ 新增专项「一次真实收藏只出现一次 `GM_setValue(jv_sync_delta)`」。全部只有静态/仿真门，需用户安排 TM 实机窗口。
+- **本轮停手**：不进入阶段2。
+
+---
+
+## 2026-12-02 — 2.9.4：阶段1 返工（审查方 m00971 四条阻断）
+
+**触发**：审查方 `m00971`「暂不签收，B1–B3 存在静态代码即可证实的遗漏」，给出 4 条阻断 + 4 条其他 + 7 条最低验收要求，并明确「修正前不建议进入阶段2」。本轮**只做返工**，改完停手，不进入阶段2（用户 `m00188` 令）。
+
+**版本**：`@version 2.9.3` → `2.9.4`。指纹：**19960 行 / 1228902 字节 / CR=0（纯 LF）/ sha256 `859BD48D7A460C6001BC83AE33859DA6DD6622558AD2FB8884F9FCC0CF426502`**（对照 2.9.3 净增 225 行 / 14791 字节）。`node --check` EXIT=0；**39 门 TOTAL_PASS=1610 / FAIL=0**。
+
+施工记录：`notes/V2.9.2/104-V2.9.4-组长-阶段1返工施工记录.md`。
+
+### 一、阻断1：写队列语义重写（治「可重入判据用全局布尔」）
+
+| 项 | 内容 |
+| --- | --- |
+| 队列 | 删掉 `__jvWriteActive`（它覆盖整段 `await`，A 等 IDB 时 B 能跳过队列），改用 `__jvTaskDepth`；任务内再次入队**直接抛错**（静默放行＝保留 bug，静默等待＝自锁） |
+| 分层 | 新增 `jvSetItemCore(key, data, opts)`（`:947`，**不入队**：四个 `clean_cache*` → `forage.setItem` → revision + 回填 + 跨 origin ping + 可选发 delta）；公共 `setItem_fn`（`:989`）＝入队后调 core |
+| 收队列 | `saveCar` `:1376` / `saveCarList` `:1456` / `saveSetting` `:1850` 任务内改调 core；`updateCarInfo` `:1391`、`batchSaveBlacklistCarList` `:1611`、`removeCar` `:1519`、`batchRemoveCars` `:1541` 整段「读-改-写」入队 |
+| 连带面 | car_list 落库后发 delta 原来只挂在 `setItem_fn` 外层包装，拆 core 后本地标注就不广播了 ⇒ 触发点**下沉到 core**，远端合并用 `{ noSync: true }` 关掉防回环 |
+
+### 二、阻断2：生产链生成 record（治「新增收藏仍丢」）
+
+`jvSyncCollectChanges` `:5438` 变更分支原来只产 `{ s, t }`，接收端 `jvApplyDeltaToList` 却硬要求 `ch.op === 'upsert' && ch.record`，新增分支永远进不去。现在 collect 阶段按本条记录生成完整 `record`（`carNum/url/names/status/createDate/updateDate/publishTime[+starId]`），`{s,t}` 原样保留供旧版消费。**必须在 collect 而非 stamp**：stamp 只拿得到 changes，已经没有完整记录可拷。
+
+### 三、阻断3：统一写口 + 跨 origin 缓存失效（治「裸 setItem 套队列仍绕过写口语义」）
+
+| 项 | 内容 |
+| --- | --- |
+| 统一写口 | 新增 `jvReplaceCarListCore(list, opts)`（`:980`）：校验 → `jvSetItemCore` → 可选清缓存；`jvSyncOnRemote` `:5608` 与 `jvSyncApplyPending` `:5657` 用 `noSync`，`jvApplyFullSyncPlan` `:6908` 正常发 delta |
+| 跨 origin 失效 | 新增 GM 键 `jv_sync_cache_ping` + `jvPingCacheInvalidate()`（`:928`），每次 car_list 落库写 `{from, rev, ts}`；`jvSyncStartup` 加 `GM_addValueChangeListener`，他站写入即 `cacheCarList = null` |
+| 合并前先失效 | `jvSyncOnRemote` / `jvSyncApplyPending` 在 `getCarList()` **之前**先丢弃旧缓存 —— 即使 ping 时序没赶上，也不会在旧表上合并后整表覆盖 |
+
+### 四、阻断4：设置镜像重读合并（治「两 origin 各改不同键互相覆盖」）
+
+- `patchSetting` `:1888` 写镜像前**重读最新镜像**并逐键合并（新增纯函数 `jvMergeSettingForPatch` `:1048`，镜像键优先、本域独有键补齐），同键冲突 `jvWarn` 明示；注释明确 **GM get → set 不是 CAS**，只收窄窗口，不宣称根因消除。
+- `getSetting` 改为「已缓存也做一次同步版本探测，镜像严格更新才重读 IDB」——保住 V2.5.1 hot path（`filterMovieList` 每卡一次 `getSetting` 不碰 IndexedDB），又能补救已缓存旧对象的活动标签。
+
+### 五、两处附带修正
+
+1. **墓碑并发**：`jvSyncTombSave` 写回前重读 GM 现行墓碑取并集（同 key 取更新者），并引入 `__jvSyncTombPruned` 防止刚清理的 key 被旧副本并回。
+2. **B4 运行时收口**：`jvStatusMergeOrderRuntime()` `:2889` 缓存生成序；`jvStatusMergeRank` 与 `jvStatusSnapshotGet` 查表均走生成序，字面量只兜底（审查方「应把运行时调用也逐步切到同一生成函数」）。
+
+### 六、门改动（成对修订，非放宽）
+
+| 门 | 改动 |
+| --- | --- |
+| **新增** `tests/verify_v294_rework.js` | 47 条 8 组：队列串行/重入抛错、core↔public 分层与 core 行为链、**生产链端到端**（collect→stamp→payload→apply 逐字段）、并发 RMW、统一写口与 ping 失效、设置镜像合并、墓碑并发、状态序运行时 |
+| `verify_sync_combo.js` 81→83 | 远端合并断言从「锁死裸写那一行」改为「两处都走统一写口且全文无裸写」；saveSetting 断言改 `jvSetItemCore` 并**新增**「队列任务内不得调 setItem_fn」 |
+| `verify_cross_tab_guard.js` 62→69 | 写库判据从 `forage.setItem|setItem_fn` 扩为 `…|jvReplaceCarListCore`（7 处），否则统一写口会被误判成「没有写库」 |
+| `verify_fullsync.js` 61→62 | 同上，改判 `jvReplaceCarListCore(carList)` |
+
+### 七、未验（如实标注）
+
+真机双标签并发标注、跨站新增/删除一致、旧版收 2.9.4 不崩溃、设置两 origin 同毫秒双写、全库同步后另一站旧缓存写回、墓碑 30 天到期、状态序 noRes>hasDown 的显示变化 —— **七项全部只有静态/仿真门，未在 Tampermonkey 实机安装验证**。审查方第⑦条最低验收要求（新旧版本真实双标签降级）需用户安排窗口。
+
+---
+
+## 2026-12-02 — 2.9.3：阶段1「数据正确性」（统一写口 / delta 协议 v2 / 设置键级 patch / 状态序统一）
+
+**触发**：审查方 100 号报告列出 3 条 P0 + 6 条 P1，组长在 102 号议案里归并为 6 个根因族 G1~G6、16 个批次 B1~B16、6 个拍板点 Q-1~Q-6。用户 `m00018`/`m00019`「同意施工，按批次施工，首先做阶段0。」→ 阶段0 交付 102 号议案；用户 `m00188` 逐条裁定 Q-1~Q-6 并给出**阶段1 五条验收门**，同时下令「完成后再停下来汇报，不进入阶段 2」＝授权闸满足（AGENTS §2.1）。
+
+**版本**：`@version 2.9.2` → `2.9.3`。指纹：**19736 行 / 1214111 字节 / CR=0（纯 LF）/ sha256 `6C7CE3548A5DF36D850329DE1261D28DB27F43D56E1E897E57A3B1C74B0D83C5`**（对照 2.9.2 净增 412 行 / 23182 字节）。`@grant` 7 / `@match` 31 / `@require` 8，均未变。
+
+施工记录：`notes/V2.9.2/103-V2.9.2-组长-阶段1数据正确性施工记录.md`（逐批台账 + 门改动说明 + 五条验收门对照 + 未验清单）。
+
+### 一、B1：统一写口收口 + 串行队列 + revision（治 P0-3 / V-2）
+
+| 项 | 内容 |
+| --- | --- |
+| 队列 | `:888-919` 新增 `__jvWriteChain` / `__jvListRev` / `__jvWriteActive` 与 `jvSerialWrite(task)`、`jvBumpListRev()`；任务串在同一条 Promise 链上，`__jvWriteActive` 为真时**直接执行**（可重入，B3 需要） |
+| 写口 | `setItem_fn`（`:921-940`）主体包进 `jvSerialWrite`；四条 `clean_cache*` 保持原位；`car_list` 写成功即 `jvBumpListRev()` 并镜像到 `window.__jvListRev` |
+| 读-改-写 | `saveCar`（`:1305`）/`saveCarList`（`:1374`）的「读表 → 改一条 → 写回」整段入队（旧写法读在队列外，两个标签同时标注时后写者整体覆盖前者） |
+| 四处裸写 | `:2789` `jvMigrateDuplicateCarCodes` 直接改走私有 `setItem_fn`；`:5400`/`:5462`/`:6661` **保留原行文本、外面套 `jvSerialWrite`**——三处原文被 `verify_sync_combo.js`/`verify_fullsync.js` 精确正则锁定，套壳后门与串行化两不误 |
+
+`_handleSingleCar` 一行未改（GUARD-1：O(1) 索引命中与 `cacheCarList` 写后复用原样保留）。
+
+### 二、B2：delta 协议 v2（治 P0-1 / P0-2 / P1-4 / V-1 / V-3，Q-5 全量落地）
+
+协议核心全部落在 `indexOf("const JV_SYNC_DELTA_KEY")` 与 `window.__jvSyncMirror =` 之间（`:5031-5120`），因为 `verify_sync_combo.js` 把这段整块 `new Function` 执行，引用区间外符号即 ReferenceError：
+
+| 符号 | 作用 |
+| --- | --- |
+| `JV_SYNC_PROTO_V2 = 2` / `JV_SYNC_TOMBSTONE_MS` / `JV_SYNC_TOMB_KEY` | 协议版本 / 墓碑 30 天 / 墓碑 GM 键 |
+| `jvRfc3339` / `jvRfc3339Ms` | **完整 RFC 3339（UTC）**，未复用 `utils.getNowStr`（本地时间、秒级、无时区，且被 20+ 处 UI 共用） |
+| `jvSyncTombStore/Load/Save/Flush/Prune/Of/Mark` | 墓碑七件套；**Prune 同时删墓碑 + 对应 `__jvSyncMirror` 状态 + 无引用缓存**（Q-2） |
+| `jvSyncMergeChange` / `jvSyncMergeChangeMap` | 同 key 合并：同 `oid` 只比 `t`；不同 `oid` 先比 `t`、再比 `inst` 字典序、最后比 `oid`（Q-4）；**取代裸 `Object.assign`**（Q-5） |
+| `jvSyncStampChanges` / `jvSyncUpdateMirror` / `jvSyncRecordFromChange` | 写端统一补 `v/op/oid/inst/t/at`；镜像更新时 `del` 要 `delete`（否则已删条目下次增量漏报）；由 `ch.record` 造记录 |
+
+三条通道：
+
+- **旧消息 → 新版**（无 `op`）：走原有 `jvMergeStatus`，**只更新已有记录状态、不凭空创建**（Q-5 明文）。
+- **新消息 → 新版**：`op:'upsert'` + `record` 本地未命中则新增（墓碑期内只拒绝 `ch.t <= tomb.t` 的旧 upsert，更新的视为重新收藏）；`op:'del'` 删记录**并同样打墓碑**，否则对端一条旧 upsert 立刻复活。
+- **新消息 → 旧版**：旧版只认 `.s`/`.t`，只承诺不崩溃；新增 `JV_SYNC_LEGACY_HINT` + `jvSyncNotePeerVersion(delta)`（`:5041`），检测到对端 `v < 2` 时 `show.info` 提示「新增/删除收藏需要两边都升级后才会生效」，同一组合只提示一次。
+
+启动改为「播种设置 → **先挂 `GM_addValueChangeListener`** → `getCarList()` 建镜像 → `jvSyncTombPrune()` → 补读一次 delta」（治 V-3 交错窗口；重复应用同一条 delta 走 `jvMergeStatus` 幂等）。
+
+**没有**把 `jv_sync_delta` 改成追加式数组（V-1 的处理方式见施工记录 §3.3）：该键被旧版脚本共享，改数组会让旧版读到非对象；改为协议层自愈——每条带 `oid`/`t`/`inst`，中间被覆盖的下一次任一标签写库时会重新 diff 补发，乱序由 `jvSyncMergeChange` 保证不回滚。
+
+### 三、B3：设置键级 patch + 版本元组（治 M-06 / M-07 / M-20，Q-4）
+
+- 新增 `JV_SYNC_SETTING_VER_KEY = "setting_ver"`（本域存 `{ts, inst}`）；**旧 `setting_ts` 继续写继续读**，老数据按 `inst=""` 兼容。
+- `jvSettingVerNewer(remoteTs, remoteInst, localTs, localInst)`：**先比 ts，ts 相等再比实例 ID 字典序**；`jvSettingInstNow()` 复用 `jvInstanceId`（不额外持久化）。
+- `jvWriteMirrorSetting(settingObj, ver)` 扩参，外部传入同一个 `{ts, inst}` 元组 ⇒「本地写入与镜像写入携带同一版本元组」。
+- 新增 `async patchSetting(partial)`（`:1762`）：只带增量键，整段在写队列内「读 setting_key → 逐键覆盖 → 写库 → 回填缓存 → 版本元组 + 镜像」；`saveSettingItem` 改走 patch（M-06 收口）。
+- `saveSetting` 写库前**在队列内**先读库中最新值并把本次键合并进去——调用方拿旧快照整对象回写也吃不掉别人刚改的键。
+
+### 四、B4：状态序统一（Q-3）
+
+`JV_STATUS_MERGE_ORDER` 由 `filter > hasWatch > hasDown > favorite > waitDown > noRes > 空` 改为 **`filter > noRes > hasDown > hasWatch > favorite > waitDown > 空`**，与同步块 `JV_STATUS_RANK` 收敛为同一权威；新增 `jvStatusMergeOrderFromRank()` 作对照，静态门逐位比对两者。
+
+**为什么是「字面量 + 生成式对照」而不是直接由 RANK 生成**：`verify_write_key.js` 断言字面量精确字符串、`verify_v280_layer2.js:97` 用正则取该数组再 `JSON.parse` 注入沙箱——改成 `Object.keys(...).sort(...)` 会让门取到空而整段失效。这是与 Q-3 字面表述的**唯一偏离**，已在施工记录 §5.2 显式登记。
+
+**明确承担的既有显示变化**（Q-3 要求）：同番号多状态冲突时，`noRes` vs `hasDown` 由 hasDown 胜改为 **noRes 胜**；`hasWatch` vs `hasDown` 由 hasWatch 胜改为 **hasDown 胜**；其余相对序不变。
+
+### 五、Q-1 / Q-2 边界说明落到用户可见处
+
+- `:13924-13931` 备份面板「本地数据管理」下新增**数据边界说明**两条：① 导出/云备份**不含全库同步回滚快照** `jv_fullsync_snapshot`（本机临时，一键回滚直到下次全库同步覆盖，且不加自动过期）；② 跨站删除依赖 **30 天墓碑**，离线超过 30 天的旧标签再上线仍可能带回已删除的旧记录。
+- 源码侧同步落常量 `JV_SYNC_TOMBSTONE_EDGE`（`:5089`）。
+
+### 六、验证
+
+`node --check` EXIT=0（每次落刀后各跑一次）。**38 门静态门 TOTAL_PASS=1561 / FAIL=0**（基线 37 门 1487，新增 `verify_v292_sync_protocol.js` 69 条；`verify_write_key.js` 56→61；`verify_sync_combo.js` 仍 81；其余 34 门零回归）。逐阶段数字轨迹：1487 →（B1）1487 →（B2）1487 + 新门 36 →（B3）38 门 1547 →（B4）1552 →（验收补件）1561。
+
+**门改动成对修订，逐条理由见施工记录 §6**：`verify_sync_combo.js` 3 处（镜像载荷加 `__jv_inst`、采纳判据换 `jvSettingVerNewer`、`jvWriteMirrorSetting` 扩参）；`verify_write_key.js` 2 处 + 沙箱注入 RANK 表；`verify_v291_lazylib.js` 1 处（版本号写死 → 形状断言，该门守的是 `@require` 回滚成果，与版本具体值无关）。
+
+### 七、未验与已知边界
+
+- **全部未真机验**。跨标签并发标注是否真的不再互相覆盖、跨站新增/删除是否真的同步与不被复活、旧版脚本收新 delta 是否真的只降级不崩、设置两标签同毫秒改不同键是否都保住、状态序变化后的列表显示——**六项都只有静态门，没有一项在 Tampermonkey 实机跑过**。
+- 单槽位 delta 键仍是「单键单值」，并发丢消息靠协议自愈而非不丢，这是**设计选择，不是已验证的零丢失**。
+- 阶段2（数据与凭据安全 B5~B8）、阶段3（生命周期）、阶段4（性能）**按用户令未开工**。
+
+---
+
+## 2026-12-02 — 2.9.2：撤销 2.9.1 的 @require 懒加载（T-A1 回滚）
+
+**触发**：用户在真机上连报两处红字——`m06803` WebDav 备份文件弹层「表格组件加载失败」、`m06915` 鉴定记录弹窗同款；中间追问 `m06929`「是因为之前优化导致的问题么？」`m06939`「有没有其他优化的办法？」。定位结论：**是 2.9.1 的 T-A1 造成的，且不是某一条路径失败，是两条通道同时从架构上不可能成功**。用户 `m06957`「好的，同意按照你的意见来。同意施工。」＝授权闸满足（AGENTS §2.1）。
+
+**版本**：`@version 2.9.1` → `2.9.2`。指纹：**19324 行 / 1190929 字节 / CR=0（纯 LF）/ sha256 `BECEAF92D010BD9EEC1AEB32E7048FC3C45D6115582ECAF671BEB945C3DA8ACD`**（对照 2.9.1 净减 30 行 / 411 字节）。
+
+### 一、根因：TM 默认沙箱下「自建加载器」这条路走不通
+
+带 `@grant` 的用户脚本跑在 Chrome 的 **USER_SCRIPT 隔离 world**，与页面 MAIN world 是两个 window 对象。2.9.1 的两条通道因此同时死掉：
+
+| 通道 | 失败原因（已实读 TM `background.js` / `page.js` 证实） |
+| --- | --- |
+| ① `<script src>` 动态注入 | 库在页面 MAIN world 执行并挂到**页面** window；脚本在 USER_SCRIPT world 读的是自己那份代理/副本（`page.js` 里 `tn(wt(e), n=>{...})` 在注入时遍历页面 window 建访问器），**注入之后新增的全局读不到**。onload 即使触发，`jvLazyLibReady()` 仍返回 false |
+| ② GM 取源码 + `(0, eval)` | `background.js` 原文 `const{dom:e}=Ip(wn.values.sandbox_mode),t=e?"script-src 'self' 'unsafe-inline' 'unsafe-eval' *":"script-src 'self' 'unsafe-inline' *";await bA.configureWorld({csp:t,messaging:!0})` ⇒ 默认沙箱的 world CSP **不含 `'unsafe-eval'`**，字符串 eval 直接抛错。只有把 Sandbox Mode 改成 DOM 或 js+ 才会追加 |
+
+⇒ `jvLazyLib()` 恒 `resolve(!1)`，四处守卫全亮红字。**与网络、CDN、页面 CSP 全都无关**（已排除：CDN 直连/代理/三个镜像均 200；javdb 与 javbus 响应头 CSP 为空；四库本地下载核验均为经典 UMD、零 ESM export，不存在 eval 到 ESM 的 SyntaxError）。
+
+**连带影响远超表格**：`md5` 缺失 → `buildSignature()` 抛错，8 个 `await buildSignature()` 的 javDbApi 请求全部失败；`Toastify` 缺失 → `fireToast()` 里 `if ("function" != typeof Toastify) return;` **所有轻提示静默不弹且无任何报错**；`Viewer` 缺失 → 大图预览降级提示。这三条在 2.9.1 的门里一条都没测出来。
+
+### 二、顺带纠正一个写错的前提（T-A1 本就不该做）
+
+2.9.1 的立论是「每开一页白吃 4 次 CDN RTT」。读 TM `background.js:316` 得 `external_update_interval: 0`（默认 Never），配合 `:633` 的缓存分支 `wn.values.external_update_interval>0 && l-a.ts>...` ⇒ **`@require` 首次下载后永久缓存在 TM 本地 LevelDB（`@ext#` 条目），之后每次开页都是本地读、零网络请求**。收益前提本身不成立，这条优化从一开始就不该立项。
+
+### 三、改法
+
+| 项 | 内容 |
+| --- | --- |
+| `@require` | 从 4 条恢复到 **8 条**，四条库全部回归（`tabulator-tables@6.3.1` / `blueimp-md5@2.19.0` / `toastify-js@1.12.0` / `viewerjs@1.11.1`） |
+| 加载器 | 原 `:1745-1827` 约 82 行注入器整块删除（`JV_LAZY_LIBS` 的 url 字段 / `__jvLazyLibState` / `jvLazyLibViaScript` / `jvLazyLibFetchText` / `jvLazyLibViaEval`），替换为 `:1749-1792` 的**纯就绪探测**：`jvLazyLibReady(name)` 判 `window[globalName]`，`jvLazyLib(name)` 只 `return Promise.resolve(jvLazyLibReady(name))` |
+| 为什么保留 Promise 形态 | 四个调用点已经是 `await jvLazyLib(...)`，保持形态则调用点一行不改，回退成本最低 |
+| 新增自检 | `jvRequireSelfCheck()`（`:1779`）：遍历四库，缺哪个就 `jvWarn("[依赖自检] …")` 进日志面板，`jvWarn` 不可用时回落 `console.warn`；函数体无 `throw`。启动尾紧接 `jvComboStart()` 之后调用一次 |
+| 文案 | 四处守卫与 md5 / viewer 的报错从「网络不通或被站点 CSP 拦截」全部改为「…组件未就绪（@require 未成功加载，可在 Tampermonkey 中重新安装本脚本）」。旧文案全文件残留 0 处 |
+| Toastify | 调用点从 `jvLazyLib("toastify").then(okd => { okd && fireToast(); })` 改回**同步**：`if ("function" == typeof Toastify) fireToast(); else console.warn(...)`。`showMessage` 保持非 async（`:111xx` 两处调用方拿到返回值后立刻 `.closeShow()`） |
+
+### 四、验证
+
+`node --check` EXIT=0；**37 门静态门 TOTAL_PASS=1487 / TOTAL_FAIL=0**（`verify_v291_lazylib.js` 由 2.9.1 的 58 条懒加载门整体重写为 **47 条回滚门**，六组：四条库必须在 `@require` / 禁止任何运行期注入通道 / 就绪探测保留 / 启动自检 / 四处守卫仍在且有降级 / 文案与版本；其余 36 门零回归）。
+
+回滚门的写法要点：L2 组直接断言 `jvLazyLibViaScript` / `jvLazyLibViaEval` / `jvLazyLibFetchText` / `__jvLazyLibState` / `(0, eval)` / `data-jv-lazy` **六项全部 0 命中**，任何人都无法把注入器悄悄加回来；L3-3 断言 `JV_LAZY_LIBS` 表里不再登记任何 url；L6-4 断言源码注释里必须留着「USER_SCRIPT 隔离 world」与「external_update_interval」两处证据，防止后人再走同一条死路。
+
+### 五、未验与遗留
+
+- **2.9.2 尚未真机复装复测**。表格 / toast / 大图 / 签名四处在真实站点能否恢复，仍只有静态门守着（但加载方式已完全回到 2.9.0，2.9.0 是真机验证过的形态）。
+- 翻译功能失效（Google 免 key 端点 429）**本次不动**，按 `m06102` 只记录：免 key 端点在直连与 7897 代理两条通道都返回 429；候选后端实测中唯一可用的是 `index-translate.bilibili.com/v1/chat/completions`（OpenAI 兼容，无需 key，实测返回真实译文）。
+
+---
+
+## 2026-12-01 — 2.9.1：工程加固（@require 懒加载 / EMBY 地址自动探测）
+
+**触发**：用户 `m05786` 提出「笔记本常换网络，EMBY 地址能否自动填入（只要地址不要 apiKey）」，并要求把上一轮的优化清单记录成文档。清单落盘为 `notes/V2.9.0/099-V2.9.0-组长-优化候选与EMBY地址议案.md`（215 行，六类优化候选 + EMBY 三条取向）。用户 `m06102`「翻译功能先不动了，记录下这个问题。然后其他部分同意施工。」＝授权闸满足（AGENTS §2.1）。
+
+> **过程中有一次授权误判**：我把 `m05974`「好的，开始做吧」当成了施工授权并准备动手，用户 `m06029` 当场纠正——「『好的，开始做吧』不是『同意施工』！是让你做好准备！检查是否具备能够施工条件！你违背了规则！」。核验结果：当时对项目文件改动 = 0（src / docs / notes / tests 全未动），指纹与 README §0 登记值逐字节一致。此后只做条件核查，直到 `m06102` 才落笔。
+
+**版本**：`@version 2.9.0` → `2.9.1`。指纹：**19354 行 / 1191340 字节 / CR=0（纯 LF）/ sha256 `63F44EC33973EAB94B7E49CB0A3FFAA22863F8ABCF01BC775AB279392C5AE355`**（对照 2.9.0 净增 244 行 / 14755 字节）。
+
+### 一、T-A1：`@require` 懒加载
+
+**问题**：Tampermonkey 的 `@require` 固定在脚本注入前**全部同步拉取**，而 tabulator / md5 / toastify / viewer 四个库多数页面根本用不到。等于每次开页白吃 4 次 CDN RTT。已实读 TM `background.js`（615157 字节）确认：运行期不存在任何延迟注入接口，**唯一绕法就是删 `@require` + 脚本内自建加载器**。
+
+| 项 | 内容 |
+| --- | --- |
+| 保留 | greasyfork GM_xhr 补丁 / `jquery@3.7.1` / `layui-layer@1.0.9` / `localforage@1.10.0` |
+| 移除 | `tabulator-tables@6.3.1` / `blueimp-md5@2.19.0` / `toastify-js@1.12.0` / `viewerjs@1.11.1` |
+| 为什么 layer 必须留 | `src:19060` 起的 `const originalLayerClose = layer.close;` 在**注入期顶格同步执行**，删了立刻 ReferenceError |
+| 为什么 localforage 必须留 | `StorageManager` 构造函数体内 `localforage.createInstance(...)` 两处，`:4852` 处 `new StorageManager` 也是注入期同步 |
+
+**加载器**（`src:1748` 起约 90 行，对外只有 `jvLazyLib(name)`）：
+
+1. `jvLazyLibReady(name)` —— 判定 `window[globalName]` 是否已存在；
+2. `jvLazyLibViaScript(meta)` —— `createElement('script')` + `onload`/`onerror` + **8 秒自毁超时**（超时移除节点，不留死标签）；
+3. `jvLazyLibFetchText` + `jvLazyLibViaEval` —— 走 `GM_xmlhttpRequest` 取源码，`(0, eval)(code)` 执行，附 `//# sourceURL` 便于调试；
+4. `jvLazyLib(name)` —— 幂等：已就绪直接 `resolve(!0)`；同库并发共享同一个 Promise（`__jvLazyLibState` Map）；两条通道都失败则 **`resolve(!1)` 而不是 reject**，调用点必须能降级。
+
+**为什么必须三级回落**：实测 16 个站点 CSP，只有 **fc2db.net** 带 `script-src nonce-…`，无 nonce 的动态 `<script>` 会被拦。若只做 `<script>` 一条路，fc2db 上的表格和大图会永久坏掉。
+
+**四处接线**（改法都保持调用方语义不变）：
+
+| 库 | 位置 | 改法 |
+| --- | --- | --- |
+| md5 | `buildSignature()`（`src:1862`） | 函数改 `async`，`md5(...)` 之前插一行 `await jvLazyLib("md5")` 守卫；**8 个调用点本来就 `await buildSignature()`，一行未改** |
+| toastify | `showMessage()`（`src:6599`） | **不能改 async** —— `:11121` / `:11131` 两处调用方拿到返回值后立刻调 `.closeShow()`。改为先返回占位 `{ closeShow() {} }`，`fireToast()` 在库就绪后创建真 toast 并把 `closeShow` 接到真实节点 |
+| viewer | `showImageViewer()`（`src:6655`） | 函数改 `async`；原 `}, viewerInstance = new Viewer(...)` 一条 const 声明**拆成两句**（防 `await` 后 TDZ），库缺失时清掉临时容器 + 一行提示后 return；三个调用点都不接返回值 |
+| tabulator | 四处 `new Tabulator(` | 每处前插 `await jvLazyLib("tabulator")` 守卫 + 失败时容器内显示降级文案。迅雷字幕弹层与备份文件弹层的 `success` 回调都改成 `async`；`openFileListDialog` 改 `async`，其唯一调用点补 `await`（否则 `loadObj.close()` 会在弹层还没画出来时就执行） |
+
+### 二、T-C1：EMBY 地址多候选自动探测
+
+**问题**：EMBY 的 `serverUrl` 是局域网地址，笔记本换网络就变（家里 / 公司 / 热点）。apiKey 不随网络变，不需要自动化。
+
+| 项 | 内容 |
+| --- | --- |
+| 新增键 | `serverUrlCandidates: string[]`（上限 `JV_EMBY_CAND_MAX = 5`） |
+| 候选来源 | 只有两处：用户手填保存时自动入列（`saveForm`）、探测命中时置顶。**不做子网扫描**（099 议案取向 B 明确本次不做，取向 C 的 UDP 7359 浏览器内不可能） |
+| 探测 | `jvEmbyProbeRoot(root, settings)` 复用现成 `jvEmbyCountAll`（`limit:1`，只认 `TotalRecordCount > 0`），任何异常吞掉返回 `false`，绝不外抛 |
+| 主流程 | `jvEmbyAutoDetect(force)`：并发锁 `__jvEmbyAutoDetectBusy` → EMBY 未开启直接返回 → 候选为空直接返回 → 非 force 时 30 分钟节流（`localStorage` 时间戳）→ 按序试候选，第一个命中即停 → 地址真的变了才回写（避免无谓广播）→ `finally` 释放锁 |
+| 启动时机 | 启动尾 `setTimeout(..., 1500)` 里跑 `jvEmbyAutoDetect(!1)`，**不阻塞首屏**，且保证 `jvSyncStartup` 与 `gmHttp` 已就绪 |
+| 面板 | EMBY 服务器地址下方新增「立即重新探测 / 清空候选」两键 + 候选提示位；`loadForm` 回填提示 |
+
+**红线遵守**：① apiKey 一行未动（探测只在有 key 时才带 `X-Emby-Token`）；② 全不可达只 `clog.warn` 一行，不逐候选刷屏；③ 探测体只有一条 `clog.log`（真的切换成功时那一条）；④ 地址不写任何日志/文件；⑤ `jvEmbyCfg` 返回体**严格保持 `{root,seg,apiKey}` 三键**（`tests/verify_emby_dup.js:81-83` 对此有深等断言），候选逻辑全部放在它外面。
+
+### 三、验证
+
+`node --check` EXIT=0；**37 门静态门 TOTAL_PASS=1498 / TOTAL_FAIL=0**（基线 35 门 1398 + 新 2 门 100：`verify_v291_lazylib.js` 58 条 / `verify_v291_emby_detect.js` 42 条）。
+
+两个新门写的是**行为锚点**而非字符串存在性，例如：L2-15 断言主函数体里不出现 `throw`（必须 `resolve(!1)`）；L4-5 断言 `showMessage` 整体不是 async（`:11121`/`:11131` 依赖同步返回）；L6-9 断言每个守卫都在 `new Tabulator` 之前 400 字符内；C4-7 断言「命中但地址未变不写库」；C6-6 断言「清空候选只清 candidates」。
+
+**写门踩到的坑**：① 门里断言 `countOf("showImageViewer(")` 应为 4，实际是 3（赋给 `window.showImageViewer` 用的是 `window.showImageViewer =` 开头，不算 `showImageViewer(`）；② C5-3 原本用 `t.indexOf("7359") < 0` 断言「无 UDP 实现」，被源码里无关的 SVG 时间戳串误伤，改用枚举模式匹配。
+
+**未验**：2.9.1 尚未真机复装复测。首屏加载时延的实际收益、fc2db.net 上 `script-src` nonce 拦截后 GM+eval 回落是否真能跑通、换网后自动切换的端到端行为，都还只有静态门守着。
+
+**影响文件**：`src/JAV-MultiTag-V2.user.js`（头部 4 行 @require 删除 + 懒加载器约 90 行 + 四处接线 + EMBY 候选约 75 行 + 面板两键）、`tests/verify_v291_lazylib.js` / `tests/verify_v291_emby_detect.js`（2 个新门）、`CHANGELOG.md` / `docs/开发日志.md` / `docs/JAV-MultiTag-V2 功能与实现详解.md` / `README.md`。
+
+**触发**：用户 `m04849`「不急，还有几个问题，用户一次性说完。你先逐个登记，然后汇总到一起再修。」→ 滚动登记 R-1~R-5；`m05175`「好的，你先列支计划吧。」→ 计划文档 `docs/V2.9.0-R1R5汇总登记表与施工计划.md`（250 行）；`m05249` 拍板 Q-1（删除保留站点原生 confirm）/ Q-2（存入清单只打开不代勾）；`m05291`「新增的快捷键，在详情页和列表页应该能够复用，而不是做成两套，七个快捷键太浪费了。」→ 原 7 键合并为 3 共用键 + 1 详情页键；`m05312`「好的，同意你的计划，同意施工。请尽快完成。时间紧急。」＝授权闸满足（AGENTS §2.1）。
+
+**版本**：`@version 2.8.1` → `2.9.0`。指纹：**19109 行 / 1176585 字节 / CR=0（纯 LF）/ sha256 `B076FD3386C1B991B0C783E26F6C56FDAF16C3B3CD8D14FBCB25F6EB9C94FA32`**（对照 2.8.1 净增 455 行 / 28554 字节）。
+
+### 一、P-0 热键作用域泄漏（先修，否则后面每改一次设置都在加监听）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 每保存一次快捷键，详情页整套单键监听就多挂一份，同一个键被触发 N 次 |
+| 真因 | `bindHotkey()` 内 `const registerHotkey = (key, handler) => { HotkeyManager.registerHotkey(...) }` **丢弃返回 id**，id 从不进 `__jvHotkeyScopes`；`jvRebindHotkeys()` 注销的是一个空数组，再调 `bindHotkey()` 又挂一整套，只增不减。`HotkeyManager.recordHotkey` 用 `Math.random()` 生成 id、无去重，`handleKeydown` 遍历全部条目 |
+| 修法 | `registerHotkey` 改走 `jvHotkeyRegister("detail", key, cb)`（登记 + 记账的薄封装，键位判定与分发逻辑一字未动） |
+| 位置 | `src:9698-9713` |
+
+### 二、R-1 设置开关的语义不对称
+
+用户的直觉是对的：面板写「屏蔽单番号」，凭直觉打开就该屏蔽，实际是**不打开才屏蔽**。
+
+| 项 | 内容 |
+| --- | --- |
+| 真因 | 存储键全是 `showXxxItem`（语义＝「显示这一类」），判定式 `settings.showFilterItem === NO && isFiltered` 也是「关掉才隐藏」，但面板文案写成动词「屏蔽单番号」，还挂在标题「显示已鉴定内容」下面 |
+| 修法 | 只改文案：组标题 →「已鉴定内容显示（勾选 = 显示该类卡片，取消 = 命中即隐藏）:」；三个 label →「显示被屏蔽的单番号 / 演员 / 关键词」 |
+| 不做什么 | **不动判定逻辑、不动存储键名**（反转会让所有老用户的已存设置全部反向，且与基底 `_参考资料/JAV-JHS` 分叉） |
+| 位置 | `src:14245-14251` |
+
+同时纠正快捷键面板的说明：原「单键（下方各输入框）保存后需刷新页面生效」已在 V2.7.4 就不成立（那时已有 `jvRebindHotkeys`），改为「保存后立即生效（无需刷新页面）」。
+
+### 三、R-4 / R-5 站点动作快捷键（3 个共用键 + 1 个详情页键）
+
+详情页与列表页**共用同一组键**，回调里按 `window.isDetailPage` 分流，不注册两套。
+
+| 键 | 详情页 | 列表页（悬停封面后按） |
+| --- | --- | --- |
+| 想看 | 点站点原生 `form.button_to[action*="/reviews/want_to_watch"] button` | `POST /v/<vid>/reviews/want_to_watch`（页内 fetch + CSRF） |
+| 删除 | 点原生删除链接，**保留站点自己的「確定要刪除嗎?」**（Q-1） | 有 reviewId 则 `DELETE /v/<vid>/reviews/<id>`；拿不到则先 `window.confirm` 问用户，不静默删 |
+| 存入清单 | 点原生 `#save-list-button`，**只打开、不代勾**（Q-2） | 自建浮层，内容取自站点 `GET /users/simple_lists?vid=`；勾选只在用户点击时 `POST /users/save_video_to_list`，失败回滚 checkbox |
+| 磁链搜索 | 点我们自己的 `#magnetSearchBtn` | 不支持（列表页没有磁链数据源，明确提示） |
+
+**磁链弹窗三种关闭**（用户报「必须手点 X」）：`shadeClose:true` 点遮罩关 + `utils.setupEscClose` 按 Esc 关 + 再按一次同一快捷键关（`__jvMagnetLayer` 记账）。详情页与 FC2 两处弹窗都补了，并加 `end` 回调清引用。
+
+**作用域设计**：四个键登记在独立作用域 `"jvact"`，登记前先自注销（详情页 handle / 列表页 handle / 重绑三处都会调到这里，必须幂等）。**不能与六态键共用 `"detail"`**——`handleKeydown` 遍历整张表，同键登记两次就会触发两次，对「想看」这种切换型动作等于发两次请求、自己把自己取消掉。
+
+**列表页注册位置**：放在 `ListPagePlugin.handle()` 里单独登记，不塞进 `bindListPageHotKey()`——那个方法在「列表页启用快捷键」开关关闭时会在 `jvImageHotkeyOn()` 处早退，站点动作是独立能力，不该被封面六态键的开关连坐。
+
+**性能**：`document` 级 capture `mouseover/mouseout` 委托，不为每张卡挂 listener；悬停期零网络、零 DOM 插入，只记一个元素引用；按键才发请求。请求走页内 `fetch` + `credentials:'same-origin'`，沿用浏览器自己的出口 IP，不引入新出口。
+
+**位置**：`src:3657-3990`（动作层整段新增）；`src:9375-9388`（详情页磁链弹窗）；`src:2440-2446`（重绑补登记）；`src:9310`（详情页接线）；`src:11911`（列表页接线）；`src:14009-14027`（四个输入框）。
+
+### 四、R-2 sukebei 三键位置 + 搜索框复位
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 「打开待鉴定 / 打开已收藏 / 演员黑名单」三键钻进表格框里、与列头 Category/Name 重叠；入口三键的 padding 把导航行撑高，搜索框被挤到下一行 |
+| 真因① | 三键落点是 `activeAdapter.selectors.boxSelector`，sukebei 的 boxSelector 是 `.torrent-list tbody`；`tbody.before()` 插的节点被浏览器**提升进 `<table>`** 渲染 |
+| 真因② | `sukebeiStyle` 给 `#jv-newsite-entry-box` 写了 `padding-top/bottom:11px` 撑高导航行 |
+| 修法 | 新增 adapter 开关 `listBtnsInline`（只 sukebei 打开）+ `jvMergedBarSlot()`：在 `.torrent-list` 表格**之前**建一条 flex 合并条，两槽位「入口三键 ｜ 列表三键」；padding 撑高改为 `margin` 居中 |
+| 位置 | `src:336-339`、`src:520-527`、`src:701-717`、`src:743`、`src:756-758`、`src:11473-11476` |
+
+### 五、R-3 sukebei 行内两个图标撑高行
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 鉴定处理 / 复制两个 24px 图标是流内 `display:flex`，在 `td` 里换行，把行高撑高约 30px |
+| 修法 | sukebei 上 `.jv-newsite-toolbox` 改 `position:absolute; right:0; top:2px`（`td` 已有 `position:relative` 当定位上下文），脱离流内；`opacity:.45` → 1；图标色改深色 **鉴定处理 `#1b7f4d`（深绿）/ 复制 `#1f63a8`（深蓝）**，加 `drop-shadow(0 0 2px #fff)` 白描边；标题链接 `padding-right:60px` 留出图标宽度 |
+| 为何不担心裁切 | 弹层在 2.8.1 已 portal 到 `document.body`，`absolute` 化不会连带裁掉六态菜单 |
+
+### 六、验证
+
+- `node --check src/JAV-MultiTag-V2.user.js` **EXIT=0**。
+- 新增 5 道专用门：`verify_v290_hotkey_scope.js`（15 条）/ `verify_v290_settings_copy.js`（16 条）/ `verify_v290_detail_hotkeys.js`（22 条）/ `verify_v290_sukebei_layout.js`（18 条）/ `verify_v290_list_hover.js`（19 条）= **90 条**。
+- **35 门 TOTAL_PASS=1398 / TOTAL_FAIL=0，全部 EXIT=0**，既有 30 门（基线 1308）零回归。
+
+### 七、未验
+
+**本轮新构建（2.9.0）尚未真机复装复测。** 具体未验项：① 四个快捷键在真实 javdb 登录态下的端到端行为（尤其「想看」列表页 POST 的失败码语义、「存入清单」浮层里站点返回 HTML 的实际结构）；② sukebei 合并条在真实导航宽度下的换行表现；③ 图标 `absolute` 化后是否与超长标题尾巴重叠。
+
+---
+
+## 2026-12-01 — 2.9.0：设置语义纠偏 / sukebei 布局 / 站点动作快捷键（详情页与列表页共用）
+
+**触发**：用户 `m04849`「不急，还有几个问题，用户一次性说完。你先逐个登记，然后汇总到一起再修。」→ 滚动登记 R-1~R-5；`m05175`「好的，你先列支计划吧。」→ 计划文档 `docs/V2.9.0-R1R5汇总登记表与施工计划.md`（250 行）；`m05249` 拍板 Q-1（删除保留站点原生 confirm）/ Q-2（存入清单只打开不代勾）；`m05291`「新增的快捷键，在详情页和列表页应该能够复用，而不是做成两套，七个快捷键太浪费了。」→ 原 7 键合并为 3 共用键 + 1 详情页键；`m05312`「好的，同意你的计划，同意施工。请尽快完成。时间紧急。」＝授权闸满足（AGENTS §2.1）。
+
+**版本**：`@version 2.8.1` → `2.9.0`。指纹：**19109 行 / 1176585 字节 / CR=0（纯 LF）/ sha256 `B076FD3386C1B991B0C783E26F6C56FDAF16C3B3CD8D14FBCB25F6EB9C94FA32`**（对照 2.8.1 净增 455 行 / 28554 字节）。
+
+### 一、P-0 热键作用域泄漏（先修，否则后面每改一次设置都在加监听）
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 每保存一次快捷键，详情页整套单键监听就多挂一份，同一个键被触发 N 次 |
+| 真因 | `bindHotkey()` 内 `const registerHotkey = (key, handler) => { HotkeyManager.registerHotkey(...) }` **丢弃返回 id**，id 从不进 `__jvHotkeyScopes`；`jvRebindHotkeys()` 注销的是一个空数组，再调 `bindHotkey()` 又挂一整套，只增不减。`HotkeyManager.recordHotkey` 用 `Math.random()` 生成 id、无去重，`handleKeydown` 遍历全部条目 |
+| 修法 | `registerHotkey` 改走 `jvHotkeyRegister("detail", key, cb)`（登记 + 记账的薄封装，键位判定与分发逻辑一字未动） |
+| 位置 | `src:9698-9713` |
+
+### 二、R-1 设置开关的语义不对称
+
+用户的直觉是对的：面板写「屏蔽单番号」，凭直觉打开就该屏蔽，实际是**不打开才屏蔽**。
+
+| 项 | 内容 |
+| --- | --- |
+| 真因 | 存储键全是 `showXxxItem`（语义＝「显示这一类」），判定式 `settings.showFilterItem === NO && isFiltered` 也是「关掉才隐藏」，但面板文案写成动词「屏蔽单番号」，还挂在标题「显示已鉴定内容」下面 |
+| 修法 | 只改文案：组标题 →「已鉴定内容显示（勾选 = 显示该类卡片，取消 = 命中即隐藏）:」；三个 label →「显示被屏蔽的单番号 / 演员 / 关键词」 |
+| 不做什么 | **不动判定逻辑、不动存储键名**（反转会让所有老用户的已存设置全部反向，且与基底 `_参考资料/JAV-JHS` 分叉） |
+| 位置 | `src:14245-14251` |
+
+同时纠正快捷键面板的说明：原「单键（下方各输入框）保存后需刷新页面生效」已在 V2.7.4 就不成立（那时已有 `jvRebindHotkeys`），改为「保存后立即生效（无需刷新页面）」。
+
+### 三、R-4 / R-5 站点动作快捷键（3 个共用键 + 1 个详情页键）
+
+详情页与列表页**共用同一组键**，回调里按 `window.isDetailPage` 分流，不注册两套。
+
+| 键 | 详情页 | 列表页（悬停封面后按） |
+| --- | --- | --- |
+| 想看 | 点站点原生 `form.button_to[action*="/reviews/want_to_watch"] button` | `POST /v/<vid>/reviews/want_to_watch`（页内 fetch + CSRF） |
+| 删除 | 点原生删除链接，**保留站点自己的「確定要刪除嗎?」**（Q-1） | 有 reviewId 则 `DELETE /v/<vid>/reviews/<id>`；拿不到则先 `window.confirm` 问用户，不静默删 |
+| 存入清单 | 点原生 `#save-list-button`，**只打开、不代勾**（Q-2） | 自建浮层，内容取自站点 `GET /users/simple_lists?vid=`；勾选只在用户点击时 `POST /users/save_video_to_list`，失败回滚 checkbox |
+| 磁链搜索 | 点我们自己的 `#magnetSearchBtn` | 不支持（列表页没有磁链数据源，明确提示） |
+
+**磁链弹窗三种关闭**（用户报「必须手点 X」）：`shadeClose:true` 点遮罩关 + `utils.setupEscClose` 按 Esc 关 + 再按一次同一快捷键关（`__jvMagnetLayer` 记账）。详情页与 FC2 两处弹窗都补了，并加 `end` 回调清引用。
+
+**作用域设计**：四个键登记在独立作用域 `"jvact"`，登记前先自注销（详情页 handle / 列表页 handle / 重绑三处都会调到这里，必须幂等）。**不能与六态键共用 `"detail"`**——`handleKeydown` 遍历整张表，同键登记两次就会触发两次，对「想看」这种切换型动作等于发两次请求、自己把自己取消掉。
+
+**列表页注册位置**：放在 `ListPagePlugin.handle()` 里单独登记，不塞进 `bindListPageHotKey()`——那个方法在「列表页启用快捷键」开关关闭时会在 `jvImageHotkeyOn()` 处早退，站点动作是独立能力，不该被封面六态键的开关连坐。
+
+**性能**：`document` 级 capture `mouseover/mouseout` 委托，不为每张卡挂 listener；悬停期零网络、零 DOM 插入，只记一个元素引用；按键才发请求。请求走页内 `fetch` + `credentials:'same-origin'`，沿用浏览器自己的出口 IP，不引入新出口。
+
+**位置**：`src:3657-3990`（动作层整段新增）；`src:9375-9388`（详情页磁链弹窗）；`src:2440-2446`（重绑补登记）；`src:9310`（详情页接线）；`src:11911`（列表页接线）；`src:14009-14027`（四个输入框）。
+
+### 四、R-2 sukebei 三键位置 + 搜索框复位
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 「打开待鉴定 / 打开已收藏 / 演员黑名单」三键钻进表格框里、与列头 Category/Name 重叠；入口三键的 padding 把导航行撑高，搜索框被挤到下一行 |
+| 真因① | 三键落点是 `activeAdapter.selectors.boxSelector`，sukebei 的 boxSelector 是 `.torrent-list tbody`；`tbody.before()` 插的节点被浏览器**提升进 `<table>`** 渲染 |
+| 真因② | `sukebeiStyle` 给 `#jv-newsite-entry-box` 写了 `padding-top/bottom:11px` 撑高导航行 |
+| 修法 | 新增 adapter 开关 `listBtnsInline`（只 sukebei 打开）+ `jvMergedBarSlot()`：在 `.torrent-list` 表格**之前**建一条 flex 合并条，两槽位「入口三键 ｜ 列表三键」；padding 撑高改为 `margin` 居中 |
+| 位置 | `src:336-339`、`src:520-527`、`src:701-717`、`src:743`、`src:756-758`、`src:11473-11476` |
+
+### 五、R-3 sukebei 行内两个图标撑高行
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 鉴定处理 / 复制两个 24px 图标是流内 `display:flex`，在 `td` 里换行，把行高撑高约 30px |
+| 修法 | sukebei 上 `.jv-newsite-toolbox` 改 `position:absolute; right:0; top:2px`（`td` 已有 `position:relative` 当定位上下文），脱离流内；`opacity:.45` → 1；图标色改深色 **鉴定处理 `#1b7f4d`（深绿）/ 复制 `#1f63a8`（深蓝）**，加 `drop-shadow(0 0 2px #fff)` 白描边；标题链接 `padding-right:60px` 留出图标宽度 |
+| 为何不担心裁切 | 弹层在 2.8.1 已 portal 到 `document.body`，`absolute` 化不会连带裁掉六态菜单 |
+
+### 六、验证
+
+- `node --check src/JAV-MultiTag-V2.user.js` **EXIT=0**。
+- 新增 5 道专用门：`verify_v290_hotkey_scope.js`（15 条）/ `verify_v290_settings_copy.js`（16 条）/ `verify_v290_detail_hotkeys.js`（22 条）/ `verify_v290_sukebei_layout.js`（18 条）/ `verify_v290_list_hover.js`（19 条）= **90 条**。
+- **35 门 TOTAL_PASS=1398 / TOTAL_FAIL=0，全部 EXIT=0**，既有 30 门（基线 1308）零回归。
+
+### 七、未验
+
+**本轮新构建（2.9.0）尚未真机复装复测。** 具体未验项：① 四个快捷键在真实 javdb 登录态下的端到端行为（尤其「想看」列表页 POST 的失败码语义、「存入清单」浮层里站点返回 HTML 的实际结构）；② sukebei 合并条在真实导航宽度下的换行表现；③ 图标 `absolute` 化后是否与超长标题尾巴重叠。
+
+---
+
+## 2026-11-30 — 2.8.1：真机取证后回补两项（弹层 portal 化 / 徽章层点击穿透）
+
+**触发**：用户 `m01885`「你调用插件，自己安装自己测试。」→ 真机自测（Tampermonkey 实装 V2.8.0，javranking / fd2ppv / fc2db / fc2cmadb 四站直连可达）抓出两条 V2.8.0 静态门测不到的缺陷；用户 `m02977`「同意施工。」＝授权闸满足（AGENTS §2.1）。
+
+**版本**：`@version 2.8.0` → `2.8.1`。指纹：**18654 行 / 1148031 字节 / CR=0（纯 LF）/ sha256 `DFBF45F29A7F3242DDBA7306004DC8FD07BD1E5682318E9EEB103D2AE99043EC`**（对照 2.8.0 净增 93 行 / 5517 字节）。
+
+### 一、P-1 注入按钮被站点徽章层 `pointer-events:none` 掐死
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | javranking 列表页 56 个六态宿主**全部点不开**（`elementFromPoint` 5 点采样 0/5 命中自身，全落封面 `IMG`） |
+| 真因 | 站点 CSS `.video-card__badges, .video-cover__badges { pointer-events: none }`（`BaseLayout.BD3ktS7e.css`）。我们的 `.tool-box` 塞在徽章层里，`none` 沿继承链一路传下来：`.more-tools-container → .tool-box → .video-card__badges → a.video-card__cover` |
+| 修法 | 新站 `.tool-box` 内联样式末尾追加 `pointer-events:auto`（只加这一层就够，`.menu-btn` 随之解开） |
+| 位置 | `src:15744` |
+| 站别 | 实测仅 javranking 复现；fc2db.net（15 个宿主）/ fd2ppv.cc（24 个宿主）blocked=0 |
+
+### 二、3-A 弹层改 fixed 后仍被裁（V2.8.0 的修法不成立）
+
+V2.8.0 把 `.more-tools` 改成 `position:fixed`，理由是「fixed 的包含块是视口，不受任何祖先 `overflow` 裁剪」。真机证明这条不成立，且有**两条互相独立**的真因：
+
+1. **包含块被换掉**：祖先 `ARTICLE.video-card` 带 `content-visibility:auto`，它会让该元素同时成为 `fixed` 后代的包含块。实测宿主 `{x:715,y:97}`、写 `left:675px / top:125px`，渲染却落在 `{x:1157,y:59}`，偏差 `(+482,-66)` 与该祖先内容框原点**完全相等**。
+2. **paint containment 裁剪**：`content-visibility:auto` 同时给该元素加 paint containment，等价 `contain:paint`，把 `fixed` 后代裁在卡片盒内。同一宿主四种做法 hit-test：A 现网 fixed `0/5`、B V2.7.4 旧 absolute `0/5`、C fixed+探针补偿包含块原点+视口夹取 `0/5`、**D portal 到 body `5/5`** —— 只有 D 真正可见。把卡片 `contentVisibility` 临时改 `visible`，A 立刻变 5/5，反向锁死结论。
+3. **纵向夹取缺下边界**（独立第三条）：fc2db.net 未滚动时宿主在视口下方 302px，旧代码只夹上边界，弹层落到 `y:907`（视口高 637）—— 看不见也点不到。
+
+| 项 | 内容 |
+| --- | --- |
+| 修法① | 打开时把弹层 **portal 到 `document.body`**，用视口坐标定位 |
+| 修法② | 尺寸改用 `offsetWidth/offsetHeight`（`elastic-in` 动画期 `getBoundingClientRect()` 每帧在 `64×191 ~ 87×259` 之间抖，`offset` 恒稳定 `80×239`） |
+| 修法③ | 补纵向下边界夹取 `if (ph && vh && top + ph > vh - gap) top = Math.max(gap, vh - gap - ph);` |
+| 修法④ | `z-index:2147482000`（弹层已在 body 下，原 `z-index:10` 会被卡片盖住；本插件设置面板 12345689 / toast 12345679 都要压过） |
+| 位置 | `src:3445-3571`（整段重写 + 注释改写） |
+
+**portal 带来的三个副作用（一并修，不修就是换个方式坏）**：
+
+- `jvCardOf` 断链：弹层搬走后事件目标到卡片的 `closest` 链断了，六态六键与 site-btn 全部拿到空 box、番号为空。→ 打开时把宿主卡片记在 `pop.__jvCard`，`jvCardOf` 沿祖先链读这条记录兜底（`src:3430-3443`）。
+- 收起判定失效：`$currentBox.find(".more-tools")` 在 portal 后恒为空，「再点一次收起」失灵。→ 新增 `jvCardOfContainer()` 从 `__jvHome` 反查容器（`src:3483-3497`）。
+- 归位：`jvRestoreMoreTools()` / `jvRestoreAllMoreTools()` 把节点按记录的原父节点 + `nextSibling` 原样还回去，并清掉内联 `left/top/right/bottom/margin`（`src:3499-3527`）；三条收起入口（点别处 / 滚动或缩放 / 执行完动作）全部改走这两个函数（`src:15936 / 15938 / 15945 / 16000`）。
+
+**只碰自己搬过的节点**：`jvRestoreMoreTools` 先取 `__jvHome`，没有就直接 return；`jvRestoreAllMoreTools` 只扫 `body > .more-tools`（滚动是 capture 高频事件，不遍历整页 100+ 弹层）。站点若也有同名 class，不会被误伤。
+
+### 三、验证
+
+- `node --check src/JAV-MultiTag-V2.user.js` **EXIT=0**。
+- `tests/verify_v280_layer3.js` 由 25 条扩到 **40 条**（新增 A3-3b、A3-12a~A3-12i、A3-13b、P1-1~P1-4），假 DOM 也补上了 `offsetWidth/offsetHeight` 与 `document.body.appendChild` 桩，才能测到 portal 与 offset 口径。
+- **30 门 TOTAL_PASS=1308 / TOTAL_FAIL=0，全部 EXIT=0**，既有 26 门零回归。
+- **自我证伪**：把 `pointer-events:auto` 删掉 P1-1/P1-2 变红；把 portal 那行删掉 A3-12a 变红；把 `offsetWidth` 换回 `getBoundingClientRect` A3-3b 变红。
+
+### 四、未验
+
+**本轮新构建（2.8.1）尚未真机复装复测**。真机结论仍只到 2.8.0 旧构建：3-A 的四种做法 hit-test 与 P-1 的 `pointer-events` 继承链是**在旧构建上取证、在新构建上靠静态门守住**，两者之间差一次实装复测。
+
+---
+
+## 2026-11-30 — 2.8.0：多站点四层缺陷修复（番号识别 / 六态挂载 / 列表样式 / 面板入口）
+
+**触发**：用户 `m00014`「现在开始阶段0，开始取证。不要只查用户指出等问题，排查要全面」→ 阶段0 取证产出 `notes/V2.8.0/095`（分修改案）与 `096`（七站真机 HTML 到位后的补件）；用户 `m00993`「同意你的意见，同意施工。」＝授权闸满足（AGENTS §2.1），同轮拍板六个争议点 D-1~D-6。
+
+**版本**：`@version 2.7.4` → `2.8.0`。指纹：**18561 行 / 1142514 字节 / CR=0（纯 LF）/ sha256 `51F9B2770562414845FD0CFA643C20C6311972AE15C9B49532B6B2378D03B381`**（对照 2.7.4 净增 339 行 / 23427 字节）。`@match` 31 条、`@include` 6 条均不变。使用模型：DeepSeek V4.1 Flash。
+
+**纪律**：四层严格按「番号识别 → 六态挂载 → 列表卡片样式 → 面板与入口布局」顺序施工，不替换、不重写、不降格基底（`_参考资料/JAV-JHS/src/JAV-JHS.user.js`）；每一层都新建专用门 `tests/verify_v280_layerN.js`，并把既有 26 道门全部复跑。
+
+### 一、层1：番号识别（1-A / 1-B / 1-C）
+
+| 编号 | 改动 | 位置 |
+| --- | --- | --- |
+| **1-A** | 新增无码纯数字通道 `JV_DIGIT_CODE_SRC` + `jvDigitCodeAccept(rawText)`：只认 ① `\d{6}[-_]\d{2,3}` ② `\d{2,4}[-_]\d{2}[-_]\d{2,3}`，对 19xx/20xx 年份打头与日期式三段加守卫 | `src:214-238` |
+| **1-C** | `jvTitleCodeRe` 增加 FC2 数字尾巴通道：显示串是 `FC2-PPV-5010278`、页面文本是裸数字 `5010278` 时，返回只认该数字本体、前后不挨数字的尾巴正则 | `src:2718-2732` |
+| **1-B** | 轻量站文本闸从「必须含字母」放宽为「含字母 **或** 1-A 通道非空」；取号兜底在 `jvExtractCarCode` 返回空时再走一次 `jvDigitCodeAccept` | `src:3045-3049` / `src:3062-3063` |
+
+### 二、层2：六态挂载（2-A / 2-B / 2-C / 2-D）
+
+| 编号 | 改动 | 位置 |
+| --- | --- | --- |
+| **2-A** | 轻量站只读状态快照：三函数 `jvBuildStatusSnapshot()` / `jvStatusSnapshotGet(code)` / `jvRefreshGlobalStatus()`。用 `getCarListRO()` 读一次车单、按 doFilter 完全相同的 carNumSets 口径建 6 个 Set，**只建一次、整页复用**；两处挂载点补查快照；`jvRestoreLinks` 一并丢弃；开机一次性构建 | `src:2849-2927` + `src:2987`/`src:3186` + `src:2707` + `src:18553` |
+| **2-B** | `jvStateIcon` 无状态不再回落 `⚪` 而返回空串（决策 D-1）；`jvForceDownloadedIcon` 末尾补一次 `jvMountStateIcon(anchor)`，保证「先无状态、后拿到状态」能真挂上牌子 | `src:2608` / `src:2801` |
+| **2-C** | 四个 adapter 新增纯增量字段 `codeAnchor`（fc2dbNet `.p-3` / javranking `.video-card__code` / fd2ppv `.artist-card .inner h3, .work-card .inner h3` / onejav `h5.title`），`jvInjectCard` 的查找链扩为 `.video-title → .photo-info → codeHost → host`，兜底落点同时改为 `codeHost \|\| host` | `src:256/307/327/399` + `src:3537-3538` + `src:3575-3585` |
+| **2-D** | `jvRefreshLocalIcons` 的选择器补 `.jv-title-link[data-jv-code]`，让标题链接的 L 标记与配色也能刷新 | `src:3297` |
+
+**2-A 与 2-B 为什么必须同批**：2-A 让轻量站首次拿到状态，此时若 `jvStateIcon` 仍回落白圈，七站会从「什么都没有」变成「整页 ⚪」，比原状更杂乱（096 补件原话）。两条同批落盘后，无状态即不渲染。
+
+**根因**：七站（javlibrary / jinjier / fc2cmadb / manko / sehuatang / u3c3 / u9a9）只注册了 `SettingPlugin` 与 `HistoryPlugin`，没有 `ListPagePlugin` ⇒ `doFilter` 永不执行 ⇒ `window.__jvStatusMap` 恒空 ⇒ 六态永远拿不到状态。这是「⑪ 只在 EMBY 已入库影片上出现」与「⑫-2 ⑬ ⑭ ⑮ 六态不显示」的同一个根因。
+
+### 三、层3：列表卡片样式（3-A / 3-B）
+
+| 编号 | 改动 | 位置 |
+| --- | --- | --- |
+| **3-A** | `.more-tools` 弹层从 `position:absolute` + 写死偏移，改为 `position:fixed` + 按触发按钮 rect 现算（横向右对齐后夹进视口、纵向优先上方贴顶翻下方、归位时清 `right/bottom`）；滚动/resize 时收起 | `src:3453-3493` + `src:15846/15856` |
+| **3-B** | avbase 的 `div[dir="rtl"]` 自带 `overflow-hidden`，六态图标与胶囊被整块裁掉。CSS 用 `:has()` 放开溢出（`avbaseListStyle`，仅 avbase 注入），JS 再补一次 `jvUnclipStateHost` 内联兜底 | `src:592`/`605` + `src:3499-3513` + `src:3564` |
+
+**3-A 为什么改定位方式而不是调数值**：旧内联是 `bottom:26px;right:-24px`，祖先链上任何一层 `overflow:hidden` 都会把它切成半截，新站卡片几乎全都有这层。绝对值微调治不了根，只有把包含块换成视口才行。
+
+### 四、层4：面板与入口布局（4-A ~ 4-D）
+
+| 编号 | 改动 | 位置 |
+| --- | --- | --- |
+| **4-A** | 设置面板主题隔离：内容区钉死 `background:#fff;color:#333 !important`，左栏 `#f5f5f5` 底；左栏条目不换行 + 省略号；根容器与主区补 `min-width:0`。**刻意不对 `span/p/h*` 一刀切**——面板里有六态色块与颜色示例，一刀切会把它们全刷灰 | `src:12711-12734` + `src:12829/12830/12840` |
+| **4-B** | 入口三键样式隔离：`#jv-newsite-entry-box .jv-newsite-entry-btn` + `a.jv-newsite-entry-btn:link/:visited/:hover/:active/:focus` 五态一起 `color:#fff !important` | `src:540-552` |
+| **4-C** | jav321 结构合法化：`.navbar-right` 本身就是 `.btn-group`，往里 `append` 非按钮节点必然错位。新增 adapter 字段 `navInsertAfter`（仅 jav321 声明）与 `jvEntryInsertAfter()`，改用 `$nav.after(boxHtml)` | `src:281` + `src:663` + `src:703` |
+| **4-D** | 兜底悬浮可配置：`JV_LIGHT_SITE_FALLBACK_POS`（默认空表）+ `jvFallbackPosCss()`，默认从 `top:8px;z-index:12345678` 改为 `top:40px;right:8px;z-index:9990` | `src:637` + `src:640-660` + `src:709` |
+
+**4-D 的两个具体病根**：`z-index:12345678` 会压过一切，manko 右上角站内控件就是这么被遮的（缺陷 ⑫-4）；`top:8px` 又正好卡在导航条上。降到 9990 并让到 40px，同时留表供逐站覆盖。
+
+### 五、验证
+
+- `node --check src/JAV-MultiTag-V2.user.js` **EXIT=0**。
+- **30 个静态门全绿：TOTAL_PASS=1293 / TOTAL_FAIL=0，全部 EXIT=0**（其中 4 个是本轮新建：`verify_v280_layer1.js` 89 / `layer2.js` 37 / `layer3.js` 25 / `layer4.js` 26）。既有 26 道门零回归，重点复核：`verify_batch1to4` PASS 76（B1-3/B1-5/B1-6/B3-7/B3-8 字面锚点全部保住）、`verify_no_dead_wiring` PASS 41、`verify_header_coverage` PASS 34 / GAP 0、`verify_tierc_pure` pass=27、`verify_sukebei_sup_dom` pass=14、`verify_panel_template` pass=12。
+- 层的自我证伪：每层门都有一组**反向断言**——`layer1` 若把 1-A 放宽成「什么数字都认」，`[1080p] タイトルだけ` 会被链接化；`layer2` 若把 `jvStateIcon` 改回白圈，两条断言同时变红；`layer3` 若把 fixed 改回 absolute，A3-2 立刻红；`layer4` 若给 `.content-panel span` 一刀切上色，A4-7 立刻红。
+- 本轮**未起任何浏览器进程**（0 实例、无需 Sweep）。
+
+### 六、未验（真机前一律不得写「已修复」）
+
+1. **1-A 的真机命中面未验**：离线只证了纯函数抽取正确，没有在 manko / javlibrary / jinjier / sehuatang 真机确认「无码番号文本节点实际长什么样」。manko 是 SPA，抓取样例的 `#app` 为空，其渲染串（`112826_01` / `112826-001` / `112826_001` 三选一或都不选）必须真机目视。
+2. **2-A 快照与首屏文本链的竞态未验**：`jvBuildStatusSnapshot()` 不 await，若 `getCarListRO()` 慢于首轮 `jvRescan()`，首屏那批番号仍会是「无状态」，靠 `jvRefreshGlobalStatus()` 的一次性补挂挽回。
+3. **四个 `codeAnchor` 的真实视觉未验**：离线只用抓取样例的静态 HTML 验证了选择器能选中元素，没在真机确认「切出来的链接贴着番号」。尤其 fd2ppv 的 `h3` 里番号与复制按钮并排，切分后可能把复制按钮挤开。
+4. **③⑧ 只做到一半**：avbase 与 javranking 详情页的番号链接化走的是详情页按钮插件链，本轮未触及；`⑨ fc2db.net` 的显示串仍是页面原样的裸数字，未强行改写为 `FC2-PPV-` 前缀（改写会与站点自身文案打架）。
+5. **⑫-3 manko 的 EMBY 标记未处置**：轻量站的 `__jvEmbyItemMap` 依赖 `ListPagePlugin` 写入，与本轮 2-A 的快照是两条独立通道，未纳入范围。
+6. **4-A 白底面板在原本就是白底的站点（javdb/javbus/avbase）观感未复看**；**4-C jav321 改成兄弟节点后的水平间距未验**；**4-D 的 40px 在 manko 之外六站是否仍被站内控件占位未逐站目视**（表已留好，发现遮挡填一行即可）。
+7. **3-B 的 CSS 主路径依赖 `:has()`**：Chrome/Edge 105+ 已支持，旧内核整条规则失效；JS 兜底只处理「已经切出 titleA」的场景。
+8. **onejav / jinjier / fc2cmadb 三站用户尚未测试**，本轮只做纯增量字段（`codeAnchor`），不对其现状下任何结论。
+
+### 七、真机验证（2026-11-30，Tampermonkey 实装 V2.8.0，用户 `m01885`「你调用插件，自己安装自己测试。」）
+
+环境：实机版本号 `.console-logger-title` = `JAV-MultiTag V2.8.0`。**只有 4 站可直连**（`javranking.cc` / `fd2ppv.cc` / `fc2db.net` / `fc2cmadb.com`），其余 13 站本机网络不通（系统代理未启用），只能靠静态门。详细留痕见 `notes/V2.8.0/097` §5.5。
+
+**判通过**：⑥ javranking 列表 `.jv-title-link`=56、`data-jv-code` 正确；层2 六态 49/56 挂 `hasDown`，7 个无状态不挂 `⚪`（D-1 成立）；⑧ javranking 详情页 `.jv-link` 胶囊 `ABW-339` 可点（`hitOurs=true`）；⑨ fc2db 列表 20 个链接 + 详情页 `h1` 链接化；⑩ fd2ppv 列表 24 个链接；层4 入口三键 16 点采样无遮挡、设置面板搜索与鉴定记录弹层正常；六态写链路 `saveCar→refresh→toast` 全通（幂等测法，未污染数据）；`ss` 连击还原（56→0）与 `ee` 对称可用。⑦「面板文字极淡」**判不成立**（白底 `rgb(255,255,255)` + 深灰字 `rgb(51,51,51)/16px`×170）。
+
+**判不通过（需再授权修 `src/`）**：
+1. **3-A 弹层在 javranking 打不开**，两条独立真因：① 站点 `.video-card{cv:auto}`（`BaseLayout.BD3ktS7e.css`）会让 `position:fixed` 后代以该卡片为包含块**并加 paint containment 裁剪**，实测 `inView=true` 但 `hitTest 0/5`；② 原夹取**缺纵向下边界**，fc2db 宿主在视口下方时弹层同样落到视口外。四种做法逐条 hit-test 后确认**只有 portal 到 `document.body` + 视口坐标 + `offsetWidth/offsetHeight` 测量**得 `5/5`；portal 有两条回归须一并处理（`jvCardOf` 找不到卡片、`$currentBox.find(".more-tools")` 收起失效）。层3 静态门 `tests/verify_v280_layer3.js:33-78` 只用假 DOM 测夹取，**测不出这一类**。
+2. **新缺陷 P-1（未入总账）**：javranking `.video-card__badges{pointer-events:none}` 被我们继承，56/56 个 `.jv-newsite-toolbox` 计算值 `none`，六态弹层与复制键**真人鼠标点不开**（此前「能开」是用 `dispatchEvent` 绕过命中测试的假象）。**已用 bsk 真鼠标点击闭环**：加 `pointer-events:auto` 后真点击 `display:none→block`；不加则 `elementFromPoint` 命中封面 `IMG`。修法一行内联已验证，待授权。
+
+**其他真机基线**：fc2cmadb.com 首次实测，`.jv-title-link` 仅 5 个且**全部误识别**（`T-001` 来自 `0392_T001`、`CP0-542` 把真号 `CP0542` 拆开、`980PT-156/162/165` 来自「先着980pt 156㎝」），需单独立项；fd2ppv 详情页被 Cloudflare 拦，**未验**。设置面板低对比度（两站复现，标题 1.1、导出/备份按钮 1.82/2.37）列为 V2.8.x 可选加固。
+
+---
+
+## 2026-11-30 — 2.7.4：快捷键系统四环相扣缺陷修复（默认键可让位 / 总开关缺省即开 / 对照表如实标注 / 保存免刷新）
+
+**触发**：用户 `m03544`「新的问题，快捷键的问题。目前有预设的快捷键导致不能自定义。此外还有部分快捷键点击后没有反应。你看看之前V2.5版本的有什么变化导致的？」；`m03746` 进一步澄清现象；`m03795`「全做。同意施工。」——授权闸满足（AGENTS §2.1）。范围＝P0-A/B/C + P1-D/E + P2-F，**仅动热键子系统**，不碰六态业务逻辑，不碰基底。
+
+**版本**：`@version 2.7.3` → `2.7.4`。指纹：**18222 行 / 1119087 字节 / CR=0（纯 LF）/ sha256 `9E6E898EEE81B8B7EEA71F08E0A096D3BAE8CD87AD5B64723B402EB44CE0F752`**（对照 2.7.3 净增 196 行 / 13515 字节）。`@match` 31 条不变。
+
+### 一、先回答「是不是 V2.5 之后改坏的」——不是
+
+以 `f8c112a`（＝V2.5.4）为基线做全量对比，结论：**热键机制不是回归，是长期存在的设计缺陷**，如实告知用户，没有编造替罪版本。
+
+| 对比项 | V2.5.4 | V2.7.3 | 结论 |
+| --- | --- | --- | --- |
+| `#hotkey-panel` 输入框 id 集合 | 51 | 51 | 相同（CUR 多 `showHasWatchItemHotKey`，V2.7.3 新增） |
+| `data-default-hotkey` | 3 处 a/s/z | 3 处 a/s/z | 相同 |
+| `parseHotkey` / `isDuplicateHotkey` / `handleHotkeyInput` / `_HotkeyManager` | — | — | **逐字相同** |
+| 面板回填块 | `:12952-12961` | `:13588-13597` | **逐字相同** |
+| `git diff` 中删除的热键相关行 | — | **0 行** | 没有任何热键逻辑被删 |
+| `readonly`/`disabled`/`value=` 计数 | 0/0/0 | 0/0/0 | 输入框未被写死或禁用 |
+| `registerHotkey` 调用点 | 11 | 12 | 唯一增量＝V2.7.3 新增轻量站 `jvBindLightSiteHotKey` |
+
+### 二、A「有预设键位导致不能自定义」——四条链环环相扣
+
+1. `src:389` `JV_SINGLE_HOTKEY_DEFAULTS = { filterHotKey: "a", favoriteHotKey: "s", speedVideoHotKey: "z" }`（仅 3 个出厂默认键）。
+2. 面板回填把默认值**直接 `.val()` 进输入框**（旧 `:13588`）→ 看起来「已设置」，实际是占位。
+3. `isDuplicateHotkey` 遍历面板当前 `.val()` → 想把 a 给别的功能，必然被判「a 已被 filterHotKey 占用」→ **弹「该快捷键已被其他功能使用！」**。
+4. 旧保存逻辑 `settingObj[containerId] = $("#" + containerId).val()`（旧 `:14113`）**把占位默认正式落库** → a/s/z 变成永久显式占用：打开设置、什么都不动、点保存，就锁死了。
+
+### 三、B「部分快捷键按了没反应」——总开关默认关闭
+
+`enableImageHotKey` 缺省即 `NO`，`bindListPageHotKey()` 内 `if (this.enableImageHotKey === NO) return;` 早退 → **六态 6 个键一个都没注册**。而 9 个 `showXxxItemHotKey` 注册在早退**之前**，所以它们能按——这正是「**部分**快捷键没反应」的准确来源，也解释了「默认键在设置里看得见、按了却没用」。
+
+另：`speedVideoHotKey = "z"` 是**快进键**，只服务详情页/内嵌播放器；列表页 handlers 只有 filter/favorite/hasDown/hasWatch/noRes/waitDown 六项，**没有 z**。旧界面没写清，用户自然以为它也管列表页。
+
+### 四、六项改动
+
+| 编号 | 改动 | 位置 |
+| --- | --- | --- |
+| **P0-A** | 回填不再把默认值写进输入框，改显示 placeholder="默认 a（留空即用）" + data-jv-default-hint；保存时**空值不落库**（delete settingObj[k]） | 面板回填区 / 保存区 |
+| **P0-B** | 新增 JV_IMAGE_HOTKEY_KEYS + 重写 jvApplyHotkeyDefaults()：先算「显式占用」集合（值非空且≠自身默认），未设置的键回落默认，但**默认值被他人占用时自动让位**（置空 + 一行提示）；另新增 jvFindYieldingDefault()，让 handleHotkeyInput 在查重命中时**让默认占位主动让出键位**并提示「已让出默认键 a（原属 filterHotKey），保存后生效」 | src:393 区 / :13700 区 |
+| **P0-C** | 新增 jvImageHotkeyOn(settingObj)：**缺省即开，显式 NO 才关**；接入轻量站、bindListPageHotKey、面板勾选回填三处；保存时若从未设置过总开关且用户录了六态单键，**自动勾上并提示**（历史显式关闭的一律尊重） | src:397 / :681 / :11719 / :13704 |
+| **P1-D** | 新增热键**作用域记账** __jvHotkeyScopes + jvHotkeyRegister(scope, ...) / jvUnregisterScope(scope) / jvRebindHotkeys()；list/detail/light 三域各自可注销重绑；保存成功后自动重绑并提示「快捷键已生效（无需刷新页面）」——**旧版要求刷新页面才生效** | src:2214 区 / 保存流程末 |
+| **P1-E** | speedVideoHotKey 补 data-tip：「单键，仅详情页/内嵌播放器生效，列表页封面按它无反应。默认 z。」 | :13157 |
+| **P2-F** | 重写 renderHotkeyMap()：对照表显示「默认 / 自定义 / 未设置」三态着色（灰＝默认、蓝＝自定义），留空的默认键显示**实际生效值**；连击键按 data-default-combo 单独判定并标「留空=关闭」；总开关关闭时表尾输出橙色警示块 | :13610 区 |
+
+### 五、施工中的自我纠错（教训）
+
+- 首次插入 P1-D 代码块时 old_string 误匹配到 replaceHdImg() 内部的「B4 封面换源」注释，整段函数被插进注释里——已回退。**教训：插入前先确认锚点唯一性，用函数级锚点而不是注释文本。**
+- 静态门 B2-4 要求「默认值只在 undefined/null 时回落」，我的初版写成反向断言，被门拦下，改回门要求的正向写法 `if (!(undefined === s[k] || null === s[k])) return;`，语义完全一致。**门拦下来是对的，不能为了写法好看去改门。**
+
+### 六、验证
+
+- `node --check` EXIT=0。
+- **26 门静态门全绿：TOTAL_PASS=1116 / TOTAL_FAIL=0**（首轮跑出 verify_batch1to4 B2-4 FAIL=1，修正后归零）。
+- 热键相关门复核：verify_tiere_ui pass=19/fail=0（E-9b/E-9h/E-10d/E-12a-d 全过）、verify_tierh_ui pass=74/fail=0、verify_no_dead_wiring PASS 41/FAIL 0。
+- 本轮**未起任何浏览器进程**（0 实例、无需 Sweep）。
+
+### 七、未验（真机前一律不得写「已修复」）
+
+1. 真机上 a/s/z 让位后，原键位的功能是否真的腾空（需实际按一次验证）。
+2. 保存后免刷新重绑在**跨标签页**场景下的时序（另一标签的旧键位要等其自身刷新/重绑）。
+3. 设置面板在 7 页签切换、窄屏下的布局。
+4. 轻量站四站（javlibrary / jinjier / fc2cmadb / manko）总开关缺省开启后的实际按键效果。
+5. showXxxItemHotKey 与六态单键若被用户录成同一键的边界（isDuplicateHotKey 已挡，但真机提示文案未验）。
+
+---
+
 ## 2026-11-29 — 2.7.0：AVBase 站点纳入油猴启用（多站点第 1 步）
 
 **触发**：用户 `m00474`「你先把avbase站点填进去！！用户都启用不了脚本，怎么查看缺少什么功能！！同意施工。剩下的用户再修改。」授权，落实 `m00001` 报的 P1「多站点支持」中用户新提的 avbase.net 站点启用诉求。

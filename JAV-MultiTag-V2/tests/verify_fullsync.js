@@ -53,7 +53,12 @@ ok("预览列出受保护保留", /受保护保留：\$\{stats\.protectedSkip\} 
 ok("收藏覆盖有红字警告", /其中 \$\{favCount\} 条是「收藏」，改成已下载后不可自动恢复/.test(t));
 ok("确认后才写库（utils.q 包裹）", /utils\.q\(null, msg, async function \(\) \{/.test(t));
 ok("写库前存快照", /jv_fullsync_snapshot/.test(t) && /exportDataSafe\(\)/.test(t));
-ok("整批一次 setItem（不逐条 saveCarList）", /await storageManager\.forage\.setItem\(storageManager\.car_list_key, carList\);/.test(t));
+// V2.9.4 返工（审查方阻断3）：全库同步也走统一写口 jvReplaceCarListCore（内部经 jvSetItemCore，
+// 带 revision bump / 缓存回填 / 跨 origin 失效），不再裸写 setItem。契约「整批一次写、不逐条 saveCarList」不变。
+/* V2.9.5 返修：全库同步改为写「确认那一刻重新取回的现状表」，不再拿确认前的旧快照整表覆盖。
+   契约「整批一次写库、不逐条 saveCarList」不变。 */
+ok("整批一次写库（不逐条 saveCarList，写的是重新取回的现状表）",
+  /await jvReplaceCarListCore\(baseList\);/.test(t) && /const fresh = await storageManager\.getCarList\(\);/.test(t));
 ok("写库后清缓存", /storageManager\.cacheCarList = null;/.test(t));
 ok("把 status 改成 hasDown", /it\.status = "hasDown";/.test(t));
 ok("更新 updateDate", /it\.updateDate = nowStr;/.test(t));

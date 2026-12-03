@@ -53,7 +53,9 @@ function patternToRegExp(pat) {
 function hits(patterns, url) { return patterns.filter((p) => patternToRegExp(p).test(url)); }
 
 // V2 站点清单。supported=已声明支持（必绿）；planned=用户拍板五站（缺口明示）。
-// 批次 3-1（058 §1J.2）：A 组 7 域已补 @match，转为 supported 由本门守住（B 组 missav.com / avbase.net 属后期全功能，不入本门）。
+// 批次 3-1（058 §1J.2）：A 组 7 域已补 @match，转为 supported 由本门守住（B 组 missav.com 属后期全功能，不入本门）。
+// V2.7.0：v.anxia.com 域名已废弃、用户 m01098 拍板站点整体删除，移出 supported 并转反向断言；
+//         avbase.net 用户 m00930 拍板升为样板站，V2.7.0 已加 @match，转入 supported。
 const SITES = [
   { id: "javdb",   group: "supported", url: "https://javdb.com/v/abc123" },
   { id: "javbus",  group: "supported", url: "https://www.javbus.com/ABCD-123" },
@@ -62,7 +64,8 @@ const SITES = [
   { id: "jinjier",    group: "supported", url: "https://jinjier.art/sql/abc" },
   { id: "fc2cmadb",   group: "supported", url: "https://fc2cmadb.com/work/1234567" },
   { id: "manko",      group: "supported", url: "https://manko.fun/v/abc123" },
-  { id: "anxia",      group: "supported", url: "https://v.anxia.com/v/abc123" },
+  { id: "avbase",     group: "supported", url: "https://avbase.net/works/madonna:JUR-961" },
+  { id: "onejav",     group: "supported", url: "https://onejav.com/torrent/start667" },
   { id: "sehuatang",  group: "supported", url: "https://sehuatang.net/forum-2-1.html" },
   { id: "u3c3",       group: "supported", url: "https://u3c3.com/?type=2&search=ABP-340" },
   { id: "u9a9",       group: "supported", url: "https://u9a9.com/?type=2&search=ABP-340" },
@@ -99,6 +102,11 @@ section("3 反向自证（判据不是恒绿）");
 const GHOST = "https://this-domain-does-not-exist-105.example/";
 check("H-5a 幽灵域名不被命中", hits(INCLUSION, GHOST).length === 0, hits(INCLUSION, GHOST), [], "若幽灵也命中说明 patternToRegExp 写宽、H-3 恒真");
 check("H-5b 真站点被命中（对照 H-5a）", hits(INCLUSION, SITES[0].url).length > 0, hits(INCLUSION, SITES[0].url), ">=1 条", "同一函数对真站点必须命中，否则门是坏的");
+/* V2.7.0：v.anxia.com 已按用户 m01098 决定整体删除，这里锁死「不许回魂」，
+   否则日后误加回 @match 会重演「域名已废弃却仍声明支持」的错误。 */
+const ANXIA = "https://v.anxia.com/v/abc123";
+check("H-5c 废弃站 v.anxia 不被命中", hits(INCLUSION, ANXIA).length === 0, hits(INCLUSION, ANXIA), [],
+  "用户 m01098 拍板删除该站，@match/@include 与轻量站清单都不许再出现");
 
 console.log("\n结果：PASS " + pass + " / FAIL " + fail + " / GAP(待适配) " + gap);
 if (gap > 0) console.log("GAP 站点尚未被 @match/@include 覆盖，真 TM 下不会注入——属已知未适配，不冒充通过。");

@@ -1,0 +1,468 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html lang="zh-cn" dir="ltr">
+<head>
+<title>影片类别 - JAVLibrary</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<link rel="shortcut icon" href="/favicon.ico" />
+<link href="../js/main.css?1795111200" type="text/css" rel="stylesheet" />
+<script src="../js/jquerylibrary.min.js?1795111200" type="text/javascript"></script>
+<script src="../js/main.min.js?1795111200" type="text/javascript"></script>
+<script src="../js/locale_cn.js?1795111200" type="text/javascript" charset="UTF-8"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="Description" content="你的线上日本成人影片情报站。管理你的影片并分享你的想法。" />
+</head>
+<body class="main">
+<!-- ********* Start of Top Menu *********  -->
+<div id="topmenu">
+	<div class="searchbar">
+		<form name="searchbar" method="get" action="vl_searchbyid.php">
+		<table>
+		<tr>
+			<td>
+				<input type="text" name="keyword" id="idsearchbox" value="" />
+				<div id="idsearchboxmask" >&lt;例: TT-013&gt;</div>
+			</td>
+			<td><input type="button" value="识别码搜寻" id="idsearchbutton" /></td>
+			<td class="advsearch">&nbsp;&nbsp;[<a href="search.php">进阶搜寻</a>]</td>
+			<td>
+			</td>
+		</tr>
+		</table>
+		</form>
+	</div class="searchbar">
+	<div class="menutext">
+		<script type="text/javascript">
+		<!--
+		if (getCookie("session") == null || getCookie("userid") == null ) {
+			document.write('<a href="login.php">登入</a> | <a href="register.php">登录</a>');
+		} else {
+			if (getCookie("hasmsg") == null) {
+				document.write('<a href="myaccount.php">我的帐号</a> | <a href="pm_inbox.php">收件夹</a> | <a href="logout.php">登出</a>');
+			} else {
+				document.write('<a href="myaccount.php">我的帐号</a> | <img src="../img/img_star.gif" width="25" height="25" border="0" style="vertical-align: middle;"><a href="pm_inbox.php">收件夹</a> | <a href="logout.php">登出</a>');
+			}
+		}			
+		//-->
+		</script>
+	</div class="menutext">
+</div id="topmenu">
+<div id="toplogo">
+	<div class="sitelogo">
+		<a href="./main.php" rel='bookmark'><img src="../img/logo-top.png" width="350" height="50" border="0" title="Jav Library.com - Japanese Adult Video Library"></a>
+	</div class="sitelogo">
+	<div class="topbanner1" id="topbanner1a" style="position:absolute; left:380px; top:5px; width:728px; height:115px; overflow:hidden;">
+	<script type='text/javascript' src='../js/b3nr_lfya_1.js?1795111200'></script>	</div class="topbanner">
+		<div class="languagemenu">
+	Language:
+	<select onChange="if (document.location.href.toLowerCase().indexOf('e100k.com') >= 0) {	document.location.replace(document.location.href.replace(/&page=[0-9]+/i, '').replace('e100k.com/cn/', 'e100k.com/'+this.options[selectedIndex].value+'/'));} else if (document.location.href.toLowerCase().indexOf('i104m.com') >= 0) {	document.location.replace(document.location.href.replace(/&page=[0-9]+/i, '').replace('i104m.com/cn/', 'i104m.com/'+this.options[selectedIndex].value+'/'));} else if (document.location.href.toLowerCase().indexOf('h103n.com') >= 0) {	document.location.replace(document.location.href.replace(/&page=[0-9]+/i, '').replace('h103n.com/cn/', 'h103n.com/'+this.options[selectedIndex].value+'/'));} else if (document.location.href.toLowerCase().indexOf('f101w.com') >= 0) {	document.location.replace(document.location.href.replace(/&page=[0-9]+/i, '').replace('f101w.com/cn/', 'f101w.com/'+this.options[selectedIndex].value+'/'));} else {document.location.replace(document.location.href.replace(/&page=[0-9]+/i, '').replace('javlibrary.com/cn/', 'javlibrary.com/'+this.options[selectedIndex].value+'/'));}">
+		<option value="en">English</option>
+		<option value="ja" >日本语</option>
+		<option value="cn" selected="selected">简体中文</option>
+		<option value="tw" >正體中文</option>
+	</select>
+	</div class="languagemenu">
+	</div id="toplogo">
+<!-- ********* End of Top Menu *********  -->
+
+<div id="content">
+<!-- ********* Start of Content *********  -->
+<div id="leftmenu">
+<div class="menul1"><div class="category">影片</div>
+<ul>
+	<li><a href="vl_update.php">新话题</a></li>
+<li><a href="redirect.php?url=https%3A%2F%2Fwww.ryxhe.com%2Fmain.html&site=3&ver=1795111200" target="_blank">18禁游戏</a></li>	<li><a href="vl_newrelease.php">新发行</a></li>
+	<li><a href="vl_newentries.php">新加入</a></li>
+	<li><a href="vl_mostwanted.php">最想要</a></li>
+	<li><a href="vl_bestrated.php">高评价</a></li>
+	<li><a href="search.php">进阶搜寻</a></li>
+	<li><a href="genres.php">依分类</a></li>
+</ul>
+<div class="category">演员</div>
+<ul>
+	<li><a href="star_mostfav.php">排行榜</a></li>
+	<li><a href="star_list.php?prefix=A">名鑑</a></li>
+</ul>
+<div class="category">参与</div>
+<ul>
+	<li><a href="tl_bestreviews.php">最佳评论</a></li>
+	<!-- <li><a href="topmembers.php">热门会员</a></li> -->
+	<li><a href="publicgroups.php">论坛</a></li>
+</ul></div><!-- end of menu -->
+
+<table style="margin:auto;"><tr><td>
+<div class="sidebanner1" id="sidebanner1a" style="position:relative; width:160px; height:602px; overflow:hidden;">
+<script type='text/javascript' src='../js/b3nr_stripc_1.js?1795111200'></script></div>
+
+</td></tr></table>
+
+</div>
+<div id="rightcolumn">
+	<div class="boxtitle">影片类别</div>
+
+<div class="textbox">
+	<div class="boxtitle">主题</div>
+<div class="genreitem"><a href="vl_genre.php?g=amjq">极致·性高潮</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=da">出轨</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=azba">亚洲</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=am4q">洗浴</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ia">美容院</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a46q">奇异的</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=araa">恋乳癖</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aaxa">受孕</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqpq">情侣</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a46a">残忍画面</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arna">白天出轨</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqrq">跳舞</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ra">暗黑系</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqla">烂醉如泥的</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqkq">妄想</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a47q">性爱</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqua">魔鬼系</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aa4a">粉丝感谢</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=j4">恋物癖</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5mq">法国</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=azga">友谊</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ka">双性人</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqya">男同性恋</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aa3a">温泉</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayiq">形象俱乐部</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=di">乱伦</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=amoa">辱骂</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4hq">韩国</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqda">恋腿癖</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=km">女同性恋</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq5q">女同接吻</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arkq">性骚扰</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ja">猎艳</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ma">淫乱、真实</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5lq">正常</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ku">全裸</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=im">其他恋物癖</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4nq">偷窥</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=pi">企画</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arjq">恶作剧</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ne">强奸</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=pe">倒追</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=cy">学校作品</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4jq">性感的</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aaeq">性转换・女体化</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arfq">正太控</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ay">奴隶</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=amoq">泡沫浴</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4qa">运动</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aa3q">M男</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aa4q">流汗</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4tq">天赋</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ha">触手</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=abpq">时间停止</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ua">主题工作</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=amca">旅行</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ga">蛮横娇羞</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arnq">处女</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=area">处男</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ju">偷窥</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=azcq">青年</a></div>
+</div><!-- end of Theme -->
+
+<div class="textbox">
+	<div class="boxtitle">角色</div>
+<div class="genreitem"><a href="vl_genre.php?g=aqeq">女主播</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=me">美少女</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arlq">黑人演员</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqmq">展场女孩</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ni">新娘、年轻妻子</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=areq">车掌小姐</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=azca">童年朋友</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=o4">伴侣</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arja">角色扮演者</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqea">女儿</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4lq">艺人</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=am3a">高龄男</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=de">女大学生</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=i4">女教师</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq6q">格斗家</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5dq">飞特族</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=pu">辣妹</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ania">奶奶</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqpa">礼仪小姐</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=mq">偶像</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5cq">讲师</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqaa">老板娘、女主人</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arcq">明星脸</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=p4">已婚妇女</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=mu">大小姐</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqlq">模特儿</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqaq">母亲</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arfa">后母</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arca">护士</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=jq">姐姐</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqva">亚洲女演员</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqca">其他学生</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5nq">公主</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=du">妓女</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqna">赛车女郎</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=iy">高中女生</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=armq">秘书</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arpa">妹妹</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=nm">荡妇</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=dm">家教</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=dy">各种职业</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqta">服务生</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqra">白人</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqvq">寡妇</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ca">女医生</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4wa">女检察官</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqsa">年轻女孩</a></div>
+</div><!-- end of Character -->
+
+<div class="textbox">
+	<div class="boxtitle">服装</div>
+<div class="genreitem"><a href="vl_genre.php?g=a4pa">动画人物</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqwa">制服外套</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqbq">运动短裤</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqcq">身体意识</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqjq">兔女郎</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqha">猫耳女</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq2a">旗袍</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ai">角色扮演</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4wq">COSPLAY服饰</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqqq">女装人妖</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4iq">娃娃</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4da">猥亵穿着</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4oq">女忍者</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4kq">女战士</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ny">眼镜</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ta">帽型</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqga">和服、丧服</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ca">及膝袜</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=cq">紧身衣</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ci">情趣内衣</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4za">歌德萝莉</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ajcq">长靴</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqja">泡泡袜</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=kq">女佣</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=oy">迷你裙</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqqa">迷你裙警察</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5na">超短裙</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=pm">裸体围裙</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5aa">修女</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4">OL</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ie">连裤袜</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4aa">女祭司</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=k4">水手服</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=na">学校泳装</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq2q">校服</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arba">空中小姐</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqiq">泳装</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ii">内衣</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=iq">制服</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=nq">浴衣</a></div>
+</div><!-- end of Costume -->
+
+<div class="textbox">
+	<div class="boxtitle">体型</div>
+<div class="genreitem"><a href="vl_genre.php?g=aqyq">胖女人</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=pq">巨乳</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=d4">乳房</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arga">屁股</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aayq">巨大屁股</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aaza">巨大阴茎</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ly">萝莉塔</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=argq">成熟的女人</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqsq">瘦小身型</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5ga">肌肉</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq3q">孕妇</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqoa">无毛</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=bm">苗条</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aa7q">晒黑</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqia">高</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqtq">平胸</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aa">变性者</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ya">超乳</a></div>
+</div><!-- end of Body Type -->
+
+<div class="textbox">
+	<div class="boxtitle">行为</div>
+<div class="genreitem"><a href="vl_genre.php?g=dq">69</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ke">多P</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=am">肛交</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=bu">口交</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=py">母乳</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=cm">颜射</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq6a">食粪</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=mm">女上位</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ky">中出</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ce">吞精</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=oi">舔阴</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqoq">深喉</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqza">排便</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=oa">淫语</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq5a">颜面骑乘</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=mi">颜射</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=nu">手指插入</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arma">拳交</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ardq">足交</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=bq">打手枪</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aa7a">接吻</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=c4">按摩</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=l4">自慰</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq7q">饮尿</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqma">滥交</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4xa">淋浴</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ou">潮吹</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=pa">乳交</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arbq">放尿</a></div>
+</div><!-- end of Sex Acts -->
+
+<div class="textbox">
+	<div class="boxtitle">玩法</div>
+<div class="genreitem"><a href="vl_genre.php?g=b4">凌辱</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq7a">紧缚</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=li">汽车性爱</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ampa">蜡烛</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4cq">子宫颈</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arpq">监禁</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqwq">药物</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqxa">跳蛋</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=jm">女优按摩棒</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=iu">灌肠</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=le">露出</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=araq">插入异物</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=cu">轮奸</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=lm">羞耻</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqnq">催眠</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqhq">即兴性交</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqdq">乳液</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=la">户外</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=bi">强奸</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ki">拘束</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aq3a">粪便</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ae">SM</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=je">绳缚</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ariq">鸭嘴</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aygq">搔痒</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqba">玩具</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ba">拷问</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=n4">调教</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ia">脱衣</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayda">导尿</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=lu">按摩棒</a></div>
+</div><!-- end of Sex Plays -->
+
+<div class="textbox">
+	<div class="boxtitle">类别</div>
+<div class="genreitem"><a href="vl_genre.php?g=a5ca">3D</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=be">4小时以上作品</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4la">行动</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4eq">成人动漫</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arka">成人电影</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arhq">冒险</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=oq">业余</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=oe">精选、综合</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5aq">去背影片</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqzq">经典</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqfa">局部特写</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=azaa">喜剧</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayla">文化</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=my">首次亮相</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayma">数位马赛克</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arda">纪录片</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aroa">戏剧</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5ba">战斗行动</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayca">给女性观众</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayjq">美少女电影</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5ka">写真偶像</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4oa">历史剧</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=azgq">爱好、文化</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5ma">恐怖</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayoq">教学</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5gq">介绍影片</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4gq">独立制作</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ja">访问</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5bq">恋爱</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ka">爱情浪漫</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5pq">爱情故事</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4sq">男性</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4dq">故事集</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=azbq">综合短篇</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aazq">原作改编</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aqka">国外进口</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5fq">海外</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4pq">滑稽模仿</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=m4">第一人称摄影</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4vq">心理、惊悚片</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayia">R-15</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aypa">R-18</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5da">重印版</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4bq">薄马赛克</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=ayna">感官作品</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4ma">科幻</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=arha">模拟</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=lq">单体作品</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4mq">特效</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=jy">主观视角</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4rq">悬疑</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4qq">触摸打字</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aquq">西洋片</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=by">投稿</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aaua">VR</a></div>
+</div><!-- end of Genre -->
+
+<div class="textbox">
+	<div class="boxtitle">媒体</div>
+<div class="genreitem"><a href="vl_genre.php?g=aqgq">蓝光</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a5fa">HD DVD</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4zq">MicroSD</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=a4aq">UMD</a></div>
+<div class="genreitem"><a href="vl_genre.php?g=aycq">VHS</a></div>
+</div><!-- end of Media -->
+
+</div><!-- end of rightcolumn -->
+
+<div class="bottombanner13" id="bottombanner1a" style="display:block; width:730px; height:123px; overflow:hidden; margin: 10px auto 0px auto; position:relative;">
+<script type='text/javascript' src='../js/b3nr_win18_1.js?1795111200'></script></div>
+
+<!-- ********** End of Content ********** -->
+</div>
+
+<div id="sder43f" style="position: relative; padding: 5px; margin: 0px auto 20px auto; background-color:#eeeeee; text-align:center;"><a href="./publictopic.php?id=13483">新的网址取得方法</a></div><div id="bottommenu">
+<a href="about.php">关于</a> | <a href="terms.php">条款</a> | <a href="privacy.php">隐私</a> | <a href="help.php">帮助</a> | <a href="contact.php">联络</a></div id="bottommenu">
+
+<div id="bottomcopyright">
+Copyright &copy; 2012-2026 JAVLibrary.com. All Rights Reserved. All other trademarks and copyrights are the property of their respective holders. The reviews and comments expressed at or through this website are the opinions of the individual author and do not reflect the opinions or views of JAVLibrary. JAVLibrary is not responsible for the accuracy of any of the information supplied here.<br />
+<table style="width:100%; margin:0px auto; border:0px; ">
+<tr>
+	<td style="width: 33%; text-align:left;">页面载入时间: 0.767 秒</td>
+	<td style="width: 34%; text-align:center;">
+	</td>
+	<td style="width: 33%; text-align:right;">
+	<!-- <script type="text/javascript">var sc_project=8499656; var sc_invisible=0; var sc_security="602af793"; var sc_text=2;</script>
+	<script type='text/javascript' src='http://www.statcounter.com/counter/counter.js'></script> -->
+	</td>
+</tr>
+</table>
+
+<div style="width:3px; height:3px; overflow:hidden; text-align:right;">
+</div><!-- end of trackers -->
+
+<script type='text/javascript' src='../js/advertisement.js?1795111200'></script><noscript><div class="javascript"><script type='text/javascript'><!-- /* example code, remember to change client id  
+
+
+
+
+<script type="text/javascript">google_ad_client = "pub-1023169399768306"; GS_googleAddAdSenseService("ca-pub-9182336129158669");</script>
+
+<iframe border=0 frameborder=0 marginheight=0 marginwidth=0 width=476 height=68 scrolling=no allowtransparency=true src=http://adserver.juicyads.com/adshow.php?adzone=152096></iframe>
+
+<script type="text/javascript" src="http://syndication.exoclick.com/ads.php?type=160x600&cat=99&idzone=441396&idsite=171064&login=acqkxseo"></script> */
+--></script>
+</div><div class="noscript">你所使用的浏览器不支援<strong>JavaScript</strong>或是并没有将<strong>JavaScript</strong>打开。所以本网站目前无法正常运作，并有可能对你造成伤害。为了保险起见，请换一个浏览器，或是将<strong>JavaScript</strong>支援打开。</div></noscript>
+
+
+
+
+</div id="bottomcopyright">
+
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"23e2453bb0584a87977c990297539e3d","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>

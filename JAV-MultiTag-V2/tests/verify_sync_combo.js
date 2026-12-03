@@ -21,7 +21,7 @@ ck(count(/function jvApplyDeltaToList/g) === 1, "jvApplyDeltaToList 定义", "×
 ck(count(/function jvSyncOnWrite/g) === 1, "jvSyncOnWrite 定义");
 ck(count(/async function jvSyncOnRemote/g) === 1, "jvSyncOnRemote 定义");
 ck(count(/async function jvSyncStartup/g) === 1, "jvSyncStartup 定义");
-ck(count(/GM_setValue\(JV_SYNC_DELTA_KEY/g) === 1, "写端 GM_setValue 调用", "×" + count(/GM_setValue\(JV_SYNC_DELTA_KEY/g));
+ck(count(/GM_setValue\(JV_SYNC_DELTA_KEY/g) === 2, "常规增量与导入通知的 GM_setValue 写端", "×" + count(/GM_setValue\(JV_SYNC_DELTA_KEY/g));
 ck(count(/GM_addValueChangeListener\(JV_SYNC_DELTA_KEY/g) === 1, "监听端注册", "×" + count(/GM_addValueChangeListener\(JV_SYNC_DELTA_KEY/g));
 ck(count(/class JvKeysEvent/g) === 1, "JvKeysEvent 类定义");
 ck(count(/const jvComboBus = new JvKeysEvent/g) === 1, "jvComboBus 单例");
@@ -33,14 +33,30 @@ ck(count(/jvComboStart\(\);/g) === 1, "连击启动挂载", "×" + count(/jvComb
 ck(count(/双击重扫已收编进可自定义连击引擎/g) === 1, "proto 双击收编注释");
 
 console.log("=== 2. D3 定义-消费配对 ===");
-// 同步引擎：setItem_fn 包装 -> jvSyncOnWrite -> GM_setValue
-const wrapIdx = s.indexOf("if(key === this.car_list_key) jvSyncOnWrite(data);");
-ck(wrapIdx > 0, "setItem_fn 包装调用 jvSyncOnWrite");
-const origIdx = s.indexOf("const __jvOrigSetItemFn = setItem_fn;");
-ck(origIdx > 0 && origIdx < wrapIdx, "原 setItem_fn 被正确保存再包装");
+// 同步引擎：car_list 写入 -> jvSyncOnWrite -> GM_setValue
+// V2.9.5 返修（审查方 105 §3）：delta 触发已收敛到 jvSetItemCore 单一发布点，
+// 原「setItem_fn 包装里再触发一次」会造成一次普通收藏发两次 delta。
+// 契约不变（car_list 写成功后必须触发同步），断言对象从包装改为 core，并额外钉死「只此一处」。
+const wrapIdx = s.indexOf("const __jvOrigSetItemFn = setItem_fn;");
+ck(wrapIdx > 0, "原 setItem_fn 被保存再包装（三层门切片锚点仍在）");
+const coreIdx = s.indexOf("async function jvSetItemCore(");
+ck(coreIdx > 0, "jvSetItemCore 定位");
+ck(s.slice(coreIdx, coreIdx + 2400).indexOf("jvSyncOnWrite(data)") >= 0, "core 写入 car_list 后调用 jvSyncOnWrite");
+/* 只看代码不看注释：把包装函数体取出来，剥掉两种注释后再判。 */
+const wrapBodyRaw = s.slice(wrapIdx);
+const wrapFnStart = wrapBodyRaw.indexOf("setItem_fn = async function");
+const wrapFnBody = wrapFnStart >= 0 ? wrapBodyRaw.slice(wrapFnStart, wrapBodyRaw.indexOf("\n};", wrapFnStart) + 3) : "";
+const wrapFnCode = wrapFnBody.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+ck(wrapFnBody.length > 0 && wrapFnCode.indexOf("jvSyncOnWrite") < 0,
+  "包装层不得再次触发 jvSyncOnWrite（一次写入只发一次 delta）", wrapFnBody.length ? "" : "未切出包装体");
+ck(count(/jvSyncOnWrite\(data\)/g) === 1, "全文件 jvSyncOnWrite(data) 调用点唯一", "×" + count(/jvSyncOnWrite\(data\)/g));
 // 监听 -> 合并 -> 落库
 ck(s.includes("jvSyncOnRemote(newV)"), "GM 监听回调调用 jvSyncOnRemote");
-ck(s.includes("await storageManager.forage.setItem(storageManager.car_list_key, r.list)"), "合并结果落库 car_list");
+// V2.9.4 返工（审查方阻断3）：远端合并与补跑统一走 jvReplaceCarListCore（内部经 jvSetItemCore：
+// 写库 + revision bump + 缓存回填 + 跨 origin 失效），不再各处各写一次裸 setItem。
+// 断言从「锁死那一行裸写」改成「两处都走统一写口，且全文不再有裸写 car_list」。
+ck(count(/await jvReplaceCarListCore\(r\.list, \{ noSync: true \}\)/g) === 2, "远端合并与隐藏期补跑都走统一写口 jvReplaceCarListCore（且不回环广播）", "×" + count(/await jvReplaceCarListCore\(r\.list, \{ noSync: true \}\)/g));
+ck(!/forage\.setItem\(storageManager\.car_list_key, r\.list\)/.test(s), "远端合并不再裸写 car_list");
 ck(s.includes("window.clean_cacheCarList && window.clean_cacheCarList()"), "合并后清缓存");
 ck(s.includes("window.refresh && window.refresh()"), "合并后刷新重绘");
 // 连击：录入 -> 保存 -> 启动 -> bus
@@ -56,11 +72,11 @@ ck(s.includes("jvComboBus.clear()"), "连击 bus 重建前清空");
 console.log("=== 3. 合并逻辑单测（抽纯函数执行）===");
 // 抽取纯函数区块
 const start = s.indexOf("const JV_SYNC_DELTA_KEY");
-const end = s.indexOf("window.__jvSyncMirror =");
+const end = s.indexOf("function jvSyncFlushWrite");
 const block = s.slice(start, end);
 let fn;
 try {
-  fn = new Function("return (function(){" + block + "\nreturn {jvSyncRank:jvSyncRank,jvMergeStatus:jvMergeStatus,jvCarListToMap:jvCarListToMap,jvMapToDelta:jvMapToDelta,jvApplyDeltaToList:jvApplyDeltaToList,JV_STATUS_RANK:JV_STATUS_RANK};})()")();
+  fn = new Function("return (function(){var window={__jvSyncMirror:{},__jvSyncTomb:{}};" + block + "\nreturn {jvSyncRank:jvSyncRank,jvMergeStatus:jvMergeStatus,jvCarListToMap:jvCarListToMap,jvMapToDelta:jvMapToDelta,jvApplyDeltaToList:jvApplyDeltaToList,JV_STATUS_RANK:JV_STATUS_RANK};})()")();
   console.log("  PASS 纯函数区块可独立执行"); pass++;
 } catch (e) {
   console.log("  FAIL 纯函数区块执行: " + e.message); fail++;
@@ -168,13 +184,17 @@ ck(count(/function jvWriteMirrorSetting/g) === 1, "R-21 写封装定义");
 ck(/typeof GM_getValue !== "function"/.test(s), "R-21 读封装对缺 GM_getValue 有保护");
 ck(/typeof GM_setValue !== "function"/.test(s), "R-21 写封装对缺 GM_setValue 有保护");
 ck(/GM_getValue\(JV_SYNC_SETTING_KEY, null\)/.test(s), "R-21 读用 GM_getValue(键, null)");
-ck(/GM_setValue\(JV_SYNC_SETTING_KEY, \{ __jv_ts: Date\.now\(\), data: settingObj \}\)/.test(s), "R-34 写用 GM_setValue(键, {__jv_ts, data})（带时间戳，最新写入方胜出）");
+// V2.9.2 B3 修订：Q-4 要求「本地写入与镜像写入携带同一版本元组」，ts 改由调用方传入，
+// 且元组里补 __jv_inst（同毫秒时按实例 ID 字典序决胜）。断言从锁定 Date.now() 改为锁定元组形态。
+ck(/GM_setValue\(JV_SYNC_SETTING_KEY, \{ __jv_ts: ts, __jv_inst: inst, data: settingObj \}\)/.test(s), "R-34 写用 GM_setValue(键, {__jv_ts, __jv_inst, data})（版本元组，最新写入方胜出）");
 // 拉取兜底：必须"仅在本域为空"才生效，且有非空镜像才覆盖
 const gsStart = s.indexOf("async getSetting(attribute = null, defaultVal) {");
 const gsEnd = s.indexOf("async saveSetting(settingObj) {");
 const gsBody = s.slice(gsStart, gsEnd);
 ck(gsStart > 0 && gsEnd > gsStart, "R-21 getSetting 定位");
-ck(/if \(mirrorObj && \(mirrorObj\.ts > localTs \|\| !Object\.keys\(localObj\)\.length\)\)/.test(gsBody), "R-34 镜像比本域新（或本域为空）才采纳");
+// V2.9.2 B3 修订：比较从「ts 严格大于」升级为 jvSettingVerNewer（ts 相同再比实例 ID 字典序），
+// 否则两个标签同毫秒各存一次会各按各的结果活（P1-4 同毫秒打平永久分叉）。
+ck(/if \(mirrorObj && \(jvSettingVerNewer\(mirrorObj\.ts, mirrorObj\.inst, localTs, localInst\) \|\| !Object\.keys\(localObj\)\.length\)\)/.test(gsBody), "R-34/B3 镜像比本域新（或本域为空）才采纳，同毫秒比实例 ID");
 ck(/const mirrorObj = jvReadMirrorSetting\(\)/.test(gsBody), "R-21 getSetting 调用读封装");
 ck(/await this\.forage\.setItem\(this\.setting_key, localObj\)/.test(gsBody), "R-21 拉到镜像后写回本地库（下次免再拉）");
 // 保存镜像
@@ -182,9 +202,13 @@ const ssStart = s.indexOf("async saveSetting(settingObj) {");
 const ssEnd = s.indexOf("async saveSettingItem(key, value) {");
 const ssBody = s.slice(ssStart, ssEnd);
 ck(ssStart > 0 && ssEnd > ssStart, "R-21 saveSetting 定位");
-ck(/await __privateMethod\(this, _StorageManager_instances, setItem_fn\)\.call\(this, this\.setting_key, settingObj\)/.test(ssBody), "R-21 先落本地库");
-ck(/jvWriteMirrorSetting\(settingObj\)/.test(ssBody), "R-21 落库后镜像回 GM");
-ck(ssBody.indexOf("setItem_fn").valueOf() < ssBody.indexOf("jvWriteMirrorSetting").valueOf(), "R-21 顺序：先本地成功再镜像");
+// V2.9.4 返工（审查方阻断1）：队列任务内不得再调会二次入队的 setItem_fn，改调不入队的 jvSetItemCore；
+// 契约不变 —— 仍然是「先本地落库成功，再镜像回 GM」。同时锁死「任务内不许出现 setItem_fn 入队」这个回归点。
+ck(/await jvSetItemCore\.call\(this, this\.setting_key, settingObj\)/.test(ssBody), "R-21 先落本地库（队列内走 core 写口）");
+ck(ssBody.indexOf("__privateMethod(this, _StorageManager_instances, setItem_fn)") < 0, "R-21 队列任务内不得调用会自锁的 setItem_fn");
+// V2.9.2 B3 修订：镜像写入改为传入同一个 ver 元组（本地落库与广播必须是同一条版本）。
+ck(/jvWriteMirrorSetting\(settingObj, ver\)/.test(ssBody), "R-21 落库后镜像回 GM（携带同一版本元组）");
+ck(ssBody.indexOf("jvSetItemCore").valueOf() < ssBody.indexOf("jvWriteMirrorSetting").valueOf(), "R-21 顺序：先本地成功再镜像");
 ck(/show\.error\("设置对象为空"\)/.test(ssBody), "R-21 空对象仍报错（语义未变）");
 // 启动播种
 const suStart = s.indexOf("async function jvSyncStartup(){");
@@ -195,7 +219,7 @@ ck(/if\(!jvReadMirrorSetting\(\) && typeof GM_setValue === 'function'\)/.test(su
 ck(/jvWriteMirrorSetting\(localSetting\)/.test(suBody), "R-21 用本域设置播种");
 ck(suBody.indexOf("jvWriteMirrorSetting").valueOf() < suBody.indexOf("await storageManager.getCarList()").valueOf(), "R-21 播种早于 car_list 同步（先有设置才能解析态）");
 // 不破坏既有 car_list 增量协议
-ck(/GM_setValue\(JV_SYNC_DELTA_KEY/g.test(s) && count(/GM_setValue\(JV_SYNC_DELTA_KEY/g) === 1, "R-21 car_list delta 写端仍唯一", "×" + count(/GM_setValue\(JV_SYNC_DELTA_KEY/g));
+ck(count(/GM_setValue\(JV_SYNC_DELTA_KEY/g) === 2 && /function jvImportNotifyAfterSuccess/.test(s) && /function jvSyncFlushWrite/.test(s), "R-21 常规增量与导入通知共用同一 GM 键，生产写口各一条", "×" + count(/GM_setValue\(JV_SYNC_DELTA_KEY/g));
 ck(/const JV_SYNC_SETTING_TS_KEY = "setting_ts";/.test(s), "R-34 本域镜像时间戳键已定义");
 ck(/if \(v\.__jv_ts !== undefined\)/.test(s), "R-34 读封装识别新格式（含 __jv_ts）");
 ck(/return \{ data: v, ts: 0 \}/.test(s), "R-34 读封装兼容旧格式（纯对象按 ts=0）");

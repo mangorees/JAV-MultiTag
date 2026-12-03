@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version      2.7.0
+// @version 2.9.10
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; 免VIP查看热播、Top250排行榜、Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -30,13 +30,15 @@
 // @match        https://www.fc2cmadb.com/*
 // @match        https://manko.fun/*
 // @match        https://www.manko.fun/*
-// @match        https://v.anxia.com/*
 // @match        https://sehuatang.net/*
 // @match        https://www.sehuatang.net/*
 // @match        https://u3c3.com/*
 // @match        https://www.u3c3.com/*
 // @match        https://u9a9.com/*
 // @match        https://www.u9a9.com/*
+// V2.7.2 多站点：OneJAV 纳入（用户 m01098 拍板）
+// @match        https://onejav.com/*
+// @match        https://www.onejav.com/*
 // @include      https://javdb*.com/*
 // @include      https://*javbus*/*
 // @include      https://*javsee*/*
@@ -51,11 +53,11 @@
 // @exclude      https://*seejav*/*actresses
 // @require      https://update.greasyfork.org/scripts/515994/1478507/gh_2215_make_GM_xhr_more_parallel_again.js
 // @require      https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js
-// @require      https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.1/dist/js/tabulator.min.js
 // @require      https://cdn.jsdelivr.net/npm/layui-layer@1.0.9/dist/layer.min.js
+// @require      https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js
+// @require      https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.1/dist/js/tabulator.min.js
 // @require      https://cdn.jsdelivr.net/npm/blueimp-md5@2.19.0/js/md5.min.js
 // @require      https://cdn.jsdelivr.net/npm/toastify-js@1.12.0/src/toastify.min.js
-// @require      https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js
 // @require      https://cdn.jsdelivr.net/npm/viewerjs@1.11.1/dist/viewer.min.js
 // @connect      xunlei.com
 // @connect      geilijiasu.com
@@ -209,6 +211,31 @@ function siteExtractCode(rawText) {
     if (m) { var a2 = jvCodeSegAccept(m[1], m[2]); if (a2) return a2; }
     return '';
 }
+/* V2.8.0 层1 1-A（097 §1.1）：无码 / 素人番号常见「纯数字 + 分隔符」形态（112826_01、112826-001、092423-001 …），
+   这类串没有字母段，siteExtractCode / jvExtractCarCode 的 PREFIX / LOOSE 两通道一律返回 null，
+   于是轻量站的文本闸（jvLinkifyLightRoot :3005）用 /[A-Za-z]/ 把它们整条拒掉。
+   这里补一条独立通道，只认白名单两种形态，并对日期式串加守卫（D-5 拍板：先收这两类）。
+   形态白名单：① \d{6}[-_]\d{2,3}　② \d{2,4}[-_]\d{2}[-_]\d{2,3}（且不得是 19xx / 20xx 年份打头、不得是日期）。
+   注意：本区块会被 tests/verify_code_prefix.js 的隔离沙箱整体抽走，函数体不得引用区块外任何符号。 */
+const JV_DIGIT_CODE_SRC = "(?<![0-9A-Za-z])(?<![0-9][-_])(\\d{6})[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])|(?<![0-9A-Za-z])(?<![0-9][-_])(\\d{2,4})[-_](\\d{2})[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])";
+function jvDigitCodeAccept(rawText) {
+    try {
+        const t = String(rawText == null ? '' : rawText).replace(/\s+/g, ' ').trim();
+        if (!t) return '';
+        const scan = new RegExp(JV_DIGIT_CODE_SRC, 'g');
+        let m = null;
+        while ((m = scan.exec(t))) {
+            if (m.index === scan.lastIndex) scan.lastIndex++;
+            if (m[1]) return m[1] + '-' + m[2];
+            const y = m[3], p = m[4], q = m[5];
+            if (/^(?:19|20)\d{2}$/.test(y)) continue;
+            const n1 = +y, n2 = +p, n3 = +q;
+            if (n1 <= 31 && n2 <= 31 && n3 <= 31 && (n1 <= 12 || n2 <= 12)) continue;
+            return y + '-' + p + '-' + q;
+        }
+        return '';
+    } catch (e) { return ''; }
+}
 const SITE_ADAPTERS = [
   { id: 'fc2dbNet', test: function(h){ return h.indexOf('fc2db.net') !== -1; },
     selectors: { boxSelector: ".grid.gap-4:not([class*='minmax'])", itemSelector: '.bg-card:not(.card-rebuilt)', coverImgSelector: 'img.wp-post-image', requestDomItemSelector: '.bg-card:not(.card-rebuilt)', nextPageSelector: "a[rel='next']" },
@@ -216,42 +243,165 @@ const SITE_ADAPTERS = [
     isList: function(h){ return document.querySelectorAll('.grid.gap-4 .bg-card').length > 0; },
     cardCarNum: function($b, h){ var href = $b.find("a[href*='/work/']").first().attr('href') || '', m = /\/work\/(\d+)/.exec(href); return m ? 'FC2-PPV-' + m[1] : ''; },
     detailCarNum: function(h){ var m = /\/work\/(\d+)/.exec(new URL(h, window.location.href).pathname); return m ? 'FC2-PPV-' + m[1] : ''; },
-    tagSel: '.mt-1.font-bold', detailBtnAnchor: 'h1.text-2xl.font-extrabold', navSelector: '#desktop-nav-container' },
+    tagSel: '.mt-1.font-bold', detailBtnAnchor: 'h1.text-2xl.font-extrabold', navSelector: '#desktop-nav-container',
+    /* V2.7.3（用户 m02718：本站勾选 A2/B4/B10/B11/B12/C6/C78/D2/D7）：
+       - A2 六态封面按钮键：addSvgBtnNewSite 的锚点回落链是 toolBoxAnchor||tagSel，故 tagSel 已够用；
+       - B11 第三方站源：注入锚点走 otherSiteAnchor → detailBtnAnchor 二级回落（下表同）；
+       - D2 磁力聚合：注册 MagnetHubPlugin，详情页按钮组的「磁力搜索」键才有 bean 可调；
+       - B4 封面换源：本站封面本就是 img.fc2db.net 的 1024×1024 原图，无 thumb→cover 升级空间，不声明 hdCover；
+       - B12 FC2 专用：本站番号恒为 FC2-PPV-<数字>，FC2 弹层由 Fc2Plugin 承担，本站不注册（避免二次弹层）。 */
+    otherSiteAnchor: 'h1.text-2xl.font-extrabold',
+    /* V2.8.0 层2 2-C：番号裸数字（5010278）落在 .p-3 的 div.text-xs.text-text-sub 里，标题与它兄弟。
+       卡被站点自己的 <a> 包住 ⇒ 兜底只能产出 span（既有 _hostInSiteA 逻辑）。 */
+    codeAnchor: '.p-3',
+    extraPlugins: ['OtherSitePlugin', 'MagnetHubPlugin'] },
   { id: 'javday', test: function(h){ return h.indexOf('javday') !== -1; },
     selectors: { boxSelector: '.videoGroup, .video-wrapper', itemSelector: '.col-style', coverImgSelector: '.videoBox-cover', requestDomItemSelector: '.col-style', nextPageSelector: 'a.layui-laypage-next' },
     isDetail: function(h){ return !!document.querySelector('h1.video-title') && !!document.querySelector('span.jpnum'); },
     isList: function(h){ return document.querySelectorAll('.videoBox').length > 0; },
     cardCarNum: function($b, h){ return siteExtractCode($b.find('.videoBox-info span.title').first().text()); },
     detailCarNum: function(h){ var el = document.querySelector('span.jpnum'); return siteExtractCode(el ? el.textContent : ''); },
-    tagSel: '.videoBox-action', detailBtnAnchor: 'h1.video-title', navSelector: '.path_bar' },
+    tagSel: '.videoBox-action', detailBtnAnchor: 'h1.video-title', navSelector: '.path_bar',
+    /* V2.7.3：A2 靠 tagSel 回落已可用；B11 走 otherSiteAnchor→detailBtnAnchor；D2 注册 MagnetHub。
+       本站抓取 HTML 实测 magnet:=0，站内无磁力可过滤（故不注册 HighlightMagnet），
+       但 MagnetHub 的三个引擎（u9a9/u3c3/sukebei）是站外搜索，不依赖本站磁力链接。 */
+    otherSiteAnchor: 'h1.video-title',
+    extraPlugins: ['OtherSitePlugin', 'MagnetHubPlugin'] },
   { id: 'jav321', test: function(h){ return h.indexOf('jav321') !== -1; },
     selectors: { boxSelector: 'div.panel.panel-info', itemSelector: "div.col-xs-6.col-md-3:has(a[href^='/video/'])", coverImgSelector: 'img.img-responsive', requestDomItemSelector: "div.col-xs-6.col-md-3:has(a[href^='/video/'])", nextPageSelector: 'ul.pager > li.next:last-of-type > a' },
     isDetail: function(h){ return !!document.querySelector('div.col-md-9'); },
     isList: function(h){ return document.querySelectorAll("a[href^='/video/']").length > 0 && !document.querySelector('div.col-md-9'); },
     cardCarNum: function($b, h){ var c = siteExtractCode($b.find("a[href^='/video/']").first().text()); if (!c) { var img = $b.find('img.img-responsive').first().attr('src') || '', m = /\/([a-z0-9]+)\//.exec(img); c = m ? siteExtractCode(m[1]) : ''; } return c; },
     detailCarNum: function(h){ var el = document.querySelector('div.panel-heading h3 > small'), t = el ? el.textContent : '', c = siteExtractCode(t.split(/\s+/)[0] || ''); if (c) return c; var body = document.querySelector('div.col-md-9'), m = /品番[:：]?\s*([A-Za-z0-9][A-Za-z0-9_-]{1,20})/.exec(body ? body.textContent : ''); return m ? siteExtractCode(m[1]) : ''; },
-    tagSel: '.panel-body', detailBtnAnchor: 'div.panel-heading h3', navSelector: '.navbar-right' },
+    tagSel: '.panel-body', detailBtnAnchor: 'div.panel-heading h3', navSelector: '.navbar-right',
+    /* V2.8.0 层4 4-C（总账缺陷 ⑤）：本站 .navbar-right 本身就是 Bootstrap 的 .btn-group，
+       里面只该放「Language」这一组按钮。把三键 append 进去 = 往按钮组里塞非 .btn 元素，
+       于是三键与 Language 上沿不齐、还继承了 .btn-group 的字体基线 —— 这就是「三键与
+       Language 不齐平」的结构性根因。改成插到该 .btn-group 之后（同层兄弟），不再进它内部。 */
+    navInsertAfter: true,
+    /* V2.7.3：本站 <h1> 数为 0，B11 的锚点只能靠 otherSiteAnchor 指到 panel-heading h3；
+       B4 封面换源：本站封面是 pics.dmm.co.jp/digital/video/<code>ps.jpg，
+       ps→pl 是真实可用的高清升级（dmm 官方大图），故声明 hdCover。 */
+    otherSiteAnchor: 'div.panel-heading h3',
+    hdCover: function (img) {
+        var src = img && img.currentSrc || img && img.src || "";
+        if (!src) return "";
+        return src.replace(/ps(\.jpe?g|\.png|\.webp)$/i, "pl$1");
+    },
+    extraPlugins: ['OtherSitePlugin', 'MagnetHubPlugin'] },
   { id: 'javranking', test: function(h){ return h.indexOf('javranking') !== -1; },
     selectors: { boxSelector: 'ol.video-grid', itemSelector: 'article.video-card[data-video-card]', coverImgSelector: 'div.cover-art img', requestDomItemSelector: 'ol.video-grid', nextPageSelector: 'a.pagination__btn--next' },
     isDetail: function(h){ return !!document.querySelector('p.video-code'); },
     isList: function(h){ return document.querySelectorAll('ol.video-grid article[data-video-card]').length > 0 && !document.querySelector('p.video-code'); },
     cardCarNum: function($b, h){ var el = $b.find('span[data-video-card-code]').first(); return (el.text() || '').trim(); },
     detailCarNum: function(h){ var el = document.querySelector('p.video-code'); return siteExtractCode(el ? el.textContent : ''); },
-    tagSel: '.video-card__badges', detailBtnAnchor: 'h1[lang]', navSelector: '.site-header__inner' },
+    tagSel: '.video-card__badges', detailBtnAnchor: 'h1[lang]', navSelector: '.site-header__inner',
+    /* V2.7.3：B11 锚点指到 h1[lang]；B4 不声明 hdCover —— 实测本站封面已是
+       pics.dmm.co.jp/mono/movie/adult/<code>/<code>pl.jpg（已是 pl 大图）
+       与 static.javranking.cc/video/cover/NNNN.webp，无 thumb→cover 升级空间。
+       D7 导航栏增强不注册：NavBarPlugin 强依赖 javdb 的 #navbar-menu-hero / #search-keyword，
+       在本站注册只会满屏 console.error 且没有任何可用落点。 */
+    otherSiteAnchor: 'h1[lang]',
+    /* V2.8.0 层2 2-C：番号在 p.video-card__code > span[data-video-card-code]，纯文本、不在任何 <a> 内；
+       tagSel（.video-card__badges）在封面 <a> 里，离番号区很远，故必须有独立落点。 */
+    codeAnchor: '.video-card__code',
+    extraPlugins: ['MagnetHubPlugin'] },
   { id: 'fd2ppv', test: function(h){ return h.indexOf('fd2ppv') !== -1; },
     selectors: { boxSelector: '.artist-list, .work-list, .container .grid', itemSelector: '.artist-card:not(.card-rebuilt), .work-card:not(.card-rebuilt)', coverImgSelector: '.carousel-slide img, img.other-work-image', requestDomItemSelector: '.artist-list, .work-list', nextPageSelector: "a[rel='next']" },
     isDetail: function(h){ return /\/articles\/\d+/.test(new URL(h, window.location.href).pathname); },
     isList: function(h){ return document.querySelectorAll("a[href*='/articles/']").length > 0; },
     cardCarNum: function($b, h){ var href = $b.find("a[href*='/articles/']").first().attr('href') || '', m = /\/articles\/(\d{3,9})/.exec(href); return m ? 'FC2-PPV-' + m[1] : ''; },
     detailCarNum: function(h){ var m = /\/articles\/(\d{3,9})/.exec(new URL(h, window.location.href).pathname); return m ? 'FC2-PPV-' + m[1] : ''; },
-    tagSel: '.artist-tags', detailBtnAnchor: 'h1', navSelector: '#mainHeader .tools-top' },
+    tagSel: '.artist-tags', detailBtnAnchor: 'h1', navSelector: '#mainHeader .tools-top',
+    /* V2.7.3（用户 m02718：本站勾选 A2/B4/B11/B12/C6/C78/D2/D7）：
+       - A2 靠 tagSel 回落即可（addSvgBtnNewSite 的锚点链是 toolBoxAnchor||tagSel）；
+       - B11 走 otherSiteAnchor → detailBtnAnchor 二级回落（本站 h1 存在）；
+       - B12 FC2 专用：本站番号恒为 FC2-PPV-<articles 数字>，「打开待鉴定」原本调
+         this.getBean("Fc2Plugin").openFc2Page(...)，未注册 bean 会直接 TypeError，
+         故把 Fc2Plugin 加进 extraPlugins（它的 handle() 是空实现，注册本身零副作用）；
+       - D2 磁力聚合注册 MagnetHub（站外三引擎搜索，不依赖本站磁力）；
+       - B4 封面换源不声明 hdCover：本站封面由 JS 模板 img src='"+photo+"' 注入，
+         抓取 HTML 里没有静态封面 URL，无从判断 CDN 命名规则。 */
+    otherSiteAnchor: 'h1',
+    /* V2.8.0 层2 2-C：番号是 h3 > a 里的裸数字（5012513），tagSel .artist-tags 是个空 div，不能当落点。 */
+    codeAnchor: '.artist-card .inner h3, .work-card .inner h3',
+    extraPlugins: ['OtherSitePlugin', 'MagnetHubPlugin', 'Fc2Plugin'] },
   { id: 'sukebei', test: function(h){ return h.indexOf('sukebei') !== -1; },
     selectors: { boxSelector: '.torrent-list tbody', itemSelector: '.torrent-list tbody tr', coverImgSelector: '.jv-sukebei-no-cover', requestDomItemSelector: '.torrent-list tbody tr', nextPageSelector: 'ul.pagination li.next > a' },
     isDetail: function(h){ return /\/view\/\d+/.test(new URL(h, window.location.href).pathname); },
     isList: function(h){ return document.querySelectorAll('.torrent-list tbody tr').length > 0 && !/\/view\/\d+/.test(new URL(h, window.location.href).pathname); },
     cardCarNum: function($b, h){ return siteExtractCode($b.find('td:nth-child(2) a').first().attr('title') || $b.find('td:nth-child(2)').first().text() || ''); },
     detailCarNum: function(h){ var el = document.querySelector('.panel-heading .panel-title'), c = siteExtractCode(el ? el.textContent : ''); return c || siteExtractCode(document.title || ''); },
-    tagSel: 'td:nth-child(2)', detailBtnAnchor: '.panel-heading .panel-title', navSelector: '.navbar-header' }
+    tagSel: 'td:nth-child(2)', detailBtnAnchor: '.panel-heading .panel-title', navSelector: '.navbar-header',
+    /* V2.9.0 R-2（098 §三）：sukebei 的 boxSelector 是 '.torrent-list tbody'，
+       .before() 插进去的节点会被浏览器提升到 <table> 里，三键就挤进了表格框与列头。
+       本开关为 true 时落点改到表格本体 '.torrent-list'（表格外面），三键与入口三键并排一行。 */
+    listBtnsInline: !0,
+    /* V2.7.3（用户 m02718：本站只勾了 D8 发行日期）：
+       这里只补 B11（第三方站源）与 B12（FC2 弹层）两项「零风险、有明确落点」的：
+       - B11：种子站详情页有 .panel-heading .panel-title，otherSiteAnchor 直接指过去；
+       - B12：sukebei 上大量 FC2-PPV 标题，「打开待鉴定」不注册 Fc2Plugin 会 TypeError。
+       磁力类（B2/D2）不注册：sukebei 本身就是磁力站，MagnetHub 的 u9a9/u3c3/sukebei 三引擎
+       在它自己身上搜索是同义反复；D8 由 jvRescanReleaseDates 独立驱动，与插件注册无关。 */
+    otherSiteAnchor: '.panel-heading .panel-title',
+    extraPlugins: ['OtherSitePlugin', 'Fc2Plugin'] },
+  /* V2.7.0 多站点：AVBase（Next.js 站，此前仅作 D8 发行日期数据源，用户拍板升为样板站）。
+     选择器全部来自 _参考资料/网站抓取/avbase 的真机抓取 HTML：
+     - header 全站共用，右侧操作组 = div.flex.shrink-0.items-center（含 36px 的検索键），
+       故按钮 prepend 到该容器、与検索键同行垂直居中（navPrepend）。
+     - 列表卡片 = div.bg-background.border.border-light.rounded-lg（注意不是 .bg-card，那 31 处是标签胶囊）。
+     - 网格容器无独立的 grid-cols-2 类，只有 sm:grid-cols-2，故用属性选择器避开 Tailwind 冒号转义。
+     - 番号：列表在 div[dir="rtl"] 的最后一个 span（maker 与番号分两 span）；详情优先「名寄せID」的
+       font-mono 末位 span（形如 FCT-236），退化取标题区 span.select-text（形如 326FCT-236，前导数字是站内 ID）。
+     - 演员链接是 /talents/ 不是 /actresses/；分页参数是 page，与 resortPageParam 默认值一致。 */
+  { id: 'avbase', test: function(h){ return h.indexOf('avbase') !== -1; },
+    selectors: { boxSelector: 'div[class*="sm:grid-cols-2"][class*="gap-4"]', itemSelector: 'div[class*="bg-background"][class*="rounded-lg"][class*="overflow-hidden"]', coverImgSelector: 'img', requestDomItemSelector: 'div[class*="bg-background"][class*="rounded-lg"][class*="overflow-hidden"]', nextPageSelector: 'a[aria-label="Go to next page"]' },
+    isDetail: function(h){ var p = new URL(h, window.location.href).pathname; if (!/^\/works\/[^\/]+\/?$/.test(p)) return false; var seg = p.replace(/^\/works\//, '').replace(/\/$/, ''); if (!seg || seg === 'date' || seg === 'recent') return false; return seg.indexOf(':') !== -1 || /^\d{3,}$/.test(seg); },
+    isList: function(h){ var p = new URL(h, window.location.href).pathname; return /^\/works\/?$/.test(p) || /^\/works\/(date|recent)/.test(p) || document.querySelectorAll('a[href^="/works/"]').length > 0; },
+    cardCarNum: function($b, h){ var c = siteExtractCode($b.find('div[dir="rtl"] span').last().text() || ''); if (c) return c; var href = $b.find('a[href^="/works/"]').first().attr('href') || '', m = /\/works\/[^:\/]+:([^\/?#]+)/.exec(href); return m ? siteExtractCode(decodeURIComponent(m[1])) : ''; },
+    detailCarNum: function(h){ var el = document.querySelector('span.font-mono.text-foreground > span:last-child'), c = siteExtractCode(el ? el.textContent : ''); if (c) return c; var el2 = document.querySelector('span.select-text'); return siteExtractCode(el2 ? el2.textContent : ''); },
+    /* navSelector 必须限定 div：header 里带 shrink-0/items-center 的元素共 4 个，
+       首个是品牌键 <a aria-label="AvBase ホーム">（inline-flex，高 21px）。
+       若写成 'header .shrink-0.items-center'，$(sel).first() 会选中品牌键，
+       按钮被塞进品牌链接里（真机实测：按钮落在 <a> 内部、検索键找不到）。
+       限定 div 后唯一命中右侧操作组（w≈1238），核心验证脚本 _cdp_nav_av.js 实测通过。 */
+    tagSel: 'div[dir="rtl"]', toolBoxAnchor: 'div[dir="rtl"]', detailBtnAnchor: 'h1', navSelector: 'header div.flex.shrink-0.items-center', navPrepend: true,
+    /* V2.7.3：B11 第三方站源的注入锚点。本站详情页没有 movie-panel-info（实测 0 次），
+       标题 h1 是页面最稳的横向锚点，站源按钮挂在标题下方与购买链接同一区块内。 */
+    otherSiteAnchor: 'h1',
+    /* V2.7.2（用户 m00930 拍板：avbase 升为样板站，除排序 A4/A5、用户评论 B6 外全上功能）。
+       这些插件在 T2 六站默认不注册（各站锚点差异大），只对显式声明的站点增量开放；
+       注册再多也不会互相传染——PluginManager.processPlugins 用 Promise.allSettled，
+       单插件抛错只 console.error。
+       V2.7.3 补齐剩余勾选项（对照选型表 §4.4）：
+       - PreviewVideoPlugin  → B5 预告片/画质（详情页 #preview-video-box 为空则安全空转）
+       - TaskPlugin          → C3 定时任务（无 handle 副作用，仅提供 bean 给设置面板调度）
+       - ImageRecognitionPlugin → D3 以图识图（open() 由详情页/导航按钮触发，无站点硬依赖）
+       - NewVideoPlugin      → D4 新作品面板（只操作 #newVideoCount/#checkFavoriteActress，空集安全）
+       仍不注册：HighlightMagnet/MagnetHub（本站 magnet:=0，实测无站内磁力）、
+                 Fc2Plugin（本站无 FC2 番号）、NavBarPlugin（强依赖 javdb 导航，注册只会刷错误）。 */
+    extraPlugins: ['CoverButtonPlugin', 'ScreenShotPlugin', 'ActressInfoPlugin', 'FavoriteActressesPlugin', 'OtherSitePlugin', 'WangPan115TaskPlugin', 'RelatedPlugin', 'PreviewVideoPlugin', 'TaskPlugin', 'ImageRecognitionPlugin', 'NewVideoPlugin'] },
+  /* V2.7.2（用户 m01098 拍板「onejav 纳入」）：OneJAV（Bulma 框架，种子站）。
+     选择器全部来自 _参考资料/网站抓取/onejav 的 19 份真机抓取 HTML：
+     - 列表卡片 = div.card.mb-3（Popular/FC2/标签页实测 10 张/页），卡内是 div.columns 两栏：
+       左栏封面 img.image（外链 fc2/mgstage 图），右栏 div.column.is-5 > div.card-content。
+     - 番号在 h5.title.is-4 > a（FC2PPV5008078 / SNOS442 / START667 / 300MIUM1442），
+       与 siteExtractCode 的 FC2-PPV 与字母段规则都对得上。
+     - 标签胶囊 div.tags（卡内 1 个、详情页 1 个）→ 六态徽标落点 + 封面按钮键锚点都用它。
+     - 分页是 a.pagination-next（href 形如 "?page=2"，页码参数 page）。
+     - 导航栏 nav.navbar.is-fixed，右侧操作组 .navbar-end（搜索表单所在），按钮 append 进去同行居中。
+     - 详情页路径 /torrent/<slug>；下载是 /torrent/<slug>/download/…torrent。
+     - 站内静态 HTML 里没有 magnet: 链接（只有 .torrent 下载），故不注册磁力相关插件（B2/D2）。 */
+  { id: 'onejav', test: function(h){ return h.indexOf('onejav') !== -1; },
+    selectors: { boxSelector: 'div.card.mb-3', itemSelector: 'div.card.mb-3', coverImgSelector: 'img.image', requestDomItemSelector: 'div.card.mb-3', nextPageSelector: 'a.pagination-next' },
+    isDetail: function(h){ var p = new URL(h, window.location.href).pathname; return /^\/torrent\/[^\/]+\/?$/.test(p); },
+    isList: function(h){ var p = new URL(h, window.location.href).pathname; return !/^\/torrent\/[^\/]+\/?$/.test(p) && document.querySelectorAll('div.card.mb-3').length > 0; },
+    cardCarNum: function($b, h){ return siteExtractCode($b.find('h5.title a').first().text() || ''); },
+    detailCarNum: function(h){ var el = document.querySelector('h5.title a'); return siteExtractCode(el ? el.textContent : ''); },
+    tagSel: 'div.tags', toolBoxAnchor: 'div.tags', detailBtnAnchor: 'h5.title', navSelector: 'nav.navbar.is-fixed .navbar-end',
+    /* V2.8.0 层2 2-C：番号（FC2PPV5008078）在 h5.title > a 的文本里，div.tags 是更下方的标签胶囊区。 */
+    codeAnchor: 'h5.title',
+    extraPlugins: ['CoverButtonPlugin'] }
 ];
 const activeAdapter = SITE_ADAPTERS.find(function(a){ return a.test(currentHref); }) || null;
 const isNewSite = !!activeAdapter;
@@ -262,7 +412,7 @@ const isNewSite = !!activeAdapter;
    fc2 以更名后的 fc2cmadb.com 为准（JEL 里的 fc2ppvdb.com 已废弃）。 */
 const JV_LIGHT_SITE_HOSTS = Object.freeze([
     "javlibrary.com", "jinjier.art", "fc2cmadb.com", "manko.fun",
-    "v.anxia.com", "sehuatang.net", "u3c3.com", "u9a9.com"
+    "sehuatang.net", "u3c3.com", "u9a9.com"
 ]);
 const isLightSite = (function () {
     try {
@@ -281,13 +431,51 @@ const isLightSite = (function () {
 // 在读 setting 处统一回落默认值 a/s/z（与设置面板 data-default-hotkey 同值），保证不写设置即生效。
 // getSetting() 返回的是 copyObj 副本，此处仅改副本不污染缓存；用户显式设置的值优先保留。
 const JV_SINGLE_HOTKEY_DEFAULTS = { filterHotKey: "a", favoriteHotKey: "s", speedVideoHotKey: "z" };
+/* 六态单键（列表页封面 / 详情页按钮共用的那六个动作键）。
+   V2.7.4 起供「自动开启总开关」与「默认值让位」共用。 */
+const JV_IMAGE_HOTKEY_KEYS = ["filterHotKey","favoriteHotKey","hasDownHotKey","hasWatchHotKey","noResHotKey","waitDownHotKey"];
+/* V2.7.4（用户 m03746「部分快捷键点击后没有反应」/ P0-C）：六态总开关默认改为「开」。
+   旧行为：enableImageHotKey 缺省即 NO，于是首次安装/升级后六态 6 个键一个都没注册，
+   按下去毫无反应；而上方注释又写着「保证不写设置即生效」（a/s/z 默认键），两者自相矛盾——
+   真正躺在地上的是这道总开关。现在：从未设置 = 开；用户显式关掉（NO）= 尊重，不再强行打开。 */
+function jvImageHotkeyOn(settingObj) {
+    const v = settingObj && settingObj.enableImageHotKey;
+    if (undefined === v || null === v) return true;
+    return v === YES || v === true || v === "true" || v === 1 || v === "1";
+}
 /* 批次 2-1（058 #5）：默认值只作「从未保存过」的出厂建议，不是硬编码终值。
    旧行为：用户把输入框清空后，这里会再用默认值顶回去，等于键位敲死、关不掉。
-   新行为：仅 undefined / null（从未保存）才回落默认；显式空串视为「不启用该动作」。 */
+   新行为：仅 undefined / null（从未保存）才回落默认；显式空串视为「不启用该动作」。
+
+   V2.7.4（用户 m03746「有预设快捷键导致不能自定义」/ P0-B）：出厂默认值可被抢占。
+   旧实现的真问题：saveForm 把面板里显示的默认占位（a/s/z）当成用户设置写进了 setting，
+   于是这三个键被永久「显式占用」，用户想把 a 给别的功能时必然被 isDuplicateHotkey 判成
+   「该快捷键已被其他功能使用！」，而它们本身还因为总开关默认关闭按了没反应。
+   现在的解析规则（三步，绝不出现两个功能抢同一个单键）：
+     ① 先算「显式占用」集合：值非空，且不等于该键自身的出厂默认（说明是用户主动录的）；
+     ② 未设置的键回落默认，但若该默认值已被别人显式占用，则本键**让位**（置空 + 一行说明）；
+     ③ 显式空串仍然表示「不启用」，原样保留，不参与占用集合。 */
 function jvApplyHotkeyDefaults(settingObj) {
     const s = settingObj && "object" == typeof settingObj ? settingObj : {};
-    Object.keys(JV_SINGLE_HOTKEY_DEFAULTS).forEach((function(k){
-        if (undefined === s[k] || null === s[k]) s[k] = JV_SINGLE_HOTKEY_DEFAULTS[k];
+    const keys = Object.keys(JV_SINGLE_HOTKEY_DEFAULTS);
+    const taken = Object.create(null);
+    Object.keys(s).forEach((function (k) {
+        const v = String(null == s[k] ? "" : s[k]).trim();
+        if (!v) return;
+        if (JV_SINGLE_HOTKEY_DEFAULTS[k] === v) return;   /* 与自身默认相同 = 未定制，不算占用 */
+        taken[v.toLowerCase()] = k;
+    }));
+    keys.forEach((function (k) {
+        /* 静态门 B2-4 的正向写法：只有 undefined/null 才回落默认，显式空串保留 */
+        if (!(undefined === s[k] || null === s[k])) return;
+        const def = JV_SINGLE_HOTKEY_DEFAULTS[k];
+        const owner = taken[String(def).toLowerCase()];
+        if (owner) {
+            s[k] = "";   /* 让位：不启用，避免两个功能抢同一个键 */
+            try { jvInfo("默认快捷键 " + def + " 已被 " + owner + " 占用，" + k + " 自动让位（可在设置里重新指定）"); } catch (e) {}
+        } else {
+            s[k] = def;
+        }
     }));
     return s;
 }
@@ -321,8 +509,29 @@ const mainCss = `
 `;
 
 /* Sukebei 专用克制样式：仅让角标宿主成为定位上下文，避免绝对定位角标飘到页面顶部；
-   不改动站点原有布局/字号，六态按钮沿用既有 menu-btn 尺寸。 */
-const sukebeiStyle = `<style>.torrent-list tbody tr td:nth-child(2){position: relative !important;}.torrent-list .status-tag{line-height: 1.4;padding: 0 5px;font-size: 11px;}/* 入口按钮组在 bootstrap navbar-header（固定 50px 高、logo 为 float 行盒）内会贴顶； 用对称透明 padding 把 28px 按钮组撑到与导航栏同高，按钮自然垂直居中于其中。 navbar-header 高度由 .navbar-brand 固定，撑高不会改变导航栏自身高度。 */ #jv-newsite-entry-box{padding-top: 11px !important;padding-bottom: 11px !important;box-sizing: content-box !important;}</style>`;
+   不改动站点原有布局/字号，六态按钮沿用既有 menu-btn 尺寸。
+   V2.9.0 R-2/R-3（098 §三 §四）：
+     · 撤掉 #jv-newsite-entry-box 的上下 11px padding —— 它把 navbar-header 撑高、把搜索表单挤下一行；
+       改用 align-self:center + margin 让 28px 按钮组在 50px 导航行内垂直居中，导航高度不再变化。
+     · .jv-newsite-toolbox（行内鉴定处理/复制两个图标）改绝对定位悬浮在标题右侧，
+       不再占据流内高度 ⇒ 表格行高恢复成未启用脚本时的样子。 */
+const sukebeiStyle = `<style>
+.torrent-list tbody tr td:nth-child(2){position: relative !important;}
+.torrent-list .status-tag{line-height: 1.4;padding: 0 5px;font-size: 11px;}
+/* 入口三键在 navbar-header 内垂直居中，不再靠 padding 撑高整行 */
+#jv-newsite-entry-box{padding-top: 0 !important;padding-bottom: 0 !important;box-sizing: border-box !important;align-self: center !important;margin-top: 11px !important;margin-bottom: 11px !important;}
+/* 六键平行：入口三键与列表三键同一行、同一基线，中间竖线分隔 */
+#jv-sukebei-merged-bar{display:flex;align-items:center;gap:8px;margin:10px 0 8px;flex-wrap:wrap;}
+#jv-sukebei-merged-bar .jv-sukebei-split{width:1px;height:20px;background:#d0d0d0;margin:0 4px;}
+/* 行内两个图标悬浮在标题文字之上：脱离流内 ⇒ 行高复原；白描边保证压任何底色都看得清 */
+.torrent-list tbody tr td:nth-child(2) .jv-newsite-toolbox{position:absolute !important;right:0 !important;top:2px !important;margin:0 !important;padding:0 !important;background:transparent !important;z-index:2;}
+.torrent-list tbody tr td:nth-child(2) .jv-newsite-toolbox .jhs-icon{filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff);}
+.torrent-list tbody tr td:nth-child(2) .jv-newsite-toolbox .more-tools-container.handleSvg svg path{fill:#1b7f4d !important;}
+.torrent-list tbody tr td:nth-child(2) .jv-newsite-toolbox .more-tools-container.copySvg svg path{fill:#1f63a8 !important;}
+.torrent-list tbody tr td:nth-child(2) .jv-newsite-toolbox .more-tools-container{opacity:1 !important;}
+/* 标题右侧留出图标宽度，避免文字被图标压住后看不见末尾 */
+.torrent-list tbody tr td:nth-child(2) a[href^="/view/"]{padding-right:60px;box-sizing:border-box;}
+</style>`;
 
 function insertStyle(css) {
     if (css) if (css.includes("<style>")) document.head.insertAdjacentHTML("beforeend", css); else {
@@ -341,6 +550,8 @@ isNewSite && activeAdapter && activeAdapter.id === 'sukebei' && insertStyle(suke
 /* 新站（含 sukebei）设置/鉴定记录入口：复用六态按钮尺寸，克制不突兀。 */
 const newSiteEntryStyle = `<style>
     #jv-newsite-entry-box { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+    /* V2.9.0 R-2：合并条内的入口三键不收 margin-left:auto，否则会被推到条的最右边、与列表三键分离。 */
+    #jv-sukebei-merged-bar #jv-newsite-entry-box { margin-left: 0 !important; }
     .jv-newsite-entry-btn {
         display: inline-flex; align-items: center; justify-content: center;
         width: auto; min-width: 62px; height: 28px; line-height: 28px;
@@ -348,8 +559,24 @@ const newSiteEntryStyle = `<style>
         border: 0; border-radius: 4px; cursor: pointer; white-space: nowrap;
     }
     .jv-newsite-entry-btn:hover { filter: brightness(0.92); }
+    /* V2.8.0 层4 4-B（总账缺陷 ⑤「设置」残留蓝字）：站点自身的 a:link / a:visited 优先级高于
+       本类的普通声明，部分站点（jav321、javranking 等）会把入口键的文字刷回站点链接蓝。
+       这里把三个伪类一起钉死前景色，并用 !important 压过站点全局 a 规则。
+       同时补 align-self:center + 显式 line-height：三键与相邻的 Language 选择器、
+       站点导航键同基线，不再出现「上沿对齐、字体浮高」的错位。 */
+    #jv-newsite-entry-box .jv-newsite-entry-btn,
+    #jv-newsite-entry-box a.jv-newsite-entry-btn:link,
+    #jv-newsite-entry-box a.jv-newsite-entry-btn:visited,
+    #jv-newsite-entry-box a.jv-newsite-entry-btn:hover,
+    #jv-newsite-entry-box a.jv-newsite-entry-btn:active,
+    #jv-newsite-entry-box a.jv-newsite-entry-btn:focus{
+        color: #fff !important; text-decoration: none !important;
+        align-self: center; box-sizing: border-box;
+    }
     #jv-newsite-entry-box #jv-newsite-setting-btn { background-color: #6e685e; }
     #jv-newsite-entry-box #jv-newsite-history-btn { background-color: #b68625; }
+    /* V2.7.3 D7：识图入口与上面两键同尺寸，用第三条中性色区分，避免三个键糊成一片。 */
+    #jv-newsite-entry-box #jv-newsite-imgsearch-btn { background-color: #4b6a88; }
     /* 批次 2-3（058 §1D 条款3）：新站悬停迷你预览容器 —— 与老站 .simple-setting 同款式，
        只是锚在 #jv-newsite-entry-box 上（该容器可能是导航内联，也可能是右上角兜底悬浮）。 */
     #jv-newsite-entry-box .simple-setting {
@@ -359,33 +586,295 @@ const newSiteEntryStyle = `<style>
         min-width: 260px; max-width: 360px;
     }
 </style>`;
-isNewSite && insertStyle(newSiteEntryStyle);
+/* V2.7.0 底线：样式门禁同步放开到轻量站，否则轻量站按钮是无样式的裸链接。 */
+(isNewSite || isLightSite) && insertStyle(newSiteEntryStyle);
 
-/* 幂等地把「设置 / 鉴定记录」两个克制入口挂到当前新站的导航容器；
+/* V2.7.0 avbase 专用微调：该站 header 右侧操作组是 36px 的 size-9 圆角键（検索键），
+   默认 28px/4px 圆角在里面会显小、显突兀。这里只覆盖尺寸与底色，与该站原生键同高同圆角，
+   保证「与同行文字/图片平行居中」而不偏移。 */
+const avbaseEntryStyle = `<style>
+    header #jv-newsite-entry-box { gap: 6px; margin-left: 0; }
+    header #jv-newsite-entry-box .jv-newsite-entry-btn {
+        min-width: 56px; height: 36px; line-height: 36px; padding: 0 12px;
+        font-size: 13px; border-radius: 8px; background-color: transparent;
+        color: #fff; transition: background-color .15s ease;
+    }
+    header #jv-newsite-entry-box #jv-newsite-setting-btn { background-color: rgba(255,255,255,.12); }
+    header #jv-newsite-entry-box #jv-newsite-setting-btn:hover { background-color: rgba(255,255,255,.20); filter: none; }
+    header #jv-newsite-entry-box #jv-newsite-history-btn { background-color: rgba(182,134,37,.85); }
+    header #jv-newsite-entry-box #jv-newsite-history-btn:hover { background-color: rgba(182,134,37,1); filter: none; }
+    /* V2.7.3 D7：识图键沿用该站 header 的半透明底，与两个既有键同高同圆角。 */
+    header #jv-newsite-entry-box #jv-newsite-imgsearch-btn { background-color: rgba(75,106,136,.85); }
+    header #jv-newsite-entry-box #jv-newsite-imgsearch-btn:hover { background-color: rgba(75,106,136,1); filter: none; }
+    header #jv-newsite-entry-box .simple-setting { top: 40px; }
+</style>`;
+isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbaseEntryStyle);
+
+/* V2.8.0 层3 3-B：avbase 列表页番号宿主裁切（总账缺陷 ①②）。
+   卡片里的番号宿主是 div[dir="rtl"]，它自己带 overflow-hidden overflow-ellipsis，
+   父层还有 whitespace-nowrap overflow-hidden —— 于是挂在番号后面的六态图标与胶囊会被整块切掉。
+   不去改站点那两个 overflow（会连带改变截断行为与行高），而是只在本插件注入的元素上做局部覆盖：
+   给被注入的链接与图标开「不缩、不裁、可见溢出」，再把宿主撑到能容纳它们的宽度。
+   老站 javdb/javbus 没有 activeAdapter，这段 CSS 根本不会注入。 */
+const avbaseListStyle = `<style>
+    #jvAvbaseFix { display: none; }
+    div[dir="rtl"] .jv-title-link,
+    div[dir="rtl"] .jv-link {
+        display: inline-flex; align-items: center; flex: 0 0 auto; max-width: none;
+        overflow: visible !important; text-overflow: clip !important; white-space: nowrap;
+    }
+    div[dir="rtl"] .jv-state-icon { flex: 0 0 auto; overflow: visible !important; }
+    /* 让番号宿主允许横向长出一点点，图标才有地方站；只放到 fit-content，不改行高与字号。 */
+    div[dir="rtl"]:has(.jv-title-link), div[dir="rtl"]:has(.jv-link) {
+        overflow: visible !important; text-overflow: clip !important; width: fit-content; max-width: 100%;
+    }
+</style>`;
+isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbaseListStyle);
+
+/* V2.7.0 底线（用户 m00749）：设置 / 鉴定记录两个入口必须在「全部站点」出现，一个都不能少。
+   本节把原先只服务 SITE_ADAPTERS 新站（isNewSite）的注入链路扩到轻量站（isLightSite）：
+   - 轻量站没有 activeAdapter，故导航锚点改走下面的 JV_LIGHT_SITE_NAV_SEL 映射；
+     映射里没有的站（或选择器没命中）一律退右上角小悬浮，保证「按钮不缺」。
+   - 轻量站不注册 clog（见 clog 创建门禁），故本节所有 clog 调用一律走 jvLog 安全包装。 */
+const JV_LIGHT_SITE_NAV_SEL = Object.freeze({
+    "jinjier.art": ".navbar, .nav",
+    "sehuatang.net": ".nv-nav, .mn > .nv",
+    "u3c3.com": ".navbar, .nav",
+    "u9a9.com": ".navbar, .nav",
+    "fc2cmadb.com": "",      // SPA 无语义 header，走右上角悬浮
+    "manko.fun": "",         // 未抓取到导航结构，走右上角悬浮
+    "javlibrary.com": ".navbar, .nav"
+});
+/* 统一取「当前站点的导航锚点选择器」：新站用 adapter.navSelector，轻量站查映射表。 */
+function jvEntryNavSel() {
+    if (isNewSite && activeAdapter && activeAdapter.navSelector) return activeAdapter.navSelector;
+    if (isLightSite) {
+        const host = String(window.location.hostname || "").toLowerCase().replace(/^www\./, "");
+        const k = Object.keys(JV_LIGHT_SITE_NAV_SEL).find(function (d) {
+            return host === d || host.slice(-(d.length + 1)) === "." + d;
+        });
+        return k ? JV_LIGHT_SITE_NAV_SEL[k] : "";
+    }
+    return "";
+}
+/* V2.8.0 层4 4-D（决策 D-2）：找不到站点导航锚点时的兜底悬浮定位。
+   地图为空即默认「右上角、避开导航条、z-index 压到站点弹层之下」——
+   12345678 那种量级会把站点自己的下拉/浮层全盖住，manko 的右上角控件就是这么被遮的。
+   真要挪位（例如某站右上角有播放器按钮），只在该站的 key 上填 4 个值即可，不动代码。 */
+var JV_LIGHT_SITE_FALLBACK_POS = Object.freeze({
+    /* hostname 后缀 -> [top, right, bottom, left]，写 "" 表示不设该边。 */
+});
+function jvFallbackPosCss() {
+    var host = "";
+    try { host = String(location.hostname || "").toLowerCase(); } catch (e) { host = ""; }
+    var pos = null;
+    try {
+        var keys = Object.keys(JV_LIGHT_SITE_FALLBACK_POS);
+        for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            if (host === k || host.slice(-(k.length + 1)) === "." + k) { pos = JV_LIGHT_SITE_FALLBACK_POS[k]; break; }
+        }
+    } catch (e) { pos = null; }
+    var top = (pos && pos[0] !== "") ? pos[0] : "40px";
+    var right = (pos && pos[1] !== "") ? pos[1] : "8px";
+    var bottom = (pos && pos[2] !== "") ? pos[2] : "";
+    var left = (pos && pos[3] !== "") ? pos[3] : "";
+    var css = "position:fixed;z-index:9990;";
+    if (top !== "") css += "top:" + top + ";";
+    if (right !== "") css += "right:" + right + ";";
+    if (bottom !== "") css += "bottom:" + bottom + ";";
+    if (left !== "") css += "left:" + left + ";";
+    return css;
+}
+/* V2.8.0 层4 4-C：导航锚点如果是站点自己的按钮组，产物必须插到它「之后」而不是内部。 */
+function jvEntryInsertAfter() {
+    return !!(isNewSite && activeAdapter && activeAdapter.navInsertAfter);
+}
+/* 按钮组要不要 prepend（avbase 的 header 右侧是 flex 容器，插到検索键前面才与它同行居中）。 */
+function jvEntryPrepend() {
+    return !!(isNewSite && activeAdapter && activeAdapter.navPrepend);
+}
+
+/* V2.9.0 R-2（098 §三 取向 B）：sukebei 的六键平行条。
+   两个槽位固定（入口三键 / 列表三键），中间一条竖线分隔；谁先渲染都不影响顺序。
+   锚点用表格本体 .torrent-list —— 绝不碰 tbody，否则节点会被浏览器提升进 <table>。 */
+function jvMergedBarSlot(slotId) {
+    try {
+        if (!isNewSite || !activeAdapter || !activeAdapter.listBtnsInline) return $();
+        var bar = document.getElementById("jv-sukebei-merged-bar");
+        if (!bar) {
+            var $tbl = $(".torrent-list").first();
+            if (!$tbl.length) return $();
+            $tbl.before('<div id="jv-sukebei-merged-bar">' +
+                '<div id="jv-sukebei-entry-slot" style="display:flex;align-items:center;gap:6px;"></div>' +
+                '<span class="jv-sukebei-split"></span>' +
+                '<div id="jv-sukebei-list-slot" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"></div>' +
+                '</div>');
+            bar = document.getElementById("jv-sukebei-merged-bar");
+        }
+        return bar ? $(document.getElementById(slotId)) : $();
+    } catch (e) { return $(); }
+}
+/* 幂等地把「设置 / 鉴定记录」两个克制入口挂到当前站点的导航容器；
    找不到锚点时退到右上角 small 悬浮，绝不采用大面板 floating。 */
 function jvEnsureNewSiteEntries() {
-    if (!isNewSite || !activeAdapter) return;
+    /* 已挂载入口时不得先解绑再提前返回；识图委托在绑定前局部去重。 */
+    if (!isNewSite && !isLightSite) return;
     if (document.getElementById("jv-newsite-entry-box")) return;
+    /* V2.7.3（用户 m02718 勾选 T2 五站的 D7「导航栏增强」）：
+       老 NavBarPlugin 把「搜索类型下拉 + 关键词高亮 + 以图识图」三件套写死在 javdb 的
+       #navbar-menu-hero / #search-keyword 上，T2 六站一个都没命中，注册只会满屏 console.error。
+       这里取 D7 里唯一「与站点无关、有明确落点」的那件——以图识图入口：直接挂进本按钮盒，
+       与设置/鉴定记录同一行，不额外猜站点导航结构。
+       未落地部分（诚实登记）：搜索类型下拉依赖各站自家搜索表单的字段名，六站各不相同
+       （fc2db.net=s、javday=wd、jav321=sn、javranking=q、fd2ppv=keyword、onejav=q），
+       强行统一会改坏站点原有提交参数，故本版不做。 */
     var boxHtml = '<div id="jv-newsite-entry-box" style="position:relative;">' +
         '<a id="jv-newsite-setting-btn" class="jv-newsite-entry-btn" href="javascript:;">设置</a>' +
         '<a id="jv-newsite-history-btn" class="jv-newsite-entry-btn" href="javascript:;">鉴定记录</a>' +
+        '<a id="jv-newsite-imgsearch-btn" class="jv-newsite-entry-btn" href="javascript:;">识图</a>' +
         /* 批次 2-3（058 §1D 条款3）：新站补悬停迷你预览 —— 老站 .setting-box 有 mouseenter 预览，
            新站此前只绑 click，故「有些站点没实现」。这里复刻同样的 .simple-setting 容器，
            由 handle() 里统一注入 simpleSetting() 内容；预览只是一部分，点「设置」才进完整弹窗。 */
         '<div class="simple-setting"></div>' +
         '</div>';
     utils.loopDetector(function() {
-        var sel = activeAdapter.navSelector;
+        /* V2.9.0 R-2：sukebei 的等待条件换成「合并条槽位是否可挂」——
+           只等导航是不够的，导航早就有，而表格可能还在渲染。 */
+        if (activeAdapter && activeAdapter.listBtnsInline && isNewSite) return jvMergedBarSlot("jv-sukebei-entry-slot").length > 0;
+        var sel = jvEntryNavSel();
         return !!sel && !!$(sel).first().length;
     }, function() {
         if (document.getElementById("jv-newsite-entry-box")) return;
-        var sel = activeAdapter.navSelector, $nav = sel ? $(sel).first() : $();
+        var sel = jvEntryNavSel(), $nav = sel ? $(sel).first() : $();
         if ($nav.length) {
-            $nav.append(boxHtml);
+            /* V2.8.0 层4 4-C：个别站点的导航锚点本身就是按钮组（jav321 的 .navbar-right 是
+               .btn-group），append 进去会造成结构非法 + 基线错位，故声明 navInsertAfter 的站点
+               改为插到锚点之后，与它同层并列。 */
+            /* V2.9.0 R-2：sukebei 不插导航 —— 导航里塞 28px 按钮组会把搜索表单挤下一行。
+               改插表格上方的合并条，与列表三键并排成一行六键（098 §三 取向 B）。
+               合并条还建不起来（表格未渲染）时保持循环等待，绝不退化成右上角悬浮。 */
+            var $slot = jvMergedBarSlot("jv-sukebei-entry-slot");
+            if (activeAdapter && activeAdapter.listBtnsInline) {
+                if (!$slot.length) return !1;
+                $slot.append(boxHtml);
+                return;
+            }
+            if (jvEntryInsertAfter()) $nav.after(boxHtml);
+            else jvEntryPrepend() ? $nav.prepend(boxHtml) : $nav.append(boxHtml);
         } else {
-            $("body").append('<div id="jv-newsite-entry-fallback" style="position:fixed;top:8px;right:8px;z-index:12345678;">' + boxHtml + '</div>');
+            /* V2.8.0 层4 4-D（决策 D-2）：右上角兜底悬浮会压住 manko 等站点的自带控件。
+               改成按站点可配置的定位（默认仍右上，但 z-index 从 12345678 降到不遮站点主体的量级），
+               站点需要让位时只在 JV_LIGHT_SITE_FALLBACK_POS 里加一行，不写死坐标。 */
+            $("body").append('<div id="jv-newsite-entry-fallback" style="' + jvFallbackPosCss() + '">' + boxHtml + '</div>');
         }
     }, 50, 3000, true);
+    /* V2.7.3：识图入口的点击委托（一次性绑定，点击时才取 bean，避免插件注册早于本函数的时序问题）。
+       ImageRecognitionPlugin 没有 handle()，只能靠外部调用 open()，故这里显式接线。 */
+    if (window.__jvNewsiteImgSearchBound) $(document).off("click" + ns, "#jv-newsite-imgsearch-btn");
+    window.__jvNewsiteImgSearchBound = true;
+        $(document).on("click" + ns, "#jv-newsite-imgsearch-btn", function (e) {
+            e.preventDefault();
+            try {
+                var pm = window.pluginManager;
+                var p = pm && pm.getBean ? pm.getBean("ImageRecognitionPlugin") : null;
+                if (!p) { show.info("识图功能未就绪"); return; }
+                jvClogCall("lowZIndex");
+                p.open();
+            } catch (err) { jvWarn("识图入口异常", err && err.message ? err.message : err); }
+        });
+}
+
+/* V2.7.3（用户 m01818 勾选 T3-L2）：轻量站「六态单键热键」。
+   为什么不能复刻 ListPagePlugin.bindListPageHotKey()：那个方法第一行就取
+   this.getSelector().coverImgSelector，而 getSelector() 在轻量站上 key 为 null，
+   必抛 Error("类型错误: 无法确定选择器类型 (JavDb 或 JavBus)")，且 processPlugins 走
+   Promise.allSettled 会把异常吞成静默失效（表现为"热键完全没反应"），排查起来极难。
+   所以这里自建一套最小绑定：不做站点选择器表，以「鼠标最后悬停的 <img>」为当前目标，
+   番号优先取同卡片已被链接化的 [data-jv-code]，退化再从 alt / 链接文本 / 图片地址里提。
+   只对勾选了 L2 的四站绑定（javlibrary / jinjier / fc2cmadb / manko），其余三站维持只做 L3+L4。 */
+const JV_LIGHT_SITE_L2_HOSTS = Object.freeze({
+    "javlibrary.com": 1,
+    "jinjier.art": 1,
+    "fc2cmadb.com": 1,
+    "manko.fun": 1
+});
+function jvLightSiteIsL2() {
+    if (!isLightSite) return false;
+    var h = String(window.location.hostname || "").replace(/^www\./, "");
+    for (var d in JV_LIGHT_SITE_L2_HOSTS) {
+        if (!JV_LIGHT_SITE_L2_HOSTS.hasOwnProperty(d)) continue;
+        if (h === d || h.slice(-(d.length + 1)) === "." + d) return true;
+    }
+    return false;
+}
+let __jvLightHotkeyBound = false;
+let __jvLightHotkeyNamespace = "";
+function jvBindLightSiteHotKey() {
+    if (!jvLightSiteIsL2()) return;
+    if (__jvLightHotkeyNamespace) $(document).off(__jvLightHotkeyNamespace);
+    __jvLightHotkeyNamespace = ".jvLight" + Date.now();
+    __jvLightHotkeyBound = true;
+    let curImg = null;
+    const ns = __jvLightHotkeyNamespace;
+    $(document).on("mouseenter" + ns, "img", function () { curImg = this; })
+        .on("mouseleave" + ns, "img", function () { if (curImg === this) curImg = null; });
+    const pickCode = function (img) {
+        var code = "";
+        try {
+            var $near = $(img).closest("[data-jv-code]");
+            if ($near.length) code = $near.attr("data-jv-code") || "";
+            if (!code) {
+                $(img).parent().find("[data-jv-code]").each(function () {
+                    if (!code) code = $(this).attr("data-jv-code") || "";
+                });
+            }
+            if (!code) {
+                var $a = $(img).closest("a");
+                code = jvExtractCarCode((img.getAttribute("alt") || "") + " " + ($a.text() || "") + " " + (img.getAttribute("src") || "")) || "";
+            }
+        } catch (e) { jvWarn("轻量站番号提取失败", e); }
+        return code;
+    };
+    const pickUrl = function (img) {
+        try {
+            var $a = $(img).closest("a"), href = $a.attr("href") || "";
+            if (!href) return window.location.href;
+            if (/^https?:/i.test(href)) return href;
+            return window.location.origin + (href.charAt(0) === "/" ? "" : "/") + href;
+        } catch (e) { return window.location.href; }
+    };
+    const fire = function (status) {
+        try {
+            if (!curImg || !document.contains(curImg)) { show.error("请先把鼠标移到某张封面上"); return; }
+            var code = pickCode(curImg);
+            if (!code) { show.error("未从这张封面识别到番号"); return; }
+            storageManager.saveCar({ carNum: code, url: pickUrl(curImg), actionType: status })
+                .then(function () { window.refresh(); show.ok("操作成功"); })
+                .catch(function (e) { show.error(e && e.message ? e.message : "操作失败"); });
+        } catch (e) { jvWarn("轻量站热键执行失败", e); }
+    };
+    storageManager.getSetting().then(function (raw) {
+        var so = jvApplyHotkeyDefaults(raw || {});
+        /* V2.7.4（P0-C）：总开关语义统一走 jvImageHotkeyOn —— 缺省即开，显式关才关。 */
+        if (!jvImageHotkeyOn(so)) return;
+        var map = {
+            filterHotKey: Status_FILTER,
+            favoriteHotKey: Status_FAVORITE,
+            hasDownHotKey: Status_HAS_DOWN,
+            hasWatchHotKey: Status_HAS_WATCH,
+            noResHotKey: Status_NO_RES,
+            waitDownHotKey: Status_WAIT_DOWN
+        };
+        Object.keys(map).forEach(function (k) {
+            if (!so[k]) return;
+            jvHotkeyRegister("light", so[k], function () {
+                var ae = document.activeElement;
+                if (ae && ("INPUT" === ae.tagName || "TEXTAREA" === ae.tagName || ae.isContentEditable)) return;
+                fire(map[k]);
+            });
+        });
+    }).catch(function (e) { jvWarn("轻量站热键初始化失败", e); });
 }
 
 insertStyle("\n<style>.a-normal,/* 白色 */ .a-primary,/* 浅蓝色 */ .a-success,/* 浅绿色 */ .a-danger,/* 浅粉色 */ .a-warning,/* 浅橙色 */ .a-info /* 灰色 */{display: inline-flex;align-items: center;justify-content: center;padding: 6px 14px;margin-right: 10px;border-radius: 6px;text-decoration: none;font-size: 13px;font-weight: 500;transition: all 0.2s ease;cursor: pointer;border: 1px solid rgba(0,0,0,0.08);white-space: nowrap;}.a-primary{background: #e0f2fe;color: #0369a1;border-color: #bae6fd;}.a-primary:hover{background: #bae6fd;}.a-success{background: #dcfce7;color: #166534;border-color: #bbf7d0;}.a-success:hover{background: #bbf7d0;}.a-danger{background: #fee2e2;color: #b91c1c;border-color: #fecaca;}.a-danger:hover{background: #fecaca;}.a-warning{background: #ffedd5;color: #9a3412;border-color: #fed7aa;}.a-warning:hover{background: #fed7aa;}.a-info{background: #e2e8f0;color: #334155;border-color: #cbd5e1;}.a-info:hover{background: #cbd5e1;}.a-normal{background: transparent;color: #64748b;border-color: #cbd5e1;}.a-normal:hover{background: #f8fafc;}</style>\n");
@@ -394,18 +883,116 @@ insertStyle(mainCss);
 
 _StorageManager_instances = new WeakSet;
 
-setItem_fn = async function(key, data) {
-    key === this.favorite_actresses_key && window.clean_cacheFavoriteActressList();
-    key === this.blacklist_car_list_key && window.clean_cacheBlacklistCarList();
-    key === this.setting_key && window.clean_cacheSettingObj();
-    key === this.car_list_key && window.clean_cacheCarList();
-    await this.forage.setItem(key, data);
+/* ===== V2.9.2 B1：库写入串行队列 + car_list 单调 revision（唯一写口层）=====
+   目的：同一标签内并发的 saveCar / saveCarList / 整批标注 会各自「读库→改→写库」，
+   两次写必然有一次覆盖另一次（V-2）。这里把所有库写入挂到同一条 Promise 链上，
+   保证「读-改-写」按进入顺序落地；revision 每次 car_list 落库 +1，供同步协议
+   判断「镜像里的这份是不是早就过期」。
+   注意：队列任务内部禁止再调用 setItem_fn（会自锁），只允许调用不入队的 core 写口（jvSetItemCore / jvReplaceCarListCore）。 */
+let __jvWriteChain = Promise.resolve();
+let __jvListRev = 0;
+let __jvTaskDepth = 0;
+/* V2.9.4 返工（审查方阻断1）：旧实现的「可重入」判据是一个覆盖整段 await 的全局布尔
+   __jvWriteActive。A 在等 IndexedDB 时它仍为 true，于是第二个写请求 B 走
+   Promise.resolve().then(task) 直接跳出队列执行 —— A、B 依旧能同时基于旧缓存读改写。
+   现在改成两条硬规则：
+     ① 队列不可重入：任务内再次调用 jvSerialWrite 一律**抛错**（自锁比抛错更糟：
+        抛错能立刻定位，自锁会让之后所有写永久停摆）；
+     ② 任务内只能调用**不入队**的 core 写口（jvSetItemCore / jvWriteCarListInQueue），
+        需要「读-改-写」的人自己把整段包进一个任务，不要再排队。
+   代价是所有调用点必须显式区分 core 与 public，收益是并发语义只由队列位置决定。 */
+function jvSerialWrite(task) {
+    if (__jvTaskDepth > 0) {
+        throw new Error("jvSerialWrite: 写队列任务内禁止再次入队（会自锁），请改用不入队的 core 写口");
+    }
+    const run = __jvWriteChain.then(function () {
+        __jvTaskDepth += 1;
+        return Promise.resolve().then(task).then(function (v) {
+            __jvTaskDepth -= 1;
+            return v;
+        }, function (e) {
+            __jvTaskDepth -= 1;
+            throw e;
+        });
+    });
+    __jvWriteChain = run.then(function () {}, function () {});
+    return run;
+}
+function jvBumpListRev() {
+    __jvListRev += 1;
+    try { window.__jvListRev = __jvListRev; } catch (e) {}
+    return __jvListRev;
+}
+/* V2.9.4 返工（审查方阻断3）：跨 origin 的缓存失效通道。
+   BroadcastChannel 按 origin 隔离，A 站标签写完库以后 B 站标签收不到任何通知，
+   于是 B 继续拿着启动时读到的非空 cacheCarList 做「读-改-写」，把 A 的新增整表覆盖掉
+   （P0-3 的根因）。GM 存储才是跨 origin 共享的，所以每次 car_list 落库后写一条 ping，
+   别的 origin 的标签监听到「不是自己写的」就把缓存置空，下一次读写强制回库。 */
+const JV_SYNC_PING_KEY = "jv_sync_cache_ping";
+function jvPingCacheInvalidate() {
+    try {
+        if (typeof GM_setValue !== "function") return false;
+        GM_setValue(JV_SYNC_PING_KEY, {
+            from: String(typeof jvInstanceId === "string" ? jvInstanceId : ""),
+            rev: __jvListRev,
+            ts: Date.now()
+        });
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+/* V2.9.4 返工（审查方阻断1）：落库拆成 core 与 public 两层。
+   jvSetItemCore **不入队**，只做「清缓存 → forage.setItem → revision/回填」，
+   供队列任务内部（saveCar / saveCarList / saveSetting / updateCarInfo …）**直接调用**；
+   setItem_fn 是**公共入口**，先入队再调 core。两者唯一差别是「会不会再排一次队」。
+   规则：一段「读-改-写」必须整体在同一层完成 —— 不能在队外读、再用公共口写。 */
+async function jvSetItemCore(key, data, opts) {
+    const __self = this;
+    const __o = opts || {};
+    key === __self.favorite_actresses_key && window.clean_cacheFavoriteActressList();
+    key === __self.blacklist_car_list_key && window.clean_cacheBlacklistCarList();
+    key === __self.setting_key && window.clean_cacheSettingObj();
+    key === __self.car_list_key && window.clean_cacheCarList();
+    await __self.forage.setItem(key, data);
     /* V2.5.1 性能：写成功后就把这份数据直接当缓存 —— 它此刻就是库里的权威内容，
        比「清空缓存 → 下一次 getCarList 再从 IDB 反序列化 8MB」省掉一次完整读
        （实测单次 ~92ms，且每次标注后 refresh 必然触发一次）。
        与 clean_cacheCarList 的语义不冲突：跨标签广播仍然发生，别的标签照旧清自己的缓存；
        本标签用的是「刚写进去的这份」，不存在读到旧值的可能。 */
-    key === this.car_list_key && (this.cacheCarList = data);
+    if (key === __self.car_list_key) {
+        jvBumpListRev();
+        __self.cacheCarList = data;
+        jvPingCacheInvalidate();
+        /* V2.9.4 返工（审查方阻断1 的连带面）：car_list 落库后「发跨站 delta」原来只挂在
+           setItem_fn 的外层包装上。拆出 core 之后，saveCar / saveCarList / updateCarInfo 这些
+           队列任务直接调 core，于是本地标注再也不广播 —— 必须把触发点下沉到 core 这一层，
+           才算「所有成功写入统一处理缓存、revision 与广播」。远端合并/全库同步用 noSync
+           关掉，避免把刚收到的 delta 原样再弹回去（回环）。 */
+        if (!__o.noSync) {
+            try { if (typeof jvSyncOnWrite === "function") jvSyncOnWrite(data); } catch (eSync) {}
+        }
+    }
+    return data;
+}
+/* V2.9.4 返工（审查方阻断3）：全库替换的唯一写口。
+   远端合并（jvSyncOnRemote / jvSyncApplyPending）与全库同步（jvApplyFullSyncPlan）
+   以前各写一次裸 forage.setItem，绕开了 core 的 revision bump、缓存回填与失效广播，
+   于是「库已经换了、内存里还是旧表」的窗口一直存在。现在全部走这里：
+   入参必须是完整数组，写入语义与 setItem_fn 完全一致（revision + 回填 + 跨标签失效）。 */
+async function jvReplaceCarListCore(list, opts) {
+    const o = opts || {};
+    if (!Array.isArray(list)) throw new Error("jvReplaceCarListCore: carList 必须是数组");
+    const sm = storageManager;
+    await jvSetItemCore.call(sm, sm.car_list_key, list, o);
+    if (!o.skipClean) { try { window.clean_cacheCarList && window.clean_cacheCarList(); } catch (e0) {} }
+    return list;
+}
+
+setItem_fn = async function(key, data) {
+    const __self = this;
+    return jvSerialWrite(function () { return jvSetItemCore.call(__self, key, data); });
 };
 
 saveFilterItem_fn = async function(items, storageKey, itemName) {
@@ -437,6 +1024,46 @@ const JV_SYNC_SETTING_KEY = "jv_sync_setting";
    于是各站各读各的、越用越分叉。这里给镜像加时间戳，改成「最新写入方胜出」：任一站保存后，
    其它站下次读取即采纳；旧格式（无 __jv_ts 的纯对象）按 ts=0 兼容。 */
 const JV_SYNC_SETTING_TS_KEY = "setting_ts";
+/* V2.9.2 B3（Q-4 版本元组）：
+   ① 只比 ts 时，两个标签在同一毫秒各存一次设置，ts 完全相等，谁赢取决于谁先到，
+      两个 origin 就会各按各的结果活下去（P1-4 同毫秒打平永久分叉）。
+   ② 修法：本地与镜像写同一条版本元组 { ts, inst }，比较时先比 ts，ts 相等再比实例 ID
+      字典序（大打小）。实例 ID 复用同步块的 jvInstanceId（每个标签启动时生成一次），
+      不额外持久化。
+   ③ setting_ver 是本域侧存元组的新键；旧的 setting_ts 只存数字，继续写、继续读，
+      老数据（没有 setting_ver）按 inst="" 参与比较，语义向后兼容。 */
+const JV_SYNC_SETTING_VER_KEY = "setting_ver";
+function jvSettingInstNow() {
+    try { return typeof jvInstanceId === "string" ? jvInstanceId : ""; } catch (e) { return ""; }
+}
+function jvSettingInstNewer(a, b) {
+    return String(a == null ? "" : a) > String(b == null ? "" : b);
+}
+/* V2.9.4 返工（审查方阻断4）：键值是否等价的宽松比较（对象/数组按 JSON 比）。
+   只用于「并发覆盖提示」，不参与胜负判定。 */
+function jvSettingKeyEqual(a, b) {
+    if (a === b) return true;
+    try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+}
+/* V2.9.4 返工（审查方阻断4）：patch 时把「最新镜像」与「本域基础对象」逐键合并。
+   写成纯函数是为了让门能真跑「A 站改 a 键、B 站改 b 键」的合并语义，
+   而不是只在源码里数几次 jvReadMirrorSetting 出现。镜像的键优先（它更新），
+   本域独有的键补进来；两边都有的键最后由本次 partial 覆盖。 */
+function jvMergeSettingForPatch(base, mirrorData) {
+    const out = {};
+    if (mirrorData && "object" == typeof mirrorData && !Array.isArray(mirrorData)) {
+        Object.keys(mirrorData).forEach(function (k) { out[k] = mirrorData[k]; });
+    }
+    const b = base && "object" == typeof base && !Array.isArray(base) ? base : {};
+    Object.keys(b).forEach(function (k) { if (out[k] === undefined) out[k] = b[k]; });
+    return out;
+}
+function jvSettingVerNewer(remoteTs, remoteInst, localTs, localInst) {
+    const rt = Number(remoteTs) || 0, lt = Number(localTs) || 0;
+    if (rt > lt) return true;
+    if (rt < lt) return false;
+    return jvSettingInstNewer(remoteInst, localInst);
+}
 function jvReadMirrorSetting() {
     try {
         if (typeof GM_getValue !== "function") return null;
@@ -445,7 +1072,7 @@ function jvReadMirrorSetting() {
         if (v.__jv_ts !== undefined) {
             const data = v.data;
             if (!data || "object" != typeof data || Array.isArray(data) || !Object.keys(data).length) return null;
-            return { data: data, ts: Number(v.__jv_ts) || 0 };
+            return { data: data, ts: Number(v.__jv_ts) || 0, inst: String(v.__jv_inst == null ? "" : v.__jv_inst) };
         }
         if (!Object.keys(v).length) return null;
         return { data: v, ts: 0 };
@@ -453,16 +1080,26 @@ function jvReadMirrorSetting() {
         return null;
     }
 }
-function jvWriteMirrorSetting(settingObj) {
+function jvWriteMirrorSetting(settingObj, ver) {
     try {
         if (typeof GM_setValue !== "function") return false;
         if (!settingObj || "object" != typeof settingObj || Array.isArray(settingObj)) return false;
         if (!Object.keys(settingObj).length) return false;
-        GM_setValue(JV_SYNC_SETTING_KEY, { __jv_ts: Date.now(), data: settingObj });
+        /* B3：ts 由调用方给出，保证「本地落库」与「镜像广播」带的是同一条版本元组；
+           没给（老调用点、播种）时回落 Date.now()，与旧行为一致。 */
+        const ts = ver && "number" == typeof ver.ts ? ver.ts : Date.now();
+        const inst = ver && ver.inst != null ? String(ver.inst) : jvSettingInstNow();
+        GM_setValue(JV_SYNC_SETTING_KEY, { __jv_ts: ts, __jv_inst: inst, data: settingObj });
         return true;
     } catch (e) {
         return false;
     }
+}
+
+/* V2.9.2 B3 门用沙箱：把「设置版本元组」这一段纯函数单独取出执行（不依赖 GM/getSetting）。
+   放在这里是因为它只依赖自身，区间外符号一律不允许出现。 */
+function __jvSettingVerProbe(remoteTs, remoteInst, localTs, localInst) {
+    return jvSettingVerNewer(remoteTs, remoteInst, localTs, localInst);
 }
 
 /* F-6（063 §二）：写库路径按归一 key 命中，而不是 toLowerCase 字面比较。
@@ -741,15 +1378,29 @@ let StorageManager = class _StorageManager {
         return this._loadCarListCache();
     }
     async saveCar(carData) {
-        const carList = await this._carListForWrite();
-        this._handleSingleCar(carData, carList);
+        /* V2.9.2 B1：「读库 → _handleSingleCar 改动 → 写库」整段必须独占队列槽位。
+           旧写法把读放在队列外，两次并发标注会读到同一份旧表，后写者覆盖前写者。 */
         try {
-            await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.car_list_key, carList);
+            await jvSerialWrite(async () => {
+                const carList = await this._carListForWrite();
+                this._handleSingleCar(carData, carList);
+                await jvSetItemCore.call(this, this.car_list_key, carList);
+                /* V2.9.6 阶段2 B8 连带：摘番号跟着 car_list 写在同一队列槽位里（原来在队列外，
+                   出队重排之间别的写入会让这次摘除丢失）。core 级调用，不会二次入队。 */
+                const _nvNum = carData && carData.carNum;
+                if (_nvNum != null && _nvNum !== "") {
+                    try { await this._removeNewVideoListCore([_nvNum]); } catch (eNV) {
+                        /* 不能让「摘女优表」拖垮「记 car_list」：但如果这里吞掉的是一场真异常
+                           （比如 IDB 写失败），队列会继续往下跑、car_list 已经落库，
+                           用户看到的是「标记成功但女优表没更新」——记日志并继续是当前唯一安全选择。 */
+                        clog.log("摘除女优新作品失败（不影响主记录写入）", eNV && eNV.message ? eNV.message : eNV);
+                    }
+                }
+            });
         } catch (error) {
             this.cacheCarList = null;
             throw error;
         }
-        await this.removeNewVideoList([ carData.carNum ]);
     }
     async updateCarInfo(carParam) {
         let {carNum: carNum2, url: url, names: names, actionType: actionType, publishTime: publishTime, remark: remark} = carParam;
@@ -762,68 +1413,100 @@ let StorageManager = class _StorageManager {
             throw new Error("url为空!");
         }
         names && (names = names.trim());
-        const carList = await this.forage.getItem(this.car_list_key) || [];
-        let carData = jvCarListFindByKey(carList, carNum2);
-        if (!carData) {
-            const msg = "数据不存在: " + carNum2;
-            show.error(msg);
-            throw new Error(msg);
+        /* V2.9.4 返工（审查方阻断1）：「读库 → 改一条 → 写库」整段必须在同一个队列槽位里。
+           旧写法先 await forage.getItem() 拿一份「没有索引的裸数组」，再在队外改、队外写；
+           两次并发 updateCarInfo 会各自基于同一份旧表，后写覆盖先写。现在整体入队，
+           读走缓存路径（索引一直挂在同一数组上），写走不入队的 core。 */
+        try {
+            await jvSerialWrite(async () => {
+                const carList = await this._carListForWrite();
+                let carData = jvCarListFindByKey(carList, carNum2);
+                if (!carData) {
+                    const msg = "数据不存在: " + carNum2;
+                    show.error(msg);
+                    throw new Error(msg);
+                }
+                carData.names = names;
+                carData.url = url;
+                carData.remark = remark;
+                carData.updateDate = utils.getNowStr();
+                switch (actionType) {
+                  case Status_FILTER:
+                    carData.status = Status_FILTER;
+                    break;
+
+                  case Status_FAVORITE:
+                    carData.status = Status_FAVORITE;
+                    break;
+
+                  case Status_HAS_DOWN:
+                    carData.status = Status_HAS_DOWN;
+                    break;
+
+                  case Status_HAS_WATCH:
+                    carData.status = Status_HAS_WATCH;
+                    break;
+
+                  case Status_NO_RES:
+                    carData.status = Status_NO_RES;
+                    break;
+
+                  case Status_WAIT_DOWN:
+                    carData.status = Status_WAIT_DOWN;
+                    break;
+
+                  default:
+                    const msg = "actionType错误, 请联系作者更正: " + actionType;
+                    show.error(msg);
+                    throw new Error(msg);
+                }
+                await jvSetItemCore.call(this, this.car_list_key, carList);
+            });
+        } catch (error) {
+            this.cacheCarList = null;
+            throw error;
         }
-        carData.names = names;
-        carData.url = url;
-        carData.remark = remark;
-        carData.updateDate = utils.getNowStr();
-        switch (actionType) {
-          case Status_FILTER:
-            carData.status = Status_FILTER;
-            break;
-
-          case Status_FAVORITE:
-            carData.status = Status_FAVORITE;
-            break;
-
-          case Status_HAS_DOWN:
-            carData.status = Status_HAS_DOWN;
-            break;
-
-          case Status_HAS_WATCH:
-            carData.status = Status_HAS_WATCH;
-            break;
-
-          case Status_NO_RES:
-            carData.status = Status_NO_RES;
-            break;
-
-          case Status_WAIT_DOWN:
-            carData.status = Status_WAIT_DOWN;
-            break;
-
-          default:
-            const msg = "actionType错误, 请联系作者更正: " + actionType;
-            show.error(msg);
-            throw new Error(msg);
-        }
-        await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.car_list_key, carList);
     }
     async saveCarList(carRecords) {
         if (!carRecords || !Array.isArray(carRecords) || 0 === carRecords.length) {
             show.error("记录列表为空!");
             throw new Error("记录列表为空!");
         }
-        const carList = await this._carListForWrite();
-        for (const record of carRecords) try {
-            this._handleSingleCar(record, carList);
-        } catch (error) {
-            throw error;
-        }
+        /* V2.9.2 B1：同 saveCar，「读 → 批量合并 → 写」整段独占队列槽位。 */
         try {
-            await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.car_list_key, carList);
+            await jvSerialWrite(async () => {
+                const carList = await this._carListForWrite();
+                for (const record of carRecords) this._handleSingleCar(record, carList);
+                await jvSetItemCore.call(this, this.car_list_key, carList);
+                /* V2.9.6 阶段2 B8 连带：女优表的「摘番号」也必须和上面的 car_list 写在同一个队列槽位里。
+                   旧写法把它放在队列任务之外，于是「写 car_list → 出队 → 再排队摘女优表」中间存在空档：
+                   别的标签（或本标签的连点）在此期间写 favorite_actresses 时，这一次摘除会丢失。
+                   摘除内部用的是 core 级写入（见 _removeNewVideoListCore），队列内调用不会二次入队。 */
+                const _nvNums = [];
+                for (const record of carRecords) {
+                    const _nvNum = record && record.carNum;
+                    if (_nvNum == null || _nvNum === "") continue;
+                    _nvNums.push(_nvNum);
+                }
+                /* 一次传入全部番号：摘除对「同一次批量」是可交换的，攒成一个数组只遍历女优表一遍，
+                   不会为每条记录各做一次整表深拷贝（真机 1,145 条 / 454ms）。 */
+                if (_nvNums.length) {
+                    try { await this._removeNewVideoListCore(_nvNums); } catch (eNV) { clog.log("摘除女优新作品失败（不影响主记录写入）", eNV && eNV.message ? eNV.message : eNV); }
+                }
+            });
         } catch (error2) {
             this.cacheCarList = null;
             throw error2;
         }
     }
+    /* V2.9.6 阶段2 B8：公开入口 = 入队后调 core。
+       core 内部只调不入队的 setItem_fn 路径（jvSetItemCore），供队列任务内直接复用。 */
     async removeNewVideoList(carNumList) {
+        await jvSerialWrite(async () => { await this._removeNewVideoListCore(carNumList); });
+    }
+    /* 真正的实现：拆出来是为了让 saveCar / batchSaveBlacklistCarList 能在**自己的队列任务内**
+       调用它（见 B8 连带），避免「写 car_list → 出队 → 再排队摘女优表」之间的丢更新空档。 */
+    async _removeNewVideoListCore(carNumList) {
         /* V2.5.1 性能：本方法的唯一职责是「从女优的 newVideoList 里摘掉刚标记的番号」。
            绝大多数用户的女优列表里一条 newVideoList 都没有，但旧实现无条件先走
            getFavoriteActressList()（内部 copyObj 整表深拷贝，本机 1,145 条），
@@ -834,16 +1517,19 @@ let StorageManager = class _StorageManager {
            女优表本身就有非空 newVideoList（copyObj 一次 454ms），光靠上面那条判据挡不住。
            这里在零拷贝的 raw 数据上直接找「本次 carNumList 是否真的命中某条 newVideoList」，
            没有命中就说明下面的 map/filter 一条都改不动 —— 与旧实现结果完全一致，直接返回。 */
-        const codeSet = new Set((carNumList || []).map(function (x) { return String(x == null ? "" : x); }));
-        const codeRaw = carNumList || [];
+        /* V2.9.6 阶段2 B8（审查报告 P2-1）：预判与实删必须是**同一个判据**。
+           旧实现预判用「indexOf 严格相等 + String 归一」两条并集，实删却只用 includes（SameValueZero）：
+           历史数据把番号写成数字（列表里存 123、本次传 "123"）时预判为真、map 里一条都不中，
+           于是白付一次 getFavoriteActressList() 的整表深拷贝（真机 1,145 条 / 454ms）却没有任何改动。
+           现在只留一个归一集合 jvRemoveKeys（String 归一，null/undefined 归 ""），
+           预判与下面的 filter 都只问它 —— 「预判为真」等价于「实删至少命中一条」。 */
+        const jvRemoveKeys = new Set((carNumList || []).map(function (x) { return String(x == null ? "" : x); }));
         let willModify = false;
         for (let i = 0; i < rawActressList.length; i++) {
             const nv = rawActressList[i] && rawActressList[i].newVideoList;
             if (!Array.isArray(nv) || !nv.length) continue;
             for (let j = 0; j < nv.length; j++) {
-                /* 判定必须与下面 map/filter 里的 carNumList.includes(carNumString) 完全同义：
-                   先做严格的 indexOf（SameValueZero），再补一次 String 相等（覆盖数字/字符串混写的历史数据）。 */
-                if (codeRaw.indexOf(nv[j]) !== -1 || codeSet.has(String(nv[j]))) { willModify = true; break; }
+                if (jvRemoveKeys.has(String(nv[j] == null ? "" : nv[j]))) { willModify = true; break; }
             }
             if (willModify) break;
         }
@@ -853,7 +1539,8 @@ let StorageManager = class _StorageManager {
         const updatedActressList = favoriteActressesList.map((actress => {
             if (!actress.newVideoList || !Array.isArray(actress.newVideoList)) return actress;
             const newFilteredVideoList = actress.newVideoList.filter((carNumString => {
-                const isRemoved = carNumList.includes(carNumString);
+                /* V2.9.6 B8：与上面预判同源，唯一差异只允许是「已命中」这件事本身。 */
+                const isRemoved = jvRemoveKeys.has(String(carNumString == null ? "" : carNumString));
                 if (isRemoved) {
                     clog.log("移除关联女优新作品", actress.name, carNumString);
                     hasAnyListBeenModified = !0;
@@ -865,28 +1552,55 @@ let StorageManager = class _StorageManager {
                 newVideoList: newFilteredVideoList
             };
         }));
-        hasAnyListBeenModified && await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.favorite_actresses_key, updatedActressList);
+        /* V2.9.6 阶段2 B8：这里原来走 setItem_fn（= 入队后调 core）。本函数现在既可能是公开入口
+           removeNewVideoList 调用（已在队列内），也可能是 saveCar / batchSaveBlacklistCarList 在
+           自己的队列任务里调用 —— 后者再入队会直接抛「禁止再次入队」。统一改成 core：
+           入队责任由公开入口承担，core 只负责落库。 */
+        hasAnyListBeenModified && await jvSetItemCore.call(this, this.favorite_actresses_key, updatedActressList);
     }
+    /* V2.9.4 返工（审查方阻断1）：「读 car_list → 过滤 → 写 car_list」必须整段在同一队列里。
+       旧写法在队外 getCarList() 拿副本、队内只做写，中间别的标签一次新增就会被这次写覆盖掉。 */
     async removeCar(carNum2) {
-        const carList = await this.getCarList(), initialLength = carList.length;
         const _rmKey = jvCarListKeyOf(carNum2);
-        const updatedList = carList.filter((car => jvCarListKeyOf(car.carNum) !== _rmKey));
-        if (updatedList.length === initialLength) {
+        let removed = false;
+        try {
+            await jvSerialWrite(async () => {
+                const carList = await this._carListForWrite();
+                const before = carList.length;
+                const updatedList = carList.filter((car => jvCarListKeyOf(car.carNum) !== _rmKey));
+                if (updatedList.length === before) return;
+                removed = true;
+                await jvSetItemCore.call(this, this.car_list_key, updatedList);
+            });
+        } catch (error) {
+            this.cacheCarList = null;
+            throw error;
+        }
+        if (!removed) {
             show.error(`${carNum2} 不存在`);
             return !1;
         }
-        await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.car_list_key, updatedList);
         return !0;
     }
     async batchRemoveCars(carNumList) {
         if (!carNumList || 0 === carNumList.length) throw new Error("未传入参数");
-        const carList = await this.getCarList(), initialLength = carList.length;
         const carNumsSet = new Set(carNumList.map((x => String(x == null ? "" : x))));
         /* F-6：字面命中或归一 key 命中都算（批量删除也能删掉别的书写形态） */
         const carKeysSet = new Set(carNumList.map((x => jvCarListKeyOf(x))));
-        const updatedList = carList.filter((car => !carNumsSet.has(car.carNum) && !carKeysSet.has(jvCarListKeyOf(car.carNum)))), removedCount = initialLength - updatedList.length;
-        if (0 === removedCount) return removedCount;
-        await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.car_list_key, updatedList);
+        let removedCount = 0;
+        try {
+            await jvSerialWrite(async () => {
+                const carList = await this._carListForWrite();
+                const initialLength = carList.length;
+                const updatedList = carList.filter((car => !carNumsSet.has(car.carNum) && !carKeysSet.has(jvCarListKeyOf(car.carNum))));
+                removedCount = initialLength - updatedList.length;
+                if (0 === removedCount) return;
+                await jvSetItemCore.call(this, this.car_list_key, updatedList);
+            });
+        } catch (error) {
+            this.cacheCarList = null;
+            throw error;
+        }
         return removedCount;
     }
     async getBlacklist() {
@@ -939,6 +1653,9 @@ let StorageManager = class _StorageManager {
         return this.cacheBlacklistCarList;
     }
     async batchSaveBlacklistCarList(carDataList) {
+        /* V2.9.4 返工（审查方阻断1）：黑名单「读 → 改 → 写」与 car_list 同构，也必须整段入队。
+           读 carList 只作「是否已收录」对照，可以走队外只读；写黑名单键走 core。 */
+        await jvSerialWrite(async () => {
         const carList = await this.getCarList();
         let blacklistCarList = await this.getBlacklistCarList(), hasChanged = !1, copyBlacklistCarList = null, carNumList = [];
         for (const carData of carDataList) {
@@ -961,9 +1678,13 @@ let StorageManager = class _StorageManager {
         }
         if (hasChanged) {
             if (!copyBlacklistCarList) throw new Error("程序异常, 黑名单番号数据对象为空!");
-            await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.blacklist_car_list_key, copyBlacklistCarList);
-            await this.removeNewVideoList(carNumList);
+            await jvSetItemCore.call(this, this.blacklist_car_list_key, copyBlacklistCarList);
         }
+        /* V2.9.6 阶段2 B8 连带：摘番号跟着黑名单写在同一队列槽位里，别再出队重排。 */
+        if (carNumList.length) {
+            try { await this._removeNewVideoListCore(carNumList); } catch (eNV2) { clog.log("摘除女优新作品失败（不影响黑名单写入）", eNV2 && eNV2.message ? eNV2.message : eNV2); }
+        }
+        });
     }
     async removeBlacklistCarList(starId) {
         const filterActorActressCarList = await this.getBlacklistCarList(), newList = filterActorActressCarList.filter((car => car.starId !== starId));
@@ -1115,7 +1836,21 @@ let StorageManager = class _StorageManager {
         return __privateMethod(this, _StorageManager_instances, saveFilterItem_fn).call(this, keywords, this.filter_keyword_review_key, "评论关键词");
     }
     async getSetting(attribute = null, defaultVal) {
-        if (!this.cacheSettingObj) {
+        /* V2.9.4 返工（审查方阻断4）：缓存非空时也不再无条件信任缓存。
+           旧写法把整段镜像比对包在 `if (!this.cacheSettingObj)` 里，于是「已经缓存过旧设置的活动标签」
+           永远看不到别的 origin 后来写的镜像 —— 这正是阻断4 的第二条反例。
+           现在每次读都做一次「GM 镜像版本元组 vs 本域已采纳版本元组」的比较：
+           只有镜像严格更新才重新采纳。
+           性能约束（V2.5.1 的 hot path）：getSetting 被 filterMovieList 每张卡调一次，
+           所以「已缓存」分支只做一次同步 GM_getValue 版本探测，绝不触发 IndexedDB 读；
+           只有探测到镜像版本元组严格更新，才走下面的重读与采纳。 */
+        let __needRefresh = !this.cacheSettingObj;
+        if (!__needRefresh) {
+            const __probe = jvReadMirrorSetting();
+            const __cv = this._settingVer || { ts: 0, inst: "" };
+            if (__probe && jvSettingVerNewer(__probe.ts, __probe.inst, __cv.ts, __cv.inst)) __needRefresh = true;
+        }
+        if (__needRefresh) {
             let localObj = await this.forage.getItem(this.setting_key) || {};
             let localTs = 0;
             try { localTs = Number(await this.forage.getItem(JV_SYNC_SETTING_TS_KEY)) || 0; } catch (e) {}
@@ -1123,16 +1858,29 @@ let StorageManager = class _StorageManager {
                R-21 原本只在「本域设置为空」时才拉一次镜像，结果每个 origin 一旦有旧设置就再也不看镜像，
                用户在 A 站改的键在 B 站读不到（真机：comboRenderLinksHotKey 在 javdb=tt、sukebei=ee）。
                现在只要镜像比本域新就采纳，并回写本地（含时间戳）。本地为空时必然采纳，语义向后兼容。 */
+            /* B3（Q-4）：本域也存版本元组，比较时「ts 相同再看实例 ID 字典序」，
+               避免两个标签在同一毫秒各存一次后各按各的结果活（同毫秒打平永久分叉）。 */
+            let localInst = "";
+            try {
+                const lv = await this.forage.getItem(JV_SYNC_SETTING_VER_KEY);
+                if (lv && "object" == typeof lv) {
+                    localTs = Number(lv.ts) || localTs;
+                    localInst = String(lv.inst == null ? "" : lv.inst);
+                }
+            } catch (e) {}
             const mirrorObj = jvReadMirrorSetting();
-            if (mirrorObj && (mirrorObj.ts > localTs || !Object.keys(localObj).length)) {
+            if (mirrorObj && (jvSettingVerNewer(mirrorObj.ts, mirrorObj.inst, localTs, localInst) || !Object.keys(localObj).length)) {
                 localObj = mirrorObj.data;
                 localTs = mirrorObj.ts || localTs;
+                localInst = mirrorObj.inst || localInst;
                 try {
                     await this.forage.setItem(this.setting_key, localObj);
                     await this.forage.setItem(JV_SYNC_SETTING_TS_KEY, localTs);
+                    await this.forage.setItem(JV_SYNC_SETTING_VER_KEY, { ts: localTs, inst: localInst });
                 } catch (e) {}
             }
             this.cacheSettingObj = localObj;
+            this._settingVer = { ts: localTs, inst: localInst };
         }
         /* V2.5.1 性能：单属性读取不再整对象深拷。
            原来无论取一个键还是取整对象，都先 utils.copyObj(cacheSettingObj) 一份。
@@ -1151,49 +1899,202 @@ let StorageManager = class _StorageManager {
             show.error("设置对象为空");
             return;
         }
-        await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.setting_key, settingObj);
+        /* V2.9.2 B3（M-06 同族）：调用方手里的 settingObj 往往是「打开面板那一刻」的快照，
+           直接整对象覆盖会吃掉这期间别的入口/别的标签写进去的键。这里在写队列里先读库中最新值、
+           把本次改动合并进去再写；写入与「读-改-写」同在一条队列上，不会被并发的 car_list 写打断。 */
+        await jvSerialWrite(async () => {
+            try {
+                const latestObj = await this.forage.getItem(this.setting_key);
+                if (latestObj && "object" == typeof latestObj && !Array.isArray(latestObj)) {
+                    for (const k in settingObj) latestObj[k] = settingObj[k];
+                    settingObj = latestObj;
+                }
+            } catch (eMerge) {}
+            /* V2.9.4 返工（审查方阻断1）：队列任务内只能走不入队的 core 写口。 */
+            await jvSetItemCore.call(this, this.setting_key, settingObj);
+        });
         /* R-21 + R-34：保存后镜像回 GM 并写时间戳，其它站点下次读取时以「最新」为准。 */
         try {
             const ts = Date.now();
-            if (jvWriteMirrorSetting(settingObj)) {
+            /* B3（Q-4）：本地落库（上面 setItem_fn）与镜像广播携带同一条版本元组，
+               各实例据同一份元组算出同一胜负，不会再出现「同毫秒各赢一次」。 */
+            const ver = { ts: ts, inst: jvSettingInstNow() };
+            this._settingVer = ver;
+            if (jvWriteMirrorSetting(settingObj, ver)) {
                 try { await this.forage.setItem(JV_SYNC_SETTING_TS_KEY, ts); } catch (e0) {}
+                try { await this.forage.setItem(JV_SYNC_SETTING_VER_KEY, ver); } catch (e1) {}
             } else {
                 jvWarn("设置跨站镜像写入跳过（GM 存储不可用或内容为空）");
             }
         } catch (e) {}
+    }
+    /* V2.9.2 B3（M-06）：键级 patch，取代「整对象读 → 改一个键 → 整对象写」。
+       旧写法下设置面板连续两次保存（或两个标签各改一个键）时，后写者用的是更早读到的
+       整对象，会把先写者的键覆盖回旧值。这里只带增量键，并把「读 → 合并 → 落库」
+       整段放进串行队列；队列任务内只直连 forage.setItem（再调 setItem_fn 会自锁）。 */
+    async patchSetting(partial) {
+        if (!partial || "object" != typeof partial || Array.isArray(partial)) return;
+        const keys = Object.keys(partial);
+        if (!keys.length) return;
+        const __self = this;
+        await jvSerialWrite(async function () {
+            let base = await __self.forage.getItem(__self.setting_key) || {};
+            if ("object" != typeof base || Array.isArray(base)) base = {};
+            /* V2.9.4 返工（审查方阻断4）：写镜像前重读最新镜像，把「别的 origin 刚写的、本批没碰的键」并回来。
+               旧写法只读本域 setting_key 再整对象覆盖镜像：A 站改 a 键、B 站改 b 键时，
+               后写者会用自己那份旧对象把对方的键抹回去 —— ts + 实例 ID 只决定谁最终胜出，
+               保不住落败方改的另一个键。
+               注：GM get → set 本身不是 CAS，两次读之间仍有窗口；这里通过「就近重读 + 逐键合并 +
+               冲突提示」把窗口显式收窄并告知，不承诺绝对零覆盖。 */
+            let curTs = 0, curInst = "";
+            try {
+                const lv = await __self.forage.getItem(JV_SYNC_SETTING_VER_KEY);
+                if (lv && "object" == typeof lv) {
+                    curTs = Number(lv.ts) || 0;
+                    curInst = String(lv.inst == null ? "" : lv.inst);
+                }
+            } catch (eVer) {}
+            const mirrorNow = jvReadMirrorSetting();
+            if (mirrorNow && mirrorNow.data && jvSettingVerNewer(mirrorNow.ts, mirrorNow.inst, curTs, curInst)) {
+                /* 冲突提示：本批要改的键，别的 origin 已经改成另一个值。以本次调用方为准，但明确告警。 */
+                try {
+                    for (let ci = 0; ci < keys.length; ci++) {
+                        const ck = keys[ci];
+                        if (!Object.prototype.hasOwnProperty.call(mirrorNow.data, ck)) continue;
+                        if (jvSettingKeyEqual(mirrorNow.data[ck], partial[ck])) continue;
+                        if (jvSettingKeyEqual(mirrorNow.data[ck], base[ck])) continue;
+                        jvWarn('设置项「' + ck + '」在其它站点已被改为另一个值，本次保存以本页为准');
+                    }
+                } catch (eCf) {}
+                base = jvMergeSettingForPatch(base, mirrorNow.data);
+                curTs = mirrorNow.ts || curTs;
+                curInst = mirrorNow.inst || curInst;
+            }
+            for (let i = 0; i < keys.length; i++) base[keys[i]] = partial[keys[i]];
+            window.clean_cacheSettingObj && window.clean_cacheSettingObj();
+            await __self.forage.setItem(__self.setting_key, base);
+            __self.cacheSettingObj = base;
+            /* B3（Q-4）：本地落库与镜像广播带同一条版本元组 { ts, inst }，与 saveSetting 一致。 */
+            try {
+                const ts = Date.now();
+                const ver = { ts: ts, inst: jvSettingInstNow() };
+                __self._settingVer = ver;
+                if (jvWriteMirrorSetting(base, ver)) {
+                    try { await __self.forage.setItem(JV_SYNC_SETTING_TS_KEY, ts); } catch (e0) {}
+                    try { await __self.forage.setItem(JV_SYNC_SETTING_VER_KEY, ver); } catch (e1) {}
+                } else {
+                    jvWarn("设置跨站镜像写入跳过（GM 存储不可用或内容为空）");
+                }
+            } catch (e2) {}
+        });
     }
     async saveSettingItem(key, value) {
         if (!key) {
             show.error("key 不能为空");
             return;
         }
-        let settingObj = await this.getSetting();
-        settingObj[key] = value;
-        await this.saveSetting(settingObj);
+        const partial = {};
+        partial[key] = value;
+        await this.patchSetting(partial);
     }
+    /* === V2.9.6 阶段2 二次返修（108 审查 R2/R1 同族自查）：本方法已不再是「导入」实现 ===
+       旧实现是 importDataSafe 之前的老路径：先 forage.clear() 整库清空，再把入参的每个键写进去。
+       它有两个致命问题，只是在阶段2 之前没人给它接上真实入口：
+         · 没有任何校验/白名单/回滚，参数是什么就往库里写什么；
+         · 第 N 个键写失败时库已经空了，且没有任何快照可恢复。
+       现在它只保留「清空全部数据」这一种合法用途（data === []，调用方见 #cleanJhsDataBtn），
+       并且走与 importDataSafe 同一条可恢复路径：先快照 → journal → 再清 → 失败自动恢复。 */
     async importData(jsonData) {
-        await this.forage.clear();
-        const importPromises = [];
-        for (const key in jsonData) {
-            const value = jsonData[key], setPromise = __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, key, value);
-            importPromises.push(setPromise);
-        }
-        await Promise.all(importPromises);
+        const __isClearAll = Array.isArray(jsonData) && 0 === jsonData.length;
+        if (!__isClearAll) return await this.importDataSafe(jsonData);
+        return await jvImportWithExclusiveLock(async () => {
+            const __sm = this;
+            const journalOwner = jvImportJournalOwner();
+            let guard = null;
+            try {
+            const startedAt = Date.now();
+            const jname = jvImportMarkName({ owner: journalOwner, startedAt: startedAt }, "journal");
+            const rname = jvImportMarkName({ owner: journalOwner, startedAt: startedAt }, "rollback");
+            guard = await jvImportExclusiveGuard(__sm, [], journalOwner, startedAt);
+            const rollbackData = await __sm.snapshotForImport();
+            await __sm.forage.setItem(rname, { at: startedAt, data: rollbackData, owner: journalOwner });
+            await __sm.forage.setItem(jname, { phase: "prepared", keys: [], owner: journalOwner, startedAt: startedAt, clearAll: true });
+            try {
+                await jvSerialWrite(async function () {
+                    await jvImportCheckBaseline(__sm, guard); // JV_IMPORT_OWNER_LOST：基线变化即中止
+                    await __sm.forage.setItem(jname, { phase: "clearing", keys: [], owner: journalOwner, startedAt: startedAt, clearAll: true });
+                    await __sm.forage.clear();
+                    await __sm.forage.setItem(jname, { phase: "written", keys: [], clearAll: true, owner: journalOwner, startedAt: startedAt });
+                });
+            } catch (eClear) {
+                let rolledBack = false;
+                try { await jvImportRestoreRollback(__sm, { owner: journalOwner, startedAt: startedAt }); rolledBack = true; } catch (eRb) {
+                    jvWarn("清空失败后自动回滚失败，已保留本标签快照", eRb && eRb.message ? eRb.message : eRb);
+                }
+                if (rolledBack) {
+                    try { await __sm.forage.setItem(jname, { phase: "restored", keys: [], owner: journalOwner, startedAt: startedAt, restoredAt: Date.now() }); } catch (eSt) {}
+                    await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+                }
+                throw new Error("清空数据失败，已" + (rolledBack ? "恢复原有数据" : "记录待恢复快照，下次启动会自动恢复") + "：" + (eClear && eClear.message ? eClear.message : eClear));
+            }
+            const clearedOk = await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+            if (!clearedOk) jvWarn("数据已清空，但恢复标记清理未完成；下次启动只做幂等收尾");
+            __sm.cacheCarList = null; __sm.cacheSettingObj = null; __sm._settingVer = null;
+            try { if (typeof jvImportNotifyAfterSuccess === "function") jvImportNotifyAfterSuccess([], { at: startedAt, key: __sm.car_list_key }); } catch (eNotify) { jvWarn("清空后同步通知失败（本地清空已完成）", eNotify); }
+            return { cleared: true, restoredKeys: Object.keys(rollbackData).length };
+            } finally { await jvImportReleaseGuard(__sm, journalOwner); }
+        });
     }
-    async exportData() {
+    /* 108 §二 R2：**「库是空的」与「库读不出来」必须分开**。
+       旧写法只有一条出口：任何情况收集不到数据就 throw "没有可导出的数据"，
+       而 importDataSafe 又把这条 throw 一律当成「原库为空」→ 用 {} 当回滚快照继续导入。
+       于是 IndexedDB 暂时不可读（事务失败 / 权限 / 被别的事务挡住）时，
+       用户既丢了原库、又失去唯一的救命快照。
+       现在：先确认读通道本身可用，再区分两种空。 */
+    async exportData(opts) {
+        const __o = opts || {};
+        if (!this.forage || typeof this.forage.iterate !== "function") {
+            throw new Error("无法读取本地数据库（存储实例不可用），已中止导出");
+        }
         const dataMap = {};
         await this.forage.iterate(((value, key) => {
             dataMap[key] = value;
         }));
-        if (0 === Object.keys(dataMap).length) throw new Error("没有可导出的数据");
+        if (0 === Object.keys(dataMap).length) {
+            const errEmpty = new Error("没有可导出的数据");
+            /* 导出按钮要沿用旧提示，所以空库仍抛同一条错误，但打上标记让调用方区分。 */
+            errEmpty.code = "JV_EXPORT_EMPTY";
+            if (__o.allowEmpty) return dataMap;
+            throw errEmpty;
+        }
+        return dataMap;
+    }
+    /* 导入前的原库快照。只有「读通道正常 + 确实一个键都没有」才允许返回空对象；
+       其余任何异常都必须向上抛，让 importDataSafe 中止导入（108 §二 R2）。 */
+    async snapshotForImport() {
+        let dataMap = null;
+        try {
+            dataMap = await this.exportData({ allowEmpty: true });
+        } catch (eRead) {
+            throw new Error("读取原库失败，已中止导入（本地数据与回滚快照均未改动）：" + (eRead && eRead.message ? eRead.message : eRead));
+        }
+        if (!dataMap || "object" != typeof dataMap) throw new Error("读取原库失败，已中止导入（本地数据与回滚快照均未改动）");
         return dataMap;
     }
     /* === V2 安全零件（P0）：导入白名单 / 导出凭据过滤 / 迁移护栏 === */
+    /* V2.9.6 阶段2 B7（Q-1 裁定：jv_fullsync_snapshot **不纳入**备份白名单）：
+       全库同步回滚快照是本机临时态（下一次全库同步就会被覆盖），跟着备份走到另一台机器没有意义，
+       还会在导入侧多出一段「看起来能恢复、其实对不上任何东西」的假数据。§7 UI 的「数据边界说明」
+       已经把这个约定写给用户看，这里保持行为不变，只把结论落在代码旁，并不要把它加进名单。 */
     getSafeDataKeys() {
         return ["car_list", "filter_keyword_title", "filter_keyword_review", "code_filter_rule_list", "setting", "blacklist", "blacklist_car_list", "favorite_actresses", "highlighted_tags"];
     }
+    /* V2.9.6 阶段2 B6（审查报告 P1-2 / M-05）：脱敏名单原先漏了 apiKey / translateApiKey，
+       而这两个恰恰是用户最不该随备份外流的东西（EMBY X-Emby-Token、翻译服务 Key）。
+       名单本身仍是「显式键名」这一层，正则兜底在 jvSanitizeCredentials 里。
+       注意：webDavUrl2 / webDavUsername2 / webDavPassword2 三连的相邻顺序被 verify_batch1to4 B4-7 锁定，不能拆散。 */
     getCredentialKeys() {
-        return ["webDavUrl", "webDavUsername", "webDavPassword", "webDavUrl2", "webDavUsername2", "webDavPassword2", "access_token", "token", "password", "username"];
+        return ["webDavUrl", "webDavUsername", "webDavPassword", "webDavUrl2", "webDavUsername2", "webDavPassword2", "access_token", "token", "password", "username", "apiKey", "translateApiKey", "apikey", "api_key", "apiSecret", "secret", "credential", "credentials", "authorization", "cookie"];
     }
     async importDataSafe(jsonData) {
         if (!jsonData || "object" != typeof jsonData || Array.isArray(jsonData)) throw new Error("导入数据格式非法");
@@ -1205,28 +2106,616 @@ let StorageManager = class _StorageManager {
         whiteList.forEach((k => {
             if (Object.prototype.hasOwnProperty.call(jsonData, k)) cleanData[k] = jsonData[k];
         }));
-        await this.forage.clear();
-        const importPromises = [];
-        for (const key in cleanData) {
-            const value = cleanData[key], setPromise = __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, key, value);
-            importPromises.push(setPromise);
+        /* === V2.9.6 阶段2 B5（审查报告 P1-1 / M-04）：导入原子化 ===
+           旧实现的三处硬伤：
+             ① await this.forage.clear() 抢在**所有校验**之前执行 —— 文件再坏，库也已经空了；
+             ② clear 与逐键 setItem 之间没有事务，任何一键写失败都留下「半截库」，且
+                每个 setItem_fn 各自排一次队列，别的标签能读到中间态；
+             ③ 没有任何回滚点，失败后用户只能拿备份重来（而他刚从备份导入）。
+           现在的顺序（每一步都可中断、且中断后可恢复）：
+             a. 校验（格式 / 版本 / 白名单 / 值 schema）全部在**动库之前**完成；
+             b. 把当前全库快照到 jv_import_rollback，并写 jv_import_journal（phase=prepared）；
+             c. 整段 clear → 逐键写入 → 逐键读回校验，**跑在同一个 jvSerialWrite 任务里**，
+                期间别的写入排在后面，读不到中间态；写入统一走不入队的 core（noSync），
+                避免广播一张「只写了一半」的表；
+             d. 全部成功 → journal 标记 written 并连同回滚快照一起删除，队外补发**一次** delta；
+             e. 任一步失败 → 用回滚快照恢复（**不再先 clear**，见 jvImportRestoreRollback 注释）→
+                恢复成功才删 journal/快照；恢复也失败就保留两键，交给下次启动重试 → 抛出可读错误。
+           另外多一层兜底：jvImportRecoverIfNeeded() 在启动时检查残留 journal，
+           覆盖「clear 之后浏览器崩了/断电」这种连 catch 都跑不到的情况。 */
+        const importedKeys = Object.keys(cleanData);
+        const schemaErrors = jvImportSchemaErrors(cleanData);
+        if (schemaErrors.length) throw new Error("导入数据字段类型非法：" + schemaErrors.join("；") + "（未改动本地数据）");
+        if (!importedKeys.length) throw new Error("导入数据里没有任何可识别的数据段（未改动本地数据）");
+        /* JV_IMPORT_OWNER_LOST：提交前基线变化或 owner 被接手均中止/保留标记。 */
+        return await jvImportWithExclusiveLock(async () => {
+        const journalOwner = jvImportJournalOwner();
+        let guard = null;
+        try {
+        const startedAt = Date.now();
+        const jname = jvImportMarkName({ owner: journalOwner, startedAt: startedAt }, "journal");
+        const rname = jvImportMarkName({ owner: journalOwner, startedAt: startedAt }, "rollback");
+        guard = await jvImportExclusiveGuard(this, importedKeys, journalOwner, startedAt);
+        const rollbackData = await this.snapshotForImport();
+        await this.forage.setItem(rname, { at: startedAt, data: rollbackData, owner: journalOwner });
+        await this.forage.setItem(jname, { phase: "prepared", keys: importedKeys, owner: journalOwner, startedAt: startedAt });
+        let carListForSync = null;
+        try {
+            await jvSerialWrite(async function () {
+                const __sm = storageManager;
+                await jvImportCheckBaseline(__sm, guard);
+                await __sm.forage.setItem(jname, { phase: "clearing", keys: importedKeys, owner: journalOwner, startedAt: startedAt });
+                const clearPromises = [];
+                for (let i = 0; i < importedKeys.length; i++) clearPromises.push(__sm.forage.removeItem(importedKeys[i]));
+                await Promise.all(clearPromises);
+                await __sm.forage.setItem(jname, { phase: "writing", keys: importedKeys, owner: journalOwner, startedAt: startedAt });
+                for (let i = 0; i < importedKeys.length; i++) {
+                    const k = importedKeys[i];
+                    await jvSetItemCore.call(__sm, k, cleanData[k], { noSync: true });
+                }
+                for (let i = 0; i < importedKeys.length; i++) {
+                    const k = importedKeys[i];
+                    const got = await __sm.forage.getItem(k);
+                    if (undefined === got || null === got) throw new Error("导入写入校验失败：" + k + " 未能落库");
+                }
+                const __digest = await jvImportDigestOfKeys(__sm, importedKeys);
+                if (!__digest) throw new Error("导入写入校验失败：无法计算写后摘要（有键读不出来）");
+                await __sm.forage.setItem(jname, { phase: "written", keys: importedKeys, owner: journalOwner, startedAt: startedAt, digest: __digest });
+                carListForSync = (cleanData[__sm.car_list_key] && "object" == typeof cleanData[__sm.car_list_key]) ? cleanData[__sm.car_list_key] : null;
+            });
+        } catch (eImport) {
+            let rolledBack = false;
+            try { await jvImportRestoreRollback(this, { owner: journalOwner, startedAt: startedAt }); rolledBack = true; } catch (eRollback) {
+                jvWarn("导入失败后自动回滚失败，已保留本标签恢复快照", eRollback && eRollback.message ? eRollback.message : eRollback);
+            }
+            if (rolledBack) {
+                try { await this.forage.setItem(jname, { phase: "restored", keys: importedKeys, owner: journalOwner, startedAt: startedAt, restoredAt: Date.now() }); } catch (eStage) {
+                    jvWarn("导入失败后已回滚，但阶段标记推进失败；下次启动会重复一次幂等恢复", eStage && eStage.message ? eStage.message : eStage);
+                }
+                await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+            }
+            throw new Error("导入失败，已" + (rolledBack ? "恢复导入前的数据" : "记录待恢复快照，下次启动会自动恢复") + "：" + (eImport && eImport.message ? eImport.message : eImport));
         }
-        await Promise.all(importPromises);
+        try {
+            const __dg = await jvImportDigestOfKeys(this, importedKeys);
+            await this.forage.setItem(jname, { phase: "written", keys: importedKeys, owner: journalOwner, startedAt: startedAt, finishedAt: Date.now(), digest: __dg || undefined });
+        } catch (e1) {}
+        await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+        jvImportNotifyAfterSuccess(carListForSync, { at: startedAt, key: this.car_list_key });
+        /* 成功收尾后再通知，避免读回未提交的旧列表。 */
+        /* === V2.7.2 修复（用户 m01923 缺陷2）：导入后设置"看似成功、重载即丢"。
+           根因链：①forage.clear() 把 JV_SYNC_SETTING_TS_KEY 一并清掉，本地 ts 归零；
+           ②getSetting() 的采纳条件是「镜像 ts > 本地 ts」→ 归零后 GM 里那份**旧镜像**反而胜出；
+           ③导入入口结尾都 location.reload()，重载时 getSetting() 用旧镜像覆盖刚导入的设置，
+           于是"恢复备份不能恢复设置、每次重装都要重新配"。
+           对策：导入成功后立刻把本地 ts 抬到当前时刻，并用导入的 setting 覆盖 GM 镜像（最新写入方胜出），
+           使重载后本域与镜像都是刚导入的这份；顺序必须先写 ts 再写镜像，避免中间态被旧镜像抢走。 */
+        const importedSetting = cleanData[this.setting_key];
+        if (importedSetting && "object" == typeof importedSetting) {
+            const ts = Date.now();
+            try { await this.forage.setItem(JV_SYNC_SETTING_TS_KEY, ts); } catch (e) {}
+            try { jvWriteMirrorSetting(importedSetting); } catch (e) {}
+            try { window.clean_cacheSettingObj && window.clean_cacheSettingObj(); } catch (e) {}
+            this.cacheSettingObj = null;
+        }
         return {
             imported: Object.keys(cleanData),
             ignored: invalidKeys
         };
+        } finally { await jvImportReleaseGuard(this, journalOwner); }
+        });
     }
     async exportDataSafe() {
         const dataMap = await this.exportData(), credKeys = this.getCredentialKeys();
         if (dataMap[this.setting_key] && "object" == typeof dataMap[this.setting_key]) {
-            const cleanSetting = {...dataMap[this.setting_key]};
-            credKeys.forEach((k => delete cleanSetting[k]));
-            dataMap[this.setting_key] = cleanSetting;
+            /* V2.9.6 阶段2 B6（审查报告 P1-2）：旧实现只做 credKeys.forEach(k => delete cleanSetting[k])，
+               即「只剥 setting 第一层、只认写死的 10 个键名」。于是 apiKey / translateApiKey 原样导出，
+               而且任何嵌在子对象或数组里的 token 也漏网。这里改为递归脱敏：
+                 ① 显式名单（getCredentialKeys）优先命中，大小写归一后比较；
+                 ② 名字里带 api_key / apikey / token / password / secret / credential / username /
+                    authorization / cookie / private_key 的键一律剥掉（兜住以后新增的凭据字段）；
+                 ③ 数组与嵌套对象逐层递归，深度上限防环。
+               全程只统计「剥掉了几个键」，不打印任何值（日志面板里不能出现凭据明文）。 */
+            const stats = { removed: 0, names: [], byRegex: 0 };
+            dataMap[this.setting_key] = jvSanitizeCredentials(dataMap[this.setting_key], credKeys, stats, 0);
+            /* === V2.9.6 阶段2 二次返修（108 审查 R3 同族自查）===
+               B6 只脱敏了 setting 一段，其余白名单键（favorite_actresses / highlighted_tags /
+               blacklist_car_list / filter_* / code_filter_rule_list …）原样进备份文件。
+               「只守一扇门」等于没守：凭据完全可以被塞进任何一段结构化数据里跟着备份外流，
+               而导出是用户主动发给别人/传网盘的动作，泄漏面比日志大得多。
+               现在对**所有键**统一跑同一个递归脱敏，脱敏结果与 setting 段共用一份统计。 */
+            const __safeKeys = this.getSafeDataKeys();
+            for (let __i = 0; __i < __safeKeys.length; __i++) {
+                const __k = __safeKeys[__i];
+                if (__k === this.setting_key) continue;
+                if (!Object.prototype.hasOwnProperty.call(dataMap, __k)) continue;
+                dataMap[__k] = jvSanitizeCredentials(dataMap[__k], credKeys, stats, 0);
+            }
+            /* 白名单外的键本来就不该出现在导出里（导入侧会忽略它们）；真出现了说明库里有遗留数据，
+               这里不删（避免导出与库内容不一致的误解），但同样过一遍脱敏，绝不让凭据借道出门。 */
+            Object.keys(dataMap).forEach(function (__k2) {
+                if (__safeKeys.indexOf(__k2) !== -1) return;
+                dataMap[__k2] = jvSanitizeCredentials(dataMap[__k2], credKeys, stats, 0);
+            });
+            stats.removed > 0 && jvInfo("[V2.9.6] 导出脱敏：已剥离敏感设置项 " + stats.removed + " 个（" + stats.names.slice(0, 8).join(", ") + (stats.names.length > 8 ? " …" : "") + "）");
         }
         return dataMap;
     }
 };
+
+/* ===== V2.9.6 阶段2 B6：导出脱敏的唯一判据 =====
+   审查报告 P1-2 的两个漏洞：①名单漏 apiKey / translateApiKey；②只剥 setting 第一层。
+   这里只做一件事 —— 给定一个值，按「显式名单 + 正则特征」递归剥掉敏感键，返回新值（不改入参）。
+   规则：
+     · 对象：逐键判断，命中就删并计数；未命中的值继续递归（嵌套对象 / 数组里的对象都覆盖）；
+     · 数组：逐项递归（设置里可能存在「多账号」「多规则」这类数组结构）；
+     · 原始值：原样返回；
+     · 深度上限 JV_SANITIZE_MAX_DEPTH：**超限时原先 return value 原样放行**（108 审查 R3）——
+       而「深层才放凭据」恰恰是最常见的藏法：12 层对象里塞一个 apiKey 就能整段带出导出文件。
+       现在超限一律返回占位常量，不再把深层子树的原文带出去；
+     · 循环引用：用 WeakSet 记录「本路径上」正在展开的对象，重复进入直接给占位，
+       既不会无限递归，也不会把环里的原文漏出去（WeakSet 不阻止 GC，也不改入参）。
+   判据用「小写去分隔符」后再比，保证 apiKey / api_key / API-KEY / xApiKey 一视同仁——
+   末尾再补一次正则，兜住以后新加、名单没跟上的字段名。 */
+const JV_SANITIZE_MAX_DEPTH = 8;
+/* 超深子树与循环引用的统一占位。刻意用中文方括号串，和真实设置值不会撞形，
+   导出文件里看到它就知道「这里被安全截断」，而不是「用户没设置过」。 */
+const JV_SANITIZE_OMIT_DEEP = "[已省略：嵌套过深]";
+const JV_SANITIZE_OMIT_CYCLE = "[已省略：循环引用]";
+const JV_SANITIZE_KEY_RE = /(api[_-]?key|apikey|access[_-]?token|token|password|passwd|pwd|secret|credential|authorization|cookie|private[_-]?key|signature|session)/i;
+function jvSanitizeKeyName(key) {
+    const raw = String(key == null ? "" : key);
+    return raw.toLowerCase().replace(/[\s_\-.]/g, "");
+}
+function jvIsSensitiveKey(key, credKeys) {
+    const raw = String(key == null ? "" : key);
+    const norm = jvSanitizeKeyName(raw);
+    for (let i = 0; i < credKeys.length; i++) {
+        if (jvSanitizeKeyName(credKeys[i]) === norm) return 2;
+    }
+    if (JV_SANITIZE_KEY_RE.test(raw)) return 1;
+    return 0;
+}
+function jvSanitizeCredentials(value, credKeys, stats, depth) {
+    const __st = stats || { removed: 0, names: [], byRegex: 0 };
+    const __keys = Array.isArray(credKeys) ? credKeys : [];
+    const __d = depth || 0;
+    /* 108 R3①：超限不再原样返回。旧写法把超深子树的**整段原文**写进导出文件，
+       于是「把 apiKey 埋到第 12 层」就能绕过整套脱敏。占位替换后，深层没有任何值能出门。 */
+    if (__d > JV_SANITIZE_MAX_DEPTH) return JV_SANITIZE_OMIT_DEEP;
+    /* 108 R3②：循环引用。用 path 集合判「本路径上已展开过」，重复进入直接占位。
+       注意 stats 里的 removed 不因占位而 +1 —— 它统计的是「剥掉了几个敏感键」，
+       占位不是剥键，混进去会让日志里的数字对不上真实敏感项数。 */
+    const __seen = __st.__path instanceof Set ? __st.__path : new Set();
+    if (!__st.__path) __st.__path = __seen;
+    if (Array.isArray(value)) {
+        if (__seen.has(value)) return JV_SANITIZE_OMIT_CYCLE;
+        __seen.add(value);
+        const arr = value.map(function (it) { return jvSanitizeCredentials(it, __keys, __st, __d + 1); });
+        __seen.delete(value);
+        return arr;
+    }
+    if (!value || "object" != typeof value) return value;
+    if (__seen.has(value)) return JV_SANITIZE_OMIT_CYCLE;
+    __seen.add(value);
+    const out = {};
+    Object.keys(value).forEach(function (k) {
+        const hit = jvIsSensitiveKey(k, __keys);
+        if (hit) {
+            __st.removed += 1;
+            hit === 1 && (__st.byRegex += 1);
+            __st.names.indexOf(k) === -1 && __st.names.push(k);
+            return;
+        }
+        out[k] = jvSanitizeCredentials(value[k], __keys, __st, __d + 1);
+    });
+    __seen.delete(value);
+    return out;
+}
+
+/* ===== V2.9.6 阶段2 B5：导入原子化的三个零件（schema 校验 / journal 读写 / 回滚恢复）=====
+   放在 StorageManager 类之后：这些函数只依赖 storageManager、jvSerialWrite、jvSetItemCore 与
+   jvSyncOnWrite（后三者都在文件上半部分定义），类内方法通过闭包调用它们即可，不存在 TDZ 问题。 */
+const JV_IMPORT_JOURNAL_KEY = "jv_import_journal";
+const JV_IMPORT_ROLLBACK_KEY = "jv_import_rollback";
+const JV_IMPORT_JOURNAL_PREFIX = "jv_import_journal__";
+const JV_IMPORT_ROLLBACK_PREFIX = "jv_import_rollback__";
+const JV_IMPORT_LEASE_KEY = "jv_import_lease";
+const JV_IMPORT_LOCK_NAME = "jv_import_exclusive";
+function jvImportMarkName(journal, kind) {
+    if (journal && journal.__key) return String(journal.__key).replace("jv_import_journal", kind === "rollback" ? "jv_import_rollback" : "jv_import_journal");
+    const owner = String(journal && journal.owner || "");
+    const at = Number(journal && journal.startedAt);
+    return owner && at > 0 ? (kind === "rollback" ? JV_IMPORT_ROLLBACK_PREFIX : JV_IMPORT_JOURNAL_PREFIX) + encodeURIComponent(owner) + "__" + at : (kind === "rollback" ? JV_IMPORT_ROLLBACK_KEY : JV_IMPORT_JOURNAL_KEY);
+}
+function jvImportParseMarkName(key, kind) {
+    const prefix = kind === "rollback" ? JV_IMPORT_ROLLBACK_PREFIX : JV_IMPORT_JOURNAL_PREFIX;
+    if (String(key).indexOf(prefix) !== 0) return { owner: "legacy", startedAt: 0 };
+    const rest = String(key).slice(prefix.length), at = rest.lastIndexOf("__");
+    if (at < 0) return { owner: "legacy", startedAt: 0 };
+    let owner = rest.slice(0, at);
+    try { owner = decodeURIComponent(owner); } catch (e) {}
+    return { owner: owner, startedAt: Number(rest.slice(at + 2)) };
+}
+function jvImportMarkNameForKey(key, journal, kind) {
+    if (journal && journal.__key) return jvImportMarkName(journal, kind);
+    return jvImportMarkName(journal && journal.owner ? journal : jvImportParseMarkName(key, "journal"), kind);
+}
+function jvImportIsMarkKey(k) {
+    return k === JV_IMPORT_JOURNAL_KEY || k === JV_IMPORT_ROLLBACK_KEY || k === JV_IMPORT_LEASE_KEY || k.indexOf(JV_IMPORT_JOURNAL_PREFIX) === 0 || k.indexOf(JV_IMPORT_ROLLBACK_PREFIX) === 0;
+}
+async function jvImportMarkKeys(sm) {
+    const out = { journal: [JV_IMPORT_JOURNAL_KEY], rollback: [] };
+    try {
+        const keys = await sm.forage.keys();
+        (keys || []).forEach(function (k) {
+            if (k === JV_IMPORT_JOURNAL_KEY || k.indexOf(JV_IMPORT_JOURNAL_PREFIX) === 0) { if (out.journal.indexOf(k) < 0) out.journal.push(k); }
+            if (k === JV_IMPORT_ROLLBACK_KEY || k.indexOf(JV_IMPORT_ROLLBACK_PREFIX) === 0) out.rollback.push(k);
+        });
+        return out;
+    } catch (e) { return { __readError: true, message: String(e && e.message || e) }; }
+}
+async function jvReadImportJournal(sm, journal) {
+    const __sm = sm || (typeof storageManager !== "undefined" ? storageManager : null);
+    if (!__sm || !__sm.forage) return null;
+    try {
+        const raw = journal && journal.__key ? await __sm.forage.getItem(journal.__key) : await __sm.forage.getItem(jvImportMarkName(journal, "journal"));
+        if (raw && "object" == typeof raw && !raw.owner && journal && journal.__key) {
+            const parsed = jvImportParseMarkName(journal.__key, "journal");
+            raw.owner = parsed.owner; raw.startedAt = parsed.startedAt;
+        }
+        return raw && "object" == typeof raw ? raw : null;
+    } catch (e) {
+        return { __readError: true, message: e && e.message ? String(e.message) : String(e) };
+    }
+}
+async function jvImportWithExclusiveLock(fn) {
+    if (typeof navigator === "undefined") return await fn();
+    const locks = navigator.locks;
+    if (!locks || typeof locks.request !== "function") return await fn();
+    return await locks.request(JV_IMPORT_LOCK_NAME, { ifAvailable: true }, async function (lock) {
+        if (!lock) throw new Error("另一个标签正在导入数据，请等它结束后重试（未改动本地数据）");
+        return await fn();
+    });
+}
+async function jvImportExclusiveGuard(sm, importedKeys, journalOwner, startedAt) {
+    const marks = await jvImportMarkKeys(sm);
+    if (marks.__readError) throw new Error("无法读取导入互斥标记，为安全起见已中止（未改动本地数据）");
+    for (let i = 0; i < marks.journal.length; i++) {
+        let raw = null;
+        try { raw = await sm.forage.getItem(marks.journal[i]); } catch (e) { throw new Error("无法读取导入互斥标记，为安全起见已中止（未改动本地数据）"); }
+        if (raw && jvImportJournalBusy(raw, String(journalOwner || ""))) throw new Error("另一个标签正在导入数据，请等它结束后重试（未改动本地数据）");
+    }
+    /* Web Locks 负责同域互斥；不支持时保留一个带 owner 的短租约，避免并发清空。 */
+    if (typeof navigator === "undefined" || !navigator.locks || typeof navigator.locks.request !== "function") {
+        let lease = null;
+        try { lease = await sm.forage.getItem(JV_IMPORT_LEASE_KEY); } catch (e) { throw new Error("无法读取导入租约，为安全起见已中止（未改动本地数据）"); }
+        if (lease && Date.now() - Number(lease.at || 0) < JV_IMPORT_BUSY_MS && lease.owner && String(lease.owner) !== String(journalOwner)) throw new Error("另一个标签正在导入数据，请等它结束后重试（未改动本地数据）");
+        /* 读回确认租约确实属于本 owner；失败时不宣称取得互斥。 */
+        await sm.forage.setItem(JV_IMPORT_LEASE_KEY, { at: Date.now(), owner: String(journalOwner || "") });
+        const confirmed = await sm.forage.getItem(JV_IMPORT_LEASE_KEY);
+        if (!confirmed || String(confirmed.owner || "") !== String(journalOwner || "")) throw new Error("导入租约未取得，已中止（未改动本地数据）");
+    }
+    const baseline = await sm.exportData({ allowEmpty: true });
+    const baseKeys = {};
+    Object.keys(baseline).forEach(function (k) { if (!jvImportIsMarkKey(k)) baseKeys[k] = 1; });
+    const keys = Object.keys(baseKeys);
+    (importedKeys || []).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(baseKeys, k)) { baseKeys[k] = 1; keys.push(k); } });
+    keys.sort();
+    const digest = await jvImportDigestOfKeysAllowMissing(sm, keys);
+    if (!digest) throw new Error("无法确认导入前基线，已中止（未改动本地数据）");
+    return { digest: digest, keys: keys, owner: String(journalOwner || ""), startedAt: startedAt };
+}
+async function jvImportDigestOfKeysAllowMissing(sm, keys) {
+    const __sm = sm || storageManager;
+    const parts = [];
+    for (let i = 0; i < keys.length; i++) {
+        let value;
+        try { value = await __sm.forage.getItem(keys[i]); } catch (e) { return null; }
+        parts.push(keys[i] + "=" + (value == null ? "<missing>" : jvImportDigestOf(value)));
+    }
+    return jvImportDigestOf(parts.join("|"));
+}
+async function jvImportCheckBaseline(sm, guard) {
+    const now = await jvImportDigestOfKeysAllowMissing(sm, guard.keys || []);
+    if (!now || now !== guard.digest) throw new Error("JV_IMPORT_OWNER_LOST：导入期间本地数据已被其他标签修改，已中止（未改动本地数据）");
+    return true;
+}
+async function jvImportReleaseGuard(sm, owner) {
+    /* Web Locks 的 request 回调返回即释放；无锁降级只清本次 owner 的租约。 */
+    if (typeof navigator !== "undefined" && navigator.locks && typeof navigator.locks.request === "function") return;
+    try {
+        const lease = await sm.forage.getItem(JV_IMPORT_LEASE_KEY);
+        if (lease && owner && String(lease.owner) === String(owner)) await sm.forage.removeItem(JV_IMPORT_LEASE_KEY);
+    } catch (e) {}
+}
+/* 值 schema：白名单里的键在库里分别是什么形状，导入时必须逐一满足。
+   旧实现只校验「键名在不在白名单」，于是 {"car_list":{}} / {"setting":"abc"} 这类
+   形状错误的数据能穿过校验、清空库、再写进一个坏值，直到下一次业务读取才炸。
+   这里只做**最小必要**校验（够用即可，不追求 becoming 全字段校验器）：
+     · car_list / favorite_actresses / highlighted_tags / filter_keyword_title /
+       filter_keyword_review / code_filter_rule_list → 必须是数组；
+     · blacklist / blacklist_car_list / setting → 必须是普通对象。 */
+const JV_IMPORT_ARRAY_KEYS = ["car_list", "filter_keyword_title", "filter_keyword_review", "code_filter_rule_list", "blacklist_car_list", "favorite_actresses", "highlighted_tags"];
+const JV_IMPORT_OBJECT_KEYS = ["setting", "blacklist"];
+function jvImportSchemaErrors(cleanData) {
+    const errors = [];
+    JV_IMPORT_ARRAY_KEYS.forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(cleanData, k)) return;
+        if (!Array.isArray(cleanData[k])) errors.push(k + " 应为数组");
+    });
+    JV_IMPORT_OBJECT_KEYS.forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(cleanData, k)) return;
+        const v = cleanData[k];
+        if (!v || "object" != typeof v || Array.isArray(v)) errors.push(k + " 应为对象");
+    });
+    return errors;
+}
+/* journal 与回滚快照必须与**被清空的那个库**同源，所以统一放 forage（本域 IDB），
+   不能用 GM 存储：GM 值跨 origin 共享，A 站崩在导入中途留下的 journal 会被 B 站读到，
+   而 B 站 forage 里根本没有对应的回滚快照 —— 恢复逻辑会把 A 站的救命记录清掉。
+   （初版就是这么写错的：写 forage、读 GM，于是互斥判据与启动兜底双双失效。） */
+/* === V2.9.8 阶段2 三次返修（110 审查 N3）===
+   旧实现 catch 里 return null：**读失败与「确认没有 journal」不可区分**。
+   恢复逻辑据此把「读不到」当成「没有中断」，既不恢复也不告警 —— 数据可能正卡在半截。
+   现在读失败返回带 __readError 的哨兵对象：调用方一律先判 __readError。
+   （正常「没有 journal」仍返回 null，与哨兵完全不同义。） */
+/* journal 是否代表「此刻确实有别的标签在导入」。
+   V2.9.6：判据是三段「与」——
+     ① phase 还在进行中（prepared / clearing / writing）；written 表示其实已经写完、只剩清理，不算占用；
+     ② owner 不是本标签的 jvInstanceId（自己遗留的中断记录不挡自己，交给启动恢复处理）；
+     ③ startedAt 距今不超过 5 分钟（一次导入再慢也在秒级；超时视为崩溃遗留，不无限期挡路）。
+   注意这仍是「缩小窗口」而非 CAS：两个标签同时读到空 journal 仍可能同时开始。 */
+const JV_IMPORT_BUSY_MS = 5 * 60 * 1000;
+function jvImportJournalBusy(journal, myOwner) {
+    if (!journal || "object" != typeof journal) return false;
+    const phase = String(journal.phase || "");
+    if (phase !== "prepared" && phase !== "clearing" && phase !== "writing") return false;
+    const ownerInst = String(journal.owner || "").split("@")[0];
+    const myInst = String(myOwner || "").split("@")[0];
+    if (ownerInst && myInst && ownerInst === myInst) return false;
+    const startedAt = Number(journal.startedAt);
+    /* 旧单键可能只有 owner 而没有 startedAt：旧格式记录不能永久挡住导入。 */
+    if (!isFinite(startedAt) || startedAt <= 0) return false;
+    return (Date.now() - startedAt) < JV_IMPORT_BUSY_MS;
+}
+function jvImportJournalOwner() {
+    try {
+        return String(typeof jvInstanceId === "string" ? jvInstanceId : (window.__jvInstanceId || "")) + "@" + Date.now();
+    } catch (e) {
+        return "anon@" + Date.now();
+    }
+}
+/* === V2.9.8 阶段2 三次返修（110 审查 N2）===
+   journal.phase==="written" 过去是「无条件信任」：只要标记这么写，启动就把唯一的回滚快照删掉。
+   110 §三 的反例证明这是错的 —— 标记可被写入/篡改，库却可能只写了一半（PARTIAL）。
+   现在 written 必须同时记录 owner、导入键清单、写后摘要；启动清理前重算摘要比对，
+   不一致就保留快照并告警，不再「凭一句话删掉救命证据」。
+   摘要用 FNV-1a 32 位，只求「能发现不一致」，不做安全用途。 */
+function jvImportDigestOf(value) {
+    let str;
+    try { str = JSON.stringify(value); } catch (e) { str = "[unserializable]"; }
+    if ("string" != typeof str) str = String(str);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return (h >>> 0).toString(16) + ":" + str.length;
+}
+async function jvImportDigestOfKeys(sm, keys) {
+    const __sm = sm || storageManager;
+    const parts = [];
+    for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        let v = null;
+        try { v = await __sm.forage.getItem(k); } catch (e) { return null; }
+        if (undefined === v || null === v) return null;
+        parts.push(k + "=" + jvImportDigestOf(v));
+    }
+    return jvImportDigestOf(parts.join("|"));
+}
+async function jvImportRestoreRollback(sm, mark) {
+    const __sm = sm || storageManager;
+    if (!__sm) throw new Error("jvImportRestoreRollback: storageManager 未就绪");
+    /* === V2.9.8 阶段2 三次返修（110 审查 N1）===
+       本函数现在的契约是「要么确认库已收敛到快照，要么抛错」，不再有第三种状态。
+       旧写法两处把失败伪装成成功：
+         ① forage.keys() 抛错 → present=null → 直接 return（当成「没有多余键」），
+            上层却认为恢复完成，接着把 journal 与快照一起删掉，重试依据就此消失；
+         ② 删多余键的 removeItem 没有 try/catch 也没有汇总，一旦第 N 个删失败，
+            前面已恢复的白名单键与残留键混在一起，调用方却收到 true。
+       现在：keys 读不到就直接抛 JV_RESTORE_KEYS_UNREADABLE；删键失败逐个记下，
+       末尾有失败就抛 JV_RESTORE_PRUNE_FAILED（附带 failed 数量）。 */
+    const snap = await __sm.forage.getItem(jvImportMarkName(mark, "rollback"));
+    const data = snap && "object" == typeof snap && snap.data && "object" == typeof snap.data ? snap.data : null;
+    if (!data) throw new Error("没有可用的导入回滚快照");
+    const keys = Object.keys(data);
+    await jvSerialWrite(async function () {
+        /* 回滚语义仍是「把库恢复成快照那一刻」，但**不再先 clear**（108 §二 R1）：
+           旧写法先整库清空再逐键写，第 N 个键写失败时库就只剩半截空库，
+           而恢复标记又被上层清掉 —— 用户既看不到数据也看不到「有待恢复」。
+           现在改成「先写回快照里的键 → 再删导入引入而快照里没有的键」：
+           任一步失败时库里最多是「部分是快照值、部分是导入值」，journal 与快照都还在，
+           下一次启动原样重试即可；这也是「快照可重复恢复」的实现方式（重复执行收敛到同一结果）。
+           全程走不入队的 core + noSync，避免回滚过程对外广播半截状态。 */
+        for (let i = 0; i < keys.length; i++) {
+            await jvSetItemCore.call(__sm, keys[i], data[keys[i]], { noSync: true });
+        }
+        let present = null;
+        try { present = typeof __sm.forage.keys === "function" ? await __sm.forage.keys() : null; } catch (eKeys) {
+            const errKeys = new Error("回滚快照已写回，但无法枚举现存键，恢复未完成（旧的多余键可能仍在）");
+            errKeys.code = "JV_RESTORE_KEYS_UNREADABLE";
+            throw errKeys;
+        }
+        if (!Array.isArray(present)) {
+            /* keys() 不可用（不是抛错，是存储实现没有这个方法）：同属「无法证明确已收敛」。 */
+            const errNoKeys = new Error("回滚快照已写回，但当前存储不支持枚举键，无法确认键集已收敛");
+            errNoKeys.code = "JV_RESTORE_KEYS_UNREADABLE";
+            throw errNoKeys;
+        }
+        const pruneFailed = [];
+        for (let i = 0; i < present.length; i++) {
+            const k = present[i];
+            /* 所有导入元数据都不得当业务键清掉，其他 owner 的快照也必须保留。 */
+            if (jvImportIsMarkKey(String(k))) continue;
+            if (Object.prototype.hasOwnProperty.call(data, k)) continue;
+            try {
+                await __sm.forage.removeItem(k);
+            } catch (eRm) {
+                pruneFailed.push({ key: k, message: eRm && eRm.message ? String(eRm.message) : String(eRm) });
+            }
+        }
+        if (pruneFailed.length > 0) {
+            const errPrune = new Error("回滚快照已写回，但有 " + pruneFailed.length + " 个多余键删除失败，恢复未完成");
+            errPrune.code = "JV_RESTORE_PRUNE_FAILED";
+            errPrune.failed = pruneFailed;
+            throw errPrune;
+        }
+    });
+    /* 恢复是「库比内存新」的典型场景：内存里的设置版本元组必须一起作废，
+       否则下一次 getSetting 会拿旧元组判 GM 镜像「不够新」，继续沿用回滚前的设置。 */
+    try { __sm.cacheSettingObj = null; __sm._settingVer = null; } catch (eVer) {}
+    return true;
+}
+/* 导入通知不消费延迟500ms的定时器：直接构造del/upsert并写GM，
+   记录导入startedAt供接收端防重放；仅显式携带car_list时调用。 */
+function jvImportNotifyAfterSuccess(carList, meta) {
+    if (!Array.isArray(carList)) return false;
+    try {
+        const prev = window.__jvSyncMirror || {};
+        const r = jvSyncCollectChanges(carList, prev);
+        const at = Number(meta && meta.at || Date.now());
+        Object.keys(r.changes).forEach(function (k) { r.changes[k].t = at; });
+        window.__jvSyncMirror = r.mirror;
+        if (Object.keys(r.changes).length && typeof GM_setValue === "function") {
+            GM_setValue(JV_SYNC_DELTA_KEY, { from: jvInstanceId, v: JV_SYNC_PROTO_V2, changes: r.changes, ts: at });
+        }
+        if (meta && meta.key && typeof storageManager !== "undefined" && storageManager.forage) {
+            storageManager.forage.setItem(JV_SYNC_PREFIX + meta.key + ":ts", at).catch(function () {});
+        }
+        return true;
+    } catch (e) {
+        jvWarn("导入成功后广播失败（不影响本地数据）", e && e.message ? e.message : e);
+        return false;
+    }
+}
+/* === V2.9.8 阶段2 三次返修（110 审查 N1 / N2 / N3）===
+   上一轮（2.9.7）把恢复的**主流程**改对了，但**失败路径**仍是「静默吞掉」：
+     · forage.keys() 读不到 → 当成「没有多余键」（N1-a）
+     · removeItem 删 journal / 快照失败 → catch {} 后照旧宣称收尾成功（N1-b）
+     · written 只凭一句标记就删唯一快照（N2）
+     · 读 journal 失败与「确认没有」不可区分（N3）
+   本函数现在遵守三条硬契约：
+     ① 只有「确实恢复成功」才返回 true；任何一步失败都返回 false 并保留两键；
+     ② 清理 journal 失败不算收尾，且下次启动**不得重放旧快照**（用 restored 阶段隔离）；
+     ③ written 必须校验 owner + 键清单 + 写后摘要，不对就保留快照并告警。
+   本函数仍永不抛异常（不阻塞启动），但不再把失败伪装成成功。 */
+
+/* written 标记的三项校验：owner 存在、键清单存在、重算摘要与标记一致。
+   任何一项不满足都表示「不能确认导入真的写完了」→ 保留快照。 */
+async function jvImportVerifyWritten(journal) {
+    const keys = Array.isArray(journal.keys) ? journal.keys : null;
+    if (!keys) return { ok: false, reason: "标记里没有导入键清单" };
+    if (0 === keys.length) {
+        /* 清空路径的特例：keys 空 + clearAll:true 才是「整库清空」这种合法空。
+           没有 clearAll 的空清单说明标记残缺（写标记时崩在中间）→ 不认。 */
+        if (journal.clearAll === true) return { ok: true, reason: "" };
+        return { ok: false, reason: "标记里没有导入键清单" };
+    }
+    if (!journal.owner) return { ok: false, reason: "标记里没有 owner" };
+    if (!journal.digest) return { ok: false, reason: "标记里没有写后摘要（旧版本遗留标记，无法证明写入完整）" };
+    const now = await jvImportDigestOfKeys(storageManager, keys);
+    if (!now) return { ok: false, reason: "导入键读不出来或读取失败" };
+    if (String(now) !== String(journal.digest)) return { ok: false, reason: "写后摘要不一致（实际 " + now + " ≠ 标记 " + journal.digest + "）" };
+    return { ok: true, reason: "" };
+}
+/* 复核 journal 还是不是我们读到的那一份（owner + startedAt 都对得上）。
+   返回 false 表示「已被别的标签接手或已不存在」→ 一律不动它。 */
+async function jvImportStillOwner(journal) {
+    const again = await jvReadImportJournal(storageManager, journal.__key ? journal : { owner: journal.owner, startedAt: journal.startedAt });
+    if (!again || again.__readError) return false;
+    if (again.phase === "restored" && String(again.owner || "") === String(journal.owner || "") && Number(again.startedAt) === Number(journal.startedAt)) return true;
+    return String(again.owner || "") === String(journal.owner || "") && Number(again.startedAt) === Number(journal.startedAt);
+}
+/* 收尾：先删 journal 再删快照。顺序不能反 —— journal 在而快照没了会走「无快照」分支，
+   那是「数据可能不完整」的告警路径；journal 删掉而快照残留则没有任何副作用（没有标记就不会重放）。
+   任一步失败都返回 false 并保留现场，绝不当成功。 */
+async function jvImportCleanupMarks(msg, mark) {
+    let ok = true;
+    const jname = jvImportMarkName(mark, "journal");
+    const rname = mark && mark.__key && mark.__key.indexOf(JV_IMPORT_JOURNAL_PREFIX) === 0 ? JV_IMPORT_ROLLBACK_PREFIX + mark.__key.slice(JV_IMPORT_JOURNAL_PREFIX.length) : jvImportMarkName(mark, "rollback");
+    try {
+        await storageManager.forage.removeItem(jname);
+    } catch (eJ) {
+        ok = false;
+        jvWarn("恢复已完成，但清理恢复标记失败；已保留标记与快照，下次启动只做收尾", eJ && eJ.message ? eJ.message : eJ);
+    }
+    try {
+        await storageManager.forage.removeItem(rname);
+    } catch (eR) {
+        jvWarn("恢复标记已清理，但回滚快照删除失败；该快照已无标记指向，不会被自动使用", eR && eR.message ? eR.message : eR);
+        ok = false;
+    }
+    if (msg) jvWarn(msg);
+    return ok;
+}
+async function jvImportRecoverIfNeeded() {
+    const marks = await jvImportMarkKeys(storageManager);
+    if (marks.__readError) { jvWarn("无法读取导入中断标记，本次不恢复，保留现场"); return false; }
+    let ok = true;
+    for (let mi = 0; mi < marks.journal.length; mi++) {
+        const key = marks.journal[mi];
+        const current = await jvReadImportJournal(storageManager, { __key: key });
+        if (current && current.__readError) { ok = false; jvWarn("无法读取导入中断标记，本次不恢复，保留现场"); continue; }
+        if (!current || !current.phase) continue;
+        current.__key = key;
+        if (!current.owner) { const parsed = jvImportParseMarkName(key, "journal"); current.owner = parsed.owner; current.startedAt = parsed.startedAt; }
+        const phase = String(current.phase || "");
+        /* 新格式按 owner 隔离：别的标签只读，不碰其标记或快照。 */
+        if (key !== JV_IMPORT_JOURNAL_KEY && current.owner && typeof jvInstanceId !== "undefined" && current.owner.indexOf(String(jvInstanceId)) !== 0) {
+            jvWarn("检测到其他标签的导入记录，保留其标记与快照"); ok = false; continue;
+        }
+        if (phase === "written") {
+            const verdict = await jvImportVerifyWritten(current);
+            if (!verdict.ok) { jvWarn("导入完成标记校验不通过，已保留快照：" + verdict.reason); ok = false; continue; }
+            if (!(await jvImportCleanupMarks("上次导入已完成，清理残留日志", current))) ok = false;
+            continue;
+        }
+        if (phase === "restored") {
+            if (!(await jvImportCleanupMarks("上次中断的数据已恢复，本次仅做幂等收尾", current))) ok = false;
+            continue;
+        }
+        const snap = await storageManager.forage.getItem(jvImportMarkName(current, "rollback"));
+        if (!snap || !snap.data) {
+            /* 读不到快照不能当作没有快照：保留 journal，等待下次可读后重试。 */
+            jvWarn("导入中断但快照暂不可读或缺失，已保留恢复标记，未执行清空或删除");
+            ok = false;
+            continue;
+        }
+        /* 兼容旧单键：即使恢复中发现 owner 被接管，也先恢复自己的快照；
+           只在确实仍是同一 owner 时清标记，绝不替接手者删记录。 */
+        try {
+            await jvImportRestoreRollback(storageManager, current);
+            if (!(await jvImportStillOwner(current))) {
+                jvWarn("数据已恢复，但导入标记已被其他标签接手，保留其记录不清理");
+                continue;
+            }
+            await storageManager.forage.setItem(jvImportMarkName(current, "journal"), { phase: "restored", keys: Array.isArray(current.keys) ? current.keys : [], owner: current.owner, startedAt: current.startedAt, restoredAt: Date.now() });
+            if (!(await jvImportCleanupMarks("上次导入中断，已用该标签导入前快照恢复数据", current))) ok = false;
+            const restoredList = snap.data && snap.data[storageManager.car_list_key];
+            if (Array.isArray(restoredList)) jvImportNotifyAfterSuccess(restoredList, { at: Date.now(), key: storageManager.car_list_key });
+        } catch (e) {
+            ok = false;
+            jvWarn("导入中断恢复失败，已保留该 owner 的恢复标记与快照", e && e.message ? e.message : e);
+        }
+    }
+    try { window.clean_cacheCarList && window.clean_cacheCarList(); } catch (e) {}
+    try { window.clean_cacheSettingObj && window.clean_cacheSettingObj(); } catch (e) {}
+    try { window.clean_cacheFavoriteActressList && window.clean_cacheFavoriteActressList(); } catch (e) {}
+    try { window.clean_cacheBlacklistCarList && window.clean_cacheBlacklistCarList(); } catch (e) {}
+    return ok;
+}
 
 const MIGRATION_MIN_VERSION = "1.0.0";
 function MIGRATION_MIN_VERSION_OK(dataVersion) {
@@ -1246,7 +2735,51 @@ function MIGRATION_MIN_VERSION_OK(dataVersion) {
 
 const apiUrl = "https://jdforrepam.com/api";
 
-function buildSignature() {
+/* ===== V2.9.2：@require 懒加载已撤销（T-A1 回滚）=====
+   2.9.1 曾把 md5 / toastify / viewer / tabulator 四条 @require 删掉，改由运行期注入。
+   实测证伪：带 @grant 的用户脚本跑在 Chrome 的 USER_SCRIPT 隔离 world——
+     ① <script src> 注入的库落在页面 MAIN world，跨 world 读不到注入后新增的全局；
+     ② eval 回落被 USER_SCRIPT world 的 CSP 拦截（TM 默认沙箱不含 'unsafe-eval'）。
+   两条通道同时死 ⇒ jvLazyLib 恒 resolve(!1) ⇒ 四处表格红字、toast 静默、签名接口失败。
+   另：TM 的 @require 首次下载后永久缓存在本地（background.js external_update_interval 默认 0），
+   「白吃 4 次 CDN RTT」这一收益前提本身也不成立。
+
+   现做法：四条 @require 全部恢复（加载方式回到 2.9.0），此处只保留**就绪探测 + 启动自检**，
+   不再尝试任何注入。四个调用点的守卫保持原样：库在则立即通过，库真缺失时仍能优雅降级。 */
+const JV_LAZY_LIBS = {
+    md5: { globalName: "md5", label: "md5（接口签名）" },
+    toastify: { globalName: "Toastify", label: "Toastify（轻提示）" },
+    viewer: { globalName: "Viewer", label: "ViewerJS（大图预览）" },
+    tabulator: { globalName: "Tabulator", label: "Tabulator（表格）" }
+};
+function jvLazyLibReady(name) {
+    const meta = JV_LAZY_LIBS[name];
+    if (!meta) return !0;
+    try { return "undefined" != typeof window[meta.globalName] && null != window[meta.globalName]; } catch (e) { return !1; }
+}
+/* @require 由 TM 在脚本注入前拉齐，此处理论上必然同步就绪。
+   保留 Promise 形态是为了四个调用点的 await 语义不变（改动最小、便于回退）。 */
+function jvLazyLib(name) {
+    return Promise.resolve(jvLazyLibReady(name));
+}
+/* 启动自检：@require 只有两种结局——装上，或者没装上（被 TM 拦、SRI 校验失败、用户手动禁用）。
+   2.9.1 的教训是这种失败**完全静默**：toast 不弹、签名报错，用户根本不知道发生了什么。
+   这里在启动尾统一探一次，缺哪个就在日志面板打一条 warn，把静默失败变成一眼可见。 */
+function jvRequireSelfCheck() {
+    const missing = [];
+    for (const name in JV_LAZY_LIBS) {
+        if (!jvLazyLibReady(name)) missing.push(JV_LAZY_LIBS[name].label || name);
+    }
+    if (missing.length) {
+        try {
+            jvWarn("[依赖自检] 以下 @require 组件未就绪：" + missing.join("、") + "。相关功能（表格 / 提示 / 大图 / 签名接口）会降级或不可用，可在 Tampermonkey 中重新安装本脚本后重试。");
+        } catch (e) {
+            try { console.warn("[JAV-MultiTag] 依赖自检未就绪：", missing.join("、")); } catch (e2) {}
+        }
+    }
+    return missing;
+}
+async function buildSignature() {
     const curr = Math.floor(Date.now() / 1e3), stored_sign = localStorage.getItem("jhs_jdsignature");
     if (stored_sign) {
         const parts = stored_sign.split(".");
@@ -1254,6 +2787,7 @@ function buildSignature() {
             if (curr - parseInt(parts[0]) <= 300) return stored_sign;
         }
     }
+    if (!(await jvLazyLib("md5")) || "function" != typeof md5) throw new Error("md5 组件未就绪（@require 未成功加载，可在 Tampermonkey 中重新安装本脚本）");
     const sign = `${curr}.lpw6vgqzsp.${md5(`${curr}71cf27bb3c0bcdf207b64abecddc970098c7421ee7203b9cdae54478478a199e7d5a6e1a57691123c1a931c057842fb73ba3b3c83bcd69c17ccf174081e3d8aa`)}`;
     localStorage.setItem("jhs_jdsignature", sign);
     return sign;
@@ -1884,6 +3418,74 @@ function jvLog(level, args) {
 }
 function jvWarn() { jvLog("warn", Array.prototype.slice.call(arguments)); }
 function jvInfo() { jvLog("log", Array.prototype.slice.call(arguments)); }
+/* V2.7.0 底线（用户 m00749）：轻量站没有 clog —— clog 创建门禁仍是
+   `isJavBus || isJavDb || isNewSite`，轻量站三个条件全 false。而「设置 / 鉴定记录」
+   两个入口以及设置保存都要调 clog.show / clog.hide / clog.lowZIndex，
+   直接裸调会 ReferenceError（R-20 同源事故）。这里统一走永不抛的安全调用，缺 clog 时静默跳过。 */
+function jvClogCall(method) {
+    try {
+        const c = (typeof clog !== "undefined" && clog) ? clog : null;
+        if (c && typeof c[method] === "function") { c[method].apply(c, Array.prototype.slice.call(arguments, 1)); return true; }
+    } catch (e) { jvLog("warn", ["jvClogCall failed:", method, e]); }
+    return false;
+}
+/* V2.7.4（用户 m03746 / P1-D）：热键按「作用域」登记，保存后可整体注销重绑 —— 免刷新生效。
+   旧行为的代价：设置面板上写着「单键保存后需刷新页面生效」，等于每改一个键都要 F5 一次，
+   用户极易误判成「改了没用 / 被默认值锁死」。
+   这里给 HotkeyManager 加一层极薄的作用域记账，不改它的判定与分发逻辑：
+     jvHotkeyRegister("list", key, cb)  登记并记账（失败只 warn，不中断）
+     jvUnregisterScope("list")          注销该作用域下所有已登记 id
+     jvRebindHotkeys()                  注销三个作用域后重跑各自的绑定函数 */
+const __jvHotkeyScopes = Object.create(null);
+function jvHotkeyRegister(scope, hotkeyString, callback, keyupCallback) {
+    if (!hotkeyString) return null;
+    try {
+        const id = HotkeyManager.registerHotkey(hotkeyString, callback, keyupCallback || null);
+        if (id) {
+            if (!__jvHotkeyScopes[scope]) __jvHotkeyScopes[scope] = [];
+            __jvHotkeyScopes[scope].push(id);
+        }
+        return id;
+    } catch (e) { jvLog("warn", ["热键登记失败: " + hotkeyString, e]); return null; }
+}
+function jvUnregisterScope(scope) {
+    const list = __jvHotkeyScopes[scope];
+    if (!list || !list.length) return 0;
+    let n = 0;
+    list.forEach(function (id) { try { HotkeyManager.unregisterHotkey(id); n++; } catch (e) {} });
+    __jvHotkeyScopes[scope] = [];
+    return n;
+}
+async function jvRebindHotkeys() {
+    let n = 0;
+    try {
+        jvUnregisterScope("list");
+        jvUnregisterScope("detail");
+        jvUnregisterScope("light");
+        const pm = window.pluginManager;
+        if (!pm || typeof pm.getBean !== "function") return 0;
+        const lpp = pm.getBean("ListPagePlugin");
+        if (lpp && typeof lpp.bindListPageHotKey === "function") { await lpp.bindListPageHotKey(); n++; }
+        const dpb = pm.getBean("DetailPageButtonPlugin");
+        if (dpb && typeof dpb.bindHotkey === "function") { await dpb.bindHotkey(); n++; }
+        /* V2.9.0（098 §5.3）：站点动作四键也记在 "detail" 作用域里，上面两句已经把它们注销掉了，
+           这里必须重新登记，否则用户改一次快捷键，想看/删除/存入清单/磁链这四个键就集体失效。
+           设置项现取：jvRebindHotkeys 可能在保存流程之外被调用（如连击键改动），不依赖调用方的上下文。 */
+        try {
+            if (typeof jvActBindHotkeys === "function" && isJavDb) {
+                const _s = jvApplyHotkeyDefaults(await storageManager.getSetting());
+                await jvActBindHotkeys(_s);
+                n++;
+            }
+        } catch (e) { jvLog("warn", ["站点动作热键重绑失败", e]); }
+        if (typeof jvBindLightSiteHotKey === "function") {
+            __jvLightHotkeyBound = false;   /* 允许按新设置重新登记 */
+            jvBindLightSiteHotKey();
+            n++;
+        }
+    } catch (e) { jvLog("warn", ["热键重绑失败", e]); }
+    return n;
+}
 const JV_VISITED_KEY = "javmt_link_visited";
 function jvReadVisited() {
     try {
@@ -1948,18 +3550,47 @@ async function jvMigrateOpenLinkInSameTab() {
    合并策略（保守，宁可少合不可误合）：
      1) 同 key 多条 → 保留「createDate 最早」那条为主记录（用户 m05914 未指定时按此默认），
         历史书写形态不动（列表渲染走 jvCarCodeKey，两种写法都能正确匹配）；
-     2) 状态按 `filter > hasWatch > hasDown > favorite > waitDown > noRes > 空` 取最高优先级，
-        保证「屏蔽 / 看过」不会被合并过程抹掉；
+     2) 状态按 `filter > noRes > hasDown > hasWatch > favorite > waitDown > 空` 取最高优先级
+        （V2.9.2 B4：改以同步块的 JV_STATUS_RANK 为唯一权威，见下面的注释），
+        保证「屏蔽 / 无资源 / 已下载」不会被合并过程抹掉；
      3) url / names / publishTime / starId 只在主记录缺值时从被合并记录补入；
      4) updateDate 取各条最大值；
      5) 打 localStorage 标记 `jv_car_key_merge_r1` 保证只跑一次；合并前不做备份（用户已明确
         「挂账的问题你登记一下，有时间再修」并要求一次性做完，备份会额外写一个 8MB 的键）。
    失败时只记 warn、不影响页面其它功能。 */
 const JV_CAR_KEY_MERGE_FLAG = "jv_car_key_merge_r1";
-const JV_STATUS_MERGE_ORDER = ["filter", "hasWatch", "hasDown", "favorite", "waitDown", "noRes", ""];
+/* V2.9.2 B4（Q-3）：状态优先级以同步块的 JV_STATUS_RANK 为唯一权威。
+   改造前这里与同步块各有一套顺序且互相矛盾（本表 hasWatch>hasDown，rank 表 hasDown>hasWatch），
+   于是「去重合并」与「跨站合并」对同一组记录会算出不同的六态。
+   Q-3 的定稿是 rank 表为准：filter > noRes > hasDown > hasWatch > favorite > waitDown > 空。
+   noRes 高于 hasDown 以及由此带来的既有显示变化，由本次改造明确承担。
+   实现方式：下面这个字面量数组仍是「越小越优」的查表基准（运行时按下标查表，且多处门要求
+   它保持字面量形态），顺序必须与 JV_STATUS_RANK 降序完全一致 —— 由 jvStatusMergeOrderFromRank()
+   生成一份作对照，静态门逐位比对两者，任意一侧改了都会红。 */
+const JV_STATUS_MERGE_ORDER = ["filter", "noRes", "hasDown", "hasWatch", "favorite", "waitDown", ""];
+function jvStatusMergeOrderFromRank() {
+    try {
+        if (!JV_STATUS_RANK || "object" != typeof JV_STATUS_RANK) return null;
+        return Object.keys(JV_STATUS_RANK).sort(function (a, b) {
+            const d = (JV_STATUS_RANK[b] || 0) - (JV_STATUS_RANK[a] || 0);
+            return d !== 0 ? d : (a < b ? -1 : a > b ? 1 : 0);
+        });
+    } catch (e) { return null; }
+}
+/* V2.9.4 返工（Q-3 收尾）：运行时顺序统一由 JV_STATUS_RANK 生成，字面量数组只当兜底。
+   生成过程带一次缓存：Object.keys+sort 不能进 jvMergeDuplicateCarCodes 的 4.3 万条热循环。
+   字面量与生成序恒等由静态门（verify_write_key.js）逐位比对锁死，任一侧改了都会红。 */
+let __jvStatusOrderCache = null;
+function jvStatusMergeOrderRuntime() {
+    if (__jvStatusOrderCache) return __jvStatusOrderCache;
+    const gen = jvStatusMergeOrderFromRank();
+    __jvStatusOrderCache = (gen && gen.length) ? gen : JV_STATUS_MERGE_ORDER;
+    return __jvStatusOrderCache;
+}
 function jvStatusMergeRank(st) {
-    const i = JV_STATUS_MERGE_ORDER.indexOf(String(st == null ? "" : st));
-    return i < 0 ? JV_STATUS_MERGE_ORDER.length : i;
+    const order = jvStatusMergeOrderRuntime();
+    const i = order.indexOf(String(st == null ? "" : st));
+    return i < 0 ? order.length : i;
 }
 function jvMergeDuplicateCarCodes(carList) {
     if (!Array.isArray(carList) || 0 === carList.length) return { list: carList, mergedGroups: 0, removed: 0 };
@@ -2030,7 +3661,8 @@ async function jvMigrateDuplicateCarCodes() {
         }
         const r = jvMergeDuplicateCarCodes(carList);
         if (r.mergedGroups > 0 && r.list.length !== carList.length) {
-            await storageManager.forage.setItem(storageManager.car_list_key, r.list);
+            /* V2.9.2 B1：改走统一写口（原来绕过写口，既不同步也不串行化）。 */
+            await __privateMethod(storageManager, _StorageManager_instances, setItem_fn).call(storageManager, storageManager.car_list_key, r.list);
             try { storageManager.cacheCarList = null; } catch (e) {}
             try { jvInfo(`番号归一合并：合并 ${r.mergedGroups} 组重复，移除 ${r.removed} 条（${carList.length} → ${r.list.length}）`); } catch (e2) {}
         }
@@ -2103,7 +3735,10 @@ function jvOpenTarget(url, cfg) {
     return "_blank";
 }
 const JV_STATE_ICONS = Object.freeze({ filter: "🚫", noRes: "🔎", hasDown: "📥️", hasWatch: "🎬", favorite: "⭐", waitDown: "⏳" });
-function jvStateIcon(status) { return JV_STATE_ICONS[status] || "⚪"; }
+/* V2.8.0 层2 2-B（决策 D-1「无状态不显示 ⚪」）：没有状态时返回空串，不再用白圈占位。
+   jvMountStateIcon 读到空属性会直接 return（一个 DOM 都不建），于是全站「无状态」处不再有 ⚪；
+   状态真正到达时（doFilter 回填 / EMBY 命中 / 六态快照查询）由各挂载点重新写属性并补挂牌子。 */
+function jvStateIcon(status) { return JV_STATE_ICONS[status] || ""; }
 /* V2.5.1（用户 m01846「首页六态标识不见、进详情页却有、连点第二部不刷新」）：
    六态牌子按 R-22 必须挂在番号链接内部（`jvMountStateIcon` 对 anchor 做 appendChild），
    而 javdb 的番号链接本身就落在 `.video-title strong` 里 —— 于是 emoji 一并进了 strong 的文本。
@@ -2201,6 +3836,8 @@ function jvRestoreLinks() {
         try { if (window.__jvStatusMap) window.__jvStatusMap.clear(); } catch (e) {}
         try { if (window.__jvTitleLinks) window.__jvTitleLinks.clear(); } catch (e) {}
         try { if (window.__jvEmbyItemMap) window.__jvEmbyItemMap.clear(); } catch (e) {}
+        /* V2.8.0 层2 2-A：只读快照与上面三个进程内映射同批清掉，避免 ss 还原后残留旧状态。 */
+        try { __jvStatusSnapshot = null; window.__jvStatusSnapshot = null; } catch (e) {}
     } catch (e) {}
     return n;
 }
@@ -2241,8 +3878,7 @@ function jvCreateLink(code, status) {
     }
     a.title = "左键主站 / Shift 次站 / Ctrl 后台新标签 / 右键复制番号 / 点绿色图标进 EMBY";
     if (embyHit && typeof jvEmbyMark === "function") jvEmbyMark(a, window.__jvEmbyItemMap.get(code), cfg);
-    a.addEventListener("mouseenter", function () { a.style.textDecoration = "underline"; });
-    a.addEventListener("mouseleave", function () { a.style.textDecoration = "none"; });
+    /* 悬停样式统一交给 jvBindDelegates 的文档级 pointerover/out；不为每条链接保留两个监听。 */
     try {
         if (!window.__jvStatusMap) window.__jvStatusMap = new Map();
         if (status) window.__jvStatusMap.set(code, status);
@@ -2292,6 +3928,9 @@ function jvForceDownloadedIcon(anchor) {
             next.textContent = JV_STATE_ICONS.hasDown;
             return;
         }
+        /* 层2 2-B：无状态时不再预挂 ⚪，链上可能一片空白 —— 这是「首次拿到状态」（doFilter 回填 /
+           EMBY 命中）的常见路径，必须真的补挂一块牌子，否则已入库影片反而没有 📥️。 */
+        if (typeof jvMountStateIcon === "function") jvMountStateIcon(anchor);
     } catch (e) {}
 }
 /* sup 参数（R-37）：sukebei / fc2db 这类站的标题会把番号写成上标形式 <a>VENX-<sup>387</sup>…</a>，
@@ -2306,6 +3945,21 @@ function jvTitleCodeRe(code, sup) {
        R-37：sup 模式允许中间夹任意分隔与空白（含 <sup> 拆节点后的「386-」形态）。 */
     const s = String(code == null ? "" : code).trim();
     if (!s) return null;
+    /* V2.8.0 层1 1-C（097 §1.1）：fc2db.net / fd2ppv / javranking 这类站，卡片可见文本是裸数字
+       （5010278 / 2767346），而适配器算出的显示串是 FC2-PPV-5010278 —— 按分隔符切段后
+       「FC2 / PPV / 5010278」在裸数字文本里永远拼不出来，jvWrapTitleCode 必然返回 null。
+       这里补一条「数字尾巴」变体：只对 FC2 系、且末段是 6~8 位数字的 code 生效，
+       生成只认该数字本体、并要求前后都不挨着数字的边界正则（避免 5010278 命中 50102780）。 */
+    const _tail = /^FC2[\s\-_]*(?:PPV)?[\s\-_]*(\d{6,8})$/i.exec(s);
+    if (_tail) {
+        const _tcache = sup ? (jvTitleCodeRe.__supTailCache || (jvTitleCodeRe.__supTailCache = new Map()))
+            : (jvTitleCodeRe.__tailCache || (jvTitleCodeRe.__tailCache = new Map()));
+        if (_tcache.has(s)) return _tcache.get(s);
+        let _tre = null;
+        try { _tre = new RegExp("(?<![0-9])" + _tail[1] + "(?![0-9])", "i"); } catch (e0) { _tre = null; }
+        if (_tre && _tcache.size < 500) { try { _tcache.set(s, _tre); } catch (e1) {} }
+        return _tre;
+    }
     const parts = s.split(/[\s\-_]+/).filter(Boolean);
     if (parts.length < 2) return null;
     if (!/^[0-9]+$/.test(parts[parts.length - 1])) return null;
@@ -2326,6 +3980,90 @@ function jvTitleCodeRe(code, sup) {
     /* 只缓存成功结果，且限制条目上限，避免长会话里无限增长。 */
     if (re && cache.size < 500) { try { cache.set(ck, re); } catch (e3) {} }
     return re;
+}
+/* ===== V2.8.0 层2 2-A：轻量站只读六态快照 =====
+   问题：轻量站（javlibrary / jinjier / fc2cmadb / manko / sehuatang / u3c3 / u9a9）不注册 ListPagePlugin，
+   doFilter 永不执行 ⇒ window.__jvStatusMap 恒为空 ⇒ 文本链里挂出来的番号永远拿不到 status，六态自然不显示。
+   修法：复用 storageManager.getCarListRO() 读一次车单，按 doFilter 完全相同的 carNumSets 口径建 6 个 Set，
+   存成模块内快照，供同步的 TreeWalker 文本链查表。
+   纪律（095 行 132 风险条款）：Set 只建一次、整页复用；绝不每条文本查库；不改插件注册矩阵。 */
+let __jvStatusSnapshot = null;
+let __jvStatusSnapshotBuilding = false;
+let __jvStatusRawRef = null;
+let __jvStatusRawLoaded = false;
+function jvBuildStatusSnapshot() {
+    if (__jvStatusSnapshot || __jvStatusSnapshotBuilding) return;
+    try {
+        if (typeof storageManager === "undefined" || !storageManager || typeof storageManager.getCarListRO !== "function") return;
+    } catch (e) { return; }
+    __jvStatusSnapshotBuilding = true;
+    Promise.resolve().then(function () {
+        return storageManager.getCarListRO();
+    }).then(function (carList) {
+        const raw = Array.isArray(carList) ? carList : [];
+        if (__jvStatusRawRef === raw && __jvStatusRawLoaded) return;
+        __jvStatusRawRef = raw; __jvStatusRawLoaded = true;
+        const sets = {};
+        sets[Status_FILTER] = new Set();
+        sets[Status_NO_RES] = new Set();
+        sets[Status_FAVORITE] = new Set();
+        sets[Status_HAS_DOWN] = new Set();
+        sets[Status_HAS_WATCH] = new Set();
+        sets[Status_WAIT_DOWN] = new Set();
+        (Array.isArray(carList) ? carList : []).forEach(function (item) {
+            if (!item) return;
+            const statusKey = item.status;
+            if (!sets.hasOwnProperty(statusKey)) return;
+            try { sets[statusKey].add(jvCarCodeKey(item.carNum)); } catch (e) {}
+        });
+        __jvStatusSnapshot = sets;
+        try { window.__jvStatusSnapshot = sets; } catch (e) {}
+        /* 快照到位后补一轮：轻量站文本链此前只拿到空状态，已挂的链接需要重新着色/补牌子。 */
+        try { jvRefreshGlobalStatus(); } catch (e) {}
+        }).catch(function (e) {
+        try { jvWarn("六态快照构建跳过", e && e.message ? e.message : e); } catch (e2) {}
+    }).then(function () { __jvStatusSnapshotBuilding = false; });
+}
+/* 同步查表：按键优先级与 JV_STATUS_MERGE_ORDER 一致（filter > noRes > hasDown > hasWatch > favorite > waitDown），
+   与 doFilter 落徽标的优先级同序，保证同一个番号在列表页与文本链上得到同一个六态。 */
+function jvStatusSnapshotGet(code) {
+    try {
+        const snap = __jvStatusSnapshot || window.__jvStatusSnapshot;
+        if (!snap || !code) return "";
+        const k = jvCarCodeKey(code);
+        if (!k) return "";
+        /* V2.9.4 返工：取值序来自 jvStatusMergeOrderFromRank() 的缓存视图，字面量只兜底；
+           循环上界仍按字面量表长度，二者恒等由 verify_write_key.js 逐位比对锁死。 */
+        const __order = (typeof jvStatusMergeOrderRuntime === "function") ? jvStatusMergeOrderRuntime() : JV_STATUS_MERGE_ORDER;
+        for (let i = 0; i < JV_STATUS_MERGE_ORDER.length; i++) {
+            const key = __order[i];
+            if (!key) continue;
+            const st = snap[key];
+            if (st && st.has(k)) return key;
+        }
+        return "";
+    } catch (e) { return ""; }
+}
+/* 把快照里的状态补写到已挂的番号链接上（轻量站文本链先跑、快照后到时的一次性补挂）。 */
+function jvRefreshGlobalStatus() {
+    try {
+        const links = Array.prototype.slice.call(document.querySelectorAll(".jv-link[data-jv-code], .jv-title-link[data-jv-code]"));
+        links.forEach(function (a) {
+            try {
+                const code = a.getAttribute("data-jv-code") || "";
+                if (!code) return;
+                if (a.getAttribute("data-jv-emby")) return;
+                let st = a.getAttribute("data-jv-status") || "";
+                if (st) return;
+                st = jvStatusSnapshotGet(code);
+                if (!st) return;
+                a.setAttribute("data-jv-status", st);
+                a.setAttribute("data-jv-state-icon", jvStateIcon(st));
+                if (typeof jvMountStateIcon === "function") jvMountStateIcon(a);
+                try { if (window.__jvStatusMap && !window.__jvStatusMap.get(code)) window.__jvStatusMap.set(code, st); } catch (e3) {}
+            } catch (e2) {}
+        });
+    } catch (e) {}
 }
 /* 记住「番号 → 标题链接」，供 EMBY 命中后统一着色 */
 function jvTitleLinkRemember(code, a) {
@@ -2384,8 +4122,9 @@ function jvWrapTitleCode(root, code) {
         frag.appendChild(a);
         if (m.index + m[0].length < text.length) frag.appendChild(document.createTextNode(text.slice(m.index + m[0].length)));
         node.parentNode.replaceChild(frag, node);
-        /* 批 1-5（058 §1.2 条款6）：六态牌子跟在番号本体后——胶囊默认关闭时它是唯一可见的状态载体。 */
-        const st = (window.__jvStatusMap && window.__jvStatusMap.get(codeStr)) || "";
+        /* 批 1-5（058 §1.2 条款6）：六态牌子跟在番号本体后——胶囊默认关闭时它是唯一可见的状态载体。
+           V2.8.0 层2 2-A：轻量站没有 ListPagePlugin，__jvStatusMap 恒空，补查只读快照。 */
+        const st = (window.__jvStatusMap && window.__jvStatusMap.get(codeStr)) || (typeof jvStatusSnapshotGet === "function" ? jvStatusSnapshotGet(codeStr) : "") || "";
         a.setAttribute("data-jv-status", st);
         a.setAttribute("data-jv-state-icon", jvStateIcon(st));
         if (typeof jvMountStateIcon === "function") jvMountStateIcon(a);
@@ -2583,7 +4322,8 @@ function jvLinkifyLightTextNode(node, code) {
             if (m.index + m[0].length < text.length) frag.appendChild(document.createTextNode(text.slice(m.index + m[0].length)));
             node.parentNode.replaceChild(frag, node);
         }
-        const st = (window.__jvStatusMap && window.__jvStatusMap.get(codeStr)) || "";
+        /* V2.8.0 层2 2-A：轻量站补查只读快照（__jvStatusMap 在本类站恒空）。 */
+        const st = (window.__jvStatusMap && window.__jvStatusMap.get(codeStr)) || (typeof jvStatusSnapshotGet === "function" ? jvStatusSnapshotGet(codeStr) : "") || "";
         a.setAttribute("data-jv-status", st);
         a.setAttribute("data-jv-state-icon", jvStateIcon(st));
         if (typeof jvMountStateIcon === "function") jvMountStateIcon(a);
@@ -2618,7 +4358,11 @@ function jvLinkifyLightRoot(root) {
                 if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box")) return NodeFilter.FILTER_REJECT;
                 const v = node.nodeValue || "";
                 if (!v || v.length > 300) return NodeFilter.FILTER_REJECT;
-                if (!/[A-Za-z]/.test(v)) return NodeFilter.FILTER_REJECT;
+                /* V2.8.0 层1 1-B（097 §1.1）：原闸是 /[A-Za-z]/，把「纯数字 + 分隔符」的无码番号
+                   （112826_01 / 092423-001 …）整条挡在 TreeWalker 外，层1 的 1-A 通道因此永远拿不到样本。
+                   改为「含字母 **或** 命中 1-A 形态白名单」才放行 —— 只放宽到白名单，不做无差别放行：
+                   画质标签、日期、纯数字长串仍然被挡（形态正则本身就不匹配）。 */
+                if (!/[A-Za-z]/.test(v) && !(typeof jvDigitCodeAccept === "function" && jvDigitCodeAccept(v))) return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
             }
         });
@@ -2631,17 +4375,25 @@ function jvLinkifyLightRoot(root) {
             if (!node.parentNode) continue;
             let code = null;
             try { code = (typeof jvExtractCarCode === "function") ? jvExtractCarCode(node.nodeValue) : null; } catch (e) { code = null; }
+            /* V2.8.0 层1 1-B（097 §1.1）：字母通道拿不到时，再走一次 1-A 的无码纯数字通道。 */
+            if (!code) { try { code = (typeof jvDigitCodeAccept === "function") ? (jvDigitCodeAccept(node.nodeValue) || null) : null; } catch (e2) { code = null; } }
             if (!code) continue;
             if (jvLinkifyLightTextNode(node, code)) count++;
         }
         return count;
     } catch (e) { return 0; }
 }
-function jvLinkifyLightPage() {
+function jvLinkifyLightPage(roots) {
     try {
         if (!isLightSite) return 0;
         if (!jvRenderGateOpen()) return 0;
-        return jvLinkifyLightRoot(document.body);
+        let count = 0;
+        const list = Array.isArray(roots) && roots.length ? roots : [document.body];
+        for (let i = 0; i < list.length; i++) {
+            const root = list[i];
+            if (root && root.nodeType === 1) count += jvLinkifyLightRoot(root);
+        }
+        return count;
     } catch (e) { return 0; }
 }
 let __jvLocalCodeSet = null;   // 本地番号清单索引（null=未构建或同步缓存未就绪）
@@ -2685,7 +4437,10 @@ function jvRefreshLocalIcons() {
     try {
         jvBuildLocalCodeIndex();
         const cfg = jvLinkCfg(), visited = jvReadVisited();
-        document.querySelectorAll(".jv-link[data-jv-code]").forEach((function(a){
+        /* V2.8.0 层2 2-D：选择器原先只含 .jv-link（胶囊），标题式链接（.jv-title-link，胶囊默认关闭时
+           它是唯一可见载体）永远刷不到 L 标记与配色。补上 .jv-title-link 后两类链接同用一条刷新路径；
+           函数内部「先删旧 L 再按命中重建」，天然幂等，不会重复追加。 */
+        document.querySelectorAll(".jv-link[data-jv-code], .jv-title-link[data-jv-code]").forEach((function(a){
             const code = a.getAttribute("data-jv-code") || "";
             if (!code) return;
             const status = a.getAttribute("data-jv-status") || "";
@@ -2812,6 +4567,517 @@ function jvAutoRenderCfg() {
     return false;
 }
 function jvRenderGateOpen() { return jvRenderArmed || jvAutoRenderCfg(); }
+/* V2.7.2（用户 m00930/m01225）：卡片定位统一入口。
+   原实现里 CoverButtonPlugin / ListPagePlugin 的事件委托全部写死 `closest(".item")`——
+   那是 javdb/javbus 的卡片类名。新站（T2 六站 + avbase + onejav）的卡片由 adapter 的
+   itemSelector 描述（avbase 是 div.bg-background.border.rounded-lg…，sukebei 是 tr），
+   根本没有 .item，于是新站按钮点下去 $box2 为空 → getBoxCarInfo 拿到空番号 → 点六态键无效。
+   这里先按老路径取，取不到再按 adapter 的 itemSelector 取，两条路径都不改老站行为。 */
+function jvCardOf(el) {
+    const $el = $(el);
+    /* V2.8.0 层3 3-A（真机取证后补）：弹层一旦搬出卡片（portal 到 document.body），事件目标到卡片
+       之间的 closest 链就断了 —— 六态键、站点键、复制键全部会拿到空 $box，番号变空串，点了没反应。
+       打开弹层时把宿主卡片记在弹层元素上（__jvCard），这里沿祖先链找这条记录。
+       记录只在本轮打开过弹层时存在；老站 javdb/javbus 没开过弹层就走不到这条分支，行为零变化。 */
+    try {
+        const node = el && el.nodeType ? el : (el && el.jquery ? el[0] : null);
+        let cur = node && node.nodeType === 1 ? node : (node && node.parentElement) || null;
+        while (cur) {
+            const rec = cur.__jvCard;
+            if (rec && rec.nodeType === 1 && rec.isConnected !== false) return $(rec);
+            cur = cur.parentElement || null;
+        }
+    } catch (e) {}
+    let $box = $el.closest(".item");
+    if ($box && $box.length) return $box;
+    if (isNewSite && activeAdapter) {
+        try {
+            const sel = activeAdapter.selectors && activeAdapter.selectors.itemSelector;
+            if (sel) {
+                const $hit = $el.closest(sel);
+                if ($hit && $hit.length) return $hit;
+            }
+        } catch (e) {}
+    }
+    return $box || $();
+}
+/* V2.8.0 层3 3-A（097 改法 B，真机取证后改为 C）：.more-tools 弹层被裁的通用解法。
+   真机上「改 position:fixed 就安全」这个假设被证伪了，两条独立的裁剪链：
+   ① 包含块不是视口。祖先只要带 transform / filter / contain / content-visibility:auto，
+      就会给 fixed 后代换一个包含块 —— javranking.cc 的 .video-card 是 content-visibility:auto，
+      实测弹层坐标整体偏移 (+482, -66)，正好等于该祖先的内容框原点。
+   ② paint containment。content-visibility:auto 同时给该祖先加 paint containment（等价于
+      contain:paint），fixed 后代超出祖先边界的部分被直接裁掉 —— 实测弹层内 5 个采样点
+      hit-test 0/5，把祖先的 content-visibility 改成 visible 立刻变 5/5。
+   两条都说明「留在卡片里的任何定位方式都不安全」（absolute 也会被 overflow 裁，V2.7.4 旧法
+   实测 0/5）。所以这里改成 portal：打开时把 .more-tools 搬到 document.body 下，用视口坐标
+   position:fixed 定位，祖先的 overflow / 包含块 / paint containment 一律失效（实测 5/5）。
+   搬走会带来两个副作用，就地补掉：
+   · 事件目标到卡片的 closest 链断了 —— 卡片记录在弹层元素的 __jvCard 上，jvCardOf 沿祖先链
+     读这条记录（见 jvCardOf 上方注释）；
+   · 收起判定原本靠 $box.find(".more-tools") 反查 —— 改成从 __jvHome 记录的容器取。
+   收起时把弹层归还原父节点与原 nextSibling，站点侧 DOM 结构与打开前完全一致。
+   位置一律用 offsetWidth/offsetHeight 量，不能用 getBoundingClientRect：弹层带
+   elastic-in 动画（transform:scale(0.8→1.1→0.95→1)），动画期 rect 每帧都在抖（实测同一时刻
+   64×191 ~ 87×259），offset 尺寸全程稳定（80×239）。
+   老站 javdb/javbus 走同一份逻辑（它们的 .more-tools 同样可能被裁），坐标来自各自容器，
+   视觉与原先 bottom/right 偏移的落点一致：向上对齐、右边界与图标右边界对齐。 */
+function jvMoreToolsHome(pop) {
+    try { return (pop && pop.__jvHome) || null; } catch (e) { return null; }
+}
+/* 从弹层元素反查它所属的 .more-tools-container：搬走之后 closest 不再可用，只能查 __jvHome。 */
+function jvCardOfContainer(el) {
+    const $container = $(el).closest(".more-tools-container");
+    if ($container && $container.length) return $container;
+    const node = el && el.nodeType ? el : (el && el.jquery ? el[0] : null);
+    let cur = node && node.nodeType === 1 ? node : (node && node.parentElement) || null;
+    while (cur) {
+        const home = cur.__jvHome;
+        if (home && home.host && home.host.isConnected !== false) return $(home.host);
+        const inner = cur.querySelector ? cur.querySelector(".more-tools-container.handleSvg") : null;
+        if (inner) return $(inner);
+        cur = cur.parentElement || null;
+    }
+    return $();
+}
+/* 收起一个弹层：先打收场动画，再把节点归还原位（站点 DOM 结构不残留）。
+   动画期节点留在 body 上，z-index 仍高于卡片；归位后内联 left/top 清掉，避免下次以旧坐标闪一下。 */
+function jvRestoreMoreTools($tools) {
+    try {
+        const $t = $tools && $tools.length ? $tools : null;
+        if (!$t) return;
+        const pop = $t[0], home = jvMoreToolsHome(pop);
+        /* 没被 portal 过的弹层一律不碰：站点自己也可能有同名 class，误伤就变成别人的 bug。 */
+        if (!home) return;
+        $t.stop(!0, !0).removeClass("elastic-in").addClass("elastic-out").hide();
+        pop.style.left = "";
+        pop.style.top = "";
+        pop.style.right = "";
+        pop.style.bottom = "";
+        pop.style.margin = "";
+        try {
+            if (!home.stashed) return;
+            if (home.parent && home.parent.isConnected !== false) {
+                const anchor = home.next && home.next.parentNode === home.parent ? home.next : null;
+                home.parent.insertBefore(pop, anchor);
+            }
+            home.stashed = false;
+        } catch (e) {}
+    } catch (e) {}
+}
+/* 全站收起（点别处 / 滚动 / 尺寸变化 / 执行完动作）。只碰自己搬出来过的节点。 */
+function jvRestoreAllMoreTools() {
+    /* 只扫 body 的直接子节点 —— portal 出去的弹层都在这一层，滚动事件里不用遍历整页 100+ 个弹层。 */
+    try { $("body > .more-tools").each((function (i, el) { jvRestoreMoreTools($(el)); })); } catch (e) {}
+}
+function jvPositionMoreTools($container, $tools) {
+    try {
+        if (!$container || !$container.length || !$tools || !$tools.length) return;
+        const host = $container[0];
+        const pop = $tools[0];
+        if (!host || !pop) return;
+        const r = host.getBoundingClientRect();
+        /* 先 portal 再量尺寸：display:none 时量不到，调用方必须在 show() 之后再进来。
+           只有真的不在 body 下才记录原位置，重复打开不会把「body 下的位置」记成原位。 */
+        const home = pop.__jvHome || (pop.__jvHome = { parent: null, next: null, host: host, stashed: false });
+        home.host = host;
+        if (!home.stashed) {
+            home.parent = pop.parentNode || null;
+            home.next = pop.nextSibling || null;
+            home.stashed = true;
+        }
+        /* 搬走之前先记下宿主卡片：事件目标到卡片的 closest 链断了之后，jvCardOf 只能靠这条记录。 */
+        try {
+            const $card = jvCardOf(host);
+            pop.__jvCard = $card && $card.length ? $card[0] : null;
+        } catch (e) {}
+        if (document.body && pop.parentNode !== document.body) document.body.appendChild(pop);
+        pop.style.position = "fixed";
+        pop.style.margin = "0";
+        const pw = pop.offsetWidth || 0;
+        const ph = pop.offsetHeight || 0;
+        const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        const gap = 4;
+        /* 横向：弹层右边界对齐容器右边界，再夹进视口（左右各留 4px）。 */
+        let left = r.right - pw;
+        if (left < gap) left = gap;
+        if (pw && vw && left + pw > vw - gap) left = Math.max(gap, vw - gap - pw);
+        /* 纵向：优先放到容器上方；上方塞不下（贴顶）就翻到下方。
+           下边界也必须夹 —— 宿主滚到视口外时（实测 fc2db 宿主 y=939、视口高 637），
+           只夹上边界会让弹层落到视口下面，用户看不见也点不到。 */
+        let top = r.top - ph - gap;
+        if (ph && top < gap) top = Math.min(r.bottom + gap, Math.max(gap, (vh || 0) - gap - ph));
+        if (ph && vh && top + ph > vh - gap) top = Math.max(gap, vh - gap - ph);
+        pop.style.left = Math.round(left) + "px";
+        pop.style.top = Math.round(top) + "px";
+        pop.style.right = "auto";
+        pop.style.bottom = "auto";
+        pop.style.zIndex = "2147482000";
+    } catch (e) {}
+}
+/* 视口一变（滚动 / 缩放 / 尺寸变化）弹层坐标就失效，与其追着重新定位不如直接收起。 */
+function jvBindMoreToolsViewportClose() {
+    try {
+        if (window.__jvMoreToolsViewportBound) return;
+        window.__jvMoreToolsViewportBound = true;
+        const closeAll = function () {
+            try { jvRestoreAllMoreTools(); } catch (e) {}
+        };
+        window.addEventListener("scroll", closeAll, true);
+        window.addEventListener("resize", closeAll);
+    } catch (e) {}
+}
+/* V2.8.0 层3 3-B：avbase 的番号宿主 div[dir="rtl"] 自带 overflow-hidden overflow-ellipsis，
+   外层还有 whitespace-nowrap overflow-hidden，挂在番号后面的六态图标与胶囊会被整块裁掉。
+   CSS 侧已用 :has() 覆盖（见 avbaseListStyle），但 :has() 不是所有内核版本都有，
+   这里补一次 JS 兜底：把真正装着番号链接的那层 dir="rtl" 容器内联改成可见溢出。
+   只在 avbase 生效（老站 javdb/javbus 没有 activeAdapter，直接返回）。 */
+/* ===== V2.9.0 P2/R-4+R-5：站点动作层（想看 / 删除 / 存入清单 / 磁链）=====
+   设计依据：098 §五。三条铁律写死在下面，后人反向改之前先读 098 §九第 6~8 条：
+     · 删除链路只许 el.click()，禁摘 data-confirm、禁自建 confirm、禁 fetch 绕过 Rails UJS（Q-1）；
+     · 存入清单只负责「打开 popup」，禁自动勾选、禁打开后自动发 save_video_to_list（Q-2）；
+     · 新增键默认值一律留空，绝不占用现役 a/s/z（src:429 JV_SINGLE_HOTKEY_DEFAULTS）。
+   页面分叉只在「发请求的方式」和「弹层来源」，键位与 toast 全部共用一套。 */
+
+/* 只在 javdb 主站生效：新站适配器站点与 javbus 没有这套 review/list 接口。 */
+function jvActEnabled() { return !!isJavDb; }
+
+/* 统一取 CSRF。javdb 每页都带 <meta name="csrf-token">（详情页与列表页都有），拿不到就返回空。 */
+function jvActCsrf() {
+    try {
+        const m = document.querySelector('meta[name="csrf-token"]');
+        return m && m.content ? m.content : "";
+    } catch (e) { return ""; }
+}
+
+/* 页内 fetch：走浏览器自己的出口 IP，不引入任何新代理/新域名（098 §5.5 性能红线同款理由）。 */
+async function jvActFetch(url, method, body, extraHeaders) {
+    const headers = Object.assign({
+        "Accept": "text/html, application/json;q=0.9, */*;q=0.8",
+        "X-Requested-With": "XMLHttpRequest"
+    }, extraHeaders || {});
+    const token = jvActCsrf();
+    if (token) headers["X-CSRF-Token"] = token;
+    let payload;
+    if (body !== undefined && body !== null) {
+        headers["Content-Type"] = headers["Content-Type"] || "application/json";
+        payload = typeof body === "string" ? body : JSON.stringify(body);
+    }
+    const resp = await fetch(url, {
+        method: method || "GET",
+        headers: headers,
+        body: payload,
+        credentials: "same-origin"
+    });
+    const text = await resp.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (e) { json = null; }
+    return { ok: resp.ok, status: resp.status, text: text, json: json };
+}
+
+/* reviewId 缓存：列表页一页几十张卡，只有命中动作时才去查一次，查到就记住。
+   查法用列表页本身就有的「我想看這部影片」浮层链接 / 详情页的删除链接正则，
+   不额外发网络请求。 */
+function jvActReviewIdFromDom(root) {
+    try {
+        const $r = root ? $(root) : $(document);
+        const a = $r.find('a[href*="/reviews/"]').filter(((i, el) => {
+            const href = el.getAttribute("href") || "";
+            return /\/reviews\/\d+/.test(href);
+        })).get(0);
+        if (!a) return "";
+        const m = /\/reviews\/(\d+)/.exec(a.getAttribute("href") || "");
+        return m ? m[1] : "";
+    } catch (e) { return ""; }
+}
+
+/* 详情页取 videoId：站点 URL 形如 /v/<videoId>。 */
+function jvActDetailVideoId() {
+    try {
+        const m = /\/v\/([A-Za-z0-9]+)/.exec(window.location.pathname || "");
+        return m ? m[1] : "";
+    } catch (e) { return ""; }
+}
+
+/* 详情页取 review 容器（含「我想看這部影片」标记与删除链接的那块）。 */
+function jvActDetailReviewRoot() {
+    try {
+        const $tag = $(".review-title").first();
+        if ($tag.length) return $tag.parent();
+        const $del = $('a[data-method="delete"][href*="/reviews/"]').first();
+        if ($del.length) return $del.parent();
+        return null;
+    } catch (e) { return null; }
+}
+
+/* ---- 动作 1：想看 ---- */
+async function jvActWantWatch(opts) {
+    const o = opts || {};
+    if (window.isDetailPage !== false && o.fromList !== true) {
+        /* 详情页：走站点原生 form.button_to 提交（保留 Rails UJS 的整链行为）。
+           已标记时原生表单不存在，改点删除链接等于"取消"，这里不自动这么做，
+           只提示用户按删除键 —— 语义明确，避免一次误触把标记删掉。 */
+        const btn = document.querySelector('form.button_to[action*="/reviews/want_to_watch"] button[type="submit"]');
+        if (btn) { btn.click(); return { ok: true, mode: "detail-form" }; }
+        if (jvActReviewIdFromDom(document)) {
+            show.info("这部已经标记过「想看」，要取消请按删除键");
+            return { ok: false, mode: "detail-already" };
+        }
+        show.error("页面上没有找到「想看」按钮（可能未登录）");
+        return { ok: false, mode: "detail-missing" };
+    }
+    /* 列表页：站点没有按钮，只能发请求。 */
+    const vid = o.videoId || "";
+    if (!vid) { show.error("没有可操作的目标影片"); return { ok: false, mode: "no-target" }; }
+    try {
+        const r = await jvActFetch("/v/" + encodeURIComponent(vid) + "/reviews/want_to_watch", "POST", null, {
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "Accept": "text/vnd.turbo-stream.html, text/html, application/xhtml+xml"
+        });
+        if (r.ok) { show.ok("已标记想看"); return { ok: true, mode: "list-post" }; }
+        /* 常见失败是「已经标记过」：站点回 4xx。提示用户用删除键切换，不自动重试。 */
+        show.error("标记失败（HTTP " + r.status + "）。若这部已在想看清单里，请按删除键取消");
+        return { ok: false, mode: "list-post-fail", status: r.status };
+    } catch (e) {
+        show.error("标记失败：网络或站点拒绝");
+        return { ok: false, mode: "list-post-error" };
+    }
+}
+
+/* ---- 动作 2：删除（取消想看）----
+   Q-1：详情页只 el.click()，让站点自己弹「確定要刪除嗎?」；不摘 data-confirm。 */
+async function jvActDelete(opts) {
+    const o = opts || {};
+    if (window.isDetailPage !== false && o.fromList !== true) {
+        const $del = $('a[data-method="delete"][href*="/reviews/"]').first();
+        if ($del.length) { $del[0].click(); return { ok: true, mode: "detail-link" }; }
+        if (document.querySelector('form.button_to[action*="/reviews/want_to_watch"]')) {
+            show.info("这部还没标记「想看」，无需删除");
+            return { ok: false, mode: "detail-not-marked" };
+        }
+        show.error("页面上没有找到删除入口（可能未登录）");
+        return { ok: false, mode: "detail-missing" };
+    }
+    /* 列表页：列表 HTML 里没有 per-item 删除链接，也没有 reviewId。
+       取舍见 098 §5.4：reviewId 未知时回退发「想看」，站点语义上二者互斥，等价切换。
+       仍然保留站点那种二次确认，绝不静默删除。 */
+    const vid = o.videoId || "";
+    if (!vid) { show.error("没有可操作的目标影片"); return { ok: false, mode: "no-target" }; }
+    const reviewId = o.reviewId || "";
+    if (!reviewId) {
+        if (!window.confirm("列表页拿不到这部影片的标记 id。\n按「确定」= 切换为已想看（猜它当前未标记）；按「取消」= 什么都不做。")) {
+            return { ok: false, mode: "list-cancel" };
+        }
+        return await jvActWantWatch({ videoId: vid, fromList: true });
+    }
+    try {
+        const r = await jvActFetch("/v/" + encodeURIComponent(vid) + "/reviews/" + encodeURIComponent(reviewId), "DELETE", null, {
+            "Accept": "text/vnd.turbo-stream.html, text/html, application/xhtml+xml"
+        });
+        if (r.ok) { show.ok("已取消想看"); return { ok: true, mode: "list-delete" }; }
+        show.error("删除失败（HTTP " + r.status + "）");
+        return { ok: false, mode: "list-delete-fail", status: r.status };
+    } catch (e) {
+        show.error("删除失败：网络或站点拒绝");
+        return { ok: false, mode: "list-delete-error" };
+    }
+}
+
+/* ---- 动作 3：存入清单（Q-2：只打开，不勾选）---- */
+/* 详情页：直接点站点原生 #save-list-button，原生控制器会异步拉清单并渲染。 */
+function jvActOpenSaveListDetail() {
+    const btn = document.getElementById("save-list-button");
+    if (!btn) { show.error("页面上没有找到「存入清單」按钮（可能未登录）"); return false; }
+    btn.click();
+    return true;
+}
+/* 列表页：站点没有弹层，自建一个。内容用站点自己的 /users/simple_lists 返回值（已渲染 HTML），
+   勾选动作绑在我们自己的 change 上，只在用户点击 checkbox 时才发 POST（098 §九第 7 条）。 */
+let __jvSaveListLayer = null;
+function jvActCloseSaveList() {
+    if (__jvSaveListLayer !== null) {
+        try { layer.close(__jvSaveListLayer); } catch (e) {}
+        __jvSaveListLayer = null;
+        return true;
+    }
+    const $modal = $("#modal-save-list.is-active, #modal-save-list.active");
+    if ($modal.length) { $modal.removeClass("is-active active"); return true; }
+    return false;
+}
+async function jvActOpenSaveListList(videoId) {
+    if (!videoId) { show.error("没有可操作的目标影片"); return false; }
+    if (jvActCloseSaveList()) return true;
+    const index = layer.open({
+        type: 1,
+        title: "存入清單",
+        content: '<div id="jvSaveListBox" style="padding:12px 16px;min-height:120px;">正在读取清单…</div>',
+        area: utils.getResponsiveArea(["50%", "60%"]),
+        scrollbar: !0,
+        shadeClose: !0,
+        success: () => {
+            const box = document.getElementById("jvSaveListBox");
+            if (!box) return;
+            jvActFetch("/users/simple_lists?vid=" + encodeURIComponent(videoId), "GET", null, {
+                "Accept": "text/json",
+                "Content-Type": "application/json"
+            }).then((r => {
+                if (!r.ok) { box.innerHTML = '<div style="color:#c62222">读取清单失败（HTTP ' + r.status + '）</div>'; return; }
+                const html = (r.json && r.json.lists) ? r.json.lists : "";
+                if (!html) { box.innerHTML = '<div style="color:#666">你还没有任何清单。</div>'; return; }
+                box.innerHTML = html;
+                /* 站点原生条目形如 <input type="checkbox" value="<videoId>" data-list-id="<listId>">。
+                   我们只接管 change：用户点了才发请求，失败回滚 checkbox（与站点 listCheckboxChanged 同语义）。 */
+                $(box).off("change.jvSaveList").on("change.jvSaveList", 'input[type="checkbox"]', (function (ev) {
+                    const el = ev.currentTarget;
+                    const listId = el.getAttribute("data-list-id") || el.value;
+                    const checked = !!el.checked;
+                    jvActFetch("/users/save_video_to_list", "POST", { video_id: videoId, list_id: listId, checked: checked }).then((rr => {
+                        const ok = !!(rr.json && rr.json.success);
+                        if (ok) show.ok((rr.json && rr.json.message) || "已保存");
+                        else { el.checked = !checked; show.error((rr.json && rr.json.message) || "保存失败"); }
+                    })).catch((() => { el.checked = !checked; show.error("保存失败：网络或站点拒绝"); }));
+                }));
+            })).catch((() => {
+                if (box) box.innerHTML = '<div style="color:#c62222">读取清单失败</div>';
+            }));
+        },
+        end: () => { __jvSaveListLayer = null; }
+    });
+    __jvSaveListLayer = index;
+    return true;
+}
+
+/* ---- 动作 4：磁链弹窗（仅详情页）---- */
+/* 二次按键关闭：记录我们最后一次开的 layer index，按键时先尝试关它。 */
+let __jvMagnetLayer = null;
+function jvActMagnetToggle() {
+    if (__jvMagnetLayer !== null) {
+        try { layer.close(__jvMagnetLayer); } catch (e) {}
+        __jvMagnetLayer = null;
+        return { ok: true, mode: "closed" };
+    }
+    const btn = document.getElementById("magnetSearchBtn");
+    if (!btn) { show.info("磁链搜索只在详情页可用"); return { ok: false, mode: "no-btn" }; }
+    btn.click();
+    /* layer.open 在点击回调里同步执行，open 后 layui 会生成 .layui-layer，取最后一个当自己的。 */
+    try {
+        const ids = $(".layui-layer").map(((i, el) => el.id)).get().filter((id => /^layui-layer\d+$/.test(id || "")));
+        const last = ids.length ? ids[ids.length - 1] : "";
+        const m = /\d+/.exec(last || "");
+        __jvMagnetLayer = m ? parseInt(m[0], 10) : null;
+        /* 弹层可能被用户手动点 X 关掉，这里挂 end 兜底把引用清空。 */
+        if (__jvMagnetLayer !== null) {
+            const idx = __jvMagnetLayer;
+            setTimeout((() => {
+                if (!$("#layui-layer" + idx).length && __jvMagnetLayer === idx) __jvMagnetLayer = null;
+            }), 800);
+        }
+    } catch (e) { __jvMagnetLayer = null; }
+    return { ok: true, mode: "opened" };
+}
+
+/* ---- 统一入口：一个注册点，回调内按页面分支（098 §5.3）---- */
+function jvActTargetFromHover() {
+    try {
+        const card = window.__jvHoverCard;
+        if (!card) return { videoId: "", reviewId: "" };
+        const $card = $(card);
+        let vid = "";
+        const $a = $card.find('a[href*="/v/"]').first();
+        if ($a.length) {
+            const m = /\/v\/([A-Za-z0-9]+)/.exec($a.attr("href") || "");
+            if (m) vid = m[1];
+        }
+        if (!vid) {
+            const m2 = /\/v\/([A-Za-z0-9]+)/.exec(window.location.pathname || "");
+            if (m2) vid = m2[1];
+        }
+        return { videoId: vid, reviewId: jvActReviewIdFromDom(card) };
+    } catch (e) { return { videoId: "", reviewId: "" }; }
+}
+async function jvActRun(action) {
+    if (!jvActEnabled()) return { ok: false, mode: "site-off" };
+    const isDetail = window.isDetailPage === true;
+    if (action === "magnet") {
+        if (!isDetail) { show.info("磁链搜索只在详情页可用"); return { ok: false, mode: "not-detail" }; }
+        return jvActMagnetToggle();
+    }
+    if (isDetail) {
+        const vid = jvActDetailVideoId();
+        if (action === "want") return jvActWantWatch({ videoId: vid });
+        if (action === "delete") return jvActDelete({ videoId: vid, reviewId: jvActReviewIdFromDom(document) });
+        if (action === "savelist") { jvActOpenSaveListDetail(); return { ok: true, mode: "detail" }; }
+        return { ok: false, mode: "unknown-action" };
+    }
+    /* 列表页：必须靠悬停拿目标，拿不到就什么都不做（不发请求）。 */
+    const t = jvActTargetFromHover();
+    if (!t.videoId) { show.error("没有可操作的目标影片（鼠标先悬浮到封面上）"); return { ok: false, mode: "no-target" }; }
+    if (action === "want") return jvActWantWatch({ videoId: t.videoId, fromList: true });
+    if (action === "delete") return jvActDelete({ videoId: t.videoId, reviewId: t.reviewId, fromList: true });
+    if (action === "savelist") { await jvActOpenSaveListList(t.videoId); return { ok: true, mode: "list" }; }
+    return { ok: false, mode: "unknown-action" };
+}
+
+/* 悬停卡记录：document 级委托，不给每张卡挂 listener；悬停期零网络零 DOM 插入（098 §5.5）。 */
+function jvActBindHover() {
+    try {
+        if (window.__jvHoverBound) return;
+        window.__jvHoverBound = true;
+        document.addEventListener("mouseover", (function (ev) {
+            try {
+                const el = ev.target;
+                if (!el || el.nodeType !== 1) return;
+                const card = el.closest && el.closest(".movie-list .item");
+                if (card) window.__jvHoverCard = card;
+            } catch (e) {}
+        }), true);
+        document.addEventListener("mouseout", (function (ev) {
+            try {
+                const el = ev.target;
+                if (!el || el.nodeType !== 1) return;
+                const card = el.closest && el.closest(".movie-list .item");
+                if (card && card === window.__jvHoverCard) {
+                    const to = ev.relatedTarget;
+                    if (!to || !to.closest || !to.closest(".movie-list .item")) window.__jvHoverCard = null;
+                }
+            } catch (e) {}
+        }), true);
+    } catch (e) {}
+}
+
+/* 四个键的唯一注册点（详情页 / 列表页共用，098 §5.3）。
+   作用域用独立的 "jvact" 而不是 "detail"：HotkeyManager 的 handleKeydown 会遍历整张表，
+   同一个键登记两次就会触发两次 —— 对「想看」这种切换型动作等于发两次请求、自己把自己取消掉。
+   详情页 handle()、列表页 handle()、jvRebindHotkeys() 三处都会调到这里，所以本函数必须自幂等：
+   进来先注销自己这个作用域，再按当前设置重登。 */
+async function jvActBindHotkeys(settingObj) {
+    try {
+        jvActBindHover();
+        jvUnregisterScope("jvact");
+        const s = settingObj || {};
+        if (s.jvdbWantHotKey) jvHotkeyRegister("jvact", s.jvdbWantHotKey, (function () { jvActRun("want"); }));
+        if (s.jvdbDeleteHotKey) jvHotkeyRegister("jvact", s.jvdbDeleteHotKey, (function () { jvActRun("delete"); }));
+        if (s.jvdbSaveListHotKey) jvHotkeyRegister("jvact", s.jvdbSaveListHotKey, (function () { jvActRun("savelist"); }));
+        if (s.jvdbMagnetHotKey) jvHotkeyRegister("jvact", s.jvdbMagnetHotKey, (function () { jvActRun("magnet"); }));
+    } catch (e) { try { jvLog("warn", ["站点动作热键注册失败", e]); } catch (e2) {} }
+}
+
+function jvUnclipStateHost(anchor) {
+    try {
+        if (!isNewSite || !activeAdapter || activeAdapter.id !== "avbase") return;
+        if (!anchor || !anchor.parentNode) return;
+        let p = anchor.parentNode;
+        for (let i = 0; i < 5 && p && p.nodeType === 1; i++) {
+            if (p.getAttribute && p.getAttribute("dir") === "rtl") {
+                p.style.overflow = "visible";
+                p.style.textOverflow = "clip";
+                break;
+            }
+            p = p.parentNode;
+        }
+    } catch (e) {}
+}
 function jvInjectCard($box, code, status, force) {
     if (!$box || !code || !$box[0]) return;
     if (!force && !jvRenderGateOpen()) return;
@@ -2831,7 +5097,12 @@ function jvInjectCard($box, code, status, force) {
         }
     } catch (e) {}
     let titleA = null;
-    try { titleA = jvTitleLinkInject((el.querySelector(".video-title") || el.querySelector(".photo-info") || host), code); } catch (e) {}
+    /* V2.8.0 层2 2-C：番号落点扩链。部分新站（javranking / fd2ppv / fc2db.net / onejav）的番号既不在
+       .video-title 也不在 .photo-info，而在 adapter 自报的 codeAnchor 里（纯文本、常常是裸数字）。
+       这里在回落到 host（标签徽标区，视觉错位）之前先试 codeAnchor；javdb/javbus 不进 isNewSite 分支，
+       行为逐字不变。 */
+    const codeHost = (isNewSite && activeAdapter && activeAdapter.codeAnchor && el.querySelector) ? el.querySelector(activeAdapter.codeAnchor) : null;
+    try { titleA = jvTitleLinkInject((el.querySelector(".video-title") || el.querySelector(".photo-info") || codeHost || host), code); } catch (e) {}
     /* R-39（用户 m00003 截图：sukebei 列表里绿色「📥 已下载」孤零零飘在每行最右端，跟番号相隔 600px）。
        根因：filterMovieList 里的 tagHtml 硬写 position:absolute + tagPositionCss(right:0/top:5px)，
        而新站点的 tagSel 是 td:nth-child(2) 整格（实测宽 821px），绝对值定位必然把徽标甩到整格右边缘。
@@ -2857,6 +5128,7 @@ function jvInjectCard($box, code, status, force) {
             else titleA.parentNode.appendChild(tagEl);
         }
     } catch (_eTagPos) {}
+    if (titleA) jvUnclipStateHost(titleA);
     /* R-32：宿主在站点自己的 <a> 内部时不产出 <a>，避免 <a> 套 <a>。 */
     const _hostSiteA = (host && host.closest) ? host.closest("a") : null;
     const _hostInSiteA = !!(_hostSiteA && !_hostSiteA.getAttribute("data-jv-code"));
@@ -2868,10 +5140,13 @@ function jvInjectCard($box, code, status, force) {
         }
     }
     if (!wantCapsule && !titleA) {
-        /* 兜底：本体里找不到可切分的番号文本（如纯中文标题卡），退回胶囊，避免该卡彻底没有番号入口。 */
+        /* 兜底：本体里找不到可切分的番号文本（如纯中文标题卡），至少渲染一个可点番号，避免该卡彻底没有番号入口。
+           V2.8.0 层2 2-C：落点优先 codeAnchor（adapter 自报的番号位），其次 host ——
+           否则 javranking 会把番号甩到封面徽标行、fd2ppv 会甩进空的 .artist-tags。 */
+        const fallbackHost = codeHost || host;
         const link = jvCreateLink(code, status || "", _hostInSiteA);
-        if (host && link) {
-            host.appendChild(link);
+        if (fallbackHost && link) {
+            fallbackHost.appendChild(link);
             if (typeof jvMountStateIcon === "function") jvMountStateIcon(link);
         }
     }
@@ -2907,7 +5182,7 @@ function jvRescan(force, roots) {
     // 批次 3-1（058 §1J.3）：A 组轻量站没有卡片结构、也没有 __jvGetCarInfo，
     // 走不到下面的卡片循环。这里直接做正文文本层就地链接化，其余卡片逻辑一律跳过。
     if (isLightSite) {
-        try { if (typeof jvLinkifyLightPage === "function") jvLinkifyLightPage(); } catch (e) {}
+        try { if (typeof jvLinkifyLightPage === "function") jvLinkifyLightPage(roots); } catch (e) {}
         try { if (jvRenderGateOpen() && typeof jvEmbyMarkVisibleLinks === "function") setTimeout(jvEmbyMarkVisibleLinks, 60); } catch (e) {}
         return;
     }
@@ -2954,6 +5229,14 @@ function jvRescan(force, roots) {
 function jvBindDelegates() {
     if (window.__jvDelegatesBound) return;
     window.__jvDelegatesBound = true;
+    document.addEventListener("mouseover", function (e) {
+        const a = e.target && e.target.closest ? e.target.closest(".jv-link, .jv-title-link") : null;
+        if (a && (!e.relatedTarget || !a.contains(e.relatedTarget))) a.style.textDecoration = "underline";
+    }, true);
+    document.addEventListener("mouseout", function (e) {
+        const a = e.target && e.target.closest ? e.target.closest(".jv-link, .jv-title-link") : null;
+        if (a && (!e.relatedTarget || !a.contains(e.relatedTarget))) a.style.textDecoration = "none";
+    }, true);
     document.addEventListener("click", function (e) {
         /* R-39：新站点（sukebei 这类表格站）把「📥 已下载」徽标移到了番号链接右侧的行内位置，
            它现在物理上位于站点自己的 <a> 里面 —— 点它会跟着整条标题跳去详情页。
@@ -3634,6 +5917,21 @@ const JV_SYNC_CONFLICT_MS = 60000;
 const JV_STATUS_RANK = Object.freeze({ filter:6, noRes:5, hasDown:4, hasWatch:3, favorite:2, waitDown:1, '':0 });
 const jvInstanceId = String(Date.now()) + '-' + Math.random().toString(36).slice(2);
 function jvSyncRank(st){ return JV_STATUS_RANK[st] || 0; }
+/* V2.9.2 B2（Q-5）：协议版本协商。新版一律发 v=2；收到「自报 v<2」的对端就说明另一标签还是旧脚本，
+   此时新增/删除对它是不可见的（它只会按旧逻辑更新已有记录的状态），必须在界面上说清楚，
+   不能静默宣称「同步正常」。提示做去重，同一版本组合只提示一次，不刷屏。 */
+const JV_SYNC_LEGACY_HINT = "跨站同步：检测到另一个标签运行的是旧版脚本，新增/删除收藏需要两边都升级后才会生效（已有记录的状态更新仍正常）。";
+const __jvLegacyPeerSeen = {};
+function jvSyncNotePeerVersion(delta) {
+    try {
+        if (!delta) return;
+        const remoteV = Number(delta.v);
+        if (remoteV >= JV_SYNC_PROTO_V2) return;
+        if (__jvLegacyPeerSeen.old) return;
+        __jvLegacyPeerSeen.old = 1;
+        try { show.info(JV_SYNC_LEGACY_HINT); } catch (e1) { jvSyncWarn(JV_SYNC_LEGACY_HINT); }
+    } catch (e) {}
+}
 function jvMergeStatus(local, remote){
   if(!remote) return local; if(!local) return remote;
   const dt = Math.abs((remote.t||0) - (local.t||0));
@@ -3657,6 +5955,193 @@ function jvMapToDelta(cur, prev){
   });
   return changes;
 }
+
+/* ===== V2.9.2 B2：delta 协议扩展（Q-5 向后兼容 + op/record + 30 天墓碑） =====
+   同一旧键 jv_sync_delta，向后兼容的宽松解析 + 明确降级：
+     - 每条变更**保留旧式 { s, t }**，新版另加 v / op / oid / inst（需要建记录时再带 record）。
+     - 收到无 op 的旧消息 → 一律按旧式「已有记录 upsert / 状态更新」处理，**不凭空创建记录**。
+     - 收 op:"upsert" 带 record → 按归一 key 新增或合并；收 op:"del" → 删记录并写 30 天墓碑。
+     - 同 key 增量合并按 oid + 版本元组合并，禁止对整个 changes 对象裸 Object.assign。
+   全部符号必须留在 jv_sync_delta 常量与 window.__jvSyncMirror 之间（verify_sync_combo.js 的沙箱切片）；
+   本区间不得直接触碰 GM_*（沙箱未注入），一律走 typeof 守卫。 */
+const JV_SYNC_PROTO_V2 = 2;
+const JV_SYNC_TOMBSTONE_MS = 30 * 24 * 60 * 60 * 1000;
+/* Q-2 已知边界（必须随代码一起留档）：墓碑到期后会被物理清理，此后一个**离线超过 30 天**的旧标签
+   再上线，它手里那条「删除前」的记录没有任何东西能拦住，会把旧数据带回列表。这是 30 天策略
+   自带的取舍（换来的是存储与索引不会被无限增长的墓碑拖住），不是缺陷；见界面备份说明与
+   notes/V2.9.2/103 施工记录 §5。 */
+const JV_SYNC_TOMBSTONE_EDGE = "墓碑保留 30 天：离线超过 30 天的旧标签再上线，仍可能把已删除的旧记录带回";
+const JV_SYNC_TOMB_KEY = 'jv_sync_tombstone';
+let __jvSyncOidSeq = 0;
+let __jvSyncTombLoaded = false;
+let __jvSyncTombDirty = false;
+/* V2.9.4 返工：本实例已按 30 天策略物理清理掉的墓碑 key。
+   写回时把并集里这些 key 再排掉，避免「刚清理掉又被别的标签的旧副本并回来」。 */
+let __jvSyncTombPruned = {};
+function jvSyncNormKey(raw){ return String(raw == null ? '' : raw).toLowerCase(); }
+/* Q-2：墓碑时间戳保存完整 RFC 3339、按 UTC 比较。Date#toISOString 即 YYYY-MM-DDTHH:mm:ss.sssZ，符合 RFC 3339。 */
+function jvRfc3339(ms){ try{ return new Date(Number(ms) || 0).toISOString(); }catch(e){ return ''; } }
+function jvRfc3339Ms(str){ const t = Date.parse(String(str || '')); return isNaN(t) ? 0 : t; }
+function jvSyncNewOid(){ __jvSyncOidSeq += 1; return String(jvInstanceId) + '#' + __jvSyncOidSeq + '#' + Date.now().toString(36); }
+function jvSyncTombStore(){
+  if (!window.__jvSyncTomb || typeof window.__jvSyncTomb !== 'object') window.__jvSyncTomb = {};
+  return window.__jvSyncTomb;
+}
+function jvSyncTombLoad(){
+  const t = jvSyncTombStore();
+  if (__jvSyncTombLoaded) return t;
+  __jvSyncTombLoaded = true;
+  try {
+    if (typeof GM_getValue === 'function') {
+      const v = GM_getValue(JV_SYNC_TOMB_KEY, null);
+      if (v && typeof v === 'object') Object.keys(v).forEach(function (c) { if (!t[c]) t[c] = v[c]; });
+    }
+  } catch (e) {}
+  return t;
+}
+function jvSyncTombSave(){
+  try {
+    if (typeof GM_setValue !== 'function') return false;
+    const t = jvSyncTombStore();
+    /* V2.9.4 返工（审查方其他项·墓碑并发）：以前是把本标签内存里的整份墓碑直接覆盖写回。
+       多标签同时删除时各有各的内存副本，后写者会把先写者的墓碑整片抹掉（op:"del" 丢），
+       于是「删了又复活」。现在写回前先重读 GM 现行墓碑做并集，同 key 取更新的那条；
+       本实例已经判定过期清理掉的 key 记在 __jvSyncTombPruned 里，不再被并入回来。 */
+    const cur = (typeof GM_getValue === 'function') ? GM_getValue(JV_SYNC_TOMB_KEY, null) : null;
+    const out = {};
+    if (cur && typeof cur === 'object') {
+      Object.keys(cur).forEach(function (c) {
+        if (__jvSyncTombPruned[c]) return;
+        out[c] = cur[c];
+      });
+    }
+    Object.keys(t).forEach(function (c) {
+      if (__jvSyncTombPruned[c]) return;
+      const mine = t[c], theirs = out[c];
+      if (!theirs) { out[c] = mine; return; }
+      const mt = Number(mine && mine.t || 0), tt = Number(theirs && theirs.t || 0);
+      out[c] = mt >= tt ? mine : theirs;
+    });
+    Object.keys(out).forEach(function (c) { t[c] = out[c]; });
+    GM_setValue(JV_SYNC_TOMB_KEY, out);
+    __jvSyncTombDirty = false;
+    return true;
+  } catch (e) { return false; }
+}
+function jvSyncTombFlush(){ if (!__jvSyncTombDirty) return false; return jvSyncTombSave(); }
+/* Q-2：到期物理清理同时覆盖墓碑、对应同步状态（镜像）与无引用缓存；按 UTC 比较。 */
+function jvSyncTombPrune(nowMs){
+  const now = Number(nowMs) || Date.now();
+  const t = jvSyncTombLoad();
+  const mirror = window.__jvSyncMirror || {};
+  let removed = 0;
+  Object.keys(t).forEach(function (c) {
+    const rec = t[c];
+    const at = rec && rec.t ? Number(rec.t) : jvRfc3339Ms(rec && rec.at);
+    if (!at || now - at >= JV_SYNC_TOMBSTONE_MS) {
+      delete t[c];
+      if (mirror[c]) delete mirror[c];
+      __jvSyncTombPruned[c] = 1;
+      removed += 1;
+    }
+  });
+  if (removed) __jvSyncTombDirty = true;
+  return removed;
+}
+function jvSyncTombOf(key){
+  const c = jvSyncNormKey(key);
+  if (!c) return null;
+  const t = jvSyncTombLoad();
+  const rec = t[c];
+  if (!rec) return null;
+  const at = rec.t ? Number(rec.t) : jvRfc3339Ms(rec.at);
+  if (!at || Date.now() - at >= JV_SYNC_TOMBSTONE_MS) { delete t[c]; __jvSyncTombPruned[c] = 1; __jvSyncTombDirty = true; return null; }
+  return rec;
+}
+function jvSyncTombMark(key, tMs, oid){
+  const c = jvSyncNormKey(key);
+  if (!c) return null;
+  const at = Number(tMs) || Date.now();
+  const t = jvSyncTombStore();
+  const cur = t[c];
+  if (cur && Number(cur.t || 0) > at) return cur;
+  const rec = { t: at, at: jvRfc3339(at), oid: String(oid || '') };
+  t[c] = rec;
+  __jvSyncTombDirty = true;
+  try { if (typeof setTimeout === 'function') setTimeout(function () { try { jvSyncTombFlush(); } catch (e) {} }, 1000); } catch (e) {}
+  return rec;
+}
+/* Q-5：给每条变更补齐版本元组（v / op / inst / oid），旧式 {s,t} 字段原样保留。 */
+function jvSyncStampChanges(changes){
+  const out = changes || {};
+  Object.keys(out).forEach(function (c) {
+    const ch = out[c];
+    if (!ch || typeof ch !== "object") return;
+    if (!ch.v) ch.v = JV_SYNC_PROTO_V2;
+    if (!ch.op) ch.op = "upsert";
+    if (!ch.inst) ch.inst = String(jvInstanceId);
+    if (!ch.oid) ch.oid = jvSyncNewOid();
+    if (!ch.t) ch.t = Date.now();
+    if (ch.op === "del") jvSyncTombMark(c, ch.t, ch.oid);
+  });
+  return out;
+}
+/* 镜像同步：删除要真的从镜像里抹掉，否则下一次增量会把已删条目当成「未变」漏报。 */
+function jvSyncUpdateMirror(changes, mirror){
+  const m = mirror || {};
+  Object.keys(changes || {}).forEach(function (c) {
+    const ch = changes[c];
+    if (!ch) return;
+    if (ch.op === "del") { delete m[c]; return; }
+    m[c] = ch;
+  });
+  return m;
+}
+function jvSyncNowStr(){
+  const d = new Date();
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+/* 由 op:"upsert" 的 record 构造新记录，字段与 _handleSingleCar 新建分支保持一致。 */
+function jvSyncRecordFromChange(c, ch){
+  const r = ch && ch.record ? ch.record : null;
+  if (!r) return null;
+  const carNum = String(r.carNum || c || "").toLowerCase();
+  if (!carNum) return null;
+  const now = jvSyncNowStr();
+  const rec = {
+    carNum: carNum,
+    url: r.url == null ? "" : String(r.url),
+    names: r.names == null ? null : r.names,
+    status: String(r.status == null ? (ch.s == null ? "" : ch.s) : r.status),
+    createDate: r.createDate ? String(r.createDate) : now,
+    updateDate: r.updateDate ? String(r.updateDate) : now,
+    publishTime: r.publishTime == null ? null : r.publishTime
+  };
+  if (r.starId != null) rec.starId = r.starId;
+  return rec;
+}
+/* Q-4/Q-5：胜出规则 = 同一 oid 比 t；不同 oid 先比逻辑时间 t，再比实例 ID 字典序，最后比 oid 字典序。 */
+function jvSyncMergeChange(a, b){
+  if (!a) return b || null;
+  if (!b) return a;
+  if (a.oid && b.oid && String(a.oid) === String(b.oid)) return Number(b.t || 0) > Number(a.t || 0) ? b : a;
+  const at = Number(a.t || 0), bt = Number(b.t || 0);
+  if (at !== bt) return at > bt ? a : b;
+  const ai = String(a.inst || ''), bi = String(b.inst || '');
+  if (ai !== bi) return ai > bi ? a : b;
+  return String(a.oid || '') >= String(b.oid || '') ? a : b;
+}
+function jvSyncMergeChangeMap(target, incoming){
+  const out = target || {};
+  Object.keys(incoming || {}).forEach(function (c) {
+    const cur = out[c], nxt = incoming[c];
+    if (!cur) { out[c] = nxt; return; }
+    const win = jvSyncMergeChange(cur, nxt);
+    if (win && win !== cur) out[c] = win;
+  });
+  return out;
+}
 /* V2.5.1 性能：`jvCarListToMap` + `jvMapToDelta` 每次写库都要新建 43,126 个 {s,t} 对象
    再全表比一遍，实测一次快捷键标注额外 ~30ms 且制造大量短命对象（GC 峰值 623ms 的主要来源之一）。
    这里给出「就地增量」等价实现：直接拿镜像对象当可变状态，只把真正变了的条目写进 changes。
@@ -3676,7 +6161,20 @@ function jvSyncCollectChanges(carList, mirror){
     const st = it.status || "";
     const p = m[c];
     if (p && p.s === st) continue;
+    /* V2.9.4 返工（审查方阻断2）：这里以前只产 {s,t}，接收端的 op:"upsert" 分支却硬要求 record，
+       生产链于是永远走不到「新增记录」——新增收藏跨站必丢。现在直接按本条记录生成完整 record
+       （字段与 jvSyncRecordFromChange 的消费口径一致），同时保留旧式 s/t 供旧版脚本消费。 */
     const rec = { s: st, t: Date.now() };
+    rec.record = {
+      carNum: String(it.carNum || ""),
+      url: it.url == null ? "" : String(it.url),
+      names: it.names == null ? null : it.names,
+      status: st,
+      createDate: it.createDate ? String(it.createDate) : "",
+      updateDate: it.updateDate ? String(it.updateDate) : "",
+      publishTime: it.publishTime == null ? null : it.publishTime
+    };
+    if (it.starId != null) rec.record.starId = it.starId;
     m[c] = rec;
     changes[c] = rec;
   }
@@ -3688,19 +6186,70 @@ function jvSyncCollectChanges(carList, mirror){
       const c = String(it.carNum || "").toLowerCase();
       if (c) live[c] = 1;
     }
-    Object.keys(m).forEach(function (c) { if (!live[c]) delete m[c]; });
+    Object.keys(m).forEach(function (c) {
+      if (live[c]) return;
+      /* V2.9.2 B2（Q-5）：删除不再只清镜像，而是产出 op:"del" 记录并写 30 天墓碑。 */
+      const t = Date.now();
+      const rec = { s: "", t: t, v: JV_SYNC_PROTO_V2, op: "del", inst: String(jvInstanceId), oid: jvSyncNewOid(), at: jvRfc3339(t) };
+      changes[c] = rec;
+      jvSyncTombMark(c, t, rec.oid);
+      delete m[c];
+    });
   }
+  jvSyncStampChanges(changes);
   return { changes: changes, mirror: m };
 }
+/* V2.9.2 B2（Q-5）：旧式 {s,t}（无 op）一律按「已有记录的状态更新」处理，不凭空创建记录；
+   新版 op:"upsert" 带 record 时按归一 key 新增或合并；op:"del" 删记录并写 30 天墓碑。
+   **本函数不得触碰 localStorage / sessionStorage / GM_* 之外的宿主对象**（verify_sync_combo.js
+   会把它整段抽进沙箱执行，宿主里没有 window / document）。 */
 function jvApplyDeltaToList(carList, changes, mirror){
   let changed = false;
-  const list = (carList||[]).map(function(it){
-    const c = ((it&&it.carNum)||'').toLowerCase(); const ch = changes&&changes[c];
-    if(!c||!ch) return it;
-    const localRec = { s:it.status||'', t:(mirror&&mirror[c]&&mirror[c].t)||0 };
+  const chs = changes || {};
+  const seen = {};
+  const list = [];
+  (carList || []).forEach(function (it) {
+    const c = ((it && it.carNum) || '').toLowerCase();
+    const ch = c ? chs[c] : null;
+    if (!c || !ch) { list.push(it); return; }
+    seen[c] = 1;
+    if (ch.op === 'del') {
+      /* Q-5：接收端也必须为删除留墓碑，否则下一秒对端一条旧 upsert 就能把它复活。 */
+      jvSyncTombMark(c, ch.t, ch.oid);
+      changed = true;
+      return;
+    }
+    const localRec = { s: it.status || '', t: (mirror && mirror[c] && mirror[c].t) || 0 };
     const win = jvMergeStatus(localRec, ch);
-    if(win.s !== (it.status||'')){ changed = true; return Object.assign({}, it, { status: win.s }); }
-    return it;
+    if (win.s !== (it.status || '')) { changed = true; const nx = Object.assign({}, it, { status: win.s }); list.push(nx); return; }
+    if (ch.record) {
+      let dirty = false;
+      const nx = Object.assign({}, it);
+      Object.keys(ch.record).forEach(function (k) {
+        const v = ch.record[k];
+        if (v === undefined || v === null) return;
+        if (k === 'status' || k === 'carNum') return;
+        if (nx[k] !== v) { nx[k] = v; dirty = true; }
+      });
+      if (dirty) { changed = true; list.push(nx); return; }
+    }
+    list.push(it);
+  });
+  /* 只有显式 upsert + record 才允许新增记录（Q-5：旧式消息不凭空创建） */
+  Object.keys(chs).forEach(function (c) {
+    if (seen[c]) return;
+    const ch = chs[c];
+    if (!ch || ch.op !== 'upsert' || !ch.record) return;
+    const tomb = jvSyncTombOf(c);
+    /* 墓碑期内只拒绝「比墓碑更旧」的 upsert（防旧标签复活已删记录）；
+       比墓碑更新的 upsert 视为用户重新收藏，清墓碑后正常新增。 */
+    if (tomb && Number(ch.t || 0) <= Number(tomb.t || 0)) return;
+    if (tomb) { try { delete jvSyncTombStore()[c]; } catch (e) {} }
+    const rec = jvSyncRecordFromChange(c, ch);
+    if (!rec) return;
+    list.push(rec);
+    seen[c] = 1;
+    changed = true;
   });
   return { list:list, changed:changed };
 }
@@ -3738,29 +6287,48 @@ function jvSyncFlushWrite(carList){
     }
     window.__jvSyncMirror = nextMirror;
     if(!isSeed && Object.keys(changes).length && typeof GM_setValue === 'function'){
-      GM_setValue(JV_SYNC_DELTA_KEY, { from:jvInstanceId, changes:changes, ts:Date.now() });
+      /* V2.9.2 B2（Q-5）：同一旧键、宽松解析。顶层仍保留 changes，每条仍保留旧式 {s,t}，
+         新版另带 v 声明协议版本；旧版收到新消息沿用旧逻辑（只承诺不崩溃）。 */
+      GM_setValue(JV_SYNC_DELTA_KEY, { from:jvInstanceId, v:(typeof JV_SYNC_PROTO_V2 === "number" ? JV_SYNC_PROTO_V2 : 2), changes:changes, ts:Date.now() });
     }
   }catch(e){ jvSyncWarn('跨站同步写入失败', e); }
 }
 async function jvSyncOnRemote(delta){
   if(!delta || delta.from === jvInstanceId) return;
+  jvSyncNotePeerVersion(delta);
   const changes = delta.changes||{}; if(!Object.keys(changes).length) return;
   /* 批次1 项①：隐藏期不拉库/不写库/不广播（任一标签写库会唤醒所有 origin 的所有标签，
      跨站放大比同站更严重，且接收端那道守卫挡不住它）。只把 delta 合并进暂存，
      切回由 jvSyncApplyPending 一次性应用。 */
   if (document.hidden) {
-    __jvPendingRemoteDelta = Object.assign(__jvPendingRemoteDelta || {}, changes);
+    /* V2.9.2 B2（Q-5）：不得对整个 changes 对象裸合并——逐 key 按 oid/版本元组取胜者，
+       同 oid 以 t 新者覆盖，不同 oid 先比逻辑时间再比实例 ID 字典序。 */
+    __jvPendingRemoteDelta = __jvPendingRemoteDelta || {};
+    Object.keys(changes).forEach(function (c) { __jvPendingRemoteDelta[c] = jvSyncMergeChange(__jvPendingRemoteDelta[c], changes[c]); });
     __jvSyncDirtyWhileHidden = true;
     return;
   }
   try{
-    const cur = await storageManager.getCarList();
-    const mirror = window.__jvSyncMirror||{};
-    const r = jvApplyDeltaToList(cur, changes, mirror);
-    if(r.changed){
-      __jvSyncWriting = true;
-      try{ await storageManager.forage.setItem(storageManager.car_list_key, r.list); } finally { __jvSyncWriting = false; }
-      Object.keys(changes).forEach(function(c){ mirror[c] = changes[c]; });
+    /* V2.9.5 返修（审查方 105 §4）：远端合并的「读 → 合并 → 写」必须整段在同一个写队列任务里。
+       V2.9.4 只是把写包进队列、读和合并在队列外：本地 saveCar 可以落在
+       「远端读完 == 远端入队前」之间，随后远端按旧快照算出的整表把本地刚保存的结果覆盖掉。
+       提前清缓存解决的是旧缓存，不等于本标签内 RMW 串行。现在整段入队：
+       丢缓存 → 回库读最新 → 应用 delta → 替换列表（core，不入队，故不自锁）。
+       mirror 更新与 UI 刷新放在队外：它们不参与与本地写的竞争，留在队内只会拉长队列占用。 */
+    let r = null, mirror = null;
+    __jvSyncWriting = true;
+    try{
+      await jvSerialWrite(async function(){
+        try { storageManager.cacheCarList = null; } catch (eInv) {}
+        const cur = await storageManager.getCarList();
+        mirror = window.__jvSyncMirror||{};
+        r = jvApplyDeltaToList(cur, changes, mirror);
+        if(!r.changed) return;
+        await jvReplaceCarListCore(r.list, { noSync: true });
+      });
+    } finally { __jvSyncWriting = false; }
+    if(r && r.changed){
+      jvSyncUpdateMirror(changes, mirror);
       window.__jvSyncMirror = mirror;
       window.clean_cacheCarList && window.clean_cacheCarList();
       window.refresh && window.refresh();
@@ -3801,19 +6369,33 @@ async function jvSyncApplyPending(){
   __jvPendingRemoteDelta = null;
   __jvSyncDirtyWhileHidden = false;
   try{
-    const cur = await storageManager.getCarList();
-    const mirror = window.__jvSyncMirror || {};
-    const r = jvApplyDeltaToList(cur, ch, mirror);
-    if (!r.changed) return;
+    /* V2.9.5 返修（审查方 105 §4）：与 jvSyncOnRemote 同构 —— 补跑的「丢缓存 → 读最新 → 合并 → 写」
+       整段放进同一个写队列任务，避免隐藏期累积的 delta 在队外按旧快照算出整表，
+       再把切回瞬间刚保存的本地结果覆盖掉。mirror/UI 刷新留在队外。 */
+    let r = null, mirror = null;
     __jvSyncWriting = true;
-    try{ await storageManager.forage.setItem(storageManager.car_list_key, r.list); } finally { __jvSyncWriting = false; }
-    Object.keys(ch).forEach(function(c){ mirror[c] = ch[c]; });
+    try{
+      await jvSerialWrite(async function(){
+        try { storageManager.cacheCarList = null; } catch (eInv) {}
+        const cur = await storageManager.getCarList();
+        mirror = window.__jvSyncMirror || {};
+        r = jvApplyDeltaToList(cur, ch, mirror);
+        if (!r.changed) return;
+        await jvReplaceCarListCore(r.list, { noSync: true });
+      });
+    } finally { __jvSyncWriting = false; }
+    if (!r || !r.changed) return;
+    jvSyncUpdateMirror(ch, mirror);
     window.__jvSyncMirror = mirror;
     window.clean_cacheCarList && window.clean_cacheCarList();
     window.refresh && window.refresh();
   }catch(e){
-    /* 失败不丢数据：把本批并回暂存（隐藏期新到的 delta 优先），下次切回再试。 */
-    __jvPendingRemoteDelta = Object.assign(ch, __jvPendingRemoteDelta || {});
+    /* 失败不丢数据：把本批并回暂存（隐藏期新到的 delta 优先），下次切回再试。
+       V2.9.2 B2：仍然逐 key 按 oid/版本元组取胜者，不用裸 Object.assign 合并。 */
+    const back = {};
+    Object.keys(ch || {}).forEach(function (c) { back[c] = jvSyncMergeChange(back[c], ch[c]); });
+    Object.keys(__jvPendingRemoteDelta || {}).forEach(function (c) { back[c] = jvSyncMergeChange(back[c], __jvPendingRemoteDelta[c]); });
+    __jvPendingRemoteDelta = back;
     __jvSyncDirtyWhileHidden = true;
     jvSyncWarn('切回补跑合并失败', e);
   }
@@ -3845,20 +6427,40 @@ async function jvSyncStartup(){
         if(localSetting && Object.keys(localSetting).length) jvWriteMirrorSetting(localSetting);
       }
     }catch(e){ jvSyncWarn('设置镜像播种跳过', e); }
-    const list = await storageManager.getCarList();
-    window.__jvSyncMirror = jvCarListToMap(list, null);
-    if(typeof GM_getValue === 'function'){
-      const d = GM_getValue(JV_SYNC_DELTA_KEY, null); if(d) await jvSyncOnRemote(d);
-    }
+    /* V2.9.2 B2（V-3）：先挂监听、再补读 —— 消除「先读 delta、后挂监听」之间的交错窗口
+       （该窗口内别的标签写入的 delta 既不进本次补读、也收不到变更事件，会被永久丢弃）。
+       重复应用同一条 delta 是安全的：jvApplyDeltaToList 走 jvMergeStatus 幂等合并。 */
     if(typeof GM_addValueChangeListener === 'function'){
       GM_addValueChangeListener(JV_SYNC_DELTA_KEY, function(name, oldV, newV){ if(newV) jvSyncOnRemote(newV); });
+      /* V2.9.4 返工（审查方阻断3）：跨 origin 的 car_list 失效通道。
+         BroadcastChannel 只在同 origin 内送达，别的站标签写完库以后本标签收不到任何通知，
+         会继续拿非空旧 cacheCarList 做读改写、把对方的新增整表覆盖。监听 GM ping，
+         只要不是自己写的，就把缓存置空 —— 下一次读/写强制回库。 */
+      GM_addValueChangeListener(JV_SYNC_PING_KEY, function(name, oldV, newV){
+        try{
+          if(!newV || newV.from === jvInstanceId) return;
+          storageManager.cacheCarList = null;
+          window.clean_cacheCarList && window.clean_cacheCarList();
+        }catch(e){ jvSyncWarn('跨站缓存失效失败', e); }
+      });
+    }
+    const list = await storageManager.getCarList();
+    window.__jvSyncMirror = jvCarListToMap(list, null);
+    jvSyncTombPrune();
+    if(typeof GM_getValue === 'function'){
+      const d = GM_getValue(JV_SYNC_DELTA_KEY, null); if(d) await jvSyncOnRemote(d);
     }
   }catch(e){ jvSyncWarn('跨站同步启动失败', e); }
 }
 const __jvOrigSetItemFn = setItem_fn;
+/* V2.9.5 返修（审查方 105 §3）：这里原来在 core 之外**又**触发一次 jvSyncOnWrite。
+   V2.9.4 把触发点下沉到 jvSetItemCore 之后，走公开口写一次 car_list 会发两次 delta：
+     jvSetItemCore（第一次，此时镜像还没反映本次保存）→ 本包装（第二次再 diff 再 GM_setValue）。
+   两次发布之间别的标签可能已经开始合并，还会白白多一次 GM 写入与远端刷新。
+   现在 delta 的**唯一发布点**就是 jvSetItemCore；本包装保留为纯转发层（三层门的切片锚点在此），
+   不再叠加任何「近似可重入」标志。 */
 setItem_fn = async function(key, data){
-  await __jvOrigSetItemFn.call(this, key, data);
-  if(key === this.car_list_key) jvSyncOnWrite(data);
+  return await __jvOrigSetItemFn.call(this, key, data);
 };
 
 // 可自定义连击键：Z18 四件套精简移植（原生 keypress，不搬旧 findGmApi）
@@ -4008,6 +6610,90 @@ document.addEventListener('keydown', function(e){
    - EMBY 连不上/未配置/密钥错 → 返回 null 表示"不可用"，调用方安静跳过（只 clog.warn，不改任何状态）。
    - 番号归一复用 window.__jvCarCode.key，不另起一套；查询词统一过 jvEmbySearchTerm（R-41：FC2 类番号必须改写成 fc2-数字，否则 EMBY 库里叫「FC2-5008653」的条目永远查不到）。
    - 批量写复用 storageManager.saveCarList（一次 setItem = 一次广播），六态逻辑一行不动。 */
+/* ===== V2.9.1 T-C1：EMBY 地址多候选自动探测 =====
+   问题（用户 m05786）：笔记本常换网络，家里 / 公司 / 车上，EMBY 的局域网 IP 跟着变，
+   每次都要手填 serverUrl。apiKey 不需要自动化（它不随网络变）。
+   约束（099 议案 §8 六条铁律）：
+     ① apiKey 一律不动；② 探测失败静默，最多 clog.warn 一行，绝不刷屏；
+     ③ 不得阻塞首屏（首帧渲染完之后才跑）；④ 地址绝不写日志/文件；
+     ⑤ 不做子网扫描（明确放弃，风险大收益低）；
+     ⑥ 候选来源只许「用户手填过的地址」与「本次探测命中的地址」，上限 5 条。
+   与 jvEmbyCfg 的关系：候选逻辑完全在外面，jvEmbyCfg 的返回体仍严格是 {root,seg,apiKey} 三键
+   （tests/verify_emby_dup.js:81-83 对此有硬断言）。 */
+const JV_EMBY_CAND_MAX = 5;
+const JV_EMBY_PROBE_TS_KEY = "jv_emby_probe_ts";
+const JV_EMBY_PROBE_INTERVAL = 30 * 60 * 1000;
+function jvEmbyNormUrl(u) {
+    try {
+        let s = String(u || "").trim();
+        if (!s) return "";
+        if (!/^https?:\/\//i.test(s)) s = "http://" + s;
+        const p = new URL(s);
+        return (p.protocol + "//" + p.host + p.pathname).replace(/\/+$/, "");
+    } catch (e) { return ""; }
+}
+function jvEmbyCandList(settings) {
+    const s = settings || {};
+    const out = [];
+    const push = u => { const n = jvEmbyNormUrl(u); if (n && out.indexOf(n) < 0 && out.length < JV_EMBY_CAND_MAX) out.push(n); };
+    push(s.serverUrl);
+    const arr = Array.isArray(s.serverUrlCandidates) ? s.serverUrlCandidates : [];
+    for (let i = 0; i < arr.length; i++) push(arr[i]);
+    return out;
+}
+/* 单发探测：成功返回 true（能拿到合法 TotalRecordCount），失败一律 false，不抛错。 */
+async function jvEmbyProbeRoot(root, settings) {
+    const s = settings || {};
+    const cfg = {
+        root: root,
+        seg: s.embyApiPath === "/Items" ? "/Items" : "/emby/Items",
+        apiKey: s.apiKey || ""
+    };
+    const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
+    try {
+        const n = await jvEmbyCountAll(cfg, headers);
+        return n > 0;
+    } catch (e) { return !1; }
+}
+/* 启动探测：只在 EMBY 开启、且距上次探测超过 30 分钟时才跑，避免每次切页都打服务器。
+   命中后回写 serverUrl + 候选表，并广播一次设置（跨站镜像同享）。 */
+async function jvEmbyAutoDetect(force) {
+    if (window.__jvEmbyAutoDetectBusy) return null;
+    let settingObj = null;
+    try { settingObj = await storageManager.getSetting(); } catch (e) { return null; }
+    if (!settingObj || settingObj.embyEnable !== YES) return null;
+    const cands = jvEmbyCandList(settingObj);
+    if (!cands.length) return null;
+    if (!force) {
+        try {
+            const last = parseInt(localStorage.getItem(JV_EMBY_PROBE_TS_KEY) || "0", 10) || 0;
+            if (last && Date.now() - last < JV_EMBY_PROBE_INTERVAL) return null;
+        } catch (e) {}
+    }
+    window.__jvEmbyAutoDetectBusy = !0;
+    try {
+        let hit = "";
+        for (let i = 0; i < cands.length; i++) {
+            const cur = cands[i];
+            if (await jvEmbyProbeRoot(cur, settingObj)) { hit = cur; break; }
+        }
+        try { localStorage.setItem(JV_EMBY_PROBE_TS_KEY, String(Date.now())); } catch (e) {}
+        if (!hit) { try { clog.warn("EMBY 地址探测：候选均不可达（静默跳过，不影响其它功能）"); } catch (e) {} return null; }
+        const curRoot = jvEmbyNormUrl(settingObj.serverUrl);
+        if (hit !== curRoot) {
+            const list = [hit];
+            for (let j = 0; j < cands.length && list.length < JV_EMBY_CAND_MAX; j++) if (list.indexOf(cands[j]) < 0) list.push(cands[j]);
+            settingObj.serverUrl = hit;
+            settingObj.serverUrlCandidates = list;
+            try {
+                await storageManager.saveSetting(settingObj);
+                try { clog.log("EMBY 地址已自动切换到可用地址：" + hit); } catch (e) {}
+                try { show.info("EMBY 地址已自动切换到可用地址"); } catch (e) {}
+            } catch (e) { try { jvWarn("EMBY 地址回写失败", e); } catch (e2) {} }
+        }
+        return hit;
+    } finally { window.__jvEmbyAutoDetectBusy = !1; }
+}
 function jvEmbyCfg(settings) {
     const s = settings || {};
     return {
@@ -4930,33 +7616,72 @@ async function jvFullSyncEmby() {
         }
     });
 }
+/* V2.9.5 返修（审查方 105 §4 同族）：把「计划里该改成已下载」应用到**现状表中的那一条**。
+   抽成具名函数是为了让「按归一 key 重新定位」这件事可被静态门断言（见 verify_v294_rework §11），
+   而不是散在一个 for 循环里看不出来。 */
+function jvFullSyncMarkItem(it, nowStr, p) {
+    if (!it || !p) return false;
+    it.status = "hasDown";
+    it.updateDate = nowStr;
+    if (!it.url && p.embyId) {
+        const root = String(((window.__jvFullSyncRoot) || "")).replace(/\/+$/, "");
+        if (root) it.url = root + "/web/index.html#!/item?id=" + encodeURIComponent(String(p.embyId));
+    }
+    if (!it.url) it.url = ((window.location && window.location.origin) || "") + "/search?q=" + encodeURIComponent(String(it.carNum || ""));
+    return true;
+}
 async function jvApplyFullSyncPlan(plan, carList, stats) {
     if (!Array.isArray(plan) || !plan.length) return;
+    /* V2.9.5 返修（审查方 105 §4 同族）：carList 是调用方在「EMBY 索引拉取 + 用户确认」之前读的那份，
+       期间本标签/别的入口完全可能已经增删过记录。直接拿它整表替换会把这段时间的改动一并抹掉。
+       这里先按 plan 的番号集合把「现状」重新取一次（若调用方已给出刷新后的表则直接用）：
+       计划里每条按归一 key 回现状表重新定位，落不到现状表上的条目跳过并在结果里如实计数。 */
     /* 写库前快照：失败不阻塞主流程（只影响可回滚性） */
     try {
         const snap = await storageManager.exportDataSafe();
         await storageManager.forage.setItem("jv_fullsync_snapshot", { at: utils.getNowStr(), data: snap });
     } catch (e) { jvWarn("全库同步：写库前快照失败，继续执行", e && e.message ? e.message : e); }
     const nowStr = utils.getNowStr();
-    let changed = 0;
+    let changed = 0, staleSkipped = 0;
+    /* 以「确认那一刻的库」为基准重定位：没有这一步，全库同步就是一次跨 await 的旧表覆盖写。 */
+    let latestList = null;
+    try {
+        const fresh = await storageManager.getCarList();
+        if (Array.isArray(fresh)) latestList = fresh;
+    } catch (eFresh) { latestList = Array.isArray(carList) ? carList : null; }
+    const baseList = latestList || (Array.isArray(carList) ? carList : []);
+    /* 计划里每条记录在确认前算好的 EMBY 链接前缀，供 jvFullSyncMarkItem 使用（避免在同步函数里 await 设置）。 */
+    try {
+        const cfgNow = jvEmbyCfg(await storageManager.getSetting());
+        window.__jvFullSyncRoot = String(cfgNow.root || "").replace(/\/+$/, "");
+    } catch (eRoot) { window.__jvFullSyncRoot = ""; }
+    const planKeys = {};
     for (let i = 0; i < plan.length; i++) {
-        const p2 = plan[i];
-        const it = p2.item;
-        if (!it) continue;
-        it.status = "hasDown";
-        it.updateDate = nowStr;
-        if (!it.url && p2.embyId) {
-            const cfg = jvEmbyCfg(await storageManager.getSetting());
-            const root = String(cfg.root).replace(/\/+$/, "");
-            it.url = root + "/web/index.html#!/item?id=" + encodeURIComponent(String(p2.embyId));
-        }
-        if (!it.url) it.url = ((window.location && window.location.origin) || "") + "/search?q=" + encodeURIComponent(String(it.carNum || ""));
+        const p0 = plan[i];
+        const k0 = jvCarListKeyOf(p0 && p0.item ? p0.item.carNum : "");
+        if (k0) planKeys[k0] = p0;
+    }
+    for (let i = 0; i < baseList.length; i++) {
+        const it0 = baseList[i];
+        if (!it0) continue;
+        const k1 = jvCarListKeyOf(it0.carNum);
+        const p1 = k1 ? planKeys[k1] : null;
+        if (!p1) continue;
+        jvFullSyncMarkItem(it0, nowStr, p1);
         changed++;
     }
-    await storageManager.forage.setItem(storageManager.car_list_key, carList);
+    /* plan 里在现状表中已不存在的条目（期间被删）：跳过并计数，不复活。 */
+    staleSkipped = Math.max(0, Object.keys(planKeys).length - changed);
+    if (!changed) {
+        jvWarn("全库同步：确认期间目标记录已被改删，本次未改动任何数据");
+        return;
+    }
+    /* V2.9.4 返工（审查方阻断3）：全库同步也走统一写口，不再裸写 setItem。
+       V2.9.5 返修：写的是**重新取回的现状表**（baseList），不是确认前的旧快照。 */
+    await jvSerialWrite(async function(){ await jvReplaceCarListCore(baseList); });
     try { storageManager.cacheCarList = null; } catch (e) {}
     try { if (typeof jvEmbyMarkVisibleLinks === "function") setTimeout(jvEmbyMarkVisibleLinks, 60); } catch (e) {}
-    show.ok(`全库同步完成：${changed} 条改为已下载；保留受保护 ${stats ? stats.protectedSkip : 0} 条`);
+    show.ok(`全库同步完成：${changed} 条改为已下载；保留受保护 ${stats ? stats.protectedSkip : 0} 条` + (staleSkipped > 0 ? `；确认期间已消失跳过 ${staleSkipped} 条` : ""));
 }
 function jvBuildHasDownRecords(codes, results, urlOf) {
     const records = [];
@@ -5123,10 +7848,25 @@ async function jvMigrateDb() {
         if (flagged) return;
         const nf = storageManager.forage, of = storageManager.legacyForage;
         if (!nf || !of || typeof nf.getItem !== "function") return;
+        /* === V2.9.6 阶段2 二次返修（108 审查 R2 同族自查）===
+           旧写法把「读失败」和「该键不存在」都写成 null。新库只要读失败一个键，
+           jvDbSnapshotHasAny(newSnap) 就可能为 false → 判成「新库是空的」→ 拿旧库整表覆盖，
+           把用户在新版里已经积累的收藏冲掉。这与 R2 是同一个错误：**把读不到当成没有**。
+           现在记录读取失败数：只要新库有任何一个键读失败，本轮直接放弃迁移（旧库始终保留，
+           下次启动再试），宁可晚迁一次，也不冒覆盖的风险。 */
         const newSnap = {}, oldSnap = {};
+        let newReadFail = 0, oldReadFail = 0;
         for (const k of JV_DB_KEYS) {
-            try { newSnap[k] = await nf.getItem(k); } catch (e) { newSnap[k] = null; }
-            try { oldSnap[k] = await of.getItem(k); } catch (e) { oldSnap[k] = null; }
+            try { newSnap[k] = await nf.getItem(k); } catch (e) { newSnap[k] = null; newReadFail += 1; }
+            try { oldSnap[k] = await of.getItem(k); } catch (e) { oldSnap[k] = null; oldReadFail += 1; }
+        }
+        if (newReadFail > 0) {
+            jvWarn("DB 迁移：新库有 " + newReadFail + " 个键读取失败，已放弃本轮迁移（不改动任何数据，下次启动重试）");
+            return;
+        }
+        if (oldReadFail > 0 && !jvDbSnapshotHasAny(oldSnap)) {
+            jvWarn("DB 迁移：旧库有 " + oldReadFail + " 个键读取失败且其余为空，已放弃本轮迁移（无法确认旧库是否真的有数据）");
+            return;
         }
         if (!jvDbShouldMigrate(newSnap, oldSnap, flagged)) return;
         const counts = {};
@@ -5277,11 +8017,22 @@ new BroadcastChannel("jhs-channel").addEventListener("message", (async event => 
             ...finalOptions
         };
         -1 === defaultConfig.duration && (defaultConfig.close = !0);
-        const toast = Toastify(defaultConfig);
-        toast.showToast();
-        toast.closeShow = () => {
-            toast.toastElement.remove();
+        /* V2.9.1 T-A1：Toastify 改懒加载。showMessage 必须保持同步返回（:10919/:10929 两处调用方
+           拿到返回值后立刻调 .closeShow），故先返回占位对象，库就绪后再真正 showToast，
+           并把 closeShow 接到真实节点上；库最终拿不到则只是不弹提示，绝不抛异常。 */
+        const toast = { closeShow() {} };
+        const fireToast = () => {
+            try {
+                if ("function" != typeof Toastify) return;
+                const real = Toastify(defaultConfig);
+                real.showToast();
+                toast.closeShow = () => { try { real.toastElement.remove(); } catch (e) {} };
+            } catch (e) { try { console.warn("[JAV-MultiTag] Toastify 渲染失败：", e && e.message ? e.message : e); } catch (e2) {} }
         };
+        /* V2.9.2：Toastify 已回到 @require。保留 fireToast 的 typeof 守卫（库真缺失时不炸），
+           但不再走任何异步加载；同步路径下 closeShow 立刻可用，与 2.9.0 行为一致。 */
+        if ("function" == typeof Toastify) fireToast();
+        else { try { console.warn("[JAV-MultiTag] Toastify 未就绪，本条提示被跳过：", msg); } catch (e) {} }
         return toast;
     };
     unsafeWindow.show = window.show = {
@@ -5299,7 +8050,7 @@ new BroadcastChannel("jhs-channel").addEventListener("message", (async event => 
             document.documentElement.style.overflow = openLayerCount > 0 ? "hidden" : "";
         }), waitTime);
     }
-    window.showImageViewer = function(imgUrlOrContainer, altText = "") {
+    window.showImageViewer = async function(imgUrlOrContainer, altText = "") {
         let $container = null, isTempContainer = !1;
         if ("string" == typeof imgUrlOrContainer || imgUrlOrContainer instanceof String) {
             $container = $('<div class="temporary-container" style="display:none;">').append(`<img src="${imgUrlOrContainer}" alt="${altText}">`).appendTo("body");
@@ -5351,7 +8102,14 @@ new BroadcastChannel("jhs-channel").addEventListener("message", (async event => 
                 document.body.style.overflow = "";
                 smartToggleBodyScroll2();
             }
-        }, viewerInstance = new Viewer($container[0], options);
+        };
+        /* V2.9.1 T-A1：Viewer 改懒加载；库拿不到时清掉临时容器并给一行提示，不抛未捕获异常。 */
+        if (!(await jvLazyLib("viewer")) || "function" != typeof Viewer) {
+            try { isTempContainer && $container.remove(); } catch (e) {}
+            try { show.error("大图组件未就绪（@require 未成功加载，可在 Tampermonkey 中重新安装本脚本）"); } catch (e) {}
+            return;
+        }
+        const viewerInstance = new Viewer($container[0], options);
         viewerInstance.show();
     };
 }();
@@ -5374,8 +8132,16 @@ window.ImageHoverPreview = class {
         this.currentTarget = null;
         this.timer = null;
         this.imgElement = null;
+        this._previewSize = { width: 0, height: 0 };
+        this._pendingMove = null;
+        this._moveFrame = 0;
+        this._cancelMoveFrame = function (id) {
+            if (typeof window !== "undefined" && window.cancelAnimationFrame) window.cancelAnimationFrame(id);
+            else clearTimeout(id);
+        };
         this.boundElements = new WeakSet;
         this.boundMouseEnter = e => this.handleMouseEnter(e);
+        /* mouseenter不冒泡；入口统一由ListPagePlugin的冒泡委托提供，禁止逐卡旧路径。 */
         this.boundMouseLeave = e => this.handleMouseLeave(e);
         this.boundMouseMove = e => this.handleMouseMove(e);
         this.init();
@@ -5397,15 +8163,28 @@ window.ImageHoverPreview = class {
         document.body.appendChild(this.preview);
     }
     bindEvents() {
-        document.querySelectorAll(this.config.selector).forEach((el => {
-            if (!this.boundElements.has(el)) {
-                el.addEventListener("mouseenter", this.boundMouseEnter);
-                el.addEventListener("mouseleave", this.boundMouseLeave);
-                el.addEventListener("mousemove", this.boundMouseMove);
-                this.boundElements.add(el);
-            }
-        }));
+        /* 文档级冒泡委托：动态卡片无需重新绑定，SPA/增量扫描也不泄漏旧监听。 */
+        if (this._docDelegated) return;
+        this._docDelegated = true;
+        this._docOver = (e) => {
+            const el = e.target && e.target.closest ? e.target.closest(this.config.selector) : null;
+            if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+            this.handleMouseEnter({ currentTarget: el, clientX: e.clientX, clientY: e.clientY });
+        };
+        this._docOut = (e) => {
+            const el = e.target && e.target.closest ? e.target.closest(this.config.selector) : null;
+            if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+            this.handleMouseLeave({ currentTarget: el });
+        };
+        this._docMove = (e) => {
+            const el = e.target && e.target.closest ? e.target.closest(this.config.selector) : null;
+            if (el && el === this.currentTarget) this.handleMouseMove({ currentTarget: el, clientX: e.clientX, clientY: e.clientY });
+        };
+        document.addEventListener("mouseover", this._docOver, true);
+        document.addEventListener("mouseout", this._docOut, true);
+        document.addEventListener("mousemove", this._docMove, true);
     }
+    /* 保留兼容入口；鼠标进入事件由文档委托转交，不再逐卡绑定。 */
     handleMouseEnter(e) {
         clearTimeout(this.timer);
         this.currentTarget = e.currentTarget;
@@ -5421,9 +8200,10 @@ window.ImageHoverPreview = class {
             this.preview.innerHTML = `<img src="${imgUrl}" alt="预览图">`;
             this.imgElement = this.preview.querySelector("img");
             const {width: width, height: height} = this.calculateImageSize(img);
+            this._previewSize = { width: width, height: height };
             this.preview.style.width = `${width}px`;
             this.preview.style.height = `${height}px`;
-            this.preview.offsetHeight;
+            this._previewSize = this.measurePreview();
             this.preview.classList.add("active");
             this.handleMouseMove(e);
         };
@@ -5446,33 +8226,46 @@ window.ImageHoverPreview = class {
         };
     }
     handleMouseMove(e) {
-        if (!this.currentTarget || !this.preview.classList.contains("active")) return;
-        let {offsetX: offsetX, offsetY: offsetY} = this.config, left = e.clientX + offsetX, top = e.clientY + offsetY;
-        if (this.config.autoAdjustPosition) {
-            const previewWidth = this.preview.offsetWidth, previewHeight = this.preview.offsetHeight;
-            left + previewWidth > window.innerWidth && (left = e.clientX - previewWidth - offsetX);
-            top + previewHeight > window.innerHeight && (top = e.clientY - previewHeight - offsetY);
-            left = Math.max(0, left);
-            top = Math.max(0, top);
-        }
-        this.preview.style.left = `${left}px`;
-        this.preview.style.top = `${top}px`;
+        if (!this.currentTarget) return;
+        this._pendingMove = { clientX: e.clientX, clientY: e.clientY };
+        if (this._moveFrame) return;
+        const raf = window.requestAnimationFrame || (fn => window.setTimeout(fn, 16));
+        this._moveFrame = raf(() => {
+            this._moveFrame = 0;
+            if (!this.currentTarget || !this._pendingMove || !this.preview.classList.contains("active")) return;
+            const p = this._pendingMove;
+            let {offsetX: offsetX, offsetY: offsetY} = this.config, left = p.clientX + offsetX, top = p.clientY + offsetY;
+            if (this.config.autoAdjustPosition) {
+                const size = this._previewSize && (this._previewSize.width || this._previewSize.height) ? this._previewSize : this.measurePreview();
+                this._previewSize = size;
+                const previewWidth = size.width, previewHeight = size.height;
+                left + previewWidth > window.innerWidth && (left = p.clientX - previewWidth - offsetX);
+                top + previewHeight > window.innerHeight && (top = p.clientY - previewHeight - offsetY);
+                left = Math.max(0, left);
+                top = Math.max(0, top);
+            }
+            this.preview.style.left = `${left}px`;
+            this.preview.style.top = `${top}px`;
+        });
     }
     handleMouseLeave() {
+        if (this._moveFrame) { this._cancelMoveFrame(this._moveFrame); this._moveFrame = 0; }
+        this._pendingMove = null;
         this.preview.classList.remove("active");
         this.preview.style.display = "none";
         this.currentTarget = null;
         this.imgElement = null;
     }
     destroy() {
-        document.querySelectorAll(this.config.selector).forEach((el => {
-            if (this.boundElements.has(el)) {
-                el.removeEventListener("mouseenter", this.boundMouseEnter);
-                el.removeEventListener("mouseleave", this.boundMouseLeave);
-                el.removeEventListener("mousemove", this.boundMouseMove);
-                this.boundElements.delete(el);
-            }
-        }));
+        if (this._moveFrame) { this._cancelMoveFrame(this._moveFrame); this._moveFrame = 0; }
+        this._pendingMove = null;
+        if (this._docDelegated) {
+            document.removeEventListener("mouseover", this._docOver, true);
+            document.removeEventListener("mouseout", this._docOut, true);
+            document.removeEventListener("mousemove", this._docMove, true);
+            this._docDelegated = false;
+        }
+        this.boundElements.clear();
         this.preview && this.preview.parentNode && this.preview.parentNode.removeChild(this.preview);
     }
 };
@@ -5785,7 +8578,11 @@ window.ImageHoverPreview = class {
             this.isInitialized && this.container && (this.container.style.zIndex = "999999999");
         }
     }
-    if (isJavBus || isJavDb || isNewSite) {
+    /* V2.7.0 底线：轻量站本轮起也注册 Setting/History（用户 m00749「全部站点都要有按钮」），
+       这两个插件的方法体内部大量直接引用 clog.*。为保证「按钮点了不报错」，clog 创建门禁
+       同步放开到 isLightSite（仅创建自身实例，不额外注入任何业务功能）。
+       R-20 的历史教训仍成立：轻量站若拿不到 clog，任何裸 clog.xxx 都会打断调用链。 */
+    if (isJavBus || isJavDb || isNewSite || isLightSite) {
         try {
             unsafeWindow.parent.clog && "function" == typeof unsafeWindow.parent.clog.log ? window.clog = unsafeWindow.clog = unsafeWindow.parent.clog : window.clog = unsafeWindow.clog = new CLog;
         } catch (e) {
@@ -6888,15 +9685,18 @@ class Fc2Plugin extends BasePlugin {
                 $("#xunLeiSubtitleBtn").on("click", (() => this.getBean("DetailPageButtonPlugin").searchXunLeiSubtitle(carNum2)));
                 $("#magnetSearchBtn").on("click", (() => {
                     let magnetHub = this.getBean("MagnetHubPlugin").createMagnetHub(carNum2);
-                    layer.open({
+                    /* V2.9.0：同详情页那份，补 shadeClose + index 记账（见上方注释）。 */
+                    __jvMagnetLayer = layer.open({
                         type: 1,
                         title: "磁力搜索",
                         content: '<div id="magnetHubBox"></div>',
                         area: utils.getResponsiveArea([ "60%", "80%" ]),
                         scrollbar: !1,
+                        shadeClose: !0,
                         success: () => {
                             $("#magnetHubBox").append(magnetHub);
-                        }
+                        },
+                        end: () => { __jvMagnetLayer = null; }
                     });
                 }));
                 this.getBean("OtherSitePlugin").loadOtherSite(tempCarNum, carNum2).then();
@@ -7762,6 +10562,25 @@ class OtherSitePlugin extends BasePlugin {
     async loadOtherSite(carNum2, sourceCarNum) {
         if ("yes" !== await storageManager.getSetting("enableLoadOtherSite", "yes")) return;
         carNum2 || (carNum2 = this.getPageInfo().carNum);
+        /* V2.7.3（用户 m02718「B11 第三方站源」）：注入锚点抽成三级回落。
+           老实现写死 `$(".movie-panel-info")` 与 `$(".container .info")` 两个 javdb/javbus 容器，
+           T2 六站、avbase、onejav 一个都没有 → B11 在这些站是彻底空转（实测抓取 HTML 里
+           movie-panel-info 出现 0 次）。
+           新逻辑：①adapter 显式声明 otherSiteAnchor；②退到详情页按钮组所在锚点 detailBtnAnchor；
+           ③再退到 h1/h2。三级都取不到才放弃（此时连标题都没有，本来也没处放）。 */
+        const _resolveOtherSiteHost = function () {
+            if (!isNewSite || !activeAdapter) return null;
+            const tries = [activeAdapter.otherSiteAnchor, activeAdapter.detailBtnAnchor, "h1", "h2"];
+            for (let i = 0; i < tries.length; i++) {
+                const sel = tries[i];
+                if (!sel) continue;
+                try {
+                    const $hit = $(sel).first();
+                    if ($hit.length) return $hit;
+                } catch (e) {}
+            }
+            return null;
+        };
         const enabledSites = this.getEnabledSites(), html = `
             <div id="otherSiteBox" class="panel-block" style="${isJavDb ? "margin-top:8px;font-size:13px" : "margin-top:10px;font-size:13px"}; user-select: none; ">
                 <div style="display: flex;gap: 5px;flex-wrap: wrap">
@@ -7779,8 +10598,13 @@ class OtherSitePlugin extends BasePlugin {
                 </div>
             </div>
         `;
-        $(".movie-panel-info").append(html);
-        $(".container .info").append(html);
+        /* V2.7.3：新站走三级回落锚点，老站保持原有两行不变（零回归）。 */
+        const _otherHost = _resolveOtherSiteHost();
+        if (_otherHost && _otherHost.length) _otherHost.after(html);
+        else {
+            $(".movie-panel-info").append(html);
+            $(".container .info").append(html);
+        }
         $("#javTrailersBtn").on("click", (async event => {
             event.preventDefault();
             let settingObj = jvApplyHotkeyDefaults(await storageManager.getSetting());
@@ -8075,6 +10899,10 @@ class DetailPageButtonPlugin extends BasePlugin {
         this.waitDownHotKey = settingObj.waitDownHotKey;
         this.speedVideoHotKey = settingObj.speedVideoHotKey;
         this.bindHotkey().then();
+        /* V2.9.0（098 §5.3）：站点动作四键的唯一注册点在这里 —— 详情页与列表页共用同一批键，
+           回调内部按 window.isDetailPage 分支，列表页分支靠悬停卡取目标。
+           放在 handle() 里而不是 handle 外，是为了复用 settingObj 与 jvRebindHotkeys 的重绑链路。 */
+        try { jvActBindHotkeys(settingObj); } catch (e) { try { jvLog("warn", ["站点动作热键挂载失败", e]); } catch (e2) {} }
         this.hideVideoControls();
         window.isDetailPage && this.createMenuBtn();
     }
@@ -8135,16 +10963,23 @@ class DetailPageButtonPlugin extends BasePlugin {
             let _mh = this.getBean("MagnetHubPlugin");
             if (!_mh) return;
             let magnetHub = _mh.createMagnetHub(pageInfo.carNum);
-            layer.open({
+            /* V2.9.0（098 §五 5.4 / R-4）：用户反馈「弹窗必须手点 X 才能关」。
+               补三件事：点遮罩关（shadeClose）、Esc 关（setupEscClose 入栈）、
+               再按一次同一个快捷键关（把 index 落 __jvMagnetLayer 给 jvActMagnetToggle 用）。
+               只加关闭能力，createMagnetHub 的内容与渲染一行未动。 */
+            __jvMagnetLayer = layer.open({
                 type: 1,
                 title: "磁力搜索 " + pageInfo.carNum,
                 content: '<div id="magnetHubBox"></div>',
                 area: utils.getResponsiveArea([ "60%", "80%" ]),
                 scrollbar: !1,
+                shadeClose: !0,
                 success: () => {
                     $("#magnetHubBox").append(magnetHub);
-                }
+                },
+                end: () => { __jvMagnetLayer = null; }
             });
+            utils.setupEscClose(__jvMagnetLayer);
         }));
         const highlightMagnetPlugin = isNewSite ? null : this.getBean("HighlightMagnetPlugin"), enableMagnetsFilter = await storageManager.getSetting("enableMagnetsFilter", YES);
         $("#magnets-span").text(enableMagnetsFilter === YES ? "关闭磁力过滤" : "开启磁力过滤");
@@ -8309,7 +11144,8 @@ class DetailPageButtonPlugin extends BasePlugin {
                 scrollbar: !1,
                 area: utils.getResponsiveArea([ "60%", "70%" ]),
                 anim: -1,
-                success: (layero, index) => {
+                success: async (layero, index) => {
+                    if (!(await jvLazyLib("tabulator")) || "undefined" == typeof Tabulator) { try { $("#xunlei-table-container").html('<div style="padding:20px;color:#c00">表格组件未就绪（@require 未成功加载，可在 Tampermonkey 中重新安装本脚本）</div>'); } catch (e) {} return; }
                     new Tabulator("#xunlei-table-container", {
                         layout: "fitColumns",
                         placeholder: "暂无数据",
@@ -8456,7 +11292,13 @@ class DetailPageButtonPlugin extends BasePlugin {
         this.waitDownHotKey && (handlers[this.waitDownHotKey] = () => this.waitDownOne());
         this.speedVideoHotKey && (handlers[this.speedVideoHotKey] = () => this.speedVideo());
         const registerHotkey = (key, handler) => {
-            HotkeyManager.registerHotkey(key, (event => {
+            /* V2.9.0 P-0（098 §七 P0）：必须走 jvHotkeyRegister 记账。
+               旧实现直接调 HotkeyManager.registerHotkey 并丢弃返回 id，id 从不进 __jvHotkeyScopes；
+               于是 jvRebindHotkeys() 每次保存快捷键都 jvUnregisterScope("detail") 注销一个空数组，
+               再调本方法多挂一整套 7 个监听（只增不减），HotkeyManager.handleKeydown 遍历 Map
+               逐个回调 ⇒ 同一个键被触发 N 次。jvHotkeyRegister 只是「登记 + 记账」的薄封装，
+               键位判定与分发逻辑完全不变（src:2347-2365）。 */
+            jvHotkeyRegister("detail", key, (event => {
                 const activeElement = document.activeElement;
                 "INPUT" === activeElement.tagName || "TEXTAREA" === activeElement.tagName || activeElement.isContentEditable || (window.isDetailPage ? handler() : (message => {
                     const childIframe = $(".layui-layer-content iframe");
@@ -8465,9 +11307,9 @@ class DetailPageButtonPlugin extends BasePlugin {
                 })(key));
             }));
         };
-        window.isDetailPage && window.addEventListener("message", (event => {
-            handlers[event.data] && handlers[event.data]();
-        }));
+        if (window.__jvDetailMessageHandler) window.removeEventListener("message", window.__jvDetailMessageHandler);
+        window.__jvDetailMessageHandler = event => { handlers[event.data] && handlers[event.data](); };
+        window.isDetailPage && window.addEventListener("message", window.__jvDetailMessageHandler);
         Object.entries(handlers).forEach((([key, handler]) => {
             registerHotkey(key, handler);
         }));
@@ -8543,7 +11385,8 @@ class HistoryPlugin extends BasePlugin {
             $("#top-right-box").append('\n                    <a id="historyBtn" class="menu-btn main-tab-btn" style="background-color:#b68625 !important;">\n                        鉴定记录\n                    </a>\n               ');
             $("#historyBtn,#miniHistoryBtn").on("click", (event => this.openHistory()));
         }), 1, 1e4, !1);
-        if (isNewSite) {
+        /* V2.7.0 底线：轻量站也要有「鉴定记录」入口（用户 m00749 要求全站可见）。 */
+        if (isNewSite || isLightSite) {
             jvEnsureNewSiteEntries();
             $(document).on("click", "#jv-newsite-history-btn", (event => {
                 event.preventDefault();
@@ -8745,6 +11588,7 @@ class HistoryPlugin extends BasePlugin {
         };
     }
     async loadTableData() {
+        if (!(await jvLazyLib("tabulator")) || "undefined" == typeof Tabulator) { try { $("#table-container").html('<div style="padding:20px;color:#c00">表格组件未就绪（@require 未成功加载，可在 Tampermonkey 中重新安装本脚本）</div>'); } catch (e) {} return; }
         this.tableObj = new Tabulator("#table-container", {
             layout: "fitColumns",
             placeholder: "暂无数据",
@@ -8981,7 +11825,11 @@ class HistoryPlugin extends BasePlugin {
             let url = data.url;
             if (url.includes("javdb")) if (data.carNum.includes("FC2-")) {
                 const movieId = this.parseMovieId(url);
-                await this.getBean("Fc2Plugin").openFc2Page(movieId, data.carNum, url);
+                /* V2.7.3：javbus 分支同样没注册 Fc2Plugin（只有 isJavDb 块注册），
+                   历史数据里出现 FC2 番号时裸调会 TypeError，故与 openWaitCheck 一样先取再判空。 */
+                const _fc2 = this.getBean("Fc2Plugin");
+                if (_fc2) await _fc2.openFc2Page(movieId, data.carNum, url);
+                else window.open(url, "_blank");
             } else window.open(url, "_blank"); else utils.openPage(data.url, data.carNum, !1, event);
         }
     }
@@ -9842,6 +12690,7 @@ class BlacklistPlugin extends BasePlugin {
     async loadTableData() {
         this.checkBlacklist_ruleTime = await storageManager.getSetting("checkBlacklist_ruleTime") || 8760;
         const tableData = await this.getTableData();
+        if (!(await jvLazyLib("tabulator")) || "undefined" == typeof Tabulator) { try { $("#table-container").html('<div style="padding:20px;color:#c00">表格组件未就绪（@require 未成功加载，可在 Tampermonkey 中重新安装本脚本）</div>'); } catch (e) {} return; }
         this.tableObj = new Tabulator("#table-container", {
             layout: "fitColumns",
             placeholder: "暂无数据",
@@ -10209,6 +13058,31 @@ class ListPageButtonPlugin extends BasePlugin {
                 </div>
             `);
         }
+        /* V2.7.3（用户 m02718：avbase 勾 A8「列表页按钮组」、T2 六站同享）：
+           新站（isNewSite）原本 createMenuBtn 只有 isJavDb / isJavBus 两个分支，新站一个分支都不命中，
+           于是 T2 站与 avbase 的列表页按钮组恒空转。这里补第三个分支。
+           - 按钮一律内联样式：.menu-btn/.main-tab-btn 的底色定义在 javdbStyle/javBusStyle 里，
+             那两个 style 只在 javdb/javbus 注入，新站没有，套 class 会变成裸文字。
+           - 锚点用 adapter.selectors.boxSelector 的首个容器，插在卡片列表正上方（不猜位置）。
+           - 故意不提供「排序三态 / 按人数重排序」（A4/A5）：用户 m00930 明确 avbase 排除排序类，
+             而且这两键的实现绑死 .movie-list/.item，新站本来也用不了。
+           - 只挂已在 isNewSite 基础 10 插件里的 bean（Blacklist / ListPage 自身），不引入新依赖。 */
+        if (isNewSite && activeAdapter && activeAdapter.selectors) {
+            /* V2.9.0 R-2（098 §三）：声明了 listBtnsInline 的站点（当前只有 sukebei）把三键插进
+               表格上方的合并条第二槽，与入口三键并排；其余站点仍走原 boxSelector.before()。 */
+            const _inlineSlot = (activeAdapter.listBtnsInline ? jvMergedBarSlot("jv-sukebei-list-slot") : $());
+            const $listAnchor = _inlineSlot.length ? _inlineSlot : $(activeAdapter.selectors.boxSelector).first();
+            if ($listAnchor.length && 0 === $("#jv-newsite-list-btns").length) {
+                const _btnCss = "display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;margin-right:6px;font-size:13px;color:#fff;border-radius:4px;text-decoration:none;cursor:pointer;white-space:nowrap;";
+                $listAnchor.before(`
+                    <div id="jv-newsite-list-btns" style="${_inlineSlot.length ? "display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;" : "display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;"}">
+                        <a id="waitCheckBtn" style="${_btnCss}background-color:#56c938;${showWaitCheckBtn === NO ? "display:none;" : ""}"><span>打开待鉴定</span></a>
+                        <a id="waitDownBtn" style="${_btnCss}background-color:#2caac0;${showWaitDownBtn === NO ? "display:none;" : ""}"><span>打开已收藏</span></a>
+                        <a id="blacklistBtn" style="${_btnCss}background-color:#34393f;"><span>演员黑名单</span></a>
+                    </div>
+                `);
+            }
+        }
         const newVideoPlugin = window.pluginManager.getBean("NewVideoPlugin");
         newVideoPlugin && newVideoPlugin.showNewVideoCount().then();
     }
@@ -10348,7 +13222,13 @@ class ListPageButtonPlugin extends BasePlugin {
             const {carNum: carNum2, aHref: aHref} = this.getBoxCarInfo($box2);
             if (carNum2.includes("FC2-")) {
                 const movieId = this.parseMovieId(aHref);
-                this.getBean("Fc2Plugin").openFc2Page(movieId, carNum2, aHref);
+                /* V2.7.3：新站分支（T2 六站 / avbase）只有在 adapter.extraPlugins 里列了 Fc2Plugin
+                   才有这个 bean（如 fc2dbNet/fd2ppv/sukebei）；其余新站遇到 FC2- 番号时
+                   getBean 返回 undefined，裸调 .openFc2Page 会直接 TypeError 打断整个列表遍历。
+                   故先取再判空，没有 Fc2Plugin 就退化成普通新标签打开。 */
+                const _fc2 = this.getBean("Fc2Plugin");
+                if (_fc2) _fc2.openFc2Page(movieId, carNum2, aHref);
+                else window.open(aHref);
             } else {
                 let url = aHref + (aHref.includes("?") ? "&autoPlay=1" : "?autoPlay=1");
                 window.open(url);
@@ -10365,7 +13245,10 @@ class ListPageButtonPlugin extends BasePlugin {
             let data = favoriteList[i], carNum2 = data.carNum, url = data.url;
             if (carNum2.includes("FC2-")) {
                 const movieId = this.parseMovieId(url);
-                await this.getBean("Fc2Plugin").openFc2Page(movieId, carNum2, url);
+                /* V2.7.3：同 openWaitCheck —— 新站不一定注册了 Fc2Plugin，先取再判空。 */
+                const _fc2 = this.getBean("Fc2Plugin");
+                if (_fc2) await _fc2.openFc2Page(movieId, carNum2, url);
+                else window.open(url);
             } else window.open(url);
             clog.debug("打开已收藏", carNum2, url);
         }
@@ -10619,6 +13502,12 @@ class ListPagePlugin extends BasePlugin {
         await this.doFilter();
         this.bindClick().then();
         this.bindListPageHotKey().then();
+        /* V2.9.0 P4（098 §五）：站点动作三键在列表页也要能按。
+           不能塞进 bindListPageHotKey() 里 —— 那个方法在「列表页启用快捷键」开关关闭时会
+           在 jvImageHotkeyOn() 处早退，而站点动作是独立能力，不该被封面六态键的开关连坐。 */
+        if (typeof jvActBindHotkeys === "function" && isJavDb) {
+            jvActBindHotkeys(jvApplyHotkeyDefaults(await storageManager.getSetting())).then();
+        }
         this.rememberTagExpand();
         $(this.getSelector().itemSelector + " a").attr("target", "_blank");
         this.checkDom();
@@ -11141,7 +14030,7 @@ class ListPagePlugin extends BasePlugin {
             event.preventDefault();
             event.stopPropagation();
             if ($(event.target).closest("div.meta-buttons").length) return;
-            const $box2 = $(event.target).closest(".item"), {carNum: carNum2, aHref: aHref} = this.getBoxCarInfo($box2);
+            const $box2 = jvCardOf(event.target), {carNum: carNum2, aHref: aHref} = this.getBoxCarInfo($box2);
             let dialogOpenDetail = await storageManager.getSetting("dialogOpenDetail", YES);
             if (aHref.includes("123av")) this.getBean("Fc2By123AvPlugin").open123AvFc2Dialog(carNum2, aHref); else if (dialogOpenDetail === YES) {
                 utils.openPage(aHref, carNum2, !0, event);
@@ -11156,7 +14045,7 @@ class ListPagePlugin extends BasePlugin {
         }));
         $(selector.boxSelector).on("click", ".item .video-title", (async event => {
             if ($(event.target).closest('[class^="jhs-match-"]').length) return;
-            const $box2 = $(event.currentTarget).closest(".item"), {carNum: carNum2, aHref: aHref} = this.getBoxCarInfo($box2);
+            const $box2 = jvCardOf(event.currentTarget), {carNum: carNum2, aHref: aHref} = this.getBoxCarInfo($box2);
             if (aHref.includes("123av")) {
                 event.preventDefault();
                 this.getBean("Fc2By123AvPlugin").open123AvFc2Dialog(carNum2, aHref);
@@ -11164,7 +14053,7 @@ class ListPagePlugin extends BasePlugin {
         }));
         $(selector.boxSelector).on("contextmenu", ".item img, .item video", (async event => {
             event.preventDefault();
-            const $box2 = $(event.target).closest(".item"), {carNum: carNum2, url: url, publishTime: publishTime} = this.getBoxCarInfo($box2);
+            const $box2 = jvCardOf(event.target), {carNum: carNum2, url: url, publishTime: publishTime} = this.getBoxCarInfo($box2);
             let $actor = isJavDb ? $(".actor-section-name") : $(".avatar-box .photo-info .pb10"), actorName = "";
             $actor.length && (actorName = $actor.text().trim().split(",")[0].replace("(無碼)", ""));
             utils.q(event, `是否屏蔽番号 ${carNum2}?`, (async () => {
@@ -11196,9 +14085,13 @@ class ListPagePlugin extends BasePlugin {
     }
     async bindListPageHotKey() {
         this.$currentImage = null;
-        $(document).on("mouseenter", this.getSelector().coverImgSelector, (e => {
+        $(document).off(".jvListHover");
+        /* mouseover/out 冒泡，委托到document；用relatedTarget排除同一封面内部移动。 */
+        $(document).on("mouseover.jvListHover", this.getSelector().coverImgSelector, (e => {
+            if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return;
             this.$currentImage = $(e.currentTarget);
-        })).on("mouseleave", this.getSelector().coverImgSelector, (() => {
+        })).on("mouseout.jvListHover", this.getSelector().coverImgSelector, (e => {
+            if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return;
             this.$currentImage = null;
         }));
         let settingObj = jvApplyHotkeyDefaults(await storageManager.getSetting());
@@ -11238,7 +14131,7 @@ class ListPagePlugin extends BasePlugin {
             showAllItemHotKey: "showAllItem"
         }, registerToggleHotkey = (hotkeyName, settingKey) => {
             const hotkeyString = this[hotkeyName];
-            hotkeyString && HotkeyManager.registerHotkey(hotkeyString, (async event => {
+            hotkeyString && jvHotkeyRegister("list", hotkeyString, (async event => {
                 const newVal = await storageManager.getSetting(settingKey) === YES ? NO : YES;
                 await storageManager.saveSettingItem(settingKey, newVal);
                 window.refresh();
@@ -11247,7 +14140,8 @@ class ListPagePlugin extends BasePlugin {
         for (const hotkeyName in HOTKEY_REGISTRY) if (HOTKEY_REGISTRY.hasOwnProperty(hotkeyName)) {
             registerToggleHotkey(hotkeyName, HOTKEY_REGISTRY[hotkeyName]);
         }
-        if (this.enableImageHotKey === NO) return;
+        /* V2.7.4（P0-C）：总开关缺省视为「开」（jvImageHotkeyOn），显式 NO 才早退。 */
+        if (!jvImageHotkeyOn(settingObj)) return;
         const handleAction = async (boxInfo, status) => {
             setTimeout((async () => {
                 let actorName = await this.parseActressName(boxInfo.url);
@@ -11280,18 +14174,18 @@ class ListPagePlugin extends BasePlugin {
         this.waitDownHotKey && (handlers[this.waitDownHotKey] = boxInfo => {
             handleAction(boxInfo, Status_WAIT_DOWN);
         });
-        this.clogHotKey && HotkeyManager.registerHotkey(this.clogHotKey, (event => {
+        this.clogHotKey && jvHotkeyRegister("list", this.clogHotKey, (event => {
             clog.toggleExpandCollapsed();
         }));
-        this.foldCategoryHotKey && HotkeyManager.registerHotkey(this.foldCategoryHotKey, (event => {
+        this.foldCategoryHotKey && jvHotkeyRegister("list", this.foldCategoryHotKey, (event => {
             const $btn = $("#foldCategoryBtn");
             $btn.length && $btn[0].click();
         }));
         const registerImageHotkey = (key, handler) => {
-            HotkeyManager.registerHotkey(key, (event => {
+            jvHotkeyRegister("list", key, (event => {
                 const activeElement = document.activeElement;
                 if (!("INPUT" === activeElement.tagName || "TEXTAREA" === activeElement.tagName || activeElement.isContentEditable) && this.$currentImage) {
-                    const $box2 = this.$currentImage.closest(".item"), boxInfo = this.getBoxCarInfo($box2);
+                    const $box2 = jvCardOf(this.$currentImage), boxInfo = this.getBoxCarInfo($box2);
                     handler(boxInfo);
                 }
             }));
@@ -11340,6 +14234,21 @@ class ListPagePlugin extends BasePlugin {
                         img.dataset.hdReplaced = "true";
                     }
                 }
+                /* V2.7.3（用户 m02718「B4 封面换源」）：新站分支。
+                   老实现只有 isJavDb / isJavBus 两条硬编码规则，T2 六站走不进来 → B4 恒空转。
+                   新站图源各不相同（实测：jav321 用 dmm 的 ...ps.jpg、javranking 已是 pl.jpg 无需升级、
+                   fc2db 本来就是 1024x1024 原图、fd2ppv 封面由 JS 模板注入），所以不能写死一条规则，
+                   改为「站自己声明 hdCover(img) 函数，返回新 src 或空串」。未声明的站整段跳过。 */
+                else if (isNewSite && activeAdapter && typeof activeAdapter.hdCover === "function") {
+                    try {
+                        const newSrc = activeAdapter.hdCover(img);
+                        if (newSrc && newSrc !== img.src) {
+                            img.dataset.oldSrc = img.src;
+                            img.src = newSrc;
+                            img.dataset.hdReplaced = "true";
+                        }
+                    } catch (e) { jvWarn("封面换源跳过", e && e.message ? e.message : e); }
+                }
             }
         }));
         storageManager.getSetting("hoverBigImg", NO).then((hoverBigImg => {
@@ -11386,6 +14295,61 @@ class ListPagePlugin extends BasePlugin {
     }
     addJumpPageControl() {
         if ($("#gemini-jump-page-control").length > 0) return;
+        /* V2.7.3（用户 m02718：avbase / T2 六站勾 A9「跳页控件」）：
+           老实现只认 javdb/javbus 的 Bulma 分页类（.pagination-link.is-current 判定有没有分页、
+           .pagination-list 当插入锚点），新站一个类都没有 → A9 恒空转。
+           新站分支改成读 adapter.selectors.nextPageSelector：「有下一页链接」即视为有分页，
+           控件插在 boxSelector 容器之后，页码参数沿用 resortPageParam 的默认 "page"（与 avbase
+           实测一致：/?q=XXX&page=2），只在该参数确实存在于分页链接里时才用。
+           老站两条原样的分支保持不动（零回归）。 */
+        const _isNewSitePage = isNewSite && activeAdapter && activeAdapter.selectors;
+        if (_isNewSitePage) {
+            if ($("#jv-newsite-jump-page").length > 0) return;
+            const _nextSel = activeAdapter.selectors.nextPageSelector;
+            const _nextA = _nextSel ? document.querySelector(_nextSel) : null;
+            if (!_nextA) return;
+            /* 页码参数：jvResortConfig() 是 Promise（读库），这里不能同步取，故直接用默认 "page"。
+               avbase 实测就是 ?q=XXX&page=2；onejav 是 ?page=2。若日后某站不同，
+               只需给 adapter 加 pageParam 字段（下方已支持覆盖）。 */
+            const _pageParam = (activeAdapter.pageParam || "page");
+            let _curPage = 1;
+            try {
+                const _u = new URL(_nextA.getAttribute("href") || _nextA.href || "", window.location.href);
+                const _n = parseInt(_u.searchParams.get(_pageParam), 10);
+                if (!isNaN(_n) && _n > 1) _curPage = _n - 1;
+                else {
+                    const _m = new RegExp("[/_-]" + _pageParam + "[/_-]?(\\d+)", "i").exec(window.location.pathname);
+                    if (_m) _curPage = parseInt(_m[1], 10) || 1;
+                }
+            } catch (e) { _curPage = 1; }
+            const $wrap = $("<div>", {
+                id: "jv-newsite-jump-page",
+                style: "display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0;font-size:13px;"
+            });
+            const $input = $("<input>", {
+                type: "number", id: "jv-newsite-jump-input", placeholder: "页码", min: "1",
+                value: _curPage + 1,
+                style: "width:70px;height:28px;padding:0 6px;border:1px solid #ccc;border-radius:4px;font-size:13px;box-sizing:border-box;"
+            });
+            const $btn = $("<button>", {
+                type: "button",
+                text: "跳转",
+                style: "height:28px;padding:0 12px;border:1px solid #ccc;border-radius:4px;background:#f0f0f0;font-size:13px;cursor:pointer;"
+            });
+            const _go = () => {
+                const n = parseInt($input.val(), 10);
+                if (isNaN(n) || n < 1) { $input.focus(); return; }
+                const u = new URL(window.location.href);
+                u.searchParams.set(_pageParam, String(n));
+                window.location.href = u.toString();
+            };
+            $btn.on("click", _go);
+            $input.on("keypress", function (e) { if (13 === e.which) { _go(); e.preventDefault(); } });
+            $wrap.append($("<span>", { text: "跳到第" })).append($input).append($("<span>", { text: "页" })).append($btn);
+            const $anchor = $(activeAdapter.selectors.boxSelector).last();
+            if ($anchor.length) $anchor.after($wrap);
+            return;
+        }
         if (0 === $(".pagination-link.is-current").length) return;
         const currentPageNum = utils.getUrlParam(currentHref, "page") || 1, $input = $("<input>", {
             type: "number",
@@ -11830,11 +14794,71 @@ class SettingPlugin extends BasePlugin {
                 }
             `);
         return `
-            <style>${containerWidthCss}.nav-btn::after{content:none !important;}#cache-data-display pre{font-family: Consolas,Monaco,'Andale Mono',monospace;white-space: pre-wrap;word-wrap: break-word;line-height: 1.5;color: #333;border: 1px solid #ddd;}.cache-item{transition: all 0.2s ease;}.cache-item:hover{box-shadow: 0 2px 8px rgba(0,0,0,0.1);transform: translateY(-2px);}.tooltip-icon{display: inline-block;width: 16px;height: 16px;line-height: 16px;text-align: center;border-radius: 50%;background-color: #ccc;color: white;font-size: 12px;margin-right: 5px;cursor: help;}.setting-item{display: flex;align-items: baseline;justify-content: space-between;margin-bottom: 3px;padding: 3px;/*border: 1px solid #ddd;border-radius: 5px;*/}.simple-setting .setting-item{align-items:center;}.setting-label{font-size: 14px;min-width: 160px;font-weight: bold;margin-right: 10px;}.form-content{max-width: 160px;min-width: 160px;box-sizing: border-box;}/* UI-01 修复：宽控件（EMBY 服务器地址/API 密钥/描边样式/人数正则）需要更宽的容器， 原先 160px 限宽 + 内联 260px 会造成横向溢出被裁切。单独放宽这类容器，其余控件保持 160px。 */ .form-content.wide{max-width: 300px;min-width: 300px;box-sizing: border-box;}.form-content *{width: 100%;padding: 5px;margin-right: 10px;text-align: center;box-sizing: border-box;}/* R7 补修（notes/022 P1-4）：开关类控件不吃 .form-content * 的 100% 宽与 5px 内边距， 统一按 .mini-switch 自身的 40x20 渲染，避免同一弹窗里各页开关尺寸不一致。 */ .form-content input.mini-switch{width: 40px;min-width: 40px;padding: 0;margin-right: 0;box-sizing: border-box;}/* 026 方案②：页内分组标题。domain-panel 原有 32 项混排（域名 8 + 跳转配色 8 + 重排序/发行日期 8 + 行为参数 5 + 本地番号 3）， 加分组标题让用户能看出每组在讲什么，不改变任何控件归属与键值。 */ .jv-group-title{margin: 14px 0 6px;padding: 4px 8px;background: #eef4fd;border-left: 3px solid #236ed0;border-radius: 3px;font-size: 13px;font-weight: bold;color: #1a4b8c;box-sizing: border-box;}.jv-group-title:first-child{margin-top: 0;}/* DISP-02：标题内番号链接 hover 反馈 */ .jv-title-link:hover{text-decoration: underline;}.keyword-label{display: inline-flex;align-items: center;padding: 4px 8px;border-radius: 4px;font-size: 14px;position: relative;margin-left: 8px;margin-bottom: 5px;}.keyword-remove{margin-left: 6px;cursor: pointer;font-size: 12px;line-height: 1;}.keyword-input{padding: 6px 12px;border: 1px solid #ccc;border-radius: 4px;font-size: 14px;float:right;}.add-tag-btn{padding: 6px 12px;background-color: #e2e8f0;color: #334155;border: none;border-radius: 4px;cursor: pointer;font-size: 14px;margin-left: 8px;float:right;}.add-tag-btn:hover{background-color: #cbd5e1;}.tag-box{margin-top:15px;}#saveBtn,#moreBtn,#helpBtn,#clean-all{padding: 8px 20px;background-color: #4CAF50;color: white;border: none;border-radius: 4px;cursor: pointer;font-size: 16px;margin-top: 10px;}#saveBtn:hover{background-color: #45a049;}#moreBtn{background-color: #5cb85c;color: white;}#moreBtn:hover{background-color: #4cae4c;}#helpBtn{background-color: #e67e22;color: white;}#helpBtn:hover{background-color: #d35400;}.simple-setting,.mini-simple-setting{display: none;background: rgba(255,255,255,1);position: absolute;top: ${isJavDb ? "35px" : "25px"};right: ${isJavDb ? "-300%" : "0"};z-index: 1000;border: 1px solid #ddd;border-radius: 4px;box-shadow: 0 2px 10px rgba(0,0,0,0.1);padding: 0;margin-top: 5px;/* 稍微拉开一点距离 */ color: #333;}.mini-switch{appearance: none;-webkit-appearance: none;width: 40px;height: 20px;background: #e0e0e0;border-radius: 20px;position: relative;cursor: pointer;outline: none;/*transition: all 0.2s ease;*/}.mini-switch:checked{background: #4CAF50;}.mini-switch::before{content: "";position: absolute;width: 16px;height: 16px;border-radius: 50%;background: white;top: 2px;left: 2px;box-shadow: 0 1px 3px rgba(0,0,0,0.2);/*transition: all 0.2s ease;*/}.mini-switch:checked::before{left: calc(100% - 18px);}.side-menu-item{padding: 12px 12px;cursor: pointer;color: #333;border-left: 3px solid transparent;transition: all 0.2s;display: flex;gap: 5px;}.side-menu-item .icon{height: 24px;width: 24px;}.side-menu-item:hover{background-color: #e9e9e9;}.side-menu-item.active{background-color: #e0e0e0;border-left: 3px solid #5d87c2;font-weight: bold;}.content-panel{display: none;margin-top:20px;padding: 0 10px 10px 0;height: 100%;overflow-x: hidden;overflow-y: auto;}.content-panel.active{display: block;}input[type="checkbox"]:disabled{opacity: 0.6;cursor: default !important;}</style>
+            <style>${containerWidthCss}.nav-btn::after{content:none !important;}#cache-data-display pre{font-family: Consolas,Monaco,'Andale Mono',monospace;white-space: pre-wrap;word-wrap: break-word;line-height: 1.5;color: #333;border: 1px solid #ddd;}.cache-item{transition: all 0.2s ease;}.cache-item:hover{box-shadow: 0 2px 8px rgba(0,0,0,0.1);transform: translateY(-2px);}.tooltip-icon{display: inline-block;width: 16px;height: 16px;line-height: 16px;text-align: center;border-radius: 50%;background-color: #ccc;color: white;font-size: 12px;margin-right: 5px;cursor: help;}.setting-item{display: flex;align-items: baseline;justify-content: space-between;margin-bottom: 3px;padding: 3px;/*border: 1px solid #ddd;border-radius: 5px;*/}.simple-setting .setting-item{align-items:center;}.setting-label{font-size: 14px;min-width: 160px;font-weight: bold;margin-right: 10px;}.form-content{max-width: 160px;min-width: 160px;box-sizing: border-box;}/* UI-01 修复：宽控件（EMBY 服务器地址/API 密钥/描边样式/人数正则）需要更宽的容器， 原先 160px 限宽 + 内联 260px 会造成横向溢出被裁切。单独放宽这类容器，其余控件保持 160px。 */ .form-content.wide{max-width: 300px;min-width: 300px;box-sizing: border-box;}.form-content *{width: 100%;padding: 5px;margin-right: 10px;text-align: center;box-sizing: border-box;}/* R7 补修（notes/022 P1-4）：开关类控件不吃 .form-content * 的 100% 宽与 5px 内边距， 统一按 .mini-switch 自身的 40x20 渲染，避免同一弹窗里各页开关尺寸不一致。 */ .form-content input.mini-switch{width: 40px;min-width: 40px;padding: 0;margin-right: 0;box-sizing: border-box;}/* 026 方案②：页内分组标题。domain-panel 原有 32 项混排（域名 8 + 跳转配色 8 + 重排序/发行日期 8 + 行为参数 5 + 本地番号 3）， 加分组标题让用户能看出每组在讲什么，不改变任何控件归属与键值。 */ .jv-group-title{margin: 14px 0 6px;padding: 4px 8px;background: #eef4fd;border-left: 3px solid #236ed0;border-radius: 3px;font-size: 13px;font-weight: bold;color: #1a4b8c;box-sizing: border-box;}.jv-group-title:first-child{margin-top: 0;}/* DISP-02：标题内番号链接 hover 反馈 */ .jv-title-link:hover{text-decoration: underline;}.keyword-label{display: inline-flex;align-items: center;padding: 4px 8px;border-radius: 4px;font-size: 14px;position: relative;margin-left: 8px;margin-bottom: 5px;}.keyword-remove{margin-left: 6px;cursor: pointer;font-size: 12px;line-height: 1;}.keyword-input{padding: 6px 12px;border: 1px solid #ccc;border-radius: 4px;font-size: 14px;float:right;}.add-tag-btn{padding: 6px 12px;background-color: #e2e8f0;color: #334155;border: none;border-radius: 4px;cursor: pointer;font-size: 14px;margin-left: 8px;float:right;}.add-tag-btn:hover{background-color: #cbd5e1;}.tag-box{margin-top:15px;}#saveBtn,#moreBtn,#helpBtn,#clean-all{padding: 8px 20px;background-color: #4CAF50;color: white;border: none;border-radius: 4px;cursor: pointer;font-size: 16px;margin-top: 10px;}#saveBtn:hover{background-color: #45a049;}#moreBtn{background-color: #5cb85c;color: white;}#moreBtn:hover{background-color: #4cae4c;}#helpBtn{background-color: #e67e22;color: white;}#helpBtn:hover{background-color: #d35400;}.simple-setting,.mini-simple-setting{display: none;background: rgba(255,255,255,1);position: absolute;top: ${isJavDb ? "35px" : "25px"};right: ${isJavDb ? "-300%" : "0"};z-index: 1000;border: 1px solid #ddd;border-radius: 4px;box-shadow: 0 2px 10px rgba(0,0,0,0.1);padding: 0;margin-top: 5px;/* 稍微拉开一点距离 */ color: #333;}.mini-switch{appearance: none;-webkit-appearance: none;width: 40px;height: 20px;background: #e0e0e0;border-radius: 20px;position: relative;cursor: pointer;outline: none;/*transition: all 0.2s ease;*/}.mini-switch:checked{background: #4CAF50;}.mini-switch::before{content: "";position: absolute;width: 16px;height: 16px;border-radius: 50%;background: white;top: 2px;left: 2px;box-shadow: 0 1px 3px rgba(0,0,0,0.2);/*transition: all 0.2s ease;*/}.mini-switch:checked::before{left: calc(100% - 18px);}.side-menu-item{padding: 12px 12px;cursor: pointer;color: #333;border-left: 3px solid transparent;transition: all 0.2s;display: flex;gap: 5px;}.side-menu-item .icon{height: 24px;width: 24px;}.side-menu-item:hover{background-color: #e9e9e9;}.side-menu-item.active{background-color: #e0e0e0;border-left: 3px solid #5d87c2;font-weight: bold;}.content-panel{display: none;margin-top:20px;padding: 0 10px 10px 0;height: 100%;overflow-x: hidden;overflow-y: auto;}.content-panel.active{display: block;}input[type="checkbox"]:disabled{opacity: 0.6;cursor: default !important;}
+/* === V2.7.2 UI-02 修复（用户 m01923 缺陷1）：设置面板内容显示不全 / 控件横向溢出面板 ===
+   老病根（与 UI-01 同源，只在 .form-content.wide 上打过一次补丁，没治本）：
+   ① .setting-item 是 flex + justify-content:space-between，子项 .setting-label min-width:160px
+      与 .form-content 160px（wide 300px）都是**硬 min-width**，两者相加 320~460px 起步，
+      面板窄于该宽度时必然横向溢出；
+   ② 外层容器原本是 overflow:hidden → 溢出的部分直接被**裁掉**，用户看到的就是"显示不全"、
+      "部分设置界面超出面板"；
+   ③ 面板宽度由 getResponsiveArea() 决定：>=1200px 宽屏取 55%、768~1199 取 70%、<768 取 95%，
+      再减去左侧 140px 侧边栏，窄屏下可用宽度远小于 460px。
+   对策（只加样式、不动任何控件结构与键值）：
+   A. 外层容器已改为可滚动（overflow-y:auto + min-height:0），overflow:hidden 的裁切不再发生；
+   B. 放开硬 min-width：label 可收缩、form-content 用 max-width:100% 自适应；
+   C. .setting-item 允许换行，窄屏（<=900px）直接竖排：label 一行、控件下一行占满；
+   D. .form-content.wide 不再固定 300px，改为 max-width:100%；
+   E. content-panel 取消 height:100%，避免与外层滚动容器形成双滚动条。 */
+.content-panel{height:auto !important;}
+.content-panel .setting-item{flex-wrap:wrap;row-gap:4px;}
+.content-panel .setting-label{min-width:0;flex:1 1 auto;max-width:100%;}
+.content-panel .form-content{min-width:0;max-width:100%;flex:0 1 auto;}
+.content-panel .form-content.wide{min-width:0;max-width:100%;}
+.content-panel .form-content *{max-width:100%;}
+.content-panel .form-content input[type="text"],
+.content-panel .form-content input[type="number"],
+.content-panel .form-content textarea,
+.content-panel .form-content select{min-width:0;max-width:100%;}
+@media (max-width:1100px){
+    .content-panel .setting-item{flex-direction:column;align-items:stretch;}
+    .content-panel .setting-label{margin-right:0;margin-bottom:2px;}
+    .content-panel .form-content,
+    .content-panel .form-content.wide{width:100%;max-width:100%;min-width:0;}
+    .content-panel .form-content *{width:100%;}
+    .content-panel .form-content input.mini-switch{width:40px;min-width:40px;}
+    .content-panel .form-content input[type="color"]{width:100%;min-width:0;}
+}
+/* === V2.8.0 层4 4-A（总账缺陷 ④⑦）：设置面板主题隔离 + 左栏不换行兜底 ===
+   ① 面板背景/前景色过去完全跟随站点：javday 深色主题把内容区刷成浅灰底，
+      javranking 暗色主题又把文字刷成极淡的灰 —— 控件与说明几乎读不出来。
+      这里给内容区与左栏钉死中性配色（白底 #333 字），不依赖任何站点变量；
+   ② 左栏 .side-menu-item 是 140px 固定宽度里的长中文条目，窄面板里会被挤成两行或溢出，
+      补「不换行 + 省略号」兜底；
+   ③ 根容器与主区补 min-width:0，避免 flex 子项被内容顶宽后整体横向溢出。 */
+.jv-setting-root{min-width:0;}
+.jv-setting-root .jv-setting-side{background:#f5f5f5 !important;color:#333 !important;min-width:0;}
+.jv-setting-root .side-menu-item{
+    color:#333 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    max-width:100%;box-sizing:border-box;
+}
+.jv-setting-root .jv-setting-main{min-width:0;}
+.jv-setting-root .content-panel{background:#fff !important;color:#333 !important;}
+/* 只钉结构性的两个文字载体；不再对 span/p/h* 统一上色 —— 面板里本来就有彩色预览块与
+   状态色文字（六态色块、颜色示例），一刀切会把它们全刷成灰色。 */
+.jv-setting-root .content-panel .setting-item,
+.jv-setting-root .content-panel .setting-label,
+.jv-setting-root .content-panel label{color:#333 !important;}
+.jv-setting-root .content-panel input[type="text"],
+.jv-setting-root .content-panel input[type="number"],
+.jv-setting-root .content-panel textarea,
+.jv-setting-root .content-panel select{background:#fff !important;color:#333 !important;}
+</style>
         `;
     }
     async handle() {
-        await storageManager.getSetting("enableClog", YES) === YES && clog.show();
+        /* V2.7.0：轻量站无 clog，改 jvClogCall（内部判空，永不抛）。 */
+        await storageManager.getSetting("enableClog", YES) === YES && jvClogCall("show");
         if (isJavDb) {
             let handleResize2 = function() {
                 if ($(".navbar-search").is(":hidden")) {
@@ -11859,40 +14883,42 @@ class SettingPlugin extends BasePlugin {
             isDetailPage && $("h3").before('\n                    <div class="container-fluid" style="margin-top:20px">\n                        <div id="top-right-box" style="position: relative; display: flex; flex-grow: 1;justify-content: flex-end;z-index: 12345679 !important;">\n                            <div class="setting-box">\n                                <a id="setting-btn" class="menu-btn main-tab-btn" style="background-color:#6e685e !important;">\n                                    <span>设置</span>\n                                </a>\n                                <div class="simple-setting"></div>\n                            </div>\n                        </div>\n                    </div>\n               ');
         }
         $(".main-nav, .container-fluid").on("click", "#setting-btn, #mini-setting-btn", (() => {
-            clog.lowZIndex();
+            jvClogCall("lowZIndex");
             this.openSettingDialog();
         }));
-        if (isNewSite) {
+        /* V2.7.0 底线：轻量站也要能打开设置（clog 判空，走 jvClogCall）。 */
+        if (isNewSite || isLightSite) {
             jvEnsureNewSiteEntries();
             $(document).on("click", "#jv-newsite-setting-btn", (event => {
                 event.preventDefault();
-                clog.lowZIndex();
+                jvClogCall("lowZIndex");
                 this.openSettingDialog();
             }));
         }
         $(".main-nav, .container-fluid").on("mouseenter", ".setting-box", (async () => {
             $(".simple-setting").html(await this.simpleSetting()).show();
             this.initSimpleSettingForm().then();
-            clog.lowZIndex();
+            jvClogCall("lowZIndex");
         })).on("mouseleave", ".setting-box", (() => {
             $(".simple-setting").html("").hide();
         }));
         $(".main-nav, .container-fluid").on("mouseenter", ".mini-setting-box", (async () => {
             $(".mini-simple-setting").html(await this.simpleSetting()).show();
             this.initSimpleSettingForm().then();
-            clog.lowZIndex();
+            jvClogCall("lowZIndex");
         })).on("mouseleave", ".mini-setting-box", (() => {
             $(".mini-simple-setting").html("").hide();
         }));
         /* 批次 2-3（058 §1D 条款3）：新站悬停迷你预览。
            老站靠 .setting-box / .mini-setting-box 的委托；新站入口可能被塞进 body 兜底容器，
            故这里用 document 级委托，命中 #jv-newsite-entry-box 时复用同一份 simpleSetting()。
-           预览只是一部分，点「设置」仍进完整弹窗。 */
+           预览只是一部分，点「设置」仍进完整弹窗。
+           V2.7.0：门禁由 isNewSite 放开到 isLightSite（用户 m00749 全站底线）。 */
         $(document).on("mouseenter", "#jv-newsite-entry-box", (async () => {
-            if (!isNewSite) return;
+            if (!isNewSite && !isLightSite) return;
             $("#jv-newsite-entry-box .simple-setting").html(await this.simpleSetting()).show();
             this.initSimpleSettingForm().then();
-            clog.lowZIndex();
+            jvClogCall("lowZIndex");
         })).on("mouseleave", "#jv-newsite-entry-box", (() => {
             $("#jv-newsite-entry-box .simple-setting").html("").hide();
         }));
@@ -11921,8 +14947,8 @@ class SettingPlugin extends BasePlugin {
         }));
         const coverButtonPlugin = this.getBean("CoverButtonPlugin") || { screenSvg: "", videoSvg: "", handleSvg: "", siteSvg: "", copySvg: "" };
         let settingHtml = `
-            <div style="display: flex; height: 100%;">
-                <div style="width: 140px; flex-shrink: 0; padding: 15px 0; background: #f5f5f5; border-right: 1px solid #ddd;">
+            <div class="jv-setting-root" style="display: flex; height: 100%; min-width: 0;">
+                <div class="jv-setting-side" style="width: 140px; flex-shrink: 0; padding: 15px 0; background: #f5f5f5; border-right: 1px solid #ddd; min-width: 0;">
                     <div class="side-menu-item ${"backup-panel" === defaultActivePanel ? "active" : ""}" data-panel="backup-panel">💾 数据备份</div>
                     <div class="side-menu-item ${"base-panel" === defaultActivePanel ? "active" : ""}" data-panel="base-panel">⚙️ 基础配置</div>
                     <div class="side-menu-item ${"filter-panel" === defaultActivePanel ? "active" : ""}" data-panel="filter-panel">🚫 屏蔽配置</div>
@@ -11932,15 +14958,26 @@ class SettingPlugin extends BasePlugin {
                     <div class="side-menu-item ${"cache-panel" === defaultActivePanel ? "active" : ""}" data-panel="cache-panel">🧹 清理缓存</div>
                 </div>
         
-                <div style="flex: 1; display: flex; flex-direction: column; height: 100%; ">
+                <div class="jv-setting-main" style="flex: 1; display: flex; flex-direction: column; height: 100%; min-width: 0;">
                 <div style="flex: 0 0 auto; padding: 8px 10px 0; box-sizing: border-box;">
                     <input type="text" id="jvSettingSearch" placeholder="🔍 搜索设置项（如：颜色 / 描边 / EMBY / 番号 / 并发 / 备份 / 115）" style="width:100%;padding:6px 8px;border:1px solid #ccd;border-radius:4px;box-sizing:border-box;">
                     <div id="jvSettingSearchHint" style="font-size:12px;color:#888;margin-top:4px;display:none;"></div>
                 </div>
-                    <div style="flex: 1; margin: 0 10px; padding-bottom: 20px;overflow: hidden">
+                    <div style="flex: 1; margin: 0 10px; padding-bottom: 20px; min-height: 0; overflow-y: auto; overflow-x: hidden;">
                     
                         <div id="backup-panel" class="content-panel" style="display: ${"backup-panel" === defaultActivePanel ? "block" : "none"};">
                             <div class="jv-group-title">💾 本地数据管理（导入 / 导出 / 查重命中批量标注 / 全库同步 EMBY / 重置跨源授权）</div>
+                            \x3c!-- V2.9.3（Q-1 / Q-2）：把两处「数据边界」写在用户真正会点按钮的地方。
+                                 ① 全库同步回滚快照 jv_fullsync_snapshot 是本机临时数据，**不进备份导出**，
+                                    用户从这台机器以外恢复时不必期待它存在；
+                                 ② 跨站同步的删除靠 30 天墓碑传递，离线超过 30 天的旧标签再上线仍可能带回旧记录。 --\x3e
+                            <div class="setting-item" style="align-items:flex-start">
+                                <span class="setting-label" style="line-height:1.6; color:#8a6d3b">数据边界说明</span>
+                                <div class="form-content wide" style="font-size:12px; line-height:1.65; color:#777">
+                                    · 导出 / 云备份**不包含全库同步回滚快照**（它只保存在本机，用于一次全库同步后的一键回滚，直到下一次全库同步覆盖它）。<br>
+                                    · 跨站同步的删除依赖 30 天墓碑传递；**离线超过 30 天的旧标签再上线，仍可能把已删除的旧记录带回列表**——这是 30 天策略的已知边界。
+                                </div>
+                            </div>
                             <div class="setting-item jv-btn-block">
                                 <span class="setting-label">数据管理</span>
                                 <div class="jv-btn-row">
@@ -12023,6 +15060,18 @@ class SettingPlugin extends BasePlugin {
                                 <span class="setting-label">EMBY 服务器地址:</span>
                                 <div class="form-content wide">
                                     <input type="text" id="embyServerUrl" placeholder="http://127.0.0.1:8096" style="width:100%">
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">
+                                    EMBY 地址自动探测 <span data-tip="换网络后 EMBY 的局域网地址会变。开启 EMBY 查重后，脚本会在后台依次试「服务器地址 + 候选表」，第一个能连上的自动采用并回写。不填 apiKey 也能探测（只验证能否连通）。">❓</span>
+                                </span>
+                                <div class="form-content wide">
+                                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+                                        <a id="embyRedetectBtn" class="menu-btn" style="background-color:#4b6a88"><span>立即重新探测</span></a>
+                                        <a id="embyClearCandBtn" class="menu-btn" style="background-color:#7f7f7f"><span>清空候选</span></a>
+                                        <span id="embyCandHint" style="font-size:12px; color:#888"></span>
+                                    </div>
                                 </div>
                             </div>
                             <div class="setting-item">
@@ -12547,7 +15596,7 @@ class SettingPlugin extends BasePlugin {
                          
                          \x3c!-- 快捷键 --\x3e
                         <div id="hotkey-panel" class="content-panel" style="display: ${"hotkey-panel" === defaultActivePanel ? "block" : "none"};">
-                            <p style="color: #c62222; font-size: 14px;font-weight: bold;margin-bottom: 10px;">连击键保存后立即生效；单键（下方各输入框）保存后需刷新页面生效</p>
+                            <p style="color: #c62222; font-size: 14px;font-weight: bold;margin-bottom: 10px;">连击键保存后立即生效；单键（下方各输入框）保存后立即生效（无需刷新页面）</p>
                             <p style="color:#555;font-size:12px;margin:-4px 0 8px;">录入方式：单键可直接按 <b>Ctrl / Shift / Alt / Cmd + 任意键</b>（如 Ctrl+Shift+A），连击键依次敲两个字符（如 ss）。留空表示不启用该动作，所有键位都可自定义，表中只是出厂默认建议值。</p>
                 <div class="jv-hotkey-map-box" style="margin:8px 0 12px;padding:8px;background:#fafafa;border:1px dashed #ddd;border-radius:4px;font-size:12px;"></div>
                             <div class="jv-group-title">🔢 番号六态标注（详情页按钮 / 列表页图片快捷键）</div>
@@ -12587,7 +15636,35 @@ class SettingPlugin extends BasePlugin {
                                             <input id="waitDownHotKey" placeholder="录入快捷键" data-tip="【待下载快捷键】单键，把番号标为「待下载」。默认 empty（未设置即不启用）。">
                                         </div>
                                     </div>
-                                <div class="jv-group-title">🔗 连击键（依次按两个键触发；都可自定义，留空即关闭该动作）</div>
+                                <div class="jv-group-title">🎯 站点动作（详情页 / 列表页共用同一组键，悬停封面后按下）</div>
+                             <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">
+                                 <div style="color:#666;font-size:12px;margin-bottom:6px;">这几个键对应 JavDB 站点自己的「想看 / 刪除 / 存入清單」。<b>默认留空 = 不启用</b>，不与上面六态的 a/s/z 抢键。详情页作用于当前影片；列表页作用于鼠标悬停的那张封面。</div>
+                                 <div class="setting-item">
+                                     <span class="setting-label">👁 想看:</span>
+                                     <div class="form-content">
+                                         <input id="jvdbWantHotKey" placeholder="录入快捷键" data-tip="【想看】详情页 = 点站点原生「想看」表单按钮；列表页 = 对悬停封面那部影片发送 same-origin 请求。已标记时列表页会在失败提示里告诉你先按删除键。">
+                                     </div>
+                                 </div>
+                                 <div class="setting-item">
+                                     <span class="setting-label">🗑 删除(想看标记):</span>
+                                     <div class="form-content">
+                                         <input id="jvdbDeleteHotKey" placeholder="录入快捷键" data-tip="【删除】删除该影片的「我想看」标记。详情页点站点原生删除链接（站点会自己弹「確定要刪除嗎?」二次确认，本脚本不自建、不绕过）；列表页在无 reviewId 时回退为「想看」，等价切换。">
+                                     </div>
+                                 </div>
+                                 <div class="setting-item">
+                                     <span class="setting-label">📋 存入清单(仅打开):</span>
+                                     <div class="form-content">
+                                         <input id="jvdbSaveListHotKey" placeholder="录入快捷键" data-tip="【存入清单】只负责打开清单弹层，勾哪个清单仍由你点。同一键再按一次 = 关闭弹层（Esc、点遮罩同样关闭）。">
+                                     </div>
+                                 </div>
+                                 <div class="setting-item">
+                                     <span class="setting-label">🧲 磁链搜索(仅详情页):</span>
+                                     <div class="form-content">
+                                         <input id="jvdbMagnetHotKey" placeholder="录入快捷键" data-tip="【磁链搜索】只在详情页生效，等价于点我们自己的「磁力搜索」按钮；弹窗现在点遮罩、按 Esc、或再按一次本键都能关闭。">
+                                     </div>
+                                 </div>
+                             </div>
+                                                          <div class="jv-group-title">🔗 连击键（依次按两个键触发；都可自定义，留空即关闭该动作）</div>
                                 <!-- V2 可自定义连击键 -->
 <div class="setting-item jv-combo-item">
                                     <span class="setting-label">
@@ -12662,7 +15739,7 @@ class SettingPlugin extends BasePlugin {
                                 <div class="setting-item">
                                     <span class="setting-label">⏩ 快进:</span>
                                     <div class="form-content">
-                                        <input id="speedVideoHotKey" placeholder="录入快捷键" data-default-hotkey="z">
+                                        <input id="speedVideoHotKey" placeholder="录入快捷键" data-default-hotkey="z" data-tip="【快进快捷键】单键，仅详情页/内嵌播放器生效，列表页封面按它无反应。默认 z。">
                                     </div>
                                 </div>
                                 
@@ -12791,12 +15868,12 @@ class SettingPlugin extends BasePlugin {
                 <div style="margin: 0 10px;">
                     <div class="setting-item">
                         <span class="setting-label">
-                            显示已鉴定内容:
+                            已鉴定内容显示（勾选 = 显示该类卡片，取消 = 命中即隐藏）:
                         </span>
                         <div class="form-content" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;">
-                            <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">屏蔽单番号${showFilterItemHotKey ? `(${showFilterItemHotKey})` : ""}: </span><input type="checkbox" id="showFilterItem" class="mini-switch"><br/>
-                            <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">屏蔽演员${showFilterActorItemHotKey ? `(${showFilterActorItemHotKey})` : ""}: </span><input type="checkbox" id="showFilterActorItem" class="mini-switch"><br/>
-                            <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">屏蔽关键词${showFilterKeywordItemHotKey ? `(${showFilterKeywordItemHotKey})` : ""}: </span><input type="checkbox" id="showFilterKeywordItem" class="mini-switch"><br/>
+                            <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">显示被屏蔽的单番号${showFilterItemHotKey ? `(${showFilterItemHotKey})` : ""}: </span><input type="checkbox" id="showFilterItem" class="mini-switch"><br/>
+                            <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">显示被屏蔽的演员${showFilterActorItemHotKey ? `(${showFilterActorItemHotKey})` : ""}: </span><input type="checkbox" id="showFilterActorItem" class="mini-switch"><br/>
+                            <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">显示被屏蔽的关键词${showFilterKeywordItemHotKey ? `(${showFilterKeywordItemHotKey})` : ""}: </span><input type="checkbox" id="showFilterKeywordItem" class="mini-switch"><br/>
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">收藏${showFavoriteItemHotKey ? `(${showFavoriteItemHotKey})` : ""}: </span><input type="checkbox" id="showFavoriteItem" class="mini-switch"><br/>
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">已下载${showHasDownItemHotKey ? `(${showHasDownItemHotKey})` : ""}: </span><input type="checkbox" id="showHasDownItem" class="mini-switch"><br/>
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">已观看${showHasWatchItemHotKey ? `(${showHasWatchItemHotKey})` : ""}: </span><input type="checkbox" id="showHasWatchItem" class="mini-switch"><br/>
@@ -12948,6 +16025,12 @@ class SettingPlugin extends BasePlugin {
         // 第二梯队 §4/§7：EMBY 查重 + 高亮配置回填
         $("#embyEnable").prop("checked", settingObj.embyEnable === YES);
         $("#embyServerUrl").val(settingObj.serverUrl || "http://127.0.0.1:8096");
+        (function () {
+            const cands = jvEmbyCandList(settingObj);
+            const $h = $("#embyCandHint");
+            if (!$h.length) return;
+            $h.text(cands.length > 1 ? ("候选 " + cands.length + " 条，换网后可点「立即重新探测」") : "尚无历史候选，换网后可点「立即重新探测」");
+        })();
         $("#embyApiKey").val(settingObj.apiKey || "");
         $("#embyApiPath").val(settingObj.embyApiPath || "");
         $("#enableEmbyHighlight").prop("checked", settingObj.enableEmbyHighlight === YES);
@@ -13095,6 +16178,12 @@ class SettingPlugin extends BasePlugin {
         }));
         $("#hotkey-panel [id]").map(((i, el) => el.id)).get().forEach((containerId => {
             const $element = $(`#${containerId}`), defaultValue = void 0 !== settingObj[containerId] ? settingObj[containerId] : $element.attr("data-default-hotkey") || "";
+            /* V2.7.4（用户 m03746 / P0-A）：出厂默认值不再写进输入框本体。
+               旧实现把 data-default-hotkey 的 a/s/z 直接 .val() 到框里，看起来「已设置」，
+               用户想改用这几个键会被 isDuplicateHotkey 判成「已被其他功能使用」（P0-B 已让默认可抢占），
+               更麻烦的是 saveForm 会把这个占位当成用户设置永久落库（P0-A 本轮一并修掉）。
+               现在：输入框只显示「用户真的存过的值」；默认值仅以 placeholder 提示，留空即用默认。 */
+            const isPlaceholderDefault = void 0 === settingObj[containerId] && !!defaultValue;
             $element.val(defaultValue).on("input", (event => {
                 let value = $(event.target).val();
                 if (/[\u4e00-\u9fa5]/.test(value) || /^Shift[a-zA-Z0-9]+$/.test(value)) {
@@ -13102,6 +16191,14 @@ class SettingPlugin extends BasePlugin {
                     show.error("非法输入：不能输入中文或输入法转换错误");
                 }
             })).on("keydown", (event => this.handleHotkeyInput(event, $element)));
+            if (isPlaceholderDefault) {
+                $element.val("");
+                $element.attr("placeholder", "默认 " + defaultValue + "（留空即用）");
+                $element.attr("data-jv-default-hint", defaultValue);
+            } else if ($element.attr("data-jv-default-hint")) {
+                $element.removeAttr("data-jv-default-hint");
+                $element.attr("placeholder", "录入快捷键");
+            }
         }));
         // 批次S P1（数据丢失修复）：6 个连击框只有 data-combo-key、没有 id，
         // 不在上面 "#hotkey-panel [id]" 通用回填链内；缺这一段会导致「打开设置→直接保存」把已存连击键清空。
@@ -13110,7 +16207,9 @@ class SettingPlugin extends BasePlugin {
             /* 批次 2-1（058 #5）：仅「从未保存」才回落默认；用户清空即视为关闭。 */
             if (comboEl) { const v = settingObj[def.k]; comboEl.value = (v === undefined || v === null) ? String(def.d || "") : String(v).toLowerCase(); }
         });
-        $("#enableImageHotKey").prop("checked", !!settingObj.enableImageHotKey && settingObj.enableImageHotKey === YES);
+        /* V2.7.4（P0-C）：总开关缺省即勾选 —— 与 jvImageHotkeyOn 保持同一语义，
+           避免面板显示未勾选、实际却已生效（或反之）的自相矛盾。 */
+        $("#enableImageHotKey").prop("checked", jvImageHotkeyOn(settingObj));
         this.renderHotkeyMap();
     }
     // E批次 #9：动态渲染「键位 → 功能」对照表。键位值与功能标签均从当前 DOM 实时读取，
@@ -13119,21 +16218,63 @@ class SettingPlugin extends BasePlugin {
         const $box = $(".jv-hotkey-map-box");
         if (!$box.length) return;
         const rows = [];
+        /* V2.7.4（用户 m03746 / P2-F）：对照表标出「默认 / 自定义 / 未设置」，并让留空的默认键显示实际生效值。
+           旧表只读输入框当前文字，所以：①默认占位被隐藏后这里会显示「未设置」，与实际生效的 a/s/z 不符；
+           ②用户分不清哪个键是自己改的、哪个还是出厂值。 */
+        const toneOf = (v, key) => {
+            if (!v) {
+                const def = JV_SINGLE_HOTKEY_DEFAULTS[key];
+                return def ? { text: def + "（默认）", color: "#8a8a8a", note: "留空=用默认" } : { text: "（未设置）", color: "#b0b0b0", note: "" };
+            }
+            const def = JV_SINGLE_HOTKEY_DEFAULTS[key];
+            if (def && v.toLowerCase() === def.toLowerCase()) return { text: v + "（默认）", color: "#8a8a8a", note: "" };
+            return { text: v, color: "#236ed0", note: "自定义" };
+        };
         $("#hotkey-panel .setting-item").each(((i, item) => {
             const $item = $(item);
             const $input = $item.find('input[id$="HotKey"]:not([type=checkbox]), input.jv-combo-input').first();
             if (!$input.length) return;
             const label = ($item.find(".setting-label").first().text() || "").replace("❓", "").replace(/\s+/g, " ").trim();
             if (!label) return;
+            const key = $input.attr("id") || $input.attr("data-combo-key") || "";
             const val = ($input.val() || "").trim();
-            rows.push(`<div style="display:flex;justify-content:space-between;gap:12px;padding:1px 0;"><span>${label}</span><b style="color:#236ed0;">${val || "（未设置）"}</b></div>`);
+            const isCombo = $input.hasClass("jv-combo-input");
+            let tone;
+            if (isCombo) {
+                const d = String($input.attr("data-default-combo") || "");
+                tone = !val ? { text: d ? d + "（默认）" : "（未设置）", color: "#8a8a8a", note: "留空=关闭" }
+                            : (d && val === d ? { text: val + "（默认）", color: "#8a8a8a", note: "" } : { text: val, color: "#236ed0", note: "自定义" });
+            } else {
+                tone = toneOf(val, key);
+            }
+            rows.push(`<div style="display:flex;justify-content:space-between;gap:12px;padding:1px 0;"><span>${label}${tone.note ? ` <i style="color:#aaa;font-style:normal;font-size:11px;">${tone.note}</i>` : ""}</span><b style="color:${tone.color};">${tone.text}</b></div>`);
         }));
-        $box.html(`<div style="font-weight:bold;margin-bottom:4px;">⌨️ 当前键位对照（功能 → 键位）</div>${rows.join("")}`);
+        /* 六态总开关状态一并显示：这正是「键录好了却按了没反应」的根因，摆在表头最显眼处。 */
+        const imageOn = $("#enableImageHotKey").length ? $("#enableImageHotKey").is(":checked") : true;
+        const warn = imageOn ? "" : `<div style="margin-top:6px;padding:4px 6px;background:#fff4e5;border-left:3px solid #e8ab39;color:#8a5a00;">⚠ 六态单键总开关当前是<b>关闭</b>，下方六个「屏蔽/收藏/已下载/已观看/暂无资源/待下载」按了不会有反应。请勾选上方「启用列表页封面热键」。</div>`;
+        $box.html(`<div style="font-weight:bold;margin-bottom:4px;">⌨️ 当前键位对照（功能 → 键位）</div>${rows.join("")}${warn}`);
     }
     handleHotkeyInput(event, $input) {
         event.preventDefault();
         const hotkey = this.parseHotkey(event);
-        "" !== hotkey ? this.isDuplicateHotkey(hotkey, $input.attr("id")) ? show.error("该快捷键已被其他功能使用！") : $input.val(hotkey) : $input.val("");
+        if ("" === hotkey) { $input.val(""); return; }
+        if (this.isDuplicateHotkey(hotkey, $input.attr("id"))) {
+            /* V2.7.4（P0-B）：撞到「出厂默认占位」时让对方让位，而不是把用户挡回去。 */
+            const yielding = this.jvFindYieldingDefault(hotkey, $input.attr("id"));
+            if (yielding) {
+                const yKey = yielding.id;
+                $(yielding).val("").removeAttr("data-jv-default-hint");
+                $(yielding).attr("placeholder", "录入快捷键");
+                $input.val(hotkey);
+                try { show.info("已让出默认键 " + hotkey + "（原属 " + yKey + "），保存后生效"); } catch (e) {}
+                try { this.renderHotkeyMap(); } catch (e) {}
+                return;
+            }
+            show.error("该快捷键已被其他功能使用！");
+            return;
+        }
+        $input.val(hotkey);
+        try { this.renderHotkeyMap(); } catch (e) {}
     }
     parseHotkey(event) {
         if ("Backspace" === event.key || "Process" === event.key) return "";
@@ -13153,6 +16294,25 @@ class SettingPlugin extends BasePlugin {
         }[event.key] || (event.key.length > 1 ? event.key.replace("Arrow", "") : event.key);
         [ "Control", "Shift", "Alt", "Meta" ].includes(event.key) || keys.push(key);
         return keys.length > 0 ? keys.join("+") : "";
+    }
+    /* V2.7.4（用户 m03746 / P0-B）：查重时让「出厂默认占位」自动让位。
+       旧行为：面板回填把 data-default-hotkey 的 a/s/z 写进输入框，用户想把 a 给其它功能，
+               isDuplicateHotkey 一律判重 → 「该快捷键已被其他功能使用！」，可那个键其实从没被用过。
+       新行为：撞到的那一方若仍是「出厂默认且用户从未存过」（框上是占位、无 data-jv-default-hint 之外的值、
+               且 settingObj 里没这个键），就把对方清空让位，本方照常写入，并提示一次。
+       真正用户自己录的键，依然严格判重、绝不静默覆盖。 */
+    jvFindYieldingDefault(hotkey, currentInputId) {
+        let found = null;
+        document.querySelectorAll("#hotkey-panel [id]").forEach(function (el) {
+            if (found) return;
+            const key = el.id;
+            if (!key || key === currentInputId) return;
+            if (!(key in JV_SINGLE_HOTKEY_DEFAULTS)) return;   /* 只有自带出厂默认的三个键可让位 */
+            if (JV_SINGLE_HOTKEY_DEFAULTS[key] !== hotkey) return;
+            if (!el.getAttribute("data-jv-default-hint")) return;   /* 只在「仍是默认占位」态让位 */
+            found = el;
+        });
+        return found;
     }
     isDuplicateHotkey(hotkey, currentInputId) {
         let isDuplicate = !1;
@@ -13186,7 +16346,7 @@ class SettingPlugin extends BasePlugin {
         $("#translateTitle").prop("checked", !settingObj.translateTitle || settingObj.translateTitle === YES);
         $("#enableLoadActressInfo").prop("checked", !settingObj.enableLoadActressInfo || settingObj.enableLoadActressInfo === YES);
         $("#enableLoadOtherSite").prop("checked", !settingObj.enableLoadOtherSite || settingObj.enableLoadOtherSite === YES);
-        $("#containerColumns").on("input", (async event => {
+        $("#containerColumns").off("input.jvSettings").on("input.jvSettings", (async event => {
             let columns = $("#containerColumns").val();
             $("#showContainerColumns").text(columns);
             if (isJavDb) {
@@ -13198,7 +16358,7 @@ class SettingPlugin extends BasePlugin {
             await storageManager.saveSettingItem("containerColumns", columns);
             this.applyImageMode();
         }));
-        $("#containerWidth").on("input", (async event => {
+        $("#containerWidth").off("input.jvSettings").on("input.jvSettings", (async event => {
             let containerWidth = parseInt($(event.target).val());
             const value = containerWidth + 70 + "%";
             $("#showContainerWidth").text(value);
@@ -13447,10 +16607,41 @@ class SettingPlugin extends BasePlugin {
             $("#saveBtn").show();
             $("#clean-all").hide();
         });
+        /* V2.9.6 阶段2 二次返修（108 审查 R2 同族自查）核对结论：这里的 this 是 SettingPlugin，
+           this.importData() 是「弹文件选择框 → 解析 → 确认 → storageManager.importDataSafe」，
+           与 StorageManager.importData（旧清库路径）不是同一个方法 —— 接线本身没有把 event 当数据用。
+           保留原样，只在旁注明，避免后续维护者误以为两处同名方法可以互换。 */
         $("#importBtn").on("click", (event => this.importData(event)));
         $("#exportBtn").on("click", (event => this.exportData(event)));
         $("#markDupHasDownBtn").on("click", (() => this.markDupHasDown()));
         $("#fullSyncEmbyBtn").on("click", (() => jvFullSyncEmby()));
+        $("#embyRedetectBtn").on("click", (async () => {
+            const $h = $("#embyCandHint");
+            $h.text("探测中…");
+            let hit = null;
+            try { hit = await jvEmbyAutoDetect(!0); } catch (e) { jvWarn("EMBY 地址探测失败", e && e.message ? e.message : e); }
+            if (hit) {
+                $("#embyServerUrl").val(hit);
+                const so = await storageManager.getSetting();
+                const list = jvEmbyCandList(so);
+                $h.text("✅ 可用：" + hit + "（候选 " + list.length + " 条）");
+                show.ok("已切换到可用地址");
+            } else {
+                const so = await storageManager.getSetting();
+                const list = jvEmbyCandList(so);
+                $h.text("❌ 候选 " + list.length + " 条均不可达");
+                show.error("没有探测到可用的 EMBY 地址");
+            }
+        }));
+        $("#embyClearCandBtn").on("click", (async () => {
+            try {
+                const so = await storageManager.getSetting();
+                so.serverUrlCandidates = [];
+                await storageManager.saveSetting(so);
+                $("#embyCandHint").text("候选已清空");
+                show.ok("候选已清空");
+            } catch (e) { show.error("清空候选失败，请查看控制台"); }
+        }));
             $("#resetXhrAuthBtn").on("click", (event => {
                 utils.q(null, "重置跨源授权：清空本脚本的 EMBY 缓存，并自检 EMBY 双通道（原生 fetch / GM 代理）。<br/><span style='color: #f40'>不会改动任何番号数据</span>", (async () => {
                     try {
@@ -13461,9 +16652,18 @@ class SettingPlugin extends BasePlugin {
                     }
                 }));
             }));
+        /* V2.9.6 阶段2 二次返修（108 审查 R1 同族自查）：清空是最危险的一次写库操作，
+           旧路径没有回滚点 —— 万一 forage.clear() 之后写 journal 失败，用户就永久失去了库。
+           现在 importData([]) 走「快照 → journal → 原子清空 → 备用恢复快照」，
+           失败时会抛出可读错误并保留恢复标记，所以这里必须接住异常并如实告知。 */
         $("#cleanJhsDataBtn").on("click", (event => {
             utils.q(null, "是否清空所有数据? 即鉴定记录、黑名单数据、配置等...<br/><span style='color: #f40'>此操作不可逆, 请备份好数据</span>", (async () => {
-                await storageManager.importData([]);
+                try {
+                    await storageManager.importData([]);
+                } catch (errClear) {
+                    show.error("清空失败：" + (errClear && errClear.message ? errClear.message : errClear));
+                    return;
+                }
                 show.ok("已清空数据, 即将刷新页面...");
                 await utils.sleep(200);
                 window.location.reload();
@@ -13515,6 +16715,18 @@ class SettingPlugin extends BasePlugin {
         // 第二梯队 §4/§7：EMBY 查重 + 高亮配置写入（apiKey 仅存用户运行时填写的值）
         settingObj.embyEnable = $("#embyEnable").is(":checked") ? YES : NO;
         settingObj.serverUrl = $("#embyServerUrl").val() || "http://127.0.0.1:8096";
+        /* V2.9.1 T-C1：用户手填的地址自动进候选表（去重、限长），换网后可被自动探测复用。 */
+        (function () {
+            const cur = jvEmbyNormUrl(settingObj.serverUrl);
+            if (!cur) return;
+            const list = [cur];
+            const old = Array.isArray(settingObj.serverUrlCandidates) ? settingObj.serverUrlCandidates : [];
+            for (let i = 0; i < old.length && list.length < JV_EMBY_CAND_MAX; i++) {
+                const n = jvEmbyNormUrl(old[i]);
+                if (n && list.indexOf(n) < 0) list.push(n);
+            }
+            settingObj.serverUrlCandidates = list;
+        })();
         settingObj.apiKey = $("#embyApiKey").val() || "";
         settingObj.embyApiPath = $("#embyApiPath").val() || "";
         settingObj.enableEmbyHighlight = $("#enableEmbyHighlight").is(":checked") ? YES : NO;
@@ -13586,7 +16798,8 @@ class SettingPlugin extends BasePlugin {
         settingObj.httpTimeout = $("#httpTimeout").val();
         settingObj.httpRetryCount = $("#httpRetryCount").val();
         settingObj.enableClog = $("#enableClog").val();
-        settingObj.enableClog === YES ? clog.show() : clog.hide();
+        /* V2.7.0：轻量站无 clog，改 jvClogCall（内部判空，永不抛）。 */
+        settingObj.enableClog === YES ? jvClogCall("show") : jvClogCall("hide");
         settingObj.clogMsgCount = $("#clogMsgCount").val();
         settingObj.enableClogDebug = $("#enableClogDebug").is(":checked") ? YES : NO;
         try { window.__jvClogDebugSet && window.__jvClogDebugSet(settingObj.enableClogDebug); } catch (e) {}
@@ -13617,16 +16830,50 @@ class SettingPlugin extends BasePlugin {
         settingObj.enableHandleSvg = $("#enableHandleSvg").is(":checked") ? YES : NO;
         settingObj.enableSiteSvg = $("#enableSiteSvg").is(":checked") ? YES : NO;
         settingObj.enableCopySvg = $("#enableCopySvg").is(":checked") ? YES : NO;
+        /* V2.7.4（用户 m03746 / P0-A）：留空的输入框一律「不写键」，不再把空串或默认占位落库。
+           旧实现 `settingObj[id] = $("#"+id).val()` 有两个副作用：
+             ①把 data-default-hotkey 的占位（a/s/z）当成用户设置永久存下来 → 这三个键被显式占用；
+             ②用户清空某个键后存的是空串，之后再想恢复默认必须手动重新录入。
+           现在：空 → delete 该键（默认键由 jvApplyHotkeyDefaults 回落默认，其余键保持不启用），
+                 非空 → 以用户录入值为准。 */
+        const _prevEnableImageHotKey = settingObj.enableImageHotKey;
         $("#hotkey-panel [id]").map(((i, el) => el.id)).get().forEach((containerId => {
-            settingObj[containerId] = $(`#${containerId}`).val();
+            const _v = String($(`#${containerId}`).val() || "").trim();
+            if (!_v) { delete settingObj[containerId]; return; }
+            settingObj[containerId] = _v;
         }));
         settingObj.enableImageHotKey = $("#enableImageHotKey").is(":checked") ? YES : NO;
+        /* V2.7.4（P0-C）：总开关自动联动。
+           默认值改为「开启」（见 initHotkeyForm 的勾选回填）；这里再兜一层：
+           如果用户从没显式关过（历史值是 undefined），又确实录了六态键，就自动置为 YES，
+           免得出现「键录好了、面板里看着有、按下去毫无反应」。
+           用户主动取消勾选的场景（历史值已是 NO）一律尊重，不强行打开。 */
+        if (settingObj.enableImageHotKey === NO && undefined === _prevEnableImageHotKey) {
+            const _imageKeySet = JV_IMAGE_HOTKEY_KEYS.some((function (k) {
+                const v = String(null == settingObj[k] ? "" : settingObj[k]).trim();
+                return "" !== v && v !== JV_SINGLE_HOTKEY_DEFAULTS[k];
+            }));
+            if (_imageKeySet) {
+                settingObj.enableImageHotKey = YES;
+                try { $("#enableImageHotKey").prop("checked", true); } catch (e) {}
+                try { show.info("已自动开启「列表页封面热键」（检测到你录入了六态单键）"); } catch (e) {}
+            }
+        }
         document.querySelectorAll(".jv-combo-input[data-combo-key]").forEach(function(el){ var k=el.getAttribute("data-combo-key"); if(k) settingObj[k]=(el.value||"").toLowerCase(); });
         await storageManager.saveSetting(settingObj);
         this.renderHotkeyMap(); // E批次 #9：保存后立即刷新键位对照表（H 批次改造后同样自动反映）
         // 批次S P1：连击键写入后重启连击总线，新键位立即生效（不刷新页面）。
         // 放在 renderHotkeyMap 之后：静态门 E-9h 要求 saveSetting(settingObj); 紧跟 this.renderHotkeyMap()。
         try { if (typeof jvComboRefresh === "function") jvComboRefresh() } catch (e) { jvWarn("连击引擎重启失败", e); }
+        /* V2.7.4（P1-D）：单键热键保存后立即重绑，免刷新页面。
+           放在 saveSetting 与 renderHotkeyMap 之后 —— 静态门 E-9h 要求那两行紧邻。 */
+        try {
+            if (typeof jvRebindHotkeys === "function") {
+                jvRebindHotkeys().then(function (n) {
+                    if (n > 0) { try { show.ok("快捷键已生效（无需刷新页面）"); } catch (e) {} }
+                }).catch(function (e) { jvWarn("热键重绑失败", e); });
+            }
+        } catch (e) { jvWarn("热键重绑调度失败", e); }
         // DISP-02：开关变更后立即重扫，无需刷新页面
         try { if (typeof jvRescan === "function") jvRescan(); } catch (e) {}
         // §S：番号跳转配置保存后同步刷新同步缓存，无需刷新页面即可生效。
@@ -13768,10 +17015,18 @@ class SettingPlugin extends BasePlugin {
                             title: "确认覆盖",
                             btn: [ "确定", "取消" ]
                         }, (async function(index) {
-                            await storageManager.importDataSafe(updateJsonData);
-                            show.ok("数据导入成功");
-                            layer.close(index);
-                            location.reload();
+                            /* V2.9.6 阶段2 B5：这里原来是「裸 await」——外层 try/catch 只包同步段，
+                               importDataSafe 一旦抛错（校验不过 / 写失败后已自动回滚）就是未捕获 rejection，
+                               用户既看不到原因也不会知道数据没被改。现在按失败路径显式提示并保留对话框。 */
+                            try {
+                                await storageManager.importDataSafe(updateJsonData);
+                                show.ok("数据导入成功");
+                                layer.close(index);
+                                location.reload();
+                            } catch (errImport) {
+                                console.error(errImport);
+                                show.error("导入失败：" + (errImport && errImport.message ? errImport.message : errImport));
+                            }
                         }));
                     } catch (err) {
                         console.error(err);
@@ -13851,7 +17106,7 @@ class SettingPlugin extends BasePlugin {
         let loadObj = loading();
         try {
             const webDavApi = new WebDavApi(webDavUrl, webDavUsername, webDavPassword), folder = "JHS-数据备份", fileList = await webDavApi.getBackupList(folder);
-            this.openFileListDialog(fileList, webDavApi, "WebDav");
+            await this.openFileListDialog(fileList, webDavApi, "WebDav");
         } catch (e) {
             console.error(e);
             show.error(`发生错误: ${e ? e.message : e}`);
@@ -13936,14 +17191,15 @@ class SettingPlugin extends BasePlugin {
             window.__jvAutoBackupBusy = !1;
         }
     }
-    openFileListDialog(fileList, api, apiType) {
+    async openFileListDialog(fileList, api, apiType) {
         layer.open({
             type: 1,
             title: apiType + "备份文件",
             content: '\n                <div style="height: 100%;overflow:hidden;"> \n                    <div id="table-container" style="height: calc(100%);"></div>\n                </div>\n            ',
             area: [ "800px", "70%" ],
             anim: -1,
-            success: layero => {
+            success: async layero => {
+                if (!(await jvLazyLib("tabulator")) || "undefined" == typeof Tabulator) { try { $("#table-container").html('<div style="padding:20px;color:#c00">表格组件未就绪（@require 未成功加载，可在 Tampermonkey 中重新安装本脚本）</div>'); } catch (e) {} return; }
                 const tableObj = new Tabulator("#table-container", {
                     layout: "fitColumns",
                     placeholder: "暂无数据",
@@ -14038,7 +17294,9 @@ class SettingPlugin extends BasePlugin {
                                             window.location.reload();
                                         } catch (err) {
                                             console.error(err);
-                                            show.error(err);
+                                            /* V2.9.6 B5：importDataSafe 失败时已自动回滚到导入前的数据，
+                                               这里把「已回滚」写进提示，避免用户以为库已经被改坏。 */
+                                            show.error(err && err.message ? err.message : err);
                                         } finally {
                                             loadObj.close();
                                         }
@@ -14621,7 +17879,49 @@ class CoverButtonPlugin extends BasePlugin {
             this.bindClick().then();
         }
     }
+    /* V2.7.2（用户 m00930 avbase 全功能档 + m01225 方案A 续）：新站六态封面按钮键。
+       原 addSvgBtn 只有 isJavDb / isJavBus 两个注入分支，新站（T2 六站 + avbase + onejav）
+       永远拿不到 .tool-box，于是「A2 六态标识（含封面按钮键）」只在 javdb 存在——这正是用户
+       在 m00570 抱怨「六态标识都没有」的根因之一。
+       注入锚点一律取 adapter 声明：toolBoxAnchor 优先，退化用 tagSel；两者都没声明就整段跳过，
+       绝不靠猜位置硬塞（老坑：静态选择器只验「命中≥1」，验不出命中的第一个是不是目标容器）。 */
+    async addSvgBtnNewSite() {
+        const ad = activeAdapter;
+        if (!ad) return;
+        const anchorSel = ad.toolBoxAnchor || ad.tagSel || "";
+        if (!anchorSel) return;
+        const boxHtml = `
+            <div class="tool-box jv-newsite-toolbox" style="display:flex;align-items:center;justify-content:flex-end;gap:3px;pointer-events:auto;">
+                <div class="more-tools-container handleSvg" style="position: relative;">
+                    <div title="鉴定处理" style="padding: 3px; margin: -3px; opacity:.45; cursor:pointer;">${this.handleSvg}</div>
+                    <div class="more-tools" style="position:absolute;display:none;z-index:10;">
+                        <a class="menu-btn hasWatchBtn" style="background-color:#d7a80c;color:white !important;margin-bottom:5px"><span style="opacity:1;">🎬 已观看</span></a>
+                        <a class="menu-btn hasDownBtn" style="background-color:#7bc73b;color:white !important;margin-bottom:5px"><span style="opacity:1;">📥️ 已下载</span></a>
+                        <a class="menu-btn favoriteBtn" style="background-color:#25b1dc;color:white !important;margin-bottom:5px"><span style="opacity:1;">⭐ 收藏</span></a>
+                        <a class="menu-btn filterBtn" style="background-color:#de3333;color:white !important;margin-bottom:5px"><span style="opacity:1;">🚫 屏蔽</span></a>
+                        <a class="menu-btn waitDownBtn2" style="background-color:#e8ab39;color:white !important;margin-bottom:5px"><span style="opacity:1;">⏳ 待下载</span></a>
+                        <a class="menu-btn noResBtn" style="background-color:#7f7f7f;color:white !important;margin-bottom:5px"><span style="opacity:1;">🔎 暂无资源</span></a>
+                    </div>
+                </div>
+                <div class="more-tools-container copySvg" style="position: relative;">
+                    <div title="复制按钮" style="padding: 3px; margin: -3px; opacity:.45; cursor:pointer;">${this.copySvg}</div>
+                    <div class="more-tools" style="position:absolute;display:none;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);border-radius:8px;padding:6px 0;z-index:10;">
+                        <span class="carNumSvg" title="复制番号" style="padding:4px 10px;white-space:nowrap;">${this.carNumSvg}</span>
+                        <span class="titleSvg" title="复制标题" style="padding:4px 10px;white-space:nowrap;">${this.titleSvg}</span>
+                    </div>
+                </div>
+            </div>`;
+        $(this.getSelector().itemSelector).toArray().forEach((ele => {
+            const $box2 = $(ele);
+            if ($box2.find(".jv-newsite-toolbox").length > 0) return;
+            const $anchor = $box2.find(anchorSel).first();
+            if (!$anchor.length) return;
+            $anchor.append(boxHtml);
+        }));
+        this.enableSvgBtn();
+    }
     async addSvgBtn() {
+        if (isNewSite) return this.addSvgBtnNewSite();
         $(this.getSelector().itemSelector).toArray().forEach((ele => {
             let $box2 = $(ele);
             if (!($box2.find(".tool-box").length > 0)) {
@@ -14782,24 +18082,34 @@ class CoverButtonPlugin extends BasePlugin {
     async bindClick() {
         this.getSelector();
         const listPagePlugin = this.getBean("ListPagePlugin");
+        /* V2.8.0 层3 3-A：弹层改 fixed 定位（原因见 jvPositionMoreTools 上方注释）。
+           先 show() 让浏览器算出真实尺寸，再按容器 rect 定位；其余分支顺序与原来逐字一致。 */
+        jvBindMoreToolsViewportClose();
         $(document).on("click", ".more-tools-container", (event => {
             event.preventDefault();
-            var $currentTools = $(event.target).closest(".more-tools-container").find(".more-tools");
-            $(".more-tools").not($currentTools).stop(!0, !0).removeClass("elastic-in").addClass("elastic-out").hide();
-            $currentTools.is(":visible") ? $currentTools.stop(!0, !0).removeClass("elastic-in").addClass("elastic-out").hide() : $currentTools.stop(!0, !0).removeClass("elastic-out").addClass("elastic-in").show();
+            /* 3-A portal 后弹层可能已不在卡片里，容器改由 jvCardOfContainer 反查（__jvHome）。 */
+            var $currentBox = jvCardOfContainer(event.target);
+            var $currentTools = $currentBox.find(".more-tools");
+            $(".more-tools").not($currentTools).each((function (i, el) { jvRestoreMoreTools($(el)); }));
+            if ($currentTools.is(":visible")) {
+                jvRestoreMoreTools($currentTools);
+            } else {
+                $currentTools.stop(!0, !0).removeClass("elastic-out").addClass("elastic-in").show();
+                jvPositionMoreTools($currentBox, $currentTools);
+            }
         }));
         $(document).on("click", (function(event) {
-            $(event.target).closest(".more-tools-container").length || $(".more-tools").stop(!0, !0).removeClass("elastic-in").addClass("elastic-out").hide();
+            $(event.target).closest(".more-tools-container").length || jvRestoreAllMoreTools();
         }));
         $(document).on("click", ".videoSvg", (event => {
             event.preventDefault();
             $('.videoSvg[title!="播放视频"]').each(((index, element) => {
                 const $otherSvgElement = $(element);
-                let $otherBox = $otherSvgElement.closest(".item"), $otherImg = $otherBox.find("img"), {carNum: carNum2} = this.getBoxCarInfo($otherBox);
+                let $otherBox = jvCardOf($otherSvgElement), $otherImg = $otherBox.find("img"), {carNum: carNum2} = this.getBoxCarInfo($otherBox);
                 this.showImg($otherSvgElement, $otherImg, carNum2);
                 $otherSvgElement.html(this.videoSvg).attr("title", "播放视频");
             }));
-            const $currentBox = $(event.target).closest(".item"), $svgElement = $currentBox.find(".videoSvg");
+            const $currentBox = jvCardOf(event.target), $svgElement = $currentBox.find(".videoSvg");
             if ("播放视频" === $svgElement.attr("title")) {
                 $svgElement.html(this.recoveryVideoSvg).attr("title", "切回封面");
                 const {carNum: carNum2} = this.getBoxCarInfo($currentBox);
@@ -14815,7 +18125,7 @@ class CoverButtonPlugin extends BasePlugin {
             event.preventDefault();
             let loadObj = loading();
             try {
-                const $box2 = $(event.currentTarget).closest(".item");
+                const $box2 = jvCardOf(event.currentTarget);
                 let {carNum: carNum2} = this.getBoxCarInfo($box2);
                 carNum2 = carNum2.replace("FC2-", "");
                 const imgUrl = await this.getBean("ScreenShotPlugin").getScreenshot(carNum2);
@@ -14831,7 +18141,7 @@ class CoverButtonPlugin extends BasePlugin {
         $(document).on("click", ".filterBtn, .favoriteBtn, .hasDownBtn, .hasWatchBtn, .waitDownBtn2, .noResBtn", (event => {
             event.preventDefault();
             event.stopPropagation();
-            const $btn = $(event.target).closest(".menu-btn"), $box2 = $btn.closest(".item"), {carNum: carNum2, url: url, publishTime: publishTime} = this.getBoxCarInfo($box2), handleAction = async status => {
+            const $btn = $(event.target).closest(".menu-btn"), $box2 = jvCardOf($btn), {carNum: carNum2, url: url, publishTime: publishTime} = this.getBoxCarInfo($box2), handleAction = async status => {
                 let actress = await listPagePlugin.parseActressName(url);
                 await storageManager.saveCar({
                     carNum: carNum2,
@@ -14844,7 +18154,7 @@ class CoverButtonPlugin extends BasePlugin {
                 show.ok("操作成功");
             };
             $btn.hasClass("filterBtn") ? utils.q(event, `是否屏蔽${carNum2}?`, (() => handleAction(Status_FILTER))) : $btn.hasClass("favoriteBtn") ? handleAction(Status_FAVORITE).then() : $btn.hasClass("hasDownBtn") ? handleAction(Status_HAS_DOWN).then() : $btn.hasClass("hasWatchBtn") ? handleAction(Status_HAS_WATCH).then() : $btn.hasClass("waitDownBtn2") ? handleAction(Status_WAIT_DOWN).then() : $btn.hasClass("noResBtn") && handleAction(Status_NO_RES).then();
-            $(".more-tools").stop(!0, !0).removeClass("elastic-in").addClass("elastic-out").hide();
+            jvRestoreAllMoreTools();
         }));
         // 批次二 LOADFORM-NULLGUARD（同类点）：新站域无 OtherSitePlugin 时不再抛错中断后续事件委托绑定。
         let missAvUrl = "", jableUrl = "", avgleUrl = "", av123Url = "";
@@ -14860,7 +18170,7 @@ class CoverButtonPlugin extends BasePlugin {
         $(document).on("click", ".site-jable, .site-avgle, .site-miss-av, .site-123-av", (event => {
             event.preventDefault();
             event.stopPropagation();
-            const $currentTarget = $(event.currentTarget), $box2 = $currentTarget.closest(".item"), {carNum: carNum2} = this.getBoxCarInfo($box2);
+            const $currentTarget = $(event.currentTarget), $box2 = jvCardOf($currentTarget), {carNum: carNum2} = this.getBoxCarInfo($box2);
             let url = null;
             $currentTarget.hasClass("site-jable") ? url = `${jableUrl}/search/${carNum2}/` : $currentTarget.hasClass("site-avgle") ? url = `${avgleUrl}/vod/search.html?wd=${carNum2}` : $currentTarget.hasClass("site-miss-av") ? url = `${missAvUrl}/search/${carNum2}` : $currentTarget.hasClass("site-123-av") && (url = `${av123Url}/ja/search?keyword=${carNum2}`);
             event && (event.ctrlKey || event.metaKey) ? GM_openInTab(url, {
@@ -14870,7 +18180,7 @@ class CoverButtonPlugin extends BasePlugin {
         $(document).on("click", ".titleSvg, .carNumSvg, .downSvg", (event => {
             event.preventDefault();
             event.stopPropagation();
-            const $box2 = $(event.currentTarget).closest(".item"), {carNum: carNum2, title: title} = this.getBoxCarInfo($box2), $img = $box2.find(isJavBus ? ".photo-frame img" : ".cover img");
+            const $box2 = jvCardOf(event.currentTarget), {carNum: carNum2, title: title} = this.getBoxCarInfo($box2), $img = $box2.find(isJavBus ? ".photo-frame img" : ".cover img");
             $(event.currentTarget).hasClass("titleSvg") ? utils.copyToClipboard("标题", title) : $(event.currentTarget).hasClass("carNumSvg") ? (typeof GM_setClipboard === "function" ? GM_setClipboard(carNum2, "text") : utils.copyToClipboard("番号", carNum2), show.info("已复制番号: " + carNum2)) : $(event.currentTarget).hasClass("downSvg") && fetch($img.attr("src")).then((response => response.blob())).then((blob => {
                 utils.download(blob, carNum2 + " " + title + ".jpg");
             }));
@@ -16291,47 +19601,45 @@ class BusImgPlugin extends BasePlugin {
     handle() {}
     async getVisibleImageItems(itemSelector, imgSelector) {
         let itemList = [];
-        const allItems = document.querySelectorAll(itemSelector);
+        const allItems = Array.from(document.querySelectorAll(itemSelector)).filter(item => !utils.isHidden(item));
+        /* 先统一写回自然高度，再一次性读布局，避免每张卡片写/读交错造成强制重排。 */
+        const candidates = [];
         for (const item of allItems) {
-            if (!utils.isHidden(item)) {
-                const imgElement = item.querySelector(imgSelector);
-                if (!(imgElement instanceof HTMLImageElement)) continue;
-                imgElement.style.removeProperty("height");
-                let imageHeight = imgElement.offsetHeight;
-                imageHeight > 0 && itemList.push({
-                    element: item,
-                    imgElement: imgElement,
-                    height: imageHeight
-                });
-            }
+            const imgElement = item.querySelector(imgSelector);
+            if (!(imgElement instanceof HTMLImageElement)) continue;
+            const previous = imgElement.style.getPropertyValue("height");
+            const priority = imgElement.style.getPropertyPriority("height");
+            imgElement.style.removeProperty("height");
+            candidates.push({ item, imgElement, previous, priority });
+        }
+        const measured = candidates.map(c => ({ c, height: c.imgElement.offsetHeight }));
+        for (const {c, height} of measured) {
+            if (c.previous) c.imgElement.style.setProperty("height", c.previous, c.priority);
+            if (height > 0) itemList.push({ element: c.item, imgElement: c.imgElement, height: height });
         }
         return itemList;
     }
     async logImageHeightsByRow() {
+        /* V2.9.10：先批量采集/复位，再集中测量，最后统一写目标高度。 */
         if (await storageManager.getSetting("enableVerticalModel", NO) === YES) return;
         const itemSelector = this.getSelector().itemSelector, containerColumns = await storageManager.getSetting("containerColumns", 5), itemList = await this.getVisibleImageItems(itemSelector, "img");
-        if (0 === itemList.length) return;
+        if (!itemList.length) return;
+        /* 复位是写阶段，测量只在全部复位后进行，避免逐卡写→读强制布局。 */
+        itemList.forEach(item => { if (item.imgElement) item.imgElement.style.removeProperty("height"); });
         const groupedItems = [];
         for (let i = 0; i < itemList.length; i++) {
             const rowIndex = Math.floor(i / containerColumns);
-            groupedItems[rowIndex] || (groupedItems[rowIndex] = []);
-            groupedItems[rowIndex].push(itemList[i]);
+            (groupedItems[rowIndex] || (groupedItems[rowIndex] = [])).push(itemList[i]);
         }
-        groupedItems.forEach(((row, rowIndex) => {
-            const originalHeights = row.map((item => item.height));
-            if (originalHeights.length < 2) return;
-            const minHeight = Math.min(...originalHeights), maxHeight = Math.max(...originalHeights);
-            let targetHeight = 0;
-            if (maxHeight - minHeight > 50) {
-                targetHeight = minHeight;
-                row.forEach((item => {
-                    if (item.height !== targetHeight) {
-                        const heightValue = `${targetHeight}px`;
-                        item.imgElement.style.setProperty("height", heightValue, "important");
-                    }
-                }));
-            }
-        }));
+        const measured = groupedItems.map(row => ({ row, heights: row.map(item => item.imgElement ? item.imgElement.getBoundingClientRect().height : 0) }));
+        measured.forEach(group => {
+            if (group.heights.length < 2) return;
+            const minHeight = Math.min(...group.heights), maxHeight = Math.max(...group.heights);
+            if (maxHeight - minHeight <= 50) return;
+            group.row.forEach((item, i) => {
+                if (item.imgElement && group.heights[i] !== minHeight) item.imgElement.style.setProperty("height", `${minHeight}px`, "important");
+            });
+        });
     }
 }
 
@@ -17322,7 +20630,9 @@ layer.open = function(options) {
 
 utils.importResource("https://cdn.jsdelivr.net/npm/toastify-js@1.12.0/src/toastify.min.css");
 
-if (isJavDb || isJavBus || isNewSite) {
+/* V2.7.0：轻量站也要能开「设置 / 鉴定记录」，两者都依赖 tabulator（表格）与 viewerjs（预览大图）样式，
+   故资源门禁同步放开到 isLightSite。仅加载 CSS，不新增任何 JS 依赖。 */
+if (isJavDb || isJavBus || isNewSite || isLightSite) {
     utils.importResource("https://cdn.jsdelivr.net/npm/viewerjs@1.11.1/dist/viewer.min.css");
     utils.importResource("https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.1/dist/css/tabulator_semanticui.min.css");
 }
@@ -17342,6 +20652,56 @@ const pluginManager = function() {
         pluginManager2.register(DetailPagePlugin);
         pluginManager2.register(DetailPageButtonPlugin);
         pluginManager2.register(TranslatePlugin);
+        /* V2.7.2：A2「六态封面按钮键」在选型表里 T2 六站 + avbase 全部勾选，但此前该插件只在
+           javdb 注册，新站只能在详情页按钮里改状态，列表页封面没有任何入口。
+           CoverButtonPlugin 的注入走 addSvgBtnNewSite()（锚点取 adapter.toolBoxAnchor || tagSel），
+           事件委托也统一走 jvCardOf()，故对新站是安全的纯加法；未声明锚点的站会整段跳过。 */
+        pluginManager2.register(CoverButtonPlugin);
+    }
+    /* V2.7.2（用户 m00930 拍板 avbase 全功能档）：按 adapter 声明的 extraPlugins 增量注册。
+       为什么不用 if(isNewSite) 一把梭：T2 六站（fc2db/javday/jav321/javranking/fd2ppv/sukebei）
+       的 DOM 差异极大，把 CoverButton/ScreenShot/FavoriteActresses 这类强依赖锚点的插件无脑塞进去，
+       只会换来满屏 console.error 与「按钮在某站错位」。所以「想上功能的站」自己在 adapter 里列清单，
+       注册循环照单执行；未声明的站保持现状，一行不多。
+       安全性：PluginManager.processPlugins 走 Promise.allSettled，单插件抛错只 console.error，不传染他人。 */
+    if (isNewSite && activeAdapter && Array.isArray(activeAdapter.extraPlugins) && activeAdapter.extraPlugins.length) {
+        const JV_EXTRA_PLUGIN_CLASSES = {
+            CoverButtonPlugin: CoverButtonPlugin,
+            ScreenShotPlugin: ScreenShotPlugin,
+            ActressInfoPlugin: ActressInfoPlugin,
+            FavoriteActressesPlugin: FavoriteActressesPlugin,
+            OtherSitePlugin: OtherSitePlugin,
+            WangPan115TaskPlugin: WangPan115TaskPlugin,
+            RelatedPlugin: RelatedPlugin,
+            PreviewVideoPlugin: PreviewVideoPlugin,
+            HighlightMagnetPlugin: HighlightMagnetPlugin,
+            MagnetHubPlugin: MagnetHubPlugin,
+            HitShowPlugin: HitShowPlugin,
+            ReviewPlugin: ReviewPlugin,
+            FoldCategoryPlugin: FoldCategoryPlugin,
+            NewVideoPlugin: NewVideoPlugin,
+            TaskPlugin: TaskPlugin,
+            ImageRecognitionPlugin: ImageRecognitionPlugin,
+            WantAndWatchedVideosPlugin: WantAndWatchedVideosPlugin,
+            /* V2.7.3：FC2 弹层。T2 里的 fc2db / fd2ppv / sukebei 的卡片番号恒为 FC2-PPV-<数字>，
+               ListPagePlugin.openWaitCheck / openFavorite 对 FC2 番号统一调
+               this.getBean("Fc2Plugin").openFc2Page(...)，bean 不存在会直接 TypeError
+               （getBean 返回 undefined 后再取方法）。Fc2Plugin.handle() 是空实现，
+               注册它只是让 bean 可被取到，不产生任何注入副作用。 */
+            Fc2Plugin: Fc2Plugin
+        };
+        activeAdapter.extraPlugins.forEach(function (nm) {
+            const Cls = JV_EXTRA_PLUGIN_CLASSES[nm];
+            if (Cls) { try { pluginManager2.register(Cls); } catch (e) { jvWarn("额外插件注册跳过: " + nm, e && e.message ? e.message : e); } }
+        });
+    }
+    /* V2.7.0 底线（用户 m00749）：「设置」与「鉴定记录」两个入口必须在全部站点出现。
+       轻量站原先 0 插件，故这里只注册这两个 Handler 来源，不牵入任何依赖站点选择器的功能插件，
+       保持轻量站「低侵入、只补必需」的定位（§0 基底不动，纯加法）。
+       绝不把 T1/T2 插件塞进轻量站，避免 B4/B10 这类跨站硬编码锚点崩。 */
+    if (isLightSite) {
+        pluginManager2.register(SettingPlugin);
+        pluginManager2.register(HistoryPlugin);
     }
     if (isJavDb) {
         pluginManager2.register(ListPagePlugin);
@@ -17424,12 +20784,103 @@ const pluginManager = function() {
     isJavDb && /(^|;)\s*locale\s*=\s*en\s*($|;)/i.test(document.cookie) && show.error("请切换到中文语言下才可正常使用本脚本", {
         duration: -1
     });
+    /* === V2.9.6 阶段2 二次返修（108 审查 R4）：导入中断恢复必须是**第一个**碰库的动作 ===
+       原来这一句排在 jvMigrateDb / jvBuildStatusSnapshot / jvLoadLinkSetting / jvBindDelegates 之后，
+       于是「上次导入停在 writing 阶段」留下的半截库会先被这些流程读进内存：
+         · jvMigrateDb 拿半截库判断「新库有数据」→ 不迁移，或反过来按空库误判；
+         · jvBuildStatusSnapshot / jvLoadLinkSetting 把半截数据当真实数据渲染；
+         · 之后恢复确实修好了库，但内存里已经是旧值，页面与缓存不再自洽。
+       108 的要求很直接：只要存在未完成的 journal，任何收藏/设置读取都必须只看到恢复后的数据。
+       所以把恢复提到最前面，连迁移都排在它后面 —— 恢复用的是导入前快照，与迁移互不依赖。 */
+    try { await jvImportRecoverIfNeeded(); } catch (e) { try { jvWarn("导入中断恢复入口异常", e); } catch (e2) {} }
     // 第二梯队 §2：先完成 DB 迁移（JAV-JHS → JAV-MultiTag），早于插件 CSS/数据读取，避免新库被提前填充导致"不覆盖"误判
     try { await jvMigrateDb(); } catch (e) { try { jvWarn("DB 迁移入口异常", e); } catch (e2) {} }
     pluginManager.processCss().then();
     pluginManager.processPlugins().then();
+    /* V2.8.0 层2 2-A：轻量站没有 ListPagePlugin，六态数据只能自取。快照异步构建（一次读库、整页复用），
+       必须在首轮 jvRescan 之前发起，否则文本链会先跑一遍拿不到状态；快照到位后由 jvRefreshGlobalStatus 补挂。 */
+    try { jvBuildStatusSnapshot(); } catch (e) { try { jvWarn("六态快照启动失败", e); } catch (e2) {} }
     try { jvLoadLinkSetting().then(() => { if (typeof jvBuildLocalCodeIndex === "function") jvBuildLocalCodeIndex(); try { jvRescan(); } catch (e) {} try { jvRefreshLocalIcons(); } catch (e) {} try { jvRescanReleaseDates(); } catch (e) {} }); } catch (e) {}
     try { jvBindDelegates(); jvStartObserver(); setTimeout(jvRescan, 300); } catch (e) { jvWarn("jv-link 启动失败", e); }
+    /* 阶段3：SPA 站内导航不再依赖整页刷新。只重算页面身份、补入口并做一次全量渲染；
+       不重新注册插件或重复启动 observer。 */
+    if (!window.__jvSpaLifecycleBound) {
+        window.__jvSpaLifecycleBound = true;
+        let lastUrl = location.href, lastRouteKey = location.origin + location.pathname, routeTimer = 0;
+        const onRoute = function () {
+            const routeKey = location.origin + location.pathname;
+            if (location.href === lastUrl || routeKey === lastRouteKey) { lastUrl = location.href; return; }
+            lastUrl = location.href;
+            lastRouteKey = routeKey;
+            clearTimeout(routeTimer);
+            routeTimer = setTimeout(function () {
+                try {
+                    const fc2Path = location.pathname.replace(/\/+$/, "");
+                    const fc2Id = /^\/articles?\/(\d+)$/.exec(fc2Path);
+                    window.isFc2Page = !!fc2Id;
+                    if (fc2Id) window.isFc2Id = fc2Id[1];
+                    window.isDetailPage = isNewSite ? !!activeAdapter.isDetail(lastUrl) : isJavDb ? lastUrl.split("?")[0].includes("/v/") : !!isJavBus && $("#magnet-table").length > 0;
+                    window.isListPage = isNewSite ? !!activeAdapter.isList(lastUrl) : isJavDb ? $(".movie-list").length > 0 || lastUrl.includes("search_advanced") : !!isJavBus && $(".masonry > div .item").length > 0;
+                    let detailReady = !window.isDetailPage || !!(document.getElementById("detailBtnGroup") || document.querySelector(".movie-panel-info, .video-detail, .movie-box, .magnet-table, #magnet-table, .player-box"));
+                    const runRoute = async function () {
+                        try {
+                            jvEnsureNewSiteEntries();
+                            jvRescan();
+                            if (window.isDetailPage) {
+                                try {
+                                    const detail = pluginManager && pluginManager.getBean("DetailPageButtonPlugin");
+                                    if (detail && typeof detail.createMenuBtn === "function" && !document.getElementById("favoriteBtn")) await detail.createMenuBtn();
+                                } catch (eDetail) { jvWarn("SPA 详情入口挂载失败", eDetail); }
+                            }
+                        } catch (e) { jvWarn("SPA 导航渲染失败", e); }
+                    };
+                    if (detailReady) runRoute(); else {
+                        let tries = 0;
+                        const retry = setInterval(function () {
+                            detailReady = !!(document.getElementById("detailBtnGroup") || document.querySelector(".movie-panel-info, .video-detail, .movie-box, .magnet-table, #magnet-table, .player-box"));
+                            if (detailReady || ++tries >= 20) { clearInterval(retry); runRoute(); }
+                        }, 250);
+                    }
+                    jvRefreshGlobalStatus && jvRefreshGlobalStatus();
+                } catch (e) { jvWarn("SPA 导航渲染失败", e); }
+            }, 80);
+        };
+        ["pushState", "replaceState"].forEach(function (name) {
+            try {
+                const original = history[name];
+                if (typeof original !== "function") return;
+                if (original.__jvSpaWrapped) return;
+                const wrapped = function () { const ret = original.apply(this, arguments); onRoute(); return ret; };
+                wrapped.__jvSpaWrapped = true;
+                wrapped.__jvSpaOriginal = original;
+                history[name] = wrapped;
+            } catch (e) {}
+        });
+        const onPageShow = function (e) { if (e.persisted) { lastUrl = ""; onRoute(); } };
+        window.addEventListener("popstate", onRoute);
+        window.addEventListener("pageshow", onPageShow);
+        window.__jvSpaUnbind = function () {
+            clearTimeout(routeTimer);
+            window.removeEventListener("popstate", onRoute);
+            window.removeEventListener("pageshow", onPageShow);
+            ["pushState", "replaceState"].forEach(function (name) {
+                if (history[name] && history[name].__jvSpaWrapped && typeof history[name].__jvSpaOriginal === "function") history[name] = history[name].__jvSpaOriginal;
+            });
+            window.__jvSpaLifecycleBound = false;
+            window.__jvSpaUnbind = null;
+        };
+    }
+    /* V2.7.3 T3-L2：轻量站六态单键热键（自建绑定，不复用 ListPagePlugin，原因见函数上方注释）。
+       放在这里而不是插件 handle 里：轻量站没有 ListPagePlugin 实例，热键又必须在 DOM 就绪前注册才不漏按。 */
+    try { jvBindLightSiteHotKey(); } catch (e) { jvWarn("轻量站热键启动失败", e); }
+    /* V2.9.6 阶段2 B5 的恢复入口已上移到启动最前面（本段顶部，见 R4 注释），此处不再重复调用：
+       多一处调用会带来「恢复跑第二次」的假象，也让启动顺序难以用一句话说清。 */
     try { jvSyncStartup(); } catch (e) { console.warn("跨站同步启动失败", e); }
     try { jvComboStart(); } catch (e) { console.warn("连击引擎启动失败", e); }
+    /* V2.9.2：@require 依赖自检。2.9.1 的教训是库缺失完全静默（toast 不弹、签名报错都没人知道），
+       这里在启动尾统一探一次，缺哪个就往日志面板写一条 warn。 */
+    try { jvRequireSelfCheck(); } catch (e) { try { console.warn("[JAV-MultiTag] 依赖自检异常", e); } catch (e2) {} }
+    /* V2.9.1 T-C1：EMBY 地址后台探测。放到启动尾 + setTimeout 里跑，
+       既不阻塞首屏，也保证 jvEmbyCountAll 依赖的 gmHttp 已就绪；失败静默。 */
+    try { setTimeout(function () { try { jvEmbyAutoDetect(!1); } catch (e) {} }, 1500); } catch (e) {}
 }();

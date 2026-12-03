@@ -350,7 +350,9 @@ function directCalls(t, seg) {
 }
 /* 某段代码里**直接调用**且函数体满足 pred 的函数（默认 pred = 写库） */
 function directCallWriters(t, seg, pred) {
-  var p = pred || function (body) { return /forage\.setItem|setItem_fn/.test(body); };
+  /* V2.9.4 返工（审查方阻断3）：远端合并与补跑不再各处裸写 setItem，改调 jvReplaceCarListCore
+     （写库 + revision bump + 缓存回填 + 跨 origin 失效统一在一处）。写库判据因此扩成三个入口之一。 */
+var p = pred || function (body) { return /forage\.setItem|setItem_fn|jvReplaceCarListCore/.test(body); };
   var hits = [];
   directCalls(t, seg).forEach(function (n) {
     var fr = fnRange(t, n);
@@ -518,7 +520,12 @@ function runSuite(t) {
   A("A1 JV_FULL_SCAN_MIN_MS 常量仍为 2000", /const\s+JV_FULL_SCAN_MIN_MS\s*=\s*2000\s*;/.test(t));
   A("A2 JV_FULL_SCAN_MIN_MS 定义唯一", countRe(t, /const\s+JV_FULL_SCAN_MIN_MS\s*=/g) === 1, "x" + countRe(t, /const\s+JV_FULL_SCAN_MIN_MS\s*=/g));
   A("A3 发送端 window.refresh 仍广播 type=refresh", /window\.refresh\s*=\s*function\s*\([^)]*\)\s*\{[\s\S]{0,200}?type:\s*["']refresh["']/.test(t));
-  A("A4 写库包装仍触发 jvSyncOnWrite", /if\(\s*key\s*===\s*this\.car_list_key\s*\)\s*jvSyncOnWrite\(data\)\s*;/.test(t));
+  /* V2.9.5 返修（审查方 105 §3）：delta 触发点已从「setItem_fn 包装」收敛到 `jvSetItemCore`。
+     原断言锁死的是包装里那一行，正是「一次收藏发两次 delta」的来源，故改判 core。
+     守的东西不变：car_list 落库后必须有且只有一处触发同步。 */
+  A("A4 car_list 落库后仍触发 jvSyncOnWrite（唯一发布点在 core）",
+    /if \(!__o\.noSync\) \{[\s\S]{0,200}?jvSyncOnWrite\(data\)/.test(t) &&
+    (t.match(/jvSyncOnWrite\(data\)/g) || []).length === 1);
   A("A5 GM 值监听仍调用 jvSyncOnRemote", countRe(t, /jvSyncOnRemote\(newV\)/g) >= 1, "x" + countRe(t, /jvSyncOnRemote\(newV\)/g));
   A("A6 jvSyncOnRemote 定义唯一可定位", !!fnS && countRe(t, /(?:async\s+)?function\s+jvSyncOnRemote\s*\(/g) === 1);
   A("A7 jvCheckEmbyItemRaw 仍走 jvEmbyPickItem（V2.5.4 判定层不回归）", !!fnR && /jvEmbyPickItem\s*\(/.test(fnR.text));
@@ -562,7 +569,7 @@ function runSuite(t) {
     calledFnBodies(t, h.body).forEach(function (b) { candidateSegs.push({ name: b.name, body: b.body }); });
   });
   var consumers = stashName ? candidateSegs.filter(function (s) {
-    return hasRead(s.body, stashName) && /forage\.setItem|setItem_fn/.test(s.body);
+    return hasRead(s.body, stashName) && /forage\.setItem|setItem_fn|jvReplaceCarListCore/.test(s.body);
   }) : [];
   A("B7 项① 存在「读回暂存 delta 并落库」的补跑体（函数或内联，任一实现均可）", consumers.length >= 1,
     consumers.map(function (s) { return s.name; }).join(",") || ("无消费体 stash=" + (stashName || "?")));
@@ -570,7 +577,7 @@ function runSuite(t) {
   /* 六个行为槽：读库 / 写库 / 镜像更新 / 清缓存 / 广播重绘 / 暂存清空 */
   var BEHAVIORS = [
     { k: "read", re: /getCarList\s*\(/ },
-    { k: "write", re: /forage\.setItem\s*\(|setItem_fn\s*\(/ },
+    { k: "write", re: /forage\.setItem\s*\(|setItem_fn\s*\(|jvReplaceCarListCore\s*\(/ },
     { k: "mirror", re: /__jvSyncMirror/ },
     { k: "cache", re: /clean_cacheCarList/ },
     { k: "broadcast", re: /window\.refresh\s*\(|\brefresh\s*&&\s*refresh|senderChannel\.postMessage/ },
@@ -640,11 +647,11 @@ function runSuite(t) {
      不许用「处理器调用了任意写库函数」充数 —— 那是项③的重活，不是项①的补跑（t10 L8）。 */
   var b9hit = [];
   var b9ok = vhs.some(function (h) {
-    if (stashName && hasRead(h.body, stashName) && /forage\.setItem|setItem_fn/.test(h.body)) { b9hit.push("inline"); return true; }
+    if (stashName && hasRead(h.body, stashName) && /forage\.setItem|setItem_fn|jvReplaceCarListCore/.test(h.body)) { b9hit.push("inline"); return true; }
     return directCalls(t, h.body).some(function (n) {
       var fr = fnRange(t, n);
       if (!fr || !stashName) return false;
-      var ok2 = hasRead(fr.body, stashName) && /forage\.setItem|setItem_fn/.test(fr.body);
+      var ok2 = hasRead(fr.body, stashName) && /forage\.setItem|setItem_fn|jvReplaceCarListCore/.test(fr.body);
       if (ok2) b9hit.push(n);
       return ok2;
     });
@@ -1073,7 +1080,7 @@ function benchMutations(t) {
       directCalls(t, h.body).forEach(function (n) {
         if (hitFn) return;
         var fr = fnRange(t, n);
-        if (fr && hasRead(fr.body, stashName) && /forage\.setItem|setItem_fn/.test(fr.body)) hitFn = n;
+        if (fr && hasRead(fr.body, stashName) && /forage\.setItem|setItem_fn|jvReplaceCarListCore/.test(fr.body)) hitFn = n;
       });
     });
     if (hitFn) push("L8 删 visibilitychange 里的 " + hitFn + "() 补跑调用（隐藏期暂存永不回放，数据丢）", "catch", ["B9"],
@@ -1170,7 +1177,7 @@ function benchMutations(t) {
       if (applyFn || n === "jvSyncOnRemote") return;
       var fr10 = fnRange(t, n);
       if (!fr10) return;
-      if (stashName && hasRead(fr10.body, stashName) && /forage\.setItem|setItem_fn/.test(fr10.body)) { applyFn = n; applyBody = fr10.body; }
+      if (stashName && hasRead(fr10.body, stashName) && /forage\.setItem|setItem_fn|jvReplaceCarListCore/.test(fr10.body)) { applyFn = n; applyBody = fr10.body; }
     });
   })();
   if (stashName && applyBody) {
@@ -1316,7 +1323,7 @@ benchMutations.requiredIds = function (t) {
     directCalls(t, h.body).forEach(function (nm) {
       if (hitFn) return;
       var fr = fnRange(t, nm);
-      if (fr && stashName && hasRead(fr.body, stashName) && /forage\.setItem|setItem_fn/.test(fr.body)) hitFn = nm;
+      if (fr && stashName && hasRead(fr.body, stashName) && /forage\.setItem|setItem_fn|jvReplaceCarListCore/.test(fr.body)) hitFn = nm;
     });
   });
   if (hitFn) ids.push("L8");

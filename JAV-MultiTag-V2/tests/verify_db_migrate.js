@@ -122,6 +122,56 @@ async function main() {
   try { await api.jvMigrateDb(); } catch (x) { threw = true; }
   eq('异常不抛出', threw, false);
 
+  // 9) 108 R2 同族行为：新库读失败 ≠ 新库是空的（不得拿旧库覆盖）
+  localStorageStore = {}; clogLines = [];
+  {
+    const oldData = { car_list: [{ carNum: 'LEGACY' }] };
+    const newStore = {};
+    mockStorage.forage = {
+      _store: newStore,
+      getItem: (k) => (k === 'car_list' ? Promise.reject(new Error('IDB_TRANSIENT')) : Promise.resolve(k in newStore ? newStore[k] : null)),
+      setItem: (k, v) => { newStore[k] = v; return Promise.resolve(v); }
+    };
+    mockStorage.legacyForage = makeForage(oldData);
+    await api.jvMigrateDb();
+    eq('新库读失败时完全不写新库', newStore.car_list, undefined);
+    eq('新库读失败时也不写幂等标记', localStorageStore[api.JV_DB_MIGRATED_FLAG], undefined);
+    eq('新库读失败有放弃日志', clogLines.some(l => l.indexOf('已放弃本轮迁移') >= 0), true);
+  }
+
+  // 10) 108 R2 同族行为：旧库读失败且其余为空 → 无法确认旧库有数据，同样不迁
+  localStorageStore = {}; clogLines = [];
+  {
+    const newStore = {};
+    mockStorage.forage = makeForage(newStore);
+    mockStorage.legacyForage = {
+      getItem: () => Promise.reject(new Error('LEGACY_BOOM')),
+      setItem: () => Promise.resolve()
+    };
+    await api.jvMigrateDb();
+    eq('旧库读失败且为空时不迁移', newStore.car_list, undefined);
+    eq('旧库读失败也不写标记', localStorageStore[api.JV_DB_MIGRATED_FLAG], undefined);
+  }
+
+  // 11) 对照：旧库读失败但另有可用数据 → 仍允许迁移（不误伤）
+  localStorageStore = {}; clogLines = [];
+  {
+    const newStore = {};
+    let calls = 0;
+    mockStorage.forage = makeForage(newStore);
+    mockStorage.legacyForage = {
+      getItem: (k) => {
+        calls++;
+        if (k === 'setting') return Promise.reject(new Error('LEGACY_PARTIAL_BOOM'));
+        return Promise.resolve(k === 'car_list' ? [{ carNum: 'LEGACY-OK' }] : null);
+      },
+      setItem: () => Promise.resolve()
+    };
+    await api.jvMigrateDb();
+    /* makeForage 内部是浅拷贝，写入落在 _store 上 */
+    eq('旧库部分读失败但仍有数据 → 仍迁移', Array.isArray(mockStorage.forage._store.car_list) && mockStorage.forage._store.car_list.length, 1);
+  }
+
   console.log('\n=== RESULT === pass=' + pass + ' fail=' + fail);
   process.exit(fail > 0 ? 1 : 0);
 }

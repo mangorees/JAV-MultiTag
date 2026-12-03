@@ -38,8 +38,10 @@ ok("batchRemoveCars 字面或归一 key 命中都删",
 /* ---------- 2. 静态：迁移 ---------- */
 console.log("=== 静态：存量合并迁移 ===");
 ok("迁移标记常量存在", t.indexOf('const JV_CAR_KEY_MERGE_FLAG = "jv_car_key_merge_r1";') >= 0);
-ok("状态优先级顺序符合定稿",
-  t.indexOf('const JV_STATUS_MERGE_ORDER = ["filter", "hasWatch", "hasDown", "favorite", "waitDown", "noRes", ""];') >= 0);
+// V2.9.2 B4 修订（Q-3）：定稿改以同步块 JV_STATUS_RANK 为准 —— filter > noRes > hasDown >
+// hasWatch > favorite > waitDown > 空。此处两处断言随之改序：字面量数组必须与 rank 表降序一致。
+ok("状态优先级顺序符合定稿（B4：以 JV_STATUS_RANK 为准）",
+  t.indexOf('const JV_STATUS_MERGE_ORDER = ["filter", "noRes", "hasDown", "hasWatch", "favorite", "waitDown", ""];') >= 0);
 ok("jvStatusMergeRank 已定义", /function jvStatusMergeRank\(st\) \{/.test(t));
 ok("jvMergeDuplicateCarCodes 已定义", /function jvMergeDuplicateCarCodes\(carList\) \{/.test(t));
 ok("jvMigrateDuplicateCarCodes 已定义", /async function jvMigrateDuplicateCarCodes\(\) \{/.test(t));
@@ -66,9 +68,21 @@ const mgEnd = t.indexOf("async function jvMigrateDuplicateCarCodes()");
 ok("能切出合并区块", mgStart >= 0 && mgEnd > mgStart);
 const mgBlock = t.slice(mgStart, mgEnd);
 
-const api = new Function(keyBlock + "\n" + idxBlock + "\n" + mgBlock +
+// V2.9.2 B4：合并区块里的 jvStatusMergeOrderFromRank() 以同步块 JV_STATUS_RANK 为权威，
+// 沙箱里先把源码中的 RANK 表解析出来注入，才能真跑「字面量数组 == RANK 降序」这条对照。
+const rankLine = /const JV_STATUS_RANK = Object\.freeze\(\{([^}]*)\}\)/.exec(t);
+let rankMap = null;
+if (rankLine) {
+  rankMap = {};
+  rankLine[1].split(",").forEach(function (seg) {
+    const m = /^\s*([^:]+?)\s*:\s*(\d+)\s*$/.exec(seg);
+    if (m) rankMap[m[1].replace(/^["']|["']$/g, "")] = Number(m[2]);
+  });
+}
+const api = new Function("var JV_STATUS_RANK = " + JSON.stringify(rankMap || {}) + ";\n" +
+  keyBlock + "\n" + idxBlock + "\n" + mgBlock +
   "\nreturn { jvCarCodeKey, jvCarListKeyOf, jvCarListFindByKey, jvCarListKeyIndex, jvCarListKeyIndexAdd," +
-  " jvMergeDuplicateCarCodes, jvStatusMergeRank, JV_STATUS_MERGE_ORDER };")();
+  " jvMergeDuplicateCarCodes, jvStatusMergeRank, jvStatusMergeOrderFromRank, JV_STATUS_MERGE_ORDER };")();
 
 console.log("=== 行为：同一条片的不同写法必须命中同一条 ===");
 function emptyList() { return []; }
@@ -133,13 +147,35 @@ eq("无重复时一条不少", api.jvMergeDuplicateCarCodes([{ carNum: "A-1" }, 
 
 /* 状态优先级排序验证 */
 console.log("=== 行为：状态优先级 ===");
-const order = ["filter", "hasWatch", "hasDown", "favorite", "waitDown", "noRes", ""];
+// V2.9.2 B4 修订（Q-3）：新序 filter > noRes > hasDown > hasWatch > favorite > waitDown > 空。
+// 断言从「拿旧序比大小」改成「六态两两冲突按新序判」，并新增「本表与 JV_STATUS_RANK 降序一致」
+// 与「各状态两两冲突都有确定结论」两条，防止两边再次各说各话。
+const order = ["filter", "noRes", "hasDown", "hasWatch", "favorite", "waitDown", ""];
 ok("filter 优先级最高", api.jvStatusMergeRank("filter") === 0);
-ok("hasWatch 高于 hasDown", api.jvStatusMergeRank("hasWatch") < api.jvStatusMergeRank("hasDown"));
-ok("hasDown 高于 favorite", api.jvStatusMergeRank("hasDown") < api.jvStatusMergeRank("favorite"));
+ok("noRes 高于 hasDown", api.jvStatusMergeRank("noRes") < api.jvStatusMergeRank("hasDown"));
+ok("hasDown 高于 hasWatch", api.jvStatusMergeRank("hasDown") < api.jvStatusMergeRank("hasWatch"));
+ok("hasWatch 高于 favorite", api.jvStatusMergeRank("hasWatch") < api.jvStatusMergeRank("favorite"));
 ok("favorite 高于 waitDown", api.jvStatusMergeRank("favorite") < api.jvStatusMergeRank("waitDown"));
-ok("waitDown 高于 noRes", api.jvStatusMergeRank("waitDown") < api.jvStatusMergeRank("noRes"));
+ok("waitDown 高于空状态", api.jvStatusMergeRank("waitDown") < api.jvStatusMergeRank(""));
 ok("未知状态排最后", api.jvStatusMergeRank("weird") >= order.length);
+// 六态两两冲突：rank 必须给出唯一严格大小关系（无并列、无环）
+const six = ["filter", "noRes", "hasDown", "hasWatch", "favorite", "waitDown"];
+let pairOk = true, pairBad = "";
+for (let i = 0; i < six.length; i++) for (let j = i + 1; j < six.length; j++) {
+  const a = api.jvStatusMergeRank(six[i]), b = api.jvStatusMergeRank(six[j]);
+  if (!(a < b)) { pairOk = false; pairBad = six[i] + "(" + a + ") vs " + six[j] + "(" + b + ")"; }
+}
+ok("六态两两冲突各有唯一结论（新序严格递减）", pairOk, pairBad);
+// 与同步块 JV_STATUS_RANK 降序一致（Q-3「让 JV_STATUS_MERGE_ORDER 由 JV_STATUS_RANK 按降序生成」）
+ok("同步块 JV_STATUS_RANK 可解析", !!rankMap && Object.keys(rankMap).length === 7);
+if (rankMap) {
+  const byRank = Object.keys(rankMap).sort(function (a, b) { return (rankMap[b] || 0) - (rankMap[a] || 0); });
+  ok("JV_STATUS_MERGE_ORDER 与 JV_STATUS_RANK 降序逐位一致", JSON.stringify(byRank) === JSON.stringify(order),
+    JSON.stringify(byRank));
+  ok("生成式对照函数与字面量数组一致",
+    typeof api.jvStatusMergeOrderFromRank === "function" &&
+    JSON.stringify(api.jvStatusMergeOrderFromRank()) === JSON.stringify(order));
+}
 
 console.log("=== 整份脚本可解析 ===");
 let parseOk = true;

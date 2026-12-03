@@ -76,5 +76,62 @@ absent("W-18", 'getBean("WangPan115MatchPlugin").matchMovieList', "新站未注�
 need("W-19", "_wpMatch", 1, "doFilter 处 matchMovieList 先判空再调用");
 need("W-20", "_wpMatch2", 1, "enable115Match change 处 matchMovieList 先判空再调用");
 
+console.log("\n== V2.7.2 多站点接线核查（定义即消费，防「注册了但没接线」） ==");
+// jvCardOf：定义 1 + 至少 8 处委托替换（ListPage×3 / 热键×1 / CoverButton×5）
+need("W-21", "jvCardOf", 10, "jvCardOf 定义 + 委托调用点（新站卡片无 .item，必须走 adapter.itemSelector）");
+// 新站封面按钮键：定义 + addSvgBtn 分流 + 谐注释
+need("W-22", "addSvgBtnNewSite", 3, "addSvgBtnNewSite 定义 + addSvgBtn 分流 + 调用");
+need("W-23", "jv-newsite-toolbox", 2, "新站 tool-box 样式类 定义 + 注入 + 幂等查询");
+// adapter 新字段：必须有声明方，否则 addSvgBtnNewSite 会静默 return
+need("W-24", "toolBoxAnchor", 4, "toolBoxAnchor 字段 消费×2 + avbase 声明 + onejav 声明");
+need("W-25", "extraPlugins", 5, "extraPlugins 字段 注册循环消费 + 至少两站声明");
+need("W-26", "JV_EXTRA_PLUGIN_CLASSES", 2, "白名单表 定义 + 消费（禁止裸 eval 按名注册）");
+// 轻量站 clog 判空：jvClogCall 定义 + Setting/History 多出口
+need("W-27", "jvClogCall", 10, "jvClogCall 定义 + SettingPlugin/HistoryPlugin/保存处等消费（R-20 教训）");
+// 底线入口全站化：门禁必须同时含 isNewSite 与 isLightSite
+const entryGate = /if \(!isNewSite && !isLightSite\) return;/.test(T);
+if (entryGate) { pass++; console.log("  [PASS] W-28 jvEnsureNewSiteEntries 门禁已放开到轻量站"); }
+else { fail++; console.log("  [FAIL] W-28 jvEnsureNewSiteEntries 门禁仍只认 isNewSite | 轻量站底线按钮会缺席"); }
+// 反向自证：新站分支不得残留写死的 .item 就近查找（jvCardOf 内部兜底 + javdb 专属分支 属允许）
+// 先把块注释整段剥掉再数，避免把说明文字当成代码（W-29 首轮就栽在这上面）。
+const CODE_ONLY = T.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map(function (l) {
+  return l.replace(/\/\/.*$/, "");
+});
+const hardItemLines = CODE_ONLY.filter(function (l) {
+  return /closest\(["']\.item["']\)/.test(l);
+});
+// 允许 2 处：① jvCardOf 内部的 javdb 兜底；② replaceHdImg 的 isJavDb 专属分支（javdb 本就有 .item）
+if (hardItemLines.length <= 2) { pass++; console.log(`  [PASS] W-29 委托链已无写死 closest(".item")（仅剩 ${hardItemLines.length} 处既定兜底）`); }
+else { fail++; console.log(`  [FAIL] W-29 仍有 ×${hardItemLines.length} 处写死 closest(".item") | 新站卡片命中不了，按钮点了取不到番号`); }
+
+console.log("\n== V2.7.3 多站点接线核查（T2/T3 增量） ==");
+// hdCover：定义（adapter 声明）+ replaceHdImg 新站分支消费；未声明的站整段跳过
+need("W-30", "hdCover", 2, "B4 封面换源：adapter 自报 hdCover + replaceHdImg 新站分支消费");
+// otherSiteAnchor：adapter 声明 + OtherSitePlugin 三级回落消费（实测 T2 六站 movie-panel-info 命中 0）
+need("W-31", "otherSiteAnchor", 7, "B11 第三方站源：6 个 T2 站声明 + OtherSitePlugin 回落取用");
+need("W-32", "_resolveOtherSiteHost", 2, "B11 注入锚点三级回落函数 定义 + 调用");
+// 轻量站 L2 六态热键：自建绑定（绝不能走 ListPagePlugin，轻量站 getSelector 必抛）
+need("W-33", "jvBindLightSiteHotKey", 2, "T3-L2：轻量站六态热键绑定 定义 + 启动 IIFE 调用");
+const l2Gate = /enableImageHotKey/.test(T) && /jvLightSiteIsL2/.test(T);
+if (l2Gate) { pass++; console.log("  [PASS] W-34 轻量站热键沿用 enableImageHotKey 总开关"); }
+else { fail++; console.log("  [FAIL] W-34 轻量站热键未接总开关 | 用户关掉热键后仍会被触发"); }
+// A8 新站列表页按钮组 + A9 新站跳页控件
+need("W-35", "jv-newsite-list-btns", 2, "A8：新站列表页按钮组 注入 + 幂等查询");
+need("W-36", "jv-newsite-jump-page", 2, "A9：新站跳页控件 注入 + 幂等查询");
+// Fc2Plugin 判空：新站未注册 Fc2Plugin 时不得裸调（openWaitCheck / openFavorite / ReviewPlugin 三处）
+// 计数前剥掉块注释，否则 adapter/白名单里的说明文字会被误当成代码（同 W-29 教训）。
+const CODE_NO_BC = T.replace(/\/\*[\s\S]*?\*\//g, "");
+const bareFc2 = (CODE_NO_BC.match(/getBean\(["']Fc2Plugin["']\)\.openFc2Page/g) || []).length;
+if (bareFc2 === 0) { pass++; console.log("  [PASS] W-37 getBean(\"Fc2Plugin\").openFc2Page 裸调 ×0 | 新站/javbus 未注册该 bean，裸调必 TypeError"); }
+else { fail++; console.log(`  [FAIL] W-37 仍有 ×${bareFc2} 处 getBean("Fc2Plugin").openFc2Page 裸调 | 未注册 bean 的站点会 TypeError`); }
+need("W-38", '_fc2', 4, "Fc2Plugin 先取再判空，无 bean 时退化 window.open");
+/* V2.7.3 D7：NavBarPlugin 在 T2/T3 上不可用（强依赖 javdb 的 #navbar-menu-hero / #search-keyword），
+   故 D7 取其唯一站点无关项——以图识图入口，挂进新站/轻量站的统一按钮盒。
+   门禁锁三件事：①按钮 HTML 存在；②有 click 委托接线（ImageRecognitionPlugin 无 handle，必须外部调 open()）；
+   ③委托是一次性绑定（防重复注册 listener 造成一次点击开多个弹层）。 */
+need("W-39", "jv-newsite-imgsearch-btn", 2, "D7：识图入口 按钮 HTML + click 委托（两处即可：注入一次、委托一次）");
+need("W-40", "__jvNewsiteImgSearchBound", 2, "D7：识图委托一次性绑定守卫（写 + 判）");
+need("W-41", 'getBean("ImageRecognitionPlugin")', 1, "D7：识图入口必须真取到 bean 才能 open()");
+
 console.log(`\n结果：PASS ${pass} / FAIL ${fail}`);
 process.exit(fail > 0 ? 1 : 0);
