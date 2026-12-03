@@ -54,9 +54,10 @@ const Q = new Function('return (function(){' +
   const pubBody = slice('setItem_fn = async function(key, data) {', 'saveFilterItem_fn = async function');
   ck(/jvSerialWrite\(function \(\) \{ return jvSetItemCore\.call/.test(pubBody), '公共 setItem_fn = 入队后调用 core');
 
-  // 行为：core 必须完成 清缓存 → 落库 → revision+1 → 回填缓存 → 跨 origin ping → 触发 delta
+  // 行为：V2.9.13（121 审查 M14）起 core 顺序改为 落库 → 清缓存 → revision+1 → 回填缓存 → 跨 origin ping → 触发 delta
+  //      （旧顺序先清缓存再落库：写失败时缓存已空而库未变，白付一次 8MB 反序列化）
   const CORE = new Function('return (function(){' +
-    'var calls=[];' +
+    'var calls=[]; var writeFail=false;' +
     'var window={ clean_cacheCarList:function(){calls.push("clean");}, ' +
     ' clean_cacheFavoriteActressList:function(){}, clean_cacheBlacklistCarList:function(){}, clean_cacheSettingObj:function(){} };' +
     'var jvInstanceId="INST-A";' +
@@ -65,11 +66,18 @@ const Q = new Function('return (function(){' +
     'var callsDelta=[];' +
     'var jvSyncOnWrite=function(list){callsDelta.push(list.length);};' +
     slice('let __jvWriteChain = Promise.resolve();', 'saveFilterItem_fn = async function') +
-    '\nvar sm={ car_list_key:"car_list", forage:{ setItem:function(k,v){ calls.push("set:"+k); return Promise.resolve(); } } };' +
+    '\nvar sm={ car_list_key:"car_list", forage:{ setItem:function(k,v){ if(writeFail) return Promise.reject(new Error("INJ")); calls.push("set:"+k); return Promise.resolve(); } } };' +
     '\nvar storageManager=sm;' +
-    '\nreturn { core:jvSetItemCore, replace:jvReplaceCarListCore, sm:sm, calls:calls, gm:__gm, delta:callsDelta };})()')();
+    '\nreturn { core:jvSetItemCore, replace:jvReplaceCarListCore, sm:sm, calls:calls, gm:__gm, delta:callsDelta, setFail:function(v){writeFail=v;} };})()')();
   await CORE.core.call(CORE.sm, 'car_list', [{ carNum: 'AAA-1' }]);
-  ck(CORE.calls[0] === 'clean' && CORE.calls[1] === 'set:car_list', 'core 先清本标签缓存再落库', CORE.calls.join('>'));
+  ck(CORE.calls[0] === 'set:car_list' && CORE.calls[1] === 'clean', 'core 先落库再清本标签缓存（2.9.13 M14：写失败时缓存不空）', CORE.calls.join('>'));
+  {
+    CORE.calls.length = 0; CORE.setFail(true);
+    let fwThrew = '';
+    try { await CORE.core.call(CORE.sm, 'car_list', [{ carNum: 'BBB-1' }]); } catch (e) { fwThrew = String(e && e.message); }
+    CORE.setFail(false);
+    ck(fwThrew === 'INJ' && CORE.calls.length === 0, 'core 落库失败 → 清缓存一次不调（M14 行为）', 'threw=' + fwThrew + ' calls=' + CORE.calls.join('>'));
+  }
   ck(CORE.sm.cacheCarList && CORE.sm.cacheCarList.length === 1, 'core 落库后回填 cacheCarList（省一次 8MB 反序列化）');
   ck(CORE.gm['jv_sync_cache_ping'] && CORE.gm['jv_sync_cache_ping'].rev === 1, 'core 落库后发跨 origin 失效 ping（rev 随写入 +1）',
     JSON.stringify(CORE.gm['jv_sync_cache_ping']));

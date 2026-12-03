@@ -3,6 +3,10 @@
 从 V0.02 归档 `verify_*` 脚本迁移/精简而来。纪律：**行为优先于形态、双向自证、SKIP≠PASS、不编造验证**。
 所有门只读、零第三方依赖，运行：`node tests/<脚本名>`，exit 0=无 FAIL，1=有 FAIL。
 
+> **当前口径（V2.9.13 / 2026-12-04）**：42 门，TOTAL_PASS 与逐门数字以 `notes/V2.9.2/122-V2.9.13-实施方-121返修施工记录.md` 为准；下表是 V2.5.4 时期的 25 门历史清单，之后新增的门（v280_layer1~4 / v290_* / v291_* / v292 / v294 / v296_stage2 / v2911_undef_gate / doc_hygiene 等）未逐一登记进表。
+> `verify_*.log`、`_carlist_dump.json`、`_carlist_snapshot_*.json` 等大文件是行为门的离线数据夹具（最大 8.1MB），`.gitignore` 已排除、不入库，可按需重建；勿手工编辑。
+> `.gitignore:12` 的 `tests/_*` 规则会吞掉下划线前缀的任何新文件——新增说明文档一律用非下划线名（121 审查 M11）。
+
 | 门 | 来源 | 验什么 | 当前结果 |
 |---|---|---|---|
 | `verify_header_coverage.js` | 归档同名门（架构无关改造） | @match/@include 覆盖已支持站且不被 @exclude；五站 GAP 明示；批 3 起 A 组 8 域 + sukebei 转入 `supported` 由本门守住 | PASS 31 / FAIL 0 / GAP 0 |

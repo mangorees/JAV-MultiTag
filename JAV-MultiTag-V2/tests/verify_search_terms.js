@@ -31,7 +31,7 @@ ok("缓存键使用当前候选词", /\$\{engine\.name\}_\$\{term\}/.test(t));
 
 ok("SubTitleCat 绑定调用 jvSearchTerms", /const _t = \(typeof jvSearchTerms === "function"\) \? jvSearchTerms\(carNum2\) : \[\];/.test(t));
 ok("SubTitleCat URL 做了 encodeURIComponent", /subtitlecat\.com\/index\.php\?search=\$\{encodeURIComponent\(_q\)\}/.test(t));
-ok("SubTitleCat 三处绑定（详情页 / FC2 弹窗 / 123Av 弹窗）全改了", (t.match(/const _t = \(typeof jvSearchTerms === "function"\) \? jvSearchTerms\(carNum2\)/g) || []).length === 3, "count=" + (t.match(/const _t = \(typeof jvSearchTerms/g) || []).length);
+ok("SubTitleCat 两处绑定（详情页 / 123Av 弹窗；FC2 弹窗那份随死码清理删除）", (t.match(/const _t = \(typeof jvSearchTerms === "function"\) \? jvSearchTerms\(carNum2\)/g) || []).length === 2, "count=" + (t.match(/const _t = \(typeof jvSearchTerms/g) || []).length);
 ok("SubTitleCat 本地过滤支持多形态", /_vars\.some\(function \(v\) \{ return _txt\.indexOf\(v\) >= 0; \}\)/.test(t) ||
     /_vars\.some\(\(v\) => _txt\.includes\(v\)\)/.test(t) ||
     /_vars\.some\(/.test(t));

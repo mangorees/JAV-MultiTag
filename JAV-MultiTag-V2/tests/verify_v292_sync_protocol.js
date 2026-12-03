@@ -29,7 +29,7 @@ ck(start > 0 && end > start, '协议区块切片存在', 'start=' + start + ' en
 
 const EXPORTS = ['jvSyncRank','jvMergeStatus','jvCarListToMap','jvMapToDelta','jvApplyDeltaToList',
   'jvSyncNormKey','jvRfc3339','jvRfc3339Ms','jvSyncNewOid','jvSyncTombOf','jvSyncTombMark',
-  'jvSyncTombPrune','jvSyncMergeChange','jvSyncMergeChangeMap','jvSyncStampChanges',
+  'jvSyncTombPrune','jvSyncMergeChange','jvSyncStampChanges',
   'jvSyncUpdateMirror','jvSyncRecordFromChange','jvSyncCollectChanges','JV_STATUS_RANK',
   'JV_SYNC_PROTO_V2','JV_SYNC_TOMBSTONE_MS'];
 let P = null, loadErr = null;

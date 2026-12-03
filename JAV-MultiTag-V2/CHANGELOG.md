@@ -1,3 +1,31 @@
+## 2026-12-04 — 2.9.14：123/124 审查返修
+
+- **死码清理（124 C-1/C-2/C-3/C-6/C-10）**：删 18 个零调用符号，-384 行 / -23037 字节（21004→20620 行）：`openFc2Dialog`（123 行，连带其专属 `.movie-not-found/.icon-warning/.icon-error` 样式）、`downloadFileInChunks`（77）、`parseBTSOW`（33）、`loadScore`（32）、`addCookie`（19）、`getMovie`（17）、`getCurrentStarUrl`+`parseUrlId`（15）、`jvActDetailReviewRoot`（10）、`jvSyncMergeChangeMap`（10）、`updatePageUrl_old`（7）、`__jvSettingVerProbe`（5）、`JV_SYNC_TOMBSTONE_EDGE`（5）、`jvEmbyHit`（3）、`simpleId`（3）、`reBuildSignature`（3）、`jvImportMarkNameForKey`（4）、`batchRemoveBlacklistCars`。
+- **调试 console.log（124 C-4）**：11→1。2 处改 `clog.log`，6 处纯调试打印删除，1 处改 `console.warn`（番号无法匹配），1 处随 `addCookie` 消失；保留 `backupDataByWebDav` 内 1 处——`clog.log` 自身抛错时的兜底。
+- **O-2（123）**：孤儿快照回收循环两处 `catch { continue; }` 补 `jvWarn`（带 key 与错误信息），不再静默跳过。
+- **@connect**：35→33，删 `geilijiasu.com`、`javbest.net`（正文 0 引用）。注：审查报告写「33→31」，实测原文件为 35 条。
+- **门侧（123 N-1/N-2/N-3/N-5/O-4）**：`verify_v2911_undef_gate` 22→**25** 条——N-1 定义位判定从「正则匹配后 indexOf 截断」改为位置集合，不再把 `function foo(){}` 的 body 内标识符当定义位；N-2 匿名类与 `this.X=` 动态成员纳入 memberDefs；N-3 单行类体解析；N-5 U-3 限 `verify_*.js` 且以 isStub 声明判定；O-4 stage2 §20 两处「或」改「且」。配套 4 门引用更新（`v292` 导出表 / `emby_dup` 导出表+3 断言 / `search_terms` 3→2 / `v290_detail_hotkeys` 锚点）。
+- **文档**：README §0 指纹/门数、开发日志、详解（删 `downloadFileInChunks` 描述、D6 登记关闭）、技术债新 §2D、本文件。
+- `node --check` EXIT=0；42 门 **1899 PASS / 0 FAIL**；负对照三红复现。真机未验，0 外部进程、无需 Sweep。
+- 指纹：20621 行 / 1285928 字节 / CR=0 / sha256 `8703703D3E67F7F9751ADE6E45AEF699EE998865E530B16C2DBFD4A85767B889`；反馈与证据见 `notes/V2.9.2/125-V2.9.13-实施方-123返修施工记录.md`。
+
+## 2026-12-04 — 2.9.13：121 审查返修
+
+> 2.9.11 为内部施工版本，未单独发布，其改动已并入 2.9.12 条目；本条目直接从 2.9.12 升版。
+
+- **M1（P1，贴近 P0）**：清空路径的内存兜底回写用的是 `snapshotForImport()` 整库快照，其中含历史遗留的 `jv_import_journal*` / `jv_import_rollback*` 标记键——兜底会把旧 journal 与旧快照原样写回，下次启动 `jvImportRecoverIfNeeded` 用旧快照覆盖当前库。三处堵死：① `importData([])` 兜底循环 `jvImportIsMarkKey` 跳过；② 快照入队前从 `rollbackData` 删除标记键（磁盘快照同时变干净）；③ `jvImportRestoreRollback` 写回循环同样过滤（防旧版残留快照）。
+- **M5（P2）**：孤儿快照回收判据从「`marks.journal` 含对应键」（预置裸键恒在 → 裸 rollback 永久跳过）改为逐个 `forage.getItem(jk)` 确认 journal **真实存在**；`at` 缺失直接回收（旧实现恒跳过）；循环前判 `__readError` 与数组形态。
+- **M6（P2，N11 形修实无）**：删 N11 的 lease 备份/写回——写回的 lease 在 `finally` 的 `jvImportReleaseGuard` 里被立刻删掉，净收益≈0。**方案②**：接受「无 locks 环境清空互斥窗口 = 一次 clear 耗时」，登记技术债；stage2 19c 由静态正则改行为断言。
+- **M12（P2）**：`importDataSafe` 回滚失败文案按 `eRollback.code` 分支——无 code → 「且未能恢复：本机没有可用的回滚快照，原数据可能已丢失，请立即导出现场并停止操作」（旧文案「记录待恢复快照，下次启动会自动恢复」为假承诺）；`JV_RESTORE_KEYS_UNREADABLE` / `JV_RESTORE_PRUNE_FAILED` → 「已写回快照，但…；下次启动会重试」。每分支为完整句，去掉拼接产生的「已未能」语病。
+- **M13（P3）**：G1 守卫 `window.__jvNewsiteImgSearchBound` 永不复位 → 绑定前 `$(document).off("click.jvNewsiteImgSearch")`，重绑不会双触发。
+- **M14（P3）**：`jvSetItemCore` 先清缓存后写库 → 写库成功后才清缓存；写失败时旧缓存仍有效、不再白付一次 8MB 反序列化。
+- **M10（P3）**：`jvImportCleanupMarks` 的 `valueOf` 兼容层（八处调用全为属性访问，`===` 不触发）删除。
+- **M2/M3/M4（门判别力，P1）**：`verify_v2911_undef_gate.js` 14→**22** 条——M4 U-2 主判定原用 `memberDefs` 全类并集短路（跨类永远放行），抽成 `jvUnresolvedMemberCalls(code)` 按 owner 类精确判定 + `extends` 链解析（26 个 *Plugin 子类调 BasePlugin 方法归因继承而非白名单），自证 U-2b/c/d/e 全部调用主判定；M2 删 U-1 的 `memberNames` 全局扁平短路；M3 删 ≥20 字符长度豁免与 `Svg$` 豁免、NOISE 词表只留纯 HTML/CSS 词，src 出现过的词自动提取进 declared。新红逐条归因（不加白名单）：`window.X=` 显式全局、`typeof X` 守卫、@require 元数据文件名、类作用域方法名、定义位非引用；**顺手修 scanLexical 一个真 bug**（`...rest` 形参被 `.` 规则当成员访问吞掉声明）。
+- **M7/M1/M5/M12/M13/M14（stage2）**：`verify_v296_stage2.js` 189→**217** 条——§19 假 `snapshotForImport` 改真实语义（整库克隆不过滤，M7）+ M1-a/b/c/d 四断言（兜底后无标记键复活 / 启动恢复后仍 PRECIOUS / 带后缀标记同样不复活 / 不变量）+ 19c 行为断言 + 19d M1 三处静态 + 19f M12 三文案（真实 `importDataSafe` 切片，注入三种回滚失败）；新增 §20 孤儿快照回收 6 场景；新增 §21 M13 守卫 off/on 顺序 + M14 静态与行为（写失败缓存不空、写成功回填）。`verify_v294_rework.js` 63→**64** 条：core 顺序契约改「先落库再清缓存」+ 写失败不清缓存行为。
+- **M8/M9/M11/M15（文档）**：README.md:20 两处 VT(0x0B) 吞 `v`、技术债:150 VT / :151 TAB 吞 `t` 还原；**新门 `verify_doc_hygiene.js` 21 条**（扫描 README/CHANGELOG/docs/*.md/notes 索引/tests README 无 `[\x00-\x08\x0B\x0C\x0E-\x1F]` + VT 吞 v / TAB 吞 t 具体形态 + 检测器自证，`JAVMT_DOC_DIR` 反向红灯 4 红）；技术债:151 U-2 盲区描述改为如实（memberDefs 并集，已闭合划掉）；`tests/_README.md` 内容并入已入库的 `tests/README.md` 并删除（`.gitignore:12 tests/_*` 吞掉）；本条目注明 2.9.11 为内部版本。
+- `node --check` EXIT=0；42 门 **1896 PASS / 0 FAIL**（stage2 217 + undef_gate 22 + rework 64 + doc_hygiene 21，其余 38 门零修订零放宽）；JAVMT_SRC 回退副本红灯复现 **6 FAIL**（U-1 destroy/saveList/toastr + U-1a ns + U-1b JV_SYNC_PREFIX + U-2 measurePreview@?+zzMethod@__ProbeA1 + U-2a + U-4c，均按预期）。Tampermonkey 实机未验；0 外部进程、无需 Sweep。
+- 当前指纹：21004 行 / 1308965 字节 / CR=0 / sha256 `6CDB24BCB4630F5E077178A50608C11024000B49EEC67BB270DD1556513BF5D2`。审查意见与反馈见 `notes/V2.9.2/122-V2.9.13-实施方-121返修施工记录.md`。
+
 ## 2026-12-03 — 2.9.12：119 审查返修
 
 - **N1（P0）**：`importData([])` 清空路径——磁盘快照/journal 与业务键同库，`forage.clear()` 把刚写入的回滚快照、journal、lease 全部摧毁，若之后 journal 写失败则「下次启动自动恢复」为假承诺、整库永久丢失。改内存兜底回写：catch 分支不再调 `jvImportRestoreRollback`（快照必已不存在），用内存 `rollbackData` 经 `jvSerialWrite` 逐键 `jvSetItemCore(noSync)` 救回，成功后写 `phase:"restored"` + 幂等收尾；内存回写也失败则告警「请立即导出现场数据并停止操作」。`:16690` 注释同步修正（「备用恢复快照」→「内存兜底回写」）。

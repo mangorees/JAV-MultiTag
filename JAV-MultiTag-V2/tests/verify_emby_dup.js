@@ -51,7 +51,7 @@ try {
     const jvWarn = (...a) => mockClog.warn(...a);
     const jvInfo = (...a) => mockClog.log(...a);
     api = new Function('window', 'clog', 'encodeURIComponent', 'jvWarn', 'jvInfo', 'fetch', 'URLSearchParams',
-        prefixBlock + '\n' + block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbySearchTerm, jvEmbySearchTerms, jvEmbyHit, jvEmbyHitFor, jvEmbyPickItem, jvEmbyCodeKey, jvEmbyNameKey, jvEmbyFetchUsable, jvEmbyIsLocalHost, jvEmbyGetTerm, jvEmbyGet, jvCheckEmby, jvEmbyCacheClear, jvEmbyCacheStore, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
+        prefixBlock + '\n' + block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbySearchTerm, jvEmbySearchTerms, jvEmbyHitFor, jvEmbyPickItem, jvEmbyCodeKey, jvEmbyNameKey, jvEmbyFetchUsable, jvEmbyIsLocalHost, jvEmbyGetTerm, jvEmbyGet, jvCheckEmby, jvEmbyCacheClear, jvEmbyCacheStore, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
     )(mockWindow, mockClog, encodeURIComponent, jvWarn, jvInfo, mockFetch, URLSearchParams);
 } catch (e) { console.error('EVAL_FAIL: ' + e.message); process.exit(2); }
 
@@ -99,9 +99,9 @@ function eq(label, got, want) {
     eq('非 FC2 原样2', api.jvEmbySearchTerm('DLDSS-575'), 'DLDSS-575');
     eq('空码空串', api.jvEmbySearchTerm(''), '');
     eq('null 空串', api.jvEmbySearchTerm(null), '');
-    eq('命中 Items>0', api.jvEmbyHit({ Items: [{ Name: 'x' }] }), true);
-    eq('空 Items', api.jvEmbyHit({ Items: [] }), false);
-    eq('无 Items 字段', api.jvEmbyHit({}), false);
+    eq('命中 Items>0', api.jvEmbyHitFor('MIUM-689', { Items: [{ Name: 'x' }] }), true);
+    eq('空 Items', api.jvEmbyHitFor('MIUM-689', { Items: [] }), false);
+    eq('无 Items 字段', api.jvEmbyHitFor('MIUM-689', {}), false);
 
     try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */
     console.log('=== §4 jvCheckEmby（网络/头注入/静默跳过）===');

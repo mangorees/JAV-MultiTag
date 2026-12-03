@@ -75,8 +75,8 @@ ok("D5-3 弹层 end 回调清引用（用户点 X 关也不会留脏 index）",
   sliceBetween('$("#magnetSearchBtn").on("click"', "const highlightMagnetPlugin").indexOf("end: () => { __jvMagnetLayer = null; }") >= 0);
 ok("D5-4 再按一次同一快捷键关闭（jvActMagnetToggle 先关旧 layer）",
   grab("function jvActMagnetToggle() {").indexOf('if (__jvMagnetLayer !== null)') >= 0);
-ok("D5-5 FC2 弹窗那份也补了 shadeClose 与 end 记账",
-  sliceBetween("V2.9.0：同详情页那份", "utils.setupEscClose").indexOf("shadeClose: !0") >= 0);
+ok("D5-5 磁力弹窗 layer.open 带 shadeClose（FC2 独立弹窗已于 2.9.14 死码清理删除，改验详情页那份）",
+  sliceBetween('__jvMagnetLayer = layer.open({', 'utils.setupEscClose(__jvMagnetLayer)').indexOf("shadeClose: !0") >= 0);
 console.log("=== 六、快捷键回调路由 ===");
 const runBody = grab("async function jvActRun(action) {");
 ok("D6-1 唯一分派器按 want / delete / savelist / magnet 路由",

@@ -668,30 +668,25 @@ function slice(from, to) {
   }
 
   /* ================================================================
-     === 19. 119 审查 N1/N12：importData([]) 清空路径的独立行为用例 ===
-     背景：清空路径的快照/journal 写在同一个 appData 库，forage.clear() 会把它们一并
-     摧毁；写 journal 失败时旧文案承诺「下次启动会自动恢复」，但恢复入口枚举不到任何
-     journal，整库永久丢失（119 P0）。修复后兜底依赖清空前读入内存的 rollbackData。
-     这里把 importData 整体切片进沙箱，直接行为级复测四条：正常清空 / clear 后写 journal
-     失败（N1 反例）/ lease 备份写回（N11 静态）/ journalCleaned 语义（N18 静态）。
-     ================================================================ */
-  console.log('=== 19. 119 N1/N12：清空路径（快照同库被 clear 摧毁后的内存兜底）===');
+      === 19. 119 N1/N12 + 121 M1/M6/M7/M12：importData([]) 清空路径的独立行为用例 ===
+      背景：清空路径的快照/journal 写在同一个 appData 库，forage.clear() 会把它们一并
+      摧毁；写 journal 失败时旧文案承诺「下次启动会自动恢复」，但恢复入口枚举不到任何
+      journal，整库永久丢失（119 P0）。修复后兜底依赖清空前读入内存的 rollbackData。
+      2.9.13（121 M7）：沙箱 snapshotForImport 改为**真实语义**（整库克隆、不过滤任何键）——
+      旧假实现偷偷过滤 jv_import_* 前缀，把 M1（兜底回写复活旧 journal/快照）整个掩盖。
+      M1-a/b/c/d：埋裸键 journal+rollback（ANCIENT），clear 后写 journal 失败 → 兜底回写
+      **不得**把标记键写回；紧接着的 jvImportRecoverIfNeeded 不得用 ANCIENT 覆盖 PRECIOUS。
+      M6（方案②）：N11 的 lease 备份/写回已删，19c 改为行为断言「正常清空后 lease 不存在」。
+      M12：importDataSafe 回滚失败的三种文案按 eRollback.code 分支。
+      ================================================================ */
+  console.log('=== 19. 119 N1/N12 + 121 M1/M6/M7/M12：清空路径 ===');
   {
-    /* 构造一个与 stage2 HELPER 同源的独立沙箱：importData 的依赖都在
-       :132 的 slice('const JV_IMPORT_JOURNAL_KEY…', 'const MIGRATION_MIN_VERSION…') 常量区里，
-       外加 jvImportWithExclusiveLock/jvImportAcquireGuard/jvImportReleaseGuard/jvImportCleanupMarks 等。
-       为了最小化脚手架，这里改为「切 importData 函数体 + 依赖闭包」的方式：
-       直接复用上面 HELPER 已构造好的 __store/storageManager/fakeForage，再补
-       exclusiveLock 三件套与 setAfter 注入（fakeForage.setItem 不受 __fail 注入，
-       需要独立注入点）。 */
     const impSlice = slice('async importData(jsonData) {', '/* 108 §二 R2');
     ck(impSlice.length > 0 && impSlice.indexOf('const __isClearAll') >= 0, '能切出 importData 函数体', 'len=' + impSlice.length);
 
-    /* 依赖注入沙箱：jvImportWithExclusiveLock 直接透传任务（跳过真锁）；
-       jvImportExclusiveGuard 返回一个最小 guard；jvImportCheckBaseline 直接通过；
-       jvSerialWrite 透传；jvSetItemCore 走 __store；snapshotForImport 读库克隆；
-       jvImportMarkName/jvImportJournalOwner/cleanup 用 stage2 真实切片（同一 slice 区内）。
-       writeJournalFail 用于模拟 clear 之后 setItem(jname, phase:"written") 抛错。 */
+    /* 依赖注入沙箱。jvImportWithExclusiveLock 直接透传任务（跳过真锁）；
+       jvImportExclusiveGuard 返回最小 guard；jvSerialWrite 透传；jvSetItemCore 走 __store。
+       snapshotForImport 走**真实语义**（121 M7）：整库克隆，不过滤 jv_import_*。 */
     const sandbox = new Function('return (async function(){' +
       'var __store={}, __warn=[], __clearCalls=0, __writeJournalFail=false, __journalSetCount=0;' +
       'var GM_getValue=function(){ return null; };' +
@@ -715,15 +710,13 @@ function slice(from, to) {
       ' clear:function(){ __clearCalls++; Object.keys(__store).forEach(function(k){delete __store[k];}); return Promise.resolve(); } };' +
       'var storageManager={ forage:fakeForage, car_list_key:"car_list", setting_key:"setting",' +
       '  cacheCarList:null, cacheSettingObj:null, _settingVer:null,' +
-      '  snapshotForImport: async function(){ var out={}; Object.keys(__store).forEach(function(k){ if (k.indexOf("jv_import_")!==0) out[k]=JSON.parse(JSON.stringify(__store[k]||null)); }); return out; } };' +
+      '  snapshotForImport: async function(){ var out={}; Object.keys(__store).forEach(function(k){ out[k]=JSON.parse(JSON.stringify(__store[k]===undefined?null:__store[k])); }); return out; } };' +
       slice('const JV_IMPORT_JOURNAL_KEY = "jv_import_journal";', 'const MIGRATION_MIN_VERSION = "1.0.0";') +
-      /* impSlice 尾部自带函数闭合「} finally … });\n    }」：剥头后需同样剥掉尾部闭合，
-         让函数体并入外层 async IIFE。闭合括号数：');' + '\n    }' + '\n    ' 三层（方法体 } + 类/对象层 }）。
-         实测尾串 = 'rollbackData).length };\n            } finally { await jvImportReleaseGuard(__sm, journalOwner); }\n        });\n    }\n    ' */
       impSlice.replace('async importData(jsonData) {', 'var importData = async function (jsonData) {') +
       '\nreturn { importData: importData, sm: storageManager, store:__store, warn:__warn, clearCount:function(){return __clearCalls;},' +
       ' setJournalFail:function(v){ __writeJournalFail=v; }, journalSets:function(){return __journalSetCount;},' +
-      ' resetJournalSets:function(){ __journalSetCount=0; } };})()');
+      ' resetJournalSets:function(){ __journalSetCount=0; },' +
+      ' recover: jvImportRecoverIfNeeded, isMarkKey: jvImportIsMarkKey };})()');
     const SB = await sandbox();
     const importDataBound = SB.importData.bind(SB.sm);
 
@@ -737,13 +730,16 @@ function slice(from, to) {
     ck(SB.store['jv_import_journal'] === undefined && SB.store['jv_import_rollback'] === undefined, '19a 成功路径 journal 与快照都被清理');
     ck((SB.store['jv_import_lease'] === undefined), '19a 成功路径 lease 也被清掉（空库状态，下次导入重新抢锁）');
 
-    /* 19-b（N1 反例）clear 之后写 journal 失败：旧实现整库永久丢失 + 假文案；
-       新实现用内存 rollbackData 逐键回写。注入点：第 3 次 setItem(journal)（即
-       队列内 phase:"written" 那次——prepared(1) → clearing(2) → written(3)）抛错。
-       注意先重置计数器：19a 已经消耗了 3 次 journal 写入，不重置会让注入
-       落在 prepared 阶段（在 try 之外直接抛原始错误，测不到 clear 后的兜底）。 */
+    /* 19-b（N1 反例 + 121 M1）clear 之后写 journal 失败：旧实现整库永久丢失 + 假文案；
+       新实现用内存 rollbackData 逐键回写。
+       121 M1 的坏样例（审查方实测复现）：库里**历史遗留**裸键 jv_import_journal（clearing）
+       与 jv_import_rollback（ANCIENT 数据）。旧修复的兜底把 rollbackData（含这两键）整包写回
+       → 下次启动 jvImportRecoverIfNeeded 读到 clearing journal → 用 ANCIENT 覆盖刚救回的 PRECIOUS。
+       注入点：第 3 次 setItem(journal)（prepared(1) → clearing(2) → written(3)）抛错。 */
     SB.store['car_list'] = [{ carNum: 'PRECIOUS-1' }, { carNum: 'PRECIOUS-2' }];
     SB.store['setting'] = { theme: 'keep' };
+    SB.store['jv_import_journal'] = { phase: 'clearing', keys: [], owner: 'INST-Z@9', startedAt: 1000, clearAll: true };
+    SB.store['jv_import_rollback'] = { at: 1000, data: { car_list: [{ carNum: 'ANCIENT-1' }], setting: { theme: 'ancient' } } };
     SB.resetJournalSets();
     SB.setJournalFail(true);
     let rB = null, threwB = '';
@@ -752,28 +748,211 @@ function slice(from, to) {
     ck(rB === null && /恢复原有数据/.test(threwB), '19b 写 journal 失败时抛出且文案如实（已恢复原有数据）', threwB.slice(0, 80));
     ck(JSON.stringify(SB.store['car_list']) === JSON.stringify([{ carNum: 'PRECIOUS-1' }, { carNum: 'PRECIOUS-2' }]), '19b ★ N1 核心：内存兜底回写把原数据完整救回（旧实现永久丢失）', JSON.stringify(SB.store['car_list']));
     ck(SB.store['setting'] && SB.store['setting'].theme === 'keep', '19b setting 同样被兜底回写');
-    ck(SB.store['jv_import_journal'] === undefined || (SB.store['jv_import_journal'] && SB.store['jv_import_journal'].phase === 'restored'), '19b 回滚后 journal 处于 restored/已清理（幂等收尾语义）', JSON.stringify(SB.store['jv_import_journal']));
+    /* 121 M1-a：兜底回写不得把标记键写回 */
+    ck(SB.store['jv_import_journal'] === undefined, '19b/M1-a ★ 兜底回写后库中无 clearing journal（旧修复会把裸键 jv_import_journal 复活）', JSON.stringify(SB.store['jv_import_journal']));
+    ck(SB.store['jv_import_rollback'] === undefined, '19b/M1-a ★ 兜底回写后库中无旧 rollback 快照（旧修复会把 ANCIENT 快照复活）', JSON.stringify(SB.store['jv_import_rollback']));
+    /* 121 M1-b：紧接的启动恢复不得用旧快照覆盖 PRECIOUS */
+    const okRec = await SB.recover();
+    ck(JSON.stringify(SB.store['car_list']) === JSON.stringify([{ carNum: 'PRECIOUS-1' }, { carNum: 'PRECIOUS-2' }]), '19b/M1-b ★ 启动恢复后 car_list 仍是 PRECIOUS（旧修复：被 ANCIENT 覆盖）', JSON.stringify(SB.store['car_list']));
+    ck(SB.store['setting'] && SB.store['setting'].theme === 'keep', '19b/M1-b setting 也未被覆盖');
+    ck(okRec !== false || SB.store['car_list'] !== undefined, '19b/M1-b recover 返回不破坏数据（返回值=' + okRec + '）');
+    /* 121 M1-c：带后缀的历史遗留标记（新格式 key）同样不复活 */
+    SB.store['car_list'] = [{ carNum: 'PRECIOUS-3' }];
+    SB.store['jv_import_journal__OLD%401__1000'] = { phase: 'clearing', keys: [], owner: 'OLD@1', startedAt: 1000, clearAll: true };
+    SB.store['jv_import_rollback__OLD%401__1000'] = { at: 1000, data: { car_list: [{ carNum: 'ANCIENT-3' }] } };
+    SB.resetJournalSets();
+    SB.setJournalFail(true);
+    let threwC = '';
+    try { await importDataBound([]); } catch (e) { threwC = String(e && e.message); }
+    SB.setJournalFail(false);
+    ck(/恢复原有数据/.test(threwC), '19b/M1-c 带后缀标记场景同样走兜底回滚', threwC.slice(0, 60));
+    ck(SB.store['jv_import_journal__OLD%401__1000'] === undefined && SB.store['jv_import_rollback__OLD%401__1000'] === undefined, '19b/M1-c ★ 带后缀的历史标记键没有被兜底复活', JSON.stringify(Object.keys(SB.store).filter(function(k){return k.indexOf('jv_import_')===0;})));
+    ck(await SB.recover() !== undefined && JSON.stringify(SB.store['car_list']) === JSON.stringify([{ carNum: 'PRECIOUS-3' }]), '19b/M1-c 启动恢复后仍是 PRECIOUS-3');
+    /* 121 M1-d 通用不变量：任何 importData([]) 结束后，store 中除 phase==="restored" 的 journal 外无标记键残留
+       （restored journal 是幂等收尾的合法中间态，由下次启动 recover 清掉） */
+    const markKeysLeft = Object.keys(SB.store).filter(function (k) { return SB.isMarkKey(k); });
+    const badMarks = markKeysLeft.filter(function (k) { const v = SB.store[k]; return !(k.indexOf('jv_import_journal') === 0 && v && v.phase === 'restored'); });
+    ck(badMarks.length === 0, '19b/M1-d 不变量：清空结束后无非法标记残留（restored journal 除外）', JSON.stringify(markKeysLeft));
+    ck(/恢复/.test(threwB) || /恢复/.test(threwC), '19b/M1 兜底文案提到恢复（与行为一致）');
 
-    /* 19-c lease 备份写回（N11）：clear 后 lease 键应当回来（同 owner 时）。
-       重新跑一次正常清空，先手动放一个 lease。 */
+    /* 19-c（121 M6 方案②）：N11 的 lease 备份/写回已删除——改为行为断言：
+       正常清空结束后 lease 不存在（清空与锁释放同 owner 无 locks 时 lease 被 removeItem）。
+       旧静态断言 /__leaseBackup/ 与 /setItem\(JV_IMPORT_LEASE_KEY, __leaseBackup\)/ 已删。 */
     SB.store['car_list'] = [{ carNum: 'X' }];
     SB.store['jv_import_lease'] = { owner: 'INST-A@1', at: Date.now() };
     const rC = await importDataBound([]);
     ck(rC && rC.cleared === true, '19c 带 lease 的清空成功');
-    /* clear 后 lease 会被清除；同 owner 的备份会写回（随后 cleanup 阶段 lease 是否保留
-       取决于锁释放——这里只断言「清空过程中互斥凭据没有永久丢光」的备份机制存在：
-       代码里存在 getItem(JV_IMPORT_LEASE_KEY) 备份与 setItem 写回（静态可查）。 */
-    const clearSrc = impSlice;
-    ck(/__leaseBackup/.test(clearSrc) && /getItem\(JV_IMPORT_LEASE_KEY\)/.test(clearSrc), '19c 静态：清空路径存在 lease 备份读取（N11）');
-    ck(/setItem\(JV_IMPORT_LEASE_KEY, __leaseBackup\)/.test(clearSrc), '19c 静态：清空路径存在 lease 写回（N11）');
+    ck(SB.store['jv_import_lease'] === undefined, '19c ★ 行为：清空结束后 lease 不存在（方案②：无 locks 环境清空互斥窗口=一次 clear 耗时，已接受）', JSON.stringify(SB.store['jv_import_lease']));
+    ck(!/__leaseBackup/.test(impSlice), '19c 源码：N11 的 __leaseBackup 已删（M6 方案②）');
+    ck(impSlice.indexOf('getItem(JV_IMPORT_LEASE_KEY)') < 0, '19c 源码：清空路径不再读取 lease 备份');
 
     /* 19-d 快照兜底的来源声明：rollbackData 在入队前读出（清空失败时它就是唯一救命稻草） */
     const impCodeClear = impSlice.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     ck(impCodeClear.indexOf('snapshotForImport()') < impCodeClear.indexOf('forage.clear()'), '19d 快照读取先于 clear（内存兜底数据在 clear 前就拿到手）');
+    /* 121 M1②③ 静态：快照入队前剔除标记键；jvImportRestoreRollback 写回循环同样过滤 */
+    ck(/Object\.keys\(rollbackData\)\.forEach\(function \(k\) \{\s*if \(jvImportIsMarkKey\(String\(k\)\)\) delete rollbackData\[k\];\s*\}\)/.test(impCodeClear), '19d/M1② 静态：snapshotForImport 之后、入队之前剔除 rollbackData 中的标记键');
+    const restoreSlice = slice('async function jvImportRestoreRollback(sm, mark) {', 'async function jvImportCleanupMarks');
+    ck(restoreSlice.length > 0 && /if \(jvImportIsMarkKey\(String\(keys\[i\]\)\)\) continue;/.test(restoreSlice), '19d/M1③ 静态：jvImportRestoreRollback 写回循环过滤标记键（防旧版残留快照）', 'len=' + restoreSlice.length);
+    /* 121 M1① 静态：兜底循环过滤标记键 */
+    ck(/for \(let __i = 0; __i < __keys\.length; __i\+\+\) \{\s*if \(jvImportIsMarkKey\(String\(__keys\[__i\]\)\)\) continue;/.test(impCodeClear), '19d/M1① 静态：内存兜底循环首行过滤标记键');
 
     /* 19-e N18 断言：清理返回值拆分后，journalCleaned 决定「下次启动」文案 */
     ck(/clearedOk\.journalCleaned/.test(impCodeClear), '19e 成功收尾读取 journalCleaned（而非整对象真值）');
     ck(/clearCleanupOk\.journalCleaned/.test(impCodeClear), '19e 回滚收尾同样读取 journalCleaned');
+
+    /* 19-f（121 M12）importDataSafe 回滚失败文案按 eRollback.code 分支。
+       切 importDataSafe 函数体进沙箱，注入 jvImportRestoreRollback 三种失败形态。 */
+    const safeSlice = slice('async importDataSafe(jsonData) {', 'async exportDataSafe() {');
+    ck(safeSlice.length > 0 && safeSlice.indexOf('rollbackFailCode') >= 0, '19f 能切出 importDataSafe 且含 rollbackFailCode（M12 已落地）', 'len=' + safeSlice.length);
+    {
+      /* jvSetItemCore 对 car_list 抛错 → 导入体失败 → 回滚 → restore 抛三种错 */
+      const mkFailCore = function () {
+        return 'async function(k,v){ if (k==="car_list") { return Promise.reject(new Error("INJECTED_IMPORT_WRITE_FAIL")); } __store[k]=JSON.parse(JSON.stringify(v)); return Promise.resolve(v); }';
+      };
+      const runCase2 = async function (restoreImpl) {
+        const sbx = await new Function('return (async function(){' +
+          'var __store={}, __warn=[];' +
+          'var GM_getValue=function(){ return null; }; var GM_setValue=function(){};' +
+          'var JV_SYNC_PROTO_V2=2; var JV_SYNC_DELTA_KEY="delta";' +
+          'var jvSyncCollectChanges=function(){ return {changes:{},mirror:{}}; };' +
+          'var jvInstanceId="INST-A";' +
+          'var jvWarn=function(){}; var jvInfo=function(){};' +
+          'var jvSerialWrite=function(task){ return Promise.resolve().then(task); };' +
+          'var jvSetItemCore=' + mkFailCore() + ';' +
+          'var clog={ log:function(){}, warn:function(){}, error:function(){} };' +
+          'var MIGRATION_MIN_VERSION_OK=function(){ return true; };' +
+          'var getSetting=function(){ return {}; }; var jvWriteMirrorSetting=function(){};' +
+          'var jvImportJournalOwner=function(){ return "INST-A"; };' +
+          'var jvImportMarkName=function(m,kind){ return kind==="journal" ? "jv_import_journal__INST-A__1" : "jv_import_rollback__INST-A__1"; };' +
+          'var jvImportSchemaErrors=function(){ return []; };' +
+          'var jvImportDigestOfKeys=async function(){ return "digest"; };' +
+          'var jvImportCleanupMarks=async function(){ return { journalCleaned:true, snapshotCleaned:true }; };' +
+          'var jvImportNotifyAfterSuccess=function(){};' +
+          'var jvImportReleaseGuard=async function(){};' +
+          'var jvImportWithExclusiveLock=function(task){ return Promise.resolve().then(task); };' +
+          'var jvImportExclusiveGuard=async function(){ return { owner:"INST-A@1", at: Date.now() }; };' +
+          'var jvImportCheckBaseline=async function(){};' +
+          'var jvImportStillOwner=async function(){ return true; };' +
+          'var jvImportRestoreRollback=' + restoreImpl + ';' +
+          'var window={};' +
+          'var fakeForage={' +
+          ' getItem:function(k){ return Promise.resolve(__store[k]===undefined?null:JSON.parse(JSON.stringify(__store[k]))); },' +
+          ' setItem:function(k,v){ __store[k]=JSON.parse(JSON.stringify(v)); return Promise.resolve(v); },' +
+          ' removeItem:function(k){ delete __store[k]; return Promise.resolve(); },' +
+          ' keys:function(){ return Promise.resolve(Object.keys(__store)); },' +
+          ' iterate:function(cb){ Object.keys(__store).forEach(function(k){ cb(__store[k], k); }); return Promise.resolve(); },' +
+          ' clear:function(){ Object.keys(__store).forEach(function(k){delete __store[k];}); return Promise.resolve(); } };' +
+          'var storageManager={ forage:fakeForage, car_list_key:"car_list", setting_key:"setting", cacheCarList:null, cacheSettingObj:null, _settingVer:null,' +
+          '  getSafeDataKeys:function(){ return ["car_list","setting"]; }, getCredentialKeys:function(){ return []; },' +
+          '  snapshotForImport: async function(){ var out={}; Object.keys(__store).forEach(function(k){ out[k]=JSON.parse(JSON.stringify(__store[k]===undefined?null:__store[k])); }); return out; }, exportData: async function(){ return {}; } };' +
+          slice('const JV_IMPORT_JOURNAL_KEY = "jv_import_journal";', 'const MIGRATION_MIN_VERSION = "1.0.0";') +
+          safeSlice.replace('async importDataSafe(jsonData) {', 'var importDataSafe = async function (jsonData) {') +
+          '\nreturn { importDataSafe: importDataSafe, sm: storageManager, store:__store, warn:__warn };})()')();
+        sbx.store['car_list'] = [{ carNum: 'ORIG' }];
+        let threw = '';
+        try { await sbx.importDataSafe.bind(sbx.sm)({ car_list: [{ carNum: 'NEW' }] }); } catch (e) { threw = String(e && e.message); }
+        return { threw: threw, store: sbx.store, sbx: sbx };
+      };
+      /* ① 无 code：快照读不到 → 「原数据可能已丢失」 */
+      const c1 = await runCase2('async function(){ throw new Error("snapshot unreadable"); }');
+      ck(/原数据可能已丢失|原数据已丢失/.test(c1.threw) && !/下次启动会自动恢复/.test(c1.threw) && !/已未能/.test(c1.threw), '19f/M12-① 无 code：文案如实「原数据已丢失/可能已丢失」，不承诺自动恢复，无「已未能」语病', c1.threw.slice(0, 100));
+      /* ② KEYS_UNREADABLE：快照已写回但键集未收敛 → 承诺重试 */
+      const c2 = await runCase2('async function(){ var e = new Error("k"); e.code = "JV_RESTORE_KEYS_UNREADABLE"; throw e; }');
+      ck(/写回快照，但无法确认键集收敛；下次启动会重试/.test(c2.threw), '19f/M12-② KEYS_UNREADABLE：文案承诺重试', c2.threw.slice(0, 100));
+      /* ③ PRUNE_FAILED：快照写回但多余键未删净 → 承诺重试 */
+      const c3 = await runCase2('async function(){ var e = new Error("p"); e.code = "JV_RESTORE_PRUNE_FAILED"; throw e; }');
+      ck(/写回快照，但多余键未删净；下次启动会重试/.test(c3.threw), '19f/M12-③ PRUNE_FAILED：文案承诺重试', c3.threw.slice(0, 100));
+      /* 静态：旧文案「记录待恢复快照，下次启动会自动恢复」已删 */
+      ck(safeSlice.indexOf('记录待恢复快照，下次启动会自动恢复') < 0, '19f/M12 静态：旧假文案已删');
+    }
+  }
+
+  /* === 20. 121 M5：孤儿回滚快照回收（jvImportRecoverIfNeeded 末尾）===
+     旧判据「marks.journal 含对应键」对裸快照恒为真（jvImportMarkKeys 预置裸键
+     jv_import_journal 进 journal 列表）→ 裸 jv_import_rollback 永久跳过；
+     at 缺失恒跳过；循环无 __readError 防护。
+     新判据：逐个读库确认 journal 真实存在；at 缺失直接回收；有 at 的按 7 天阈值。
+     用 HELPER（已含 recover + 常量区）直接行为级复测四场景 + keys() 抛错。 */
+  console.log('=== 20. 121 M5：孤儿回滚快照回收 ===');
+  {
+    const DAY = 24 * 60 * 60 * 1000;
+    /* 场景 1：裸 jv_import_rollback（无 journal、无后缀）、at=30 天前 → 回收 */
+    Object.keys(HELPER.store).forEach(function (k) { delete HELPER.store[k]; });
+    HELPER.store['jv_import_rollback'] = { at: Date.now() - 30 * DAY, data: { car_list: [] } };
+    await HELPER.recover();
+    ck(HELPER.store['jv_import_rollback'] === undefined, '20-1 裸 jv_import_rollback（30 天前、无 journal 指向）被回收', JSON.stringify(Object.keys(HELPER.store)));
+    /* 场景 2：带后缀 jv_import_rollback__X__T（无对应 journal）、at=30 天前 → 回收 */
+    Object.keys(HELPER.store).forEach(function (k) { delete HELPER.store[k]; });
+    HELPER.store['jv_import_rollback__X__1000'] = { at: Date.now() - 30 * DAY, data: { car_list: [] } };
+    await HELPER.recover();
+    ck(HELPER.store['jv_import_rollback__X__1000'] === undefined, '20-2 带后缀孤儿快照被回收');
+    /* 场景 3：at 缺失（旧写法恒跳过）→ 直接回收 */
+    Object.keys(HELPER.store).forEach(function (k) { delete HELPER.store[k]; });
+    HELPER.store['jv_import_rollback'] = { data: { car_list: [] } };
+    await HELPER.recover();
+    ck(HELPER.store['jv_import_rollback'] === undefined, '20-3 无时间戳的孤儿快照被回收（旧实现永久跳过）');
+    /* 场景 4：新鲜（1h 前）快照 → 保留（可能是别的标签正在导入） */
+    Object.keys(HELPER.store).forEach(function (k) { delete HELPER.store[k]; });
+    HELPER.store['jv_import_rollback'] = { at: Date.now() - 1 * 60 * 60 * 1000, data: { car_list: [] } };
+    await HELPER.recover();
+    ck(HELPER.store['jv_import_rollback'] !== undefined, '20-4 1 小时前的新鲜快照被保留');
+    /* 场景 5：有对应 journal 真实存在 → 不回收（journal 指向它） */
+    Object.keys(HELPER.store).forEach(function (k) { delete HELPER.store[k]; });
+    HELPER.store['jv_import_rollback'] = { at: Date.now() - 30 * DAY, data: { car_list: [] } };
+    HELPER.store['jv_import_journal'] = { phase: 'restored', keys: [], owner: 'INST-A@1', startedAt: Date.now() - 30 * DAY };
+    await HELPER.recover();
+    /* 123 O-4：旧断言用 `||`——只清掉一键也算过（restored 幂等收尾应把 rollback 与 journal **两键**都清掉）。改 `&&`。 */
+    ck(HELPER.store['jv_import_rollback'] === undefined && HELPER.store['jv_import_journal'] === undefined, '20-5 有 journal 指向的快照由 journal 分支处理（restored → 幂等收尾清掉两键）', JSON.stringify(Object.keys(HELPER.store)));
+    /* 场景 6：keys() 抛错 → recover 返回 false 且不 TypeError */
+    Object.keys(HELPER.store).forEach(function (k) { delete HELPER.store[k]; });
+    HELPER.fail.keysFail = true;
+    let okK = null, threwK = '';
+    try { okK = await HELPER.recover(); } catch (e) { threwK = String(e && e.message); }
+    HELPER.fail.keysFail = false;
+    ck(threwK === '' && okK === false, '20-6 keys() 抛错：返回 false 不抛 TypeError', 'ok=' + okK + ' threw=' + threwK.slice(0, 40));
+  }
+
+  /* === 21. 121 M13 / M14：G1 守卫命名空间 + jvSetItemCore 写库先于清缓存 === */
+  console.log('=== 21. 121 M13 / M14 ===');
+  {
+    /* M13 静态：G1 守卫绑定前先 off 同命名空间（守卫标志永不复位时的重绑保护） */
+    const g1 = slice('function jvEnsureNewSiteEntries() {', 'function jvBindLightSiteHotKey() {');
+    ck(g1.length > 0 && /\$\(document\)\.off\("click\.jvNewsiteImgSearch"\)/.test(g1) && /\.on\("click\.jvNewsiteImgSearch"/.test(g1) &&
+      g1.indexOf('.off("click.jvNewsiteImgSearch")') < g1.indexOf('.on("click.jvNewsiteImgSearch"'), '21-M13 G1 守卫：绑定前先 off 同命名空间（防重复绑定）', 'len=' + g1.length);
+    /* M14 静态：await setItem 在 clean_cache* 之前 */
+    const core = slice('async function jvSetItemCore(key, data, opts) {', '/* V2.9.4 返工（审查方阻断3）');
+    const pWrite = core.indexOf('await __self.forage.setItem(key, data);');
+    const pClean = core.search(/window\.clean_cache/);
+    ck(pWrite > 0 && pClean > pWrite, '21-M14 jvSetItemCore：await setItem 在 clean_cache* 之前（写失败不清缓存）', 'write@' + pWrite + ' clean@' + pClean);
+    /* M14 行为：用真实 jvSetItemCore 切片（window 桩记录 clean_cache 调用），forage.setItem 拒绝 → 缓存未被清 */
+    const jvSetItemCoreSandbox = new Function('window', 'jvBumpListRev', 'jvPingCacheInvalidate', 'storageManager',
+      core.replace('async function jvSetItemCore(key, data, opts) {', 'return async function jvSetItemCore(key, data, opts) {') + '\n;');
+    const mkSM = function (failWrite) {
+      return {
+        car_list_key: 'car_list', setting_key: 'setting', favorite_actresses_key: 'fav', blacklist_car_list_key: 'bl',
+        cacheCarList: [{ carNum: 'CACHED' }], cacheSettingObj: { a: 1 }, _settingVer: null,
+        forage: { setItem: function () { return failWrite ? Promise.reject(new Error('INJECTED_WRITE_FAIL')) : Promise.resolve(); } }
+      };
+    };
+    const mkWindow = function (sm) {
+      const w = { cleanCalls: [] };
+      w.clean_cacheCarList = function () { w.cleanCalls.push('car'); sm.cacheCarList = null; };
+      w.clean_cacheSettingObj = function () { w.cleanCalls.push('setting'); sm.cacheSettingObj = null; };
+      w.clean_cacheFavoriteActressList = function () { w.cleanCalls.push('fav'); };
+      w.clean_cacheBlacklistCarList = function () { w.cleanCalls.push('bl'); };
+      return w;
+    };
+    const noOp = function () {};
+    let m14Threw = '';
+    const smFail = mkSM(true), wFail = mkWindow(smFail);
+    try { await jvSetItemCoreSandbox(wFail, noOp, noOp, smFail).call(smFail, 'car_list', [{ carNum: 'NEW' }], { noSync: true }); } catch (e) { m14Threw = String(e && e.message); }
+    ck(m14Threw === 'INJECTED_WRITE_FAIL' && wFail.cleanCalls.length === 0 && smFail.cacheCarList && smFail.cacheCarList[0].carNum === 'CACHED',
+      '21-M14 行为：写库失败 → 缓存未被清、clean_cache 一次未调（旧实现先清缓存再抛错）', 'threw=' + m14Threw + ' clean=' + JSON.stringify(wFail.cleanCalls) + ' cache=' + JSON.stringify(smFail.cacheCarList));
+    const smOk = mkSM(false), wOk = mkWindow(smOk);
+    let m14OkThrew = '';
+    try { await jvSetItemCoreSandbox(wOk, noOp, noOp, smOk).call(smOk, 'car_list', [{ carNum: 'NEW' }], { noSync: true }); } catch (e) { m14OkThrew = String(e && e.message); }
+    ck(m14OkThrew === '' && wOk.cleanCalls.join(',') === 'car' && smOk.cacheCarList[0].carNum === 'NEW',
+      '21-M14 行为：写库成功 → clean_cache 调用一次且缓存回填为新值', 'threw=' + m14OkThrew + ' clean=' + JSON.stringify(wOk.cleanCalls) + ' cache=' + JSON.stringify(smOk.cacheCarList));
   }
 
   console.log('\n=== RESULT ===\npass=' + pass + ' fail=' + fail);

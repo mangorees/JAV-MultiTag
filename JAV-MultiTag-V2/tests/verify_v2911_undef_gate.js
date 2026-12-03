@@ -73,6 +73,12 @@ function scanLexical(src) {
          this.<name> 保留原文（U-2 要用 this.X( 正则匹配调用）；
          其余 obj.name 替换为 `.§` 占位（U-1 不把属性名当裸标识符）。 */
       if (c === ".") {
+        /* 2.9.13（121 M3 连带，真正的扫描器 bug）：`...name`（rest 形参/展开）的第三个点
+           之前是两个点，不是成员访问——旧实现把它当 obj.name 换成 `...§`，rest 形参名从 CODE
+           消失：addLog(..., ...optionalParams) 的声明被吞，而 :8561 的 `extraParams = optionalParams`
+           就成了「未声明裸引用」候选。同理数字字面量 `1.5` 也不会走到这里（数字在 word 分支）。
+           规则：点前一个字符仍是 `.` → 是展开语法的一部分，原样透传。 */
+        if (i > 0 && src[i - 1] === ".") { code += c; prevSignificant = c; i++; continue; }
         let j = i + 1;
         while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j++;
         if (j > i + 1) {
@@ -257,7 +263,7 @@ console.log("== U-1 裸标识符扫描（117 G7 ①：引用不存在的标识�
 
   const BUILTINS = ("arguments,async,await,break,case,catch,class,const,continue,debugger,default,delete,do,else," +
     "export,extends,false,finally,for,function,if,import,in,instanceof,new,null,of,return,super,switch,this," +
-    "throw,true,try,typeof,var,void,while,with,yield,let,static,get,set," +
+    "throw,true,try,typeof,var,void,while,with,yield,let,static,get,set,constructor," +
     "undefined,NaN,Infinity,globalThis," +
     "Object,Function,Boolean,Symbol,Error,EvalError,RangeError,ReferenceError,SyntaxError,TypeError,URIError," +
     "AggregateError,Number,BigInt,Math,Date,String,RegExp,Array,Int8Array,Uint8Array,Uint8ClampedArray," +
@@ -312,30 +318,20 @@ console.log("== U-1 裸标识符扫描（117 G7 ①：引用不存在的标识�
   ];
   WHITELIST.forEach(function (w) { declared.add(w); });
 
-  /* 噪音过滤（宽进严出的最后一道，117 §387-391 逐类归因后的「非代码引用」形态）：
-     ① $ 前缀 jQuery 名（$actionBtns/$aNew/$modal 等：$foo 在 idRe 里整体是一个标识符，
-        foo 半边不该作为独立候选——idRe 已把 $foo 抓全，但若某 $foo 名未声明，剔除方式见 ②）；
-     ② 模板串/HTML/CSS 残留裸词——已在 scanLexical 剥串，但仍漏的三种形态：
-        颜色码（6 位十六进制）、域名分段（c0/jdbstatic/jsdelivr/co/jp/https/pv 等
-        出现在 URL 模板或注释里的短词）、HTML 属性词（colspan/br/div/align/class 等）。
-        这类形态统一按「非引用噪音」处理——真缺陷（如 ns、JV_SYNC_PREFIX）不带 $ 前缀
-        且是标识符形态，不落进这些类别，仍会被抓。
-     ③ __/_ 前缀的转译产物与私有名（__defProp/_c/_vars：转译运行时/私有约定）。
-     ④ 超长随机串（≥20 字符 base64 形态：站点混淆 token）。 */
+  /* 噪音过滤（宽进严出的最后一道）——2.9.13（121 M3）整段重写：
+     旧词表 ~60 词里 40+ 是 src 真实出现过的普通变量/字段/类名（tableholder/jdbstatic/
+     ssni00947_sm_w/title/images/table/tabs/Btn/files_count/likes_count/pickcode/share_id…），
+     审查方实测：它们「只在词表里」而 src 无对应声明，等于「删声明也全绿」的永久豁免。
+     还有两条无条件结构豁免（≥20 字符、/Svg$/）同样能把真缺陷放掉。
+     现在只保留**纯 HTML/CSS 属性词**（这些词在 HTML 模板串里被 scanLexical 当作标签名/属性名
+     漏进 CODE，不是因为引用）：br/div/span/colspan/align/font/important/center/fixed/flex/none。
+     其余一律走真实声明判定：src 里出现过的词必须有真实声明位置（或语法规则：window.X=、
+     typeof 守卫、@require、rest 形参、.member、__publicField、$ 前缀）。
+     颜色码（6 位十六进制）保留——它是 CSS 值不是标识符引用；_ 前缀保留——转译产物/私有约定。 */
   const NOISE = function (id) {
-    if (/^_/.test(id)) return true;                                  /* ③ */
-    if (/^_?[0-9a-f]{6}$/i.test(id)) return true;                    /* ② 颜色码 */
-    if (id.length >= 20 && /^[A-Za-z0-9_]+$/.test(id)) return true;  /* ④ */
-    /* ② 补充：模板/正则/URL 残留的 HTML 标签与属性词、CSS 值、域名段、点号键名
-       （memberNames 只剔 obj.name 形态；解构/对象键的字符串残留词按噪音）。
-       2.9.12（119 N5）：剔除与真实业务名同形的词（setting/tab/panel/layer/
-       blacklistBtn/codeRules/floorIndex/tool/track/times/tolerance/warning/
-       thumb/userConfirmed）——它们是 tests 沙箱/桩里出现但 src 无声明的业务名，
-       审查方实测「删声明也全绿」即此漏洞。业务名从此必须走真实声明判定。 */
-    if (/^(?:br|div|span|colspan|align|class|none|center|fixed|flex|font|important|censored|daily|monthly|weekly|cnsub|hd|lazy|light|proxy|proxies|images|title|alt|px|c0|co|com|jp|dmm|https|pv|jdbstatic|jsdelivr|actor_unknow|files_count|likes_count|magnets_count|new_magnets|Btn|fff|layui|small|s360|pickcode|share_id|ssni00947_sm_w|table|tableholder|tabs|tbody|td|th|thead|nfunction|webkit)$/.test(id)) return true;
-    /* this.xxx 形态漏网（字面量键/模板拼接名，如 carNumSvg/actressSvg/checkSvg 等 SVG 资产名）：
-       this.X 保留原文时 X 已入 memberNames；这里兜底 SVG/CSS 资产词 */
-    if (/Svg$/.test(id)) return true;
+    if (/^_/.test(id)) return true;                                  /* 转译/私有 */
+    if (/^_?[0-9a-f]{6}$/i.test(id)) return true;                    /* CSS 颜色码 */
+    if (/^(?:br|div|span|colspan|align|font|important|center|fixed|flex|none)$/.test(id)) return true; /* 纯 HTML/CSS */
     return false;
   };
 
@@ -348,6 +344,68 @@ console.log("== U-1 裸标识符扫描（117 G7 ①：引用不存在的标识�
       ok("U-1e", "NOISE 词表已剔除全部业务名（N5：裸引用 setting/tab/codeRules 等将进 missing）");
     } else {
       no("U-1e", "业务名仍在 NOISE 白名单：" + leaked.join(","));
+    }
+  }
+
+  /* U-1f（121 M2/M3 负对照）：三条被删的结构豁免各自放掉过的坏形态，现在必须被抓。
+     ① M2：裸用 destroy —— src 里有 obj.destroy（memberNames 含 destroy），旧 `SCAN.memberNames.has(id)`
+        短路放行；现在 memberNames 条件已删，裸 destroy 必报，this.destroy() 不报（成员访问）。
+     ② M3-a：≥20 字符长名 —— 旧无条件豁免，现在必报。
+     ③ M3-b：Svg$ 后缀名 —— 旧 /Svg$/ 无条件豁免，现在必报。
+     ④ M3-c：旧词表里的真词 tableholder/jdbstatic/ssni00947_sm_w —— 旧词表豁免，现在必报。
+     判定复用主流程（把坏样例当 CODE 跑同一套 idPosRe + NOISE + 规则），不是另写一套。 */
+  {
+    const probe = function (src) {
+      const sc = scanLexical(src);
+      const out = [];
+      const re = /(?:^|[^\w$])([$A-Za-z_][\w$]*)/g;
+      let mm;
+      while ((mm = re.exec(sc.code))) {
+        const id = mm[1];
+        const lead = mm[0].length > id.length ? mm[0].charAt(0) : "";
+        if (lead === ".") continue;
+        if (NOISE(id) || /^\$/.test(id)) continue;
+        out.push(id);
+      }
+      return out;
+    };
+    const r1 = probe("function fnX() { return destroy; }");
+    const r1b = probe("function fnY() { this.destroy(); }");
+    const r2 = probe("const u = abcdefghij0123456789XY;");
+    const r3 = probe("const w = zzzSvg;");
+    const r4 = probe("const v = tableholder + jdbstatic + ssni00947_sm_w;");
+    const r5 = probe("function __probeC() { return destroy + saveList + toastr; }");
+    const has = function (arr, id) { return arr.indexOf(id) >= 0; };
+    if (has(r1, "destroy") && !has(r1b, "destroy")) ok("U-1f-M2", "裸 destroy 报、this.destroy() 不报（成员访问按语法剔除，memberNames 短路已删）");
+    else no("U-1f-M2", "M2 坏样例判定失真（裸=" + r1.join(",") + " 成员=" + r1b.join(",") + "）");
+    if (has(r2, "abcdefghij0123456789XY")) ok("U-1f-M3a", "≥20 字符长名不再豁免");
+    else no("U-1f-M3a", "长度豁免仍在");
+    if (has(r3, "zzzSvg")) ok("U-1f-M3b", "Svg$ 后缀不再豁免");
+    else no("U-1f-M3b", "Svg$ 豁免仍在");
+    if (has(r4, "tableholder") && has(r4, "jdbstatic") && has(r4, "ssni00947_sm_w")) ok("U-1f-M3c", "旧词表真词（tableholder/jdbstatic/ssni00947_sm_w）不再豁免");
+    else no("U-1f-M3c", "词表仍豁免真词（probe=" + r4.join(",") + "）");
+    if (has(r5, "destroy") && has(r5, "saveList") && has(r5, "toastr")) ok("U-1f-pB", "121 pB_member 坏样例 destroy/saveList/toastr 全报");
+    else no("U-1f-pB", "121 pB_member 放行（probe=" + r5.join(",") + "）");
+    /* U-1g（123 N-1 负对照）：定义位跳过必须按**名字精确下标**，不能按后视形状。
+       旧 `^\s*\([^()]*\)\s*\{` 对 `return zzzE10(a)\n{ … }` 会把裸调用 zzzE10 误认成方法定义头而漏报。
+       这里用与主循环同款的 methodDefPos 判定跑一遍坏样例与好样例。 */
+    {
+      const defPosOf = function (src) {
+        const sc = scanLexical(src);
+        const pos = new Set();
+        const re = /(?:^|[,{;(\n])\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\{/g;
+        let mm;
+        while ((mm = re.exec(sc.code))) pos.add(mm.index + mm[0].indexOf(mm[1]));
+        return { code: sc.code, pos: pos };
+      };
+      const badDef = defPosOf("function __qE() { return zzzE10(a)\n{ var q = 1; } }");
+      const goodDef = defPosOf("const objQ = { closeShow() { return 1; } };");
+      const badPos = badDef.code.indexOf("zzzE10");
+      const goodPos = goodDef.code.indexOf("closeShow");
+      const badSkipped = badDef.pos.has(badPos);
+      const goodSkipped = goodDef.pos.has(goodPos);
+      if (!badSkipped && goodSkipped) ok("U-1g", "定义位按精确下标判定（裸调用 zzzE10 不再被后视形状吞掉 / 方法定义头 closeShow 仍跳过）");
+      else no("U-1g", `定义位判定失真（zzzE10 skipped=${badSkipped}，closeShow skipped=${goodSkipped}）`);
     }
   }
 
@@ -392,19 +450,93 @@ console.log("== U-1 裸标识符扫描（117 G7 ①：引用不存在的标识�
      类方法提供 this.name；对象简写同样。这些名字都进 memberNames。 */
   const methodDefRe = /(?:^|[,{;(\n])\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\{/g;
   const methodDefNames = new Set();
-  while ((m = methodDefRe.exec(CODE))) methodDefNames.add(m[1]);
-  methodDefNames.forEach(function (id) { declared.add(id); });
+  /* 123 N-1：定义位判定需要**名字的精确位置**，不能靠后视形状。 */
+  const methodDefPos = new Set();
+  while ((m = methodDefRe.exec(CODE))) {
+    methodDefNames.add(m[1]);
+    methodDefPos.add(m.index + m[0].indexOf(m[1]));
+  }
+  /* 2.9.13（121 M2 同根漏洞）：方法名不再进**文件级** declared——那是「某类有 destroy() 方法 →
+     任何位置裸用 destroy 都放行」的另一种 memberNames 形态（审查方 pB_member 坏样例
+     `return destroy + saveList + toastr` 里 destroy 正是从这里漏掉）。
+     方法名是**类作用域**声明：只在所在类体内生效，且只对非 this. 形态（this.destroy 已按
+     成员访问剔除）。类体用与 U-2 同款花括号配平切出（classList 在 U-2 块里，这里独立算）。 */
+  const classSpans = []; /* { name, start, end, members:Set } */
+  {
+    const clsHead = /\bclass\s*(?:([A-Za-z_$][\w$]*)\s*)?(?:extends\s+([A-Za-z_$][\w$.]*)[\w$.]*)?\s*\{/g;
+    let cm, anonSeq = 0;
+    while ((cm = clsHead.exec(CODE))) {
+      /* 2.9.13：也认匿名类 `window.X = class {` / `let X = class {`（gmHttp :5871、若干 IIFE 内类）——
+         旧正则要求 class 后跟名字，匿名类的方法（gmRequest/post/postForm…）就没有类作用域 */
+      const open = cm.index + cm[0].length - 1;
+      let depth = 0, k = open, close = -1;
+      while (k < CODE.length) {
+        if (CODE[k] === "{") depth++;
+        else if (CODE[k] === "}") { depth--; if (depth === 0) { close = k; break; } }
+        k++;
+      }
+      if (close < 0) continue;
+      classSpans.push({ name: cm[1] || ("__anon$" + (++anonSeq)), parent: cm[2] || null, start: open, end: close, members: new Set() });
+    }
+  }
+  const classOfPos = function (pos) {
+    /* 取最内层类（嵌套类少见，但取最小包含区间最稳妥） */
+    let best = null;
+    for (let ci = 0; ci < classSpans.length; ci++) {
+      const c = classSpans[ci];
+      if (pos >= c.start && pos <= c.end && (!best || (c.end - c.start) < (best.end - best.start))) best = c;
+    }
+    return best;
+  };
+  {
+    /* 把每个方法定义名归入其所在类的 members（按定义位置找类） */
+    let mm5;
+    const mdRe2 = /(?:^|[,{;(\n])\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\{/g;
+    while ((mm5 = mdRe2.exec(CODE))) {
+      const defPos = mm5.index + mm5[0].length;
+      const cls = classOfPos(defPos);
+      if (cls) cls.members.add(mm5[1]);
+    }
+  }
+  const classScopedResolve = function (id, pos) {
+    let cls = classOfPos(pos);
+    while (cls) {
+      if (cls.members.has(id)) return true;
+      /* 继承链：父类方法沿 extends 传递（父类在本文件内时） */
+      const parent = cls.parent;
+      if (!parent) break;
+      const pcl = classSpans.filter(function (c) { return c.name === parent; })[0];
+      if (!pcl) break;
+      cls = pcl;
+    }
+    return false;
+  };
   SCAN.quotedKeys.forEach(function (k) { declared.add(k); });
 
-  /* 2.9.12（119 N5 归因）：三个最后候选的归因收口。
-     layer —— layui-layer CDN 库（@require 引入，与 Tabulator/Toastify/Viewer/layui
-     同类）暴露的 window 全局 API（layer.open/layer.msg 全文在用）；
-     statusText —— XHR/fetch 响应对象属性（.statusText 已入 memberNames；裸形态来自
-     模板串残留）；
-     floorIndex —— __publicField(this, "floorIndex", 1) 类字段（src 两处），字符串键
-     名按对象属性名收集。三者均非未定义裸引用。 */
-  declared.add("layer");
-  declared.add("statusText");
+  /* 2.9.13（121 M3 连带）：旧版这里手写 declared.add("layer") / declared.add("statusText")——
+     审查方 M3 明令「词表只留纯 HTML/CSS 属性词，src 出现过的词改自动提取」。改为三条语法规则：
+     ① \/window.X = …\u/ \u/unsafeWindow.X = …\u（含链式 unsafeWindow.X = window.X = …）是显式全局声明：
+        gmHttp(:5871)/utils(:3512)/showImageViewer(:8168)/isFc2Page(:20903) 全是这种形态——
+        本脚本设计上 window 挂载后裸读，是合法 JS，按语法识别而不是按名字豁免。
+     ② typeof X !== "undefined" && X（clog :3526）是显式存在性守卫，裸读合法。
+     ③ @require 引入的 CDN 库暴露的 window 全局（layer/lodash 等）：从元数据块文件名自动提取，
+        不手写名字。 */
+  const winDeclRe = /\b(?:unsafeWindow|window)\.\s*([A-Za-z_$][\w$]*)\s*=[^=]/g;
+  let mWd;
+  while ((mWd = winDeclRe.exec(S))) declared.add(mWd[1]);
+  const typeofGuardRe = /typeof\s+([A-Za-z_$][\w$]*)\s*!==?\s*["']undefined["']/g;
+  let mTg;
+  while ((mTg = typeofGuardRe.exec(S))) declared.add(mTg[1]);
+  const requireRe = /\/\/\s*@require\s+(\S+)/g;
+  let mRq;
+  while ((mRq = requireRe.exec(S))) {
+    const base = mRq[1].split("/").pop().split("?")[0].replace(/\.min\.js$/, "").replace(/\.js$/, "");
+    if (base) {
+      declared.add(base);
+      declared.add(base.replace(/[-_](\w)/g, function (_, c) { return c.toUpperCase(); }));
+      declared.add(base.replace(/[-_](\w)/g, function (_, c) { return c.toUpperCase(); }).replace(/^(\w)/, function (c) { return c.toUpperCase(); }));
+    }
+  }
   /* floorIndex 等类字段名：__publicField(this, "name", …) 的键是双引号串——CODE 已剥串
      （键名成空白），必须在原文 S 上匹配（S 是未剥的原始源码）。 */
   const pubFieldRe = /__publicField\(\s*\w+\s*,\s*["']([A-Za-z_$][\w$]*)["']/g;
@@ -431,9 +563,26 @@ console.log("== U-1 裸标识符扫描（117 G7 ①：引用不存在的标识�
   const reported = new Set();
   while ((mm4 = idPosRe.exec(CODE))) {
     const id = mm4[1];
-    if (declared.has(id) || SCAN.memberNames.has(id) || NOISE(id) || /^\$/.test(id)) continue;
-    const locals = fnLocalsFor(mm4.index + mm4[0].length - id.length);
+    /* 2.9.13（121 M2/M3 连带）：属性访问 `.name` / `this.name` 在语法上不是裸引用——
+       idPosRe 的前导字符若是 `.`，就是成员访问。这是语法规则不是词表豁免：
+       scanLexical 已把 obj.name 换成 `.§`，只有 this.X 保留原文（U-2 要用），
+       所以这条实际只对 this.X 生效。旧实现用 SCAN.memberNames.has(id) 在**任何位置**
+       放行同名裸词（`return destroy;` 只要某处有 obj.destroy 就被放行），那才是漏洞。 */
+    const lead = mm4[0].length > id.length ? mm4[0].charAt(0) : "";
+    if (lead === ".") continue;
+    if (declared.has(id) || NOISE(id) || /^\$/.test(id)) continue;
+    /* 2.9.13（121 M2/M3 归因收口）：**定义位不是引用**——标识符后面紧跟 \((…\)\s*\{ 的，
+       是函数/方法/对象字面量方法定义头（closeShow@toast 对象字面量、各插件 handle() 等都从这里
+       漏出）。if/for/while/switch/catch 后面也会跟 )\s*{ 但它们全是关键字（BUILTINS）。
+       这是语法规则，与 U-2 的 methodDefRe/objMethodRe 同口径，不是词表。 */
+    /* 123 N-1：旧实现用后视形状 `^\s*\([^()]*\)\s*\{` 猜定义位——合法 JS
+       `function __qE() { return zzzE10(a)\n{ var q = 1; } }` 里 return 后跟 `(a)` 再换行接块，
+       裸调用 zzzE10 被当成方法定义头漏报。改为查 methodDefPos（定义名精确下标）。 */
+    const idPos = mm4.index + mm4[0].length - id.length;
+    if (methodDefPos.has(idPos)) continue;
+    const locals = fnLocalsFor(idPos);
     if (locals && locals.has(id)) continue;
+    if (classScopedResolve(id, idPos)) continue;
     reported.add(id);
   }
   reported.forEach(function (id) { missing.push(id); });
@@ -539,60 +688,11 @@ console.log("== U-2 成员配对扫描（117 G7 ②：this.X() 调用不存在�
   /* 2.9.12（119 N9）：成员定义按 class 块分组——旧实现全类合并进一个扁平 memberDefs，
      A 类的 this.destroy 调用能被 B 类的同名方法放行（审查方实测漏检）。
      现在结构：classList = [{ name, start, end, members:Set }]；
-     this.X( 调用按出现位置找到所属 class 块，用该块 members + 全局方法表（对象字面量/
-     普通函数/原型/动态挂载——这些 this 归属不明确的仍用全局表）判定。 */
-  const classList = [];
-  let m;
-  const classRe = /\bclass\s+([A-Za-z_$][\w$]*)\s*(?:extends\s+[A-Za-z_$][\w$.]*)?\s*\{/g;
-  while ((m = classRe.exec(CODE))) {
-    const start = m.index + m[0].length - 1;
-    let depth = 0, i = start;
-    while (i < CODE.length) {
-      if (CODE[i] === "{") depth++;
-      else if (CODE[i] === "}") { depth--; if (depth === 0) break; }
-      i++;
-    }
-    const body = CODE.slice(start, i);
-    const members = new Set();
-    let mm;
-    const methodRe = /\n\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\{/g;
-    while ((mm = methodRe.exec(body))) members.add(mm[1]);
-    const fieldRe = /\n\s*(?:static\s+)?([A-Za-z_$][\w$]*)\s*(?::\s*[^=;\n]+)?=[^=]/g;
-    while ((mm = fieldRe.exec(body))) members.add(mm[1]);
-    const shortFnRe = /\n\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*\(([^()]*)\)\s*\{/g;
-    while ((mm = shortFnRe.exec(body))) members.add(mm[1]);
-    classList.push({ name: m[1], start: start, end: i, members: members });
-  }
-  /* 全局方法表（this 归属不明确的来源）：对象字面量/普通函数/const fn/原型/动态挂载 */
-  const memberDefs = new Set();
-  classList.forEach(function (c) { c.members.forEach(function (n) { memberDefs.add(n); }); });
-  /* 对象字面量简写方法（顶级 SM = { ... } 等）：`name(...) {` 前是 { 或 , 或行首缩进 */
-  const objMethodRe = /(?:[,{]\s*\n|\n\s+|\{\s*)(?:async\s+)?([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\{/g;
-  while ((m = objMethodRe.exec(CODE))) memberDefs.add(m[1]);
-  /* 普通函数与 const fn（this 在其中可能指向实例/对象——多设防无害） */
-  const plainFnRe = /\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g;
-  while ((m = plainFnRe.exec(CODE))) memberDefs.add(m[1]);
-  const constFnRe = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function|\([^)]*\)\s*=>|\w+\s*=>)/g;
-  while ((m = constFnRe.exec(CODE))) memberDefs.add(m[1]);
-  /* 原型挂载：NAME.prototype.method = function（SM.forage 由构造器/注入设置同理） */
-  const protoRe = /([A-Za-z_$][\w$]*)\.prototype\.([A-Za-z_$][\w$]*)\s*=/g;
-  while ((m = protoRe.exec(CODE))) memberDefs.add(m[2]);
-  /* 动态挂载：obj.method = function/值（this 指向该 obj 时可调） */
-  const dynRe = /(?:this|__sm|sm|self)\s*\.\s*([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+function|\w+\s*=>|function)/g;
-  while ((m = dynRe.exec(CODE))) memberDefs.add(m[1]);
-  const objPropFn = /([A-Za-z_$][\w$]*)\s*:\s*(?:async\s*)?function\s*\(/g;
-  while ((m = objPropFn.exec(CODE))) { /* 属性函数名：前一个 token 是 obj.prop: function */
-    /* 形如 getBoxCarInfo: async function () —— 名字即调用目标 */
-    const before = CODE.slice(0, m.index);
-    const propMatch = /([A-Za-z_$][\w$]*)\s*$/.exec(before.slice(0, before.length));
-    if (propMatch) memberDefs.add(propMatch[1]);
-  }
-
-  const memberCallRe = /\bthis\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/g; /* this.name( 已保留原文（见 scanLexical） */
-  const calls = new Set();
-  const callSites = []; /* { name, pos } —— N9：记录调用位置以查所属 class 块 */
-  while ((m = memberCallRe.exec(CODE))) { calls.add(m[1]); callSites.push({ name: m[1], pos: m.index }); }
-
+     this.X( 调用按出现位置找到所属 class 块。
+     2.9.13（121 M4）：主判定抽成 jvUnresolvedMemberCalls(CODE)，主流程与自证共用同一段代码。
+     类内调用**只认本类 members**——旧判定 `!owner.members.has && !memberDefs.has` 的
+     memberDefs 是全类成员并集，跨类调用永远放行（N9 自证当时是自己重写的逻辑，没调主判定）。
+     memberDefs 只用于块外（函数/对象上下文）的 this 归属不明确这一种情况。 */
   const EXTERN_OK = new Set(["createElement", "querySelector", "querySelectorAll", "getElementById",
     "addEventListener", "removeEventListener", "appendChild", "removeChild", "insertBefore", "replaceChild",
     "contains", "closest", "getBoundingClientRect", "setAttribute", "getAttribute", "removeAttribute",
@@ -601,65 +701,149 @@ console.log("== U-2 成员配对扫描（117 G7 ②：this.X() 调用不存在�
     "call", "apply", "bind", "then", "catch", "finally", "toString", "valueOf", "hasOwnProperty",
     "getItem", "setItem", "removeItem", "clear", "iterate", "keys", "log", "warn", "info", "error",
     "matchMedia", "getComputedStyle", "open", "close", "abort", "postMessage", "start", "stop"]);
-  const classOf = function (pos) {
-    for (let ci = 0; ci < classList.length; ci++) {
-      if (pos >= classList[ci].start && pos <= classList[ci].end) return classList[ci];
+
+  function jvUnresolvedMemberCalls(code) {
+    let m;
+    const classList = [];
+    /* 123 N-2：旧 classRe 只认具名类——src:5871 `new class {`（gmHttp）、src:8232
+       `window.ImageHoverPreview = class {` 的匿名类体落不进 classList，其 this.X() 全走全局并集放行。
+       改为类名可选，匿名类记 __anon$N（与 U-1 的 clsHead 同口径）。 */
+    const classRe = /\bclass\s*(?:([A-Za-z_$][\w$]*)\s*)?(?:extends\s+([A-Za-z_$][\w$]*)[\w$.]*)?\s*\{/g;
+    let anonSeq = 0;
+    while ((m = classRe.exec(code))) {
+      if (!m[1]) m[1] = "__anon$" + (++anonSeq);
+      const start = m.index + m[0].length - 1;
+      let depth = 0, i = start;
+      while (i < code.length) {
+        if (code[i] === "{") depth++;
+        else if (code[i] === "}") { depth--; if (depth === 0) break; }
+        i++;
+      }
+      const body = code.slice(start, i);
+      const members = new Set();
+      let mm;
+      /* 123 N-3：三条正则旧以 `\n` 开头——单行类体 `class A extends B { run() { this.bar(); } }`
+         （父类方法）收不到成员而假红。改以 `^|[{;}\n]` 起头（与 U-1 的 methodDefRe 同口径）。 */
+      const methodRe = /(?:^|[{;}])\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\{/g;
+      while ((mm = methodRe.exec(body))) members.add(mm[1]);
+      const fieldRe = /(?:^|[{;}])\s*(?:static\s+)?([A-Za-z_$][\w$]*)\s*(?::\s*[^=;\n]+)?=[^=]/g;
+      while ((mm = fieldRe.exec(body))) members.add(mm[1]);
+      const shortFnRe = /(?:^|[{;}])\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*\(([^()]*)\)\s*\{/g;
+      while ((mm = shortFnRe.exec(body))) members.add(mm[1]);
+      /* 123 N-2：匿名类（gmHttp :5871、ImageHoverPreview :8232）在 constructor 里以
+         `this._cancelMoveFrame = function…` / 箭头函数动态挂方法（src:8253/:8258），须归入本类 members。 */
+      const dynInClass = /\bthis\s*\.\s*([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+function|function|\((?:[^()]*)\)\s*=>|\w+\s*=>)/g;
+      while ((mm = dynInClass.exec(body))) members.add(mm[1]);
+      classList.push({ name: m[1], parent: m[2] || null, start: start, end: i, members: members });
     }
-    return null;
-  };
-  const unresolved = [];
-  callSites.forEach(function (cs) {
-    if (EXTERN_OK.has(cs.name)) return;
-    const owner = classOf(cs.pos);
-    /* 两级判定：class 块内 this.X( 须本类 members 命中；块外（函数/对象上下文）查全局表 */
-    if (owner) {
-      if (!owner.members.has(cs.name) && !memberDefs.has(cs.name)) unresolved.push(cs.name + "@" + owner.name);
-    } else {
-      if (!memberDefs.has(cs.name)) unresolved.push(cs.name + "@?");
+    /* 2.9.13（121 M4 首次全量跑红的归因结果）：164 处全是 *Plugin 子类调 BasePlugin 的方法
+       （getBean/getSelector/getPageInfo/getBoxCarInfo…，定义在 BasePlugin :8936-9106）。
+       继承链在**本文件内**，按 121 §4.3「含继承链不在本文件时的显式白名单」——在文件内的
+       就不该走白名单，必须解析 extends。父类成员沿链传递并入子类 members（带环保护）。
+       父类不在本文件（如 extends HTMLElement）时 parent 找不到 → 不并入，调用走原判定。 */
+    const byName = new Map();
+    classList.forEach(function (c) { byName.set(c.name, c); });
+    function closureOf(c, seen) {
+      if (seen.has(c.name)) return;
+      seen.add(c.name);
+      if (c.parent && byName.has(c.parent)) {
+        closureOf(byName.get(c.parent), seen);
+        byName.get(c.parent).members.forEach(function (n) { c.members.add(n); });
+      }
     }
-  });
+    classList.forEach(function (c) { closureOf(c, new Set()); });
+    /* 全局方法表（this 归属不明确的来源）：对象字面量/普通函数/const fn/原型/动态挂载 */
+    const memberDefs = new Set();
+    const objMethodRe = /(?:[,{]\s*\n|\n\s+|\{\s*)(?:async\s+)?([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\{/g;
+    while ((m = objMethodRe.exec(code))) memberDefs.add(m[1]);
+    const plainFnRe = /\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g;
+    while ((m = plainFnRe.exec(code))) memberDefs.add(m[1]);
+    const constFnRe = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function|\([^)]*\)\s*=>|\w+\s*=>)/g;
+    while ((m = constFnRe.exec(code))) memberDefs.add(m[1]);
+    const protoRe = /([A-Za-z_$][\w$]*)\.prototype\.([A-Za-z_$][\w$]*)\s*=/g;
+    while ((m = protoRe.exec(code))) memberDefs.add(m[2]);
+    const dynRe = /(?:this|__sm|sm|self)\s*\.\s*([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+function|\w+\s*=>|function)/g;
+    while ((m = dynRe.exec(code))) memberDefs.add(m[1]);
+    const objPropFn = /([A-Za-z_$][\w$]*)\s*:\s*(?:async\s*)?function\s*\(/g;
+    while ((m = objPropFn.exec(code))) memberDefs.add(m[1]);
+
+    const memberCallRe = /\bthis\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/g;
+    const callSites = [];
+    const callNames = new Set();
+    while ((m = memberCallRe.exec(code))) { callNames.add(m[1]); callSites.push({ name: m[1], pos: m.index }); }
+    const classOf = function (pos) {
+      for (let ci = 0; ci < classList.length; ci++) if (pos >= classList[ci].start && pos <= classList[ci].end) return classList[ci];
+      return null;
+    };
+    const unresolved = [];
+    callSites.forEach(function (cs) {
+      if (EXTERN_OK.has(cs.name)) return;
+      const owner = classOf(cs.pos);
+      if (owner) {
+        if (!owner.members.has(cs.name)) unresolved.push(cs.name + "@" + owner.name);
+      } else if (!memberDefs.has(cs.name)) {
+        unresolved.push(cs.name + "@?");
+      }
+    });
+    return { unresolved: unresolved, classList: classList, memberDefs: memberDefs, callNames: callNames };
+  }
+
+  const U2 = jvUnresolvedMemberCalls(CODE);
+  const unresolved = U2.unresolved;
   const unresolvedNames = Array.from(new Set(unresolved.map(function (u) { return u.split("@")[0]; })));
   unresolvedNames.sort();
 
   if (unresolved.length === 0) {
-    ok("U-2", `成员配对 0 缺失（${classList.length} 个 class 块分组 / 成员表 ${memberDefs.size} 项 / this.X( 调用 ${calls.size} 种）`);
+    ok("U-2", `成员配对 0 缺失（${U2.classList.length} 个 class 块分组 / 全局表 ${U2.memberDefs.size} 项 / this.X( 调用 ${U2.callNames.size} 种）`);
   } else {
     no("U-2", `×${unresolved.length} 个 this.X( 目标查无定义：${unresolved.slice(0, 10).join(", ")}`);
   }
 
-  /* U-2b（119 N9 自证）：A 类调用 B 类同名方法必须被抓——旧全类合并表放行。 */
+  /* U-2b（119 N9 自证 → 121 M4 改为调用主判定）：A 类调用 B 类同名方法必须被抓。
+     121 实测 pC_crossclass 副本全绿——旧自证自写 n9Classes 判定，主判定一字未动。 */
   {
-    const n9Code = "class A { run() { this.destroy(); } } class B { destroy() { ok1(); } }";
-    const n9Scan = scanLexical(n9Code);
-    const n9ClassRe = /\bclass\s+([A-Za-z_$][\w$]*)\s*\{/g;
-    const n9Classes = [];
-    let m9; while ((m9 = n9ClassRe.exec(n9Scan.code))) {
-      const st = m9.index + m9[0].length - 1;
-      let d = 0, ii = st, en = -1;
-      while (ii < n9Scan.code.length) { if (n9Scan.code[ii] === "{") d++; else if (n9Scan.code[ii] === "}") { d--; if (d === 0) { en = ii; break; } } ii++; }
-      const b = n9Scan.code.slice(st, en);
-      const mem = new Set();
-      const mr = /\n?\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\{/g;
-      let mm9; while ((mm9 = mr.exec(b))) mem.add(mm9[1]);
-      n9Classes.push({ name: m9[1], start: st, end: en, members: mem });
-    }
-    const n9CallRe = /\bthis\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/g;
-    const n9Sites = [];
-    let m9c; while ((m9c = n9CallRe.exec(n9Scan.code))) n9Sites.push({ name: m9c[1], pos: m9c.index });
-    const n9Bad = [];
-    n9Sites.forEach(function (cs) {
-      let owner = null;
-      for (let ci = 0; ci < n9Classes.length; ci++) if (cs.pos >= n9Classes[ci].start && cs.pos <= n9Classes[ci].end) owner = n9Classes[ci];
-      if (owner && !owner.members.has(cs.name)) n9Bad.push(cs.name + "@" + owner.name);
-    });
-    if (n9Bad.indexOf("destroy@A") >= 0 && n9Bad.indexOf("destroy@B") < 0) {
-      ok("U-2b", "A 类调 B 类同名方法被抓（N9 检测器有效：destroy@A 命中、destroy@B 不误报）");
+    const n9 = jvUnresolvedMemberCalls("class A { run() { this.destroy(); } } class B { destroy() { ok1(); } }");
+    if (n9.unresolved.indexOf("destroy@A") >= 0 && n9.unresolved.indexOf("destroy@B") < 0) {
+      ok("U-2b", "A 类调 B 类同名方法被抓（主判定：destroy@A 命中、destroy@B 不误报）");
     } else {
-      no("U-2b", "class 分组判定失效（bad=[" + n9Bad.join(",") + "]）");
+      no("U-2b", "主判定 class 分组失效（unresolved=[" + n9.unresolved.join(",") + "]）");
     }
   }
+  /* U-2c（121 M4 审查方原样坏样例）：`class __ProbeA1 { run1() { this.zzMethod(); } } class __ProbeB1 { zzMethod() { return 1; } }` */
+  {
+    const p = jvUnresolvedMemberCalls("class __ProbeA1 { run1() { this.zzMethod(); } } class __ProbeB1 { zzMethod() { return 1; } }");
+    if (p.unresolved.indexOf("zzMethod@__ProbeA1") >= 0) ok("U-2c", "121 pC_crossclass 坏样例被主判定抓红（zzMethod@__ProbeA1）");
+    else no("U-2c", "121 pC_crossclass 坏样例放行（unresolved=[" + p.unresolved.join(",") + "]）");
+  }
+  /* U-2d：主判定仍保留对 G2 回归的判别力（HEAD 副本场景：this.measurePreview() 无定义） */
+  {
+    const g = jvUnresolvedMemberCalls("class X { handle() { this._previewSize = this.measurePreview(); } }");
+    if (g.unresolved.indexOf("measurePreview@X") >= 0) ok("U-2d", "G2 形态 this.measurePreview() 仍被主判定抓红");
+    else no("U-2d", "G2 形态放行（unresolved=[" + g.unresolved.join(",") + "]）");
+  }
+  /* U-2e（121 M4 extends 解析的负对照）：extends 并入父类成员后，子类调「父类也没有」的方法仍必须红；
+     兄弟类同名方法不得经继承并入（A extends Base，B 有 foo，A 调 this.foo() 必红）。 */
+  {
+    const e = jvUnresolvedMemberCalls("class Base {\n  bar() {}\n}\nclass A extends Base {\n  run() { this.bar(); this.foo(); }\n}\nclass B {\n  foo() {}\n}");
+    if (e.unresolved.indexOf("foo@A") >= 0 && e.unresolved.indexOf("bar@A") < 0) ok("U-2e", "extends 并入父类成员（bar@A 放行）但兄弟类同名不放行（foo@A 红）");
+    else no("U-2e", "extends 解析口子过宽或失效（unresolved=[" + e.unresolved.join(",") + "]）");
+  }
+  /* U-2f（123 N-2 自证）：匿名类 `new class { … }` 内 this.X() 必须按类作用域判定——
+     同名方法定义在**别的类**里不得放行；constructor 内 this.x = 箭头函数 动态挂载须被认作本类成员。 */
+  {
+    const n2 = jvUnresolvedMemberCalls("window.__probeN2 = new class { constructor() { this.boundEnter = (e) => e; } run2() { this.boundEnter(1); this.zzOnlyInOther(); } };\nclass __ProbeN2Host { zzOnlyInOther() { return 1; } }");
+    const u = n2.unresolved.map(function (s) { return s.replace(/@__anon\$\d+$/, "@__anon$"); });
+    if (u.indexOf("zzOnlyInOther@__anon$") >= 0 && u.indexOf("boundEnter@__anon$") < 0) ok("U-2f", "匿名类按类作用域判定（zzOnlyInOther 红 / 动态挂载 boundEnter 放行）");
+    else no("U-2f", "匿名类判定失效（unresolved=[" + u.join(",") + "]）");
+  }
+  /* U-2g（123 N-3 自证）：单行类体的父类方法调用不得假红；父类没有的方法仍红。 */
+  {
+    const p4 = jvUnresolvedMemberCalls("class __ProbeBase4 { bar4() {} } class __ProbeA4 extends __ProbeBase4 { run() { this.bar4(); this.no4(); } }");
+    if (p4.unresolved.indexOf("bar4@__ProbeA4") < 0 && p4.unresolved.indexOf("no4@__ProbeA4") >= 0) ok("U-2g", "单行类体父类方法不假红（bar4 放行）且未定义方法仍红（no4）");
+    else no("U-2g", "单行类体成员收集失效（unresolved=[" + p4.unresolved.join(",") + "]）");
+  }
 
-  const mDef = memberDefs.has("measurePreview");
+  const mDef = U2.memberDefs.has("measurePreview") || U2.classList.some(function (c) { return c.members.has("measurePreview"); });
   const mUse = (CODE.match(/measurePreview/g) || []).length;
   if (mDef || mUse === 0) ok("U-2a", `measurePreview ${mDef ? "有定义" : "零引用"}（G2 已修）`);
   else no("U-2a", `measurePreview 被调用 ×${mUse} 但无定义（G2 回归）`);
@@ -668,7 +852,9 @@ console.log("== U-2 成员配对扫描（117 G7 ②：this.X() 调用不存在�
 /* ---------- U-3 沙箱禁补全局 ---------- */
 console.log("== U-3 沙箱禁补全局（117 G7 ③：new Function 沙箱前缀必须来自 src 真实切片或测试桩） ==");
 {
-  const testFiles = fs.readdirSync(TESTS_DIR).filter(function (f) { return /\.js$/.test(f) && f !== "verify_v2911_undef_gate.js"; });
+  /* 123 N-5：旧实现扫 __dirname 下任意 .js（含 tests/_* 冻结副本与 dump 文件，104 个 9.58MB）。
+     只扫门文件 verify_*.js，与全量门运行器同口径。 */
+  const testFiles = fs.readdirSync(TESTS_DIR).filter(function (f) { return /^verify_.*\.js$/.test(f) && f !== "verify_v2911_undef_gate.js"; });
   const viol = [];
   testFiles.forEach(function (f) {
     const t = fs.readFileSync(path.join(TESTS_DIR, f), "utf8");
@@ -696,7 +882,11 @@ console.log("== U-3 沙箱禁补全局（117 G7 ③：new Function 沙箱前缀�
            判据：src 中 0 出现 + 且名字属于「测试自造装配」而非「看似 src 全局常量」的形态：
            全大写且 ≤4 字母视为缩写容器；含下划线前缀视为桩；其余小写词视为局部变量。
            真正要拦的是像 JV_SYNC_PREFIX 这种「伪装成 src 全局常量命名（大驼峰/前缀 JV_）但 src 没有」的名字。 */
-        const isStub = /^(?:__|_)/.test(name) || (/^[A-Z][A-Z0-9_]{0,7}$/.test(name) && !/^JV_/.test(name)) || /^[a-z][A-Za-z0-9]*$/.test(name);
+        /* 123 N-5：旧 isStub 第三分支 `/^[a-z][A-Za-z0-9]*$/` 让任何全小写名（如 `jvSyncMerge` 伪装的
+           `jvsync`) 直接豁免——口子过宽。改为：全小写名**仅在测试文件自身有 const/let/var/function
+           声明**时才算局部变量；否则不豁免。下划线桩与非 JV_ 全大写缩写的判据不变。 */
+        const declaredInTest = new RegExp("\\b(?:const|let|var|function)\\s+" + name.replace(/\$/g, "\\$") + "\\b").test(t);
+        const isStub = /^(?:__|_)/.test(name) || (/^[A-Z][A-Z0-9_]{0,7}$/.test(name) && !/^JV_/.test(name)) || (/^[a-z][A-Za-z0-9]*$/.test(name) && declaredInTest);
         if (!inSrc && !isStub) viol.push(`${f}: ${name}`);
       }
     }
@@ -749,7 +939,8 @@ console.log("== U-4 反向自证（G1/G2/G3 原文坏样例必须被判红） ==
     let g3m; const g3DeclaredNames = [];
     while ((g3m = g3VarRe.exec(g3FakeTest))) g3DeclaredNames.push(g3m[1]);
     const g3InSrc = new RegExp("\\b" + g3Name.replace(/\$/g, "\\$") + "\\b").test(CODE);
-    const g3IsStub = /^(?:__|_)/.test(g3Name) || (/^[A-Z][A-Z0-9_]{0,7}$/.test(g3Name) && !/^JV_/.test(g3Name)) || /^[a-z][A-Za-z0-9]*$/.test(g3Name);
+    const g3DeclaredInTest = /\b(?:const|let|var|function)\s+JV_SYNC_PREFIX\b/.test(g3FakeTest);
+    const g3IsStub = /^(?:__|_)/.test(g3Name) || (/^[A-Z][A-Z0-9_]{0,7}$/.test(g3Name) && !/^JV_/.test(g3Name)) || (/^[a-z][A-Za-z0-9]*$/.test(g3Name) && g3DeclaredInTest);
     const g3Viol = g3DeclaredNames.indexOf(g3Name) >= 0 && !g3InSrc && !g3IsStub;
     if (g3Viol) ok("U-4c", `G3 坏样例命中沙箱补全局 JV_SYNC_PREFIX（inSrc(对 CODE)=${g3InSrc}，JV_ 前缀不被桩形态豁免，检测器有效）`);
     else no("U-4c", `G3 坏样例未命中（检测器无效！inSrc=${g3InSrc} isStub=${g3IsStub}）`);

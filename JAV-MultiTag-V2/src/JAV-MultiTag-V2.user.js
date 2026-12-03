@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 2.9.12
+// @version 2.9.14
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; 免VIP查看热播、Top250排行榜、Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -60,7 +60,6 @@
 // @require      https://cdn.jsdelivr.net/npm/toastify-js@1.12.0/src/toastify.min.js
 // @require      https://cdn.jsdelivr.net/npm/viewerjs@1.11.1/dist/viewer.min.js
 // @connect      xunlei.com
-// @connect      geilijiasu.com
 // @connect      ja.wikipedia.org
 // @connect      beta.magnet.pics
 // @connect      jdforrepam.com
@@ -80,7 +79,6 @@
 // @connect      translate-pa.googleapis.com
 // @connect      translate.googleapis.com
 // @connect      javstore.net
-// @connect      javbest.net
 // @connect      missav.live
 // @connect      jable.tv
 // @connect      www.av.gl
@@ -777,10 +775,13 @@ function jvEnsureNewSiteEntries() {
        2.9.12（119 审查 N16）：守卫永不复位在 SPA 长驻页里是既有取舍——选择器固定、
        事件委托挂在 document 上，绑定本身无状态、重复绑定被守卫短路，没有泄漏面；
        现改用固定命名空间 jvNewsiteImgSearch，需要卸载时 `$(document).off("click.jvNewsiteImgSearch")`
-       即可，不再宣称「不需要 off」。 */
+       即可，不再宣称「不需要 off」。
+       2.9.13（121 审查 M13）：守卫本身仍不复位（脚本没有可依赖的卸载时机），但绑定前先
+       off 同命名空间，保证即使守卫被外部清掉或脚本被重复注入，也不会挂出第二份委托
+       （对照轻量站热键 `if (__jvLightHotkeyNamespace) $(document).off(...)` 的写法）。 */
     if (!window.__jvNewsiteImgSearchBound) {
         window.__jvNewsiteImgSearchBound = true;
-        $(document).on("click.jvNewsiteImgSearch", "#jv-newsite-imgsearch-btn", function (e) {
+        $(document).off("click.jvNewsiteImgSearch").on("click.jvNewsiteImgSearch", "#jv-newsite-imgsearch-btn", function (e) {
             e.preventDefault();
             try {
                 var pm = window.pluginManager;
@@ -959,11 +960,14 @@ function jvPingCacheInvalidate() {
 async function jvSetItemCore(key, data, opts) {
     const __self = this;
     const __o = opts || {};
+    /* 2.9.13（121 审查 M14）：清缓存挪到写库**成功之后**。旧写法先清缓存再写库，
+       setItem 抛错时缓存已空而库未变——下次读要多付一次 8MB 反序列化，
+       导入回滚循环里每键触发一次。写失败时库没变、旧缓存仍有效，保留即可。 */
+    await __self.forage.setItem(key, data);
     key === __self.favorite_actresses_key && window.clean_cacheFavoriteActressList();
     key === __self.blacklist_car_list_key && window.clean_cacheBlacklistCarList();
     key === __self.setting_key && window.clean_cacheSettingObj();
     key === __self.car_list_key && window.clean_cacheCarList();
-    await __self.forage.setItem(key, data);
     /* V2.5.1 性能：写成功后就把这份数据直接当缓存 —— 它此刻就是库里的权威内容，
        比「清空缓存 → 下一次 getCarList 再从 IDB 反序列化 8MB」省掉一次完整读
        （实测单次 ~92ms，且每次标注后 refresh 必然触发一次）。
@@ -1102,12 +1106,6 @@ function jvWriteMirrorSetting(settingObj, ver) {
     } catch (e) {
         return false;
     }
-}
-
-/* V2.9.2 B3 门用沙箱：把「设置版本元组」这一段纯函数单独取出执行（不依赖 GM/getSetting）。
-   放在这里是因为它只依赖自身，区间外符号一律不允许出现。 */
-function __jvSettingVerProbe(remoteTs, remoteInst, localTs, localInst) {
-    return jvSettingVerNewer(remoteTs, remoteInst, localTs, localInst);
 }
 
 /* F-6（063 §二）：写库路径按归一 key 命中，而不是 toLowerCase 字面比较。
@@ -1671,11 +1669,11 @@ let StorageManager = class _StorageManager {
             let normalizedCarNum = String(carData.carNum || "").toLowerCase();
             let existBlacklistCarData = blacklistCarList.find((item => String(item.carNum || "").toLowerCase() === normalizedCarNum));
             if (existBlacklistCarData) {
-                console.log("已在鉴定记录中", existBlacklistCarData);
+                clog.log("已在鉴定记录中", existBlacklistCarData);
                 continue;
             }
             let existCarData = carList.find((item => String(item.carNum || "").toLowerCase() === normalizedCarNum));
-            if (existCarData) console.log("已在鉴定记录中", existCarData); else {
+            if (existCarData) clog.log("已在鉴定记录中", existCarData); else {
                 copyBlacklistCarList || (copyBlacklistCarList = utils.copyObj(blacklistCarList));
                 // 批次二 BATCHBL-ABORT：以幂等模式写入，重复项跳过而非抛错，保证整批不中断。
                 this._handleSingleCar(carData, copyBlacklistCarList, true);
@@ -1697,13 +1695,6 @@ let StorageManager = class _StorageManager {
     async removeBlacklistCarList(starId) {
         const filterActorActressCarList = await this.getBlacklistCarList(), newList = filterActorActressCarList.filter((car => car.starId !== starId));
         newList.length !== filterActorActressCarList.length && await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.blacklist_car_list_key, newList);
-    }
-    async batchRemoveBlacklistCars(carNumList) {
-        if (!carNumList || 0 === carNumList.length) throw new Error("未传入参数");
-        const blacklistCarList = await this.getBlacklistCarList(), initialLength = blacklistCarList.length, carNumsSet = new Set(carNumList), updatedList = blacklistCarList.filter((car => !carNumsSet.has(car.carNum))), removedCount = initialLength - updatedList.length;
-        if (0 === removedCount) return removedCount;
-        await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.blacklist_car_list_key, updatedList);
-        return removedCount;
     }
     async getFavoriteActressList() {
         if (this.cacheFavoriteActressList) return utils.copyObj(this.cacheFavoriteActressList);
@@ -2025,21 +2016,25 @@ let StorageManager = class _StorageManager {
             const rname = jvImportMarkName({ owner: journalOwner, startedAt: startedAt }, "rollback");
             guard = await jvImportExclusiveGuard(__sm, [], journalOwner, startedAt);
             const rollbackData = await __sm.snapshotForImport();
+            /* 2.9.13（121 审查 M1）：快照只存业务键。snapshotForImport 是整库导出，
+               会把当时库里存在的 jv_import_journal* / jv_import_rollback* / lease 一并带上；
+               兜底回写若不过滤，clear() 刚清掉的标记会被原样写回 → 下次启动被当成
+               「中断记录」重放，用旧快照覆盖当前库。磁盘快照同样变干净。 */
+            Object.keys(rollbackData).forEach(function (k) {
+                if (jvImportIsMarkKey(String(k))) delete rollbackData[k];
+            });
             await __sm.forage.setItem(rname, { at: startedAt, data: rollbackData, owner: journalOwner });
             await __sm.forage.setItem(jname, { phase: "prepared", keys: [], owner: journalOwner, startedAt: startedAt, clearAll: true });
-            /* 2.9.12（119 审查 N11）：forage.clear() 会把上面的 lease 一并清掉。
-               在没有 navigator.locks 的环境（Firefox）里，lease 是唯一的互斥凭据，
-               清空期间 lease 丢失 = 互斥窗口敞开。先备份，clear 后立即写回。 */
-            let __leaseBackup = null;
-            try { __leaseBackup = await __sm.forage.getItem(JV_IMPORT_LEASE_KEY); } catch (eLease) {}
+            /* 2.9.11（117 审查 N11）：forage.clear() 会把 lease 清掉；无 navigator.locks 环境（Firefox）
+               的互斥凭据是 lease。备份/写回的方案（2.9.12）被 121 审查 M6 判定净收益≈0：
+               写回的 lease 会在本函数 finally 的 jvImportReleaseGuard 里立刻被同一 owner 删掉，
+               写回的 at 还是旧值（可能已过期）。现已删除备份/写回，接受「一次 clear 的耗时」
+               这个互斥窗口，登记技术债（docs/技术债与待办.md）。 */
             try {
                 await jvSerialWrite(async function () {
                     await jvImportCheckBaseline(__sm, guard); // JV_IMPORT_OWNER_LOST：基线变化即中止
                     await __sm.forage.setItem(jname, { phase: "clearing", keys: [], owner: journalOwner, startedAt: startedAt, clearAll: true });
                     await __sm.forage.clear();
-                    if (__leaseBackup && String(__leaseBackup.owner || "") === String(journalOwner)) {
-                        try { await __sm.forage.setItem(JV_IMPORT_LEASE_KEY, __leaseBackup); } catch (eLease2) {}
-                    }
                     await __sm.forage.setItem(jname, { phase: "written", keys: [], clearAll: true, owner: journalOwner, startedAt: startedAt });
                 });
             } catch (eClear) {
@@ -2055,6 +2050,9 @@ let StorageManager = class _StorageManager {
                     await jvSerialWrite(async function () {
                         const __keys = Object.keys(rollbackData);
                         for (let __i = 0; __i < __keys.length; __i++) {
+                            /* 2.9.13（121 审查 M1）：标记键绝不随兜底回写复活（快照已在上游剔除，
+                               这里是第二道防线）。 */
+                            if (jvImportIsMarkKey(String(__keys[__i]))) continue;
                             await jvSetItemCore.call(__sm, __keys[__i], rollbackData[__keys[__i]], { noSync: true });
                         }
                     });
@@ -2201,7 +2199,9 @@ let StorageManager = class _StorageManager {
             });
         } catch (eImport) {
             let rolledBack = false;
+            let rollbackFailCode = "";
             try { await jvImportRestoreRollback(this, { owner: journalOwner, startedAt: startedAt }); rolledBack = true; } catch (eRollback) {
+                rollbackFailCode = String((eRollback && eRollback.code) || "");
                 jvWarn("导入失败后自动回滚失败，已保留本标签恢复快照", eRollback && eRollback.message ? eRollback.message : eRollback);
             }
             if (rolledBack) {
@@ -2214,7 +2214,15 @@ let StorageManager = class _StorageManager {
                 if (!rollbackCleanupOk.journalCleaned) jvWarn("已回滚，但恢复标记清理未完成；下次启动会重复一次幂等恢复");
                 if (!rollbackCleanupOk.snapshotCleaned) jvWarn("已回滚，但回滚快照删除失败；残留快照无标记指向，不影响使用");
             }
-            throw new Error("导入失败，已" + (rolledBack ? "恢复导入前的数据" : "记录待恢复快照，下次启动会自动恢复") + "：" + (eImport && eImport.message ? eImport.message : eImport));
+            /* 2.9.13（121 审查 M12）：回滚失败的措辞按失败码分支，不再一句绝对承诺。
+               无 code（快照读不到 / 已被 clear 摧毁）→ 没有可恢复的东西，绝不能说「下次启动会自动恢复」；
+               JV_RESTORE_KEYS_UNREADABLE / JV_RESTORE_PRUNE_FAILED → 快照已写回、journal 与快照都还在，下次启动会重试。 */
+            let rollbackTail;
+            if (rolledBack) rollbackTail = "导入失败，已恢复导入前的数据";
+            else if (rollbackFailCode === "JV_RESTORE_KEYS_UNREADABLE") rollbackTail = "导入失败，已写回快照，但无法确认键集收敛；下次启动会重试";
+            else if (rollbackFailCode === "JV_RESTORE_PRUNE_FAILED") rollbackTail = "导入失败，已写回快照，但多余键未删净；下次启动会重试";
+            else rollbackTail = "导入失败，且未能恢复：本机没有可用的回滚快照，原数据可能已丢失，请立即导出现场并停止操作";
+            throw new Error(rollbackTail + "：" + (eImport && eImport.message ? eImport.message : eImport));
         }
         /* 2.9.11（117 审查 G5-a）：删除队外第二次 journal 写入（phase:"written" + digest: __dg || undefined
            —— 会把队列内刚写入的有效 digest 覆盖成 undefined，触发 jvImportVerifyWritten 的「无法证明写入完整」
@@ -2380,10 +2388,6 @@ function jvImportParseMarkName(key, kind) {
     let owner = rest.slice(0, at);
     try { owner = decodeURIComponent(owner); } catch (e) {}
     return { owner: owner, startedAt: Number(rest.slice(at + 2)) };
-}
-function jvImportMarkNameForKey(key, journal, kind) {
-    if (journal && journal.__key) return jvImportMarkName(journal, kind);
-    return jvImportMarkName(journal && journal.owner ? journal : jvImportParseMarkName(key, "journal"), kind);
 }
 function jvImportIsMarkKey(k) {
     return k === JV_IMPORT_JOURNAL_KEY || k === JV_IMPORT_ROLLBACK_KEY || k === JV_IMPORT_LEASE_KEY || k.indexOf(JV_IMPORT_JOURNAL_PREFIX) === 0 || k.indexOf(JV_IMPORT_ROLLBACK_PREFIX) === 0;
@@ -2584,6 +2588,10 @@ async function jvImportRestoreRollback(sm, mark) {
            下一次启动原样重试即可；这也是「快照可重复恢复」的实现方式（重复执行收敛到同一结果）。
            全程走不入队的 core + noSync，避免回滚过程对外广播半截状态。 */
         for (let i = 0; i < keys.length; i++) {
+            /* 2.9.13（121 审查 M1③）：旧版本（≤2.9.12）落盘的快照里可能含导入标记键；
+               写回时必须跳过，否则旧 journal/快照会随恢复复活。删多余键阶段对标记键的
+               跳过（下方）仍然保留，作为第二道防线。 */
+            if (jvImportIsMarkKey(String(keys[i]))) continue;
             await jvSetItemCore.call(__sm, keys[i], data[keys[i]], { noSync: true });
         }
         let present = null;
@@ -2691,8 +2699,9 @@ async function jvImportStillOwner(journal) {
    下次启动什么都**不会**发生（没有标记就不会重放），旧实现把两类失败都归成 ok=false
    让上层报「下次启动会重复一次幂等恢复」是误报。现在返回 {journalCleaned, snapshotCleaned}，
    上层只以 journalCleaned 为准判断「会不会有下次启动动作」；snapshot 残留只产生孤儿
-   （由 jvImportRecoverIfNeeded 末尾的回收兜底，见 N10）。旧布尔调用方自动迁移：
-   truthy 判定等价于旧 ok（两者都成功才 truthy）。 */
+   （由 jvImportRecoverIfNeeded 末尾的回收兜底，见 N10）。
+   2.9.13（121 审查 M10）：删除 valueOf 兼容层——8 处调用点已全部改为属性访问，
+   零消费方；且 `=== true` 不触发 valueOf，留着反而在出现该写法时静默把成功判成失败。 */
 async function jvImportCleanupMarks(msg, mark) {
     let journalCleaned = true, snapshotCleaned = true;
     const jname = jvImportMarkName(mark, "journal");
@@ -2711,7 +2720,6 @@ async function jvImportCleanupMarks(msg, mark) {
     }
     if (msg) jvWarn(msg);
     const out = { journalCleaned: journalCleaned, snapshotCleaned: snapshotCleaned };
-    Object.defineProperty(out, "valueOf", { value: function () { return journalCleaned && snapshotCleaned ? 1 : 0; } });
     return out;
 }
 async function jvImportRecoverIfNeeded() {
@@ -2771,17 +2779,29 @@ async function jvImportRecoverIfNeeded() {
          ② 快照时间戳早于 7 天前（新鲜快照可能是别的标签正在进行的导入，绝不碰）。
        删除失败只告警，不影响恢复主流程的返回值。 */
     const ORPHAN_SNAPSHOT_MS = 7 * 24 * 60 * 60 * 1000;
-    for (let ri = 0; ri < marks.rollback.length; ri++) {
-        const rk = marks.rollback[ri];
+    /* 2.9.13（121 审查 M5）：三处收紧。
+       ① 旧判据「marks.journal 里有没有对应键」对裸快照恒为真——jvImportMarkKeys 把裸键
+          jv_import_journal 预置进 journal 列表（为扫旧单键用），并不代表它真实存在；
+          现改为逐个读库确认 journal 是否真实存在。
+       ② at 缺失的快照旧写法恒跳过（永不回收）；现按「无 journal 指向 + 无时间戳」
+          直接视为孤儿回收（没有标记指向的快照本来就不会被任何恢复逻辑使用）。
+       ③ 回收循环自身加形状防护（空数组兜底，不走提前 return，避免跳过末尾的缓存清理），不依赖上游的提前 return。 */
+    const __orphans = (marks && !marks.__readError && Array.isArray(marks.rollback)) ? marks.rollback : [];
+    for (let ri = 0; ri < __orphans.length; ri++) {
+        const rk = __orphans[ri];
         const jk = rk === JV_IMPORT_ROLLBACK_KEY ? JV_IMPORT_JOURNAL_KEY : JV_IMPORT_JOURNAL_PREFIX + rk.slice(JV_IMPORT_ROLLBACK_PREFIX.length);
-        if (marks.journal.indexOf(jk) >= 0) continue;
+        let journalExists = false;
+        try { journalExists = (await storageManager.forage.getItem(jk)) != null; } catch (eJr) { try { jvWarn("孤儿快照回收：读取 journal 标记失败，跳过", jk, eJr && eJr.message ? eJr.message : eJr); } catch (eW1) {} continue; }
+        if (journalExists) continue;
         let snapMeta = null;
-        try { snapMeta = await storageManager.forage.getItem(rk); } catch (eOrph) { continue; }
+        try { snapMeta = await storageManager.forage.getItem(rk); } catch (eOrph) { try { jvWarn("孤儿快照回收：读取快照元数据失败，跳过", rk, eOrph && eOrph.message ? eOrph.message : eOrph); } catch (eW2) {} continue; }
         const snapAt = Number(snapMeta && snapMeta.at || 0);
-        if (!(snapAt > 0) || Date.now() - snapAt < ORPHAN_SNAPSHOT_MS) continue;
+        /* 有时间戳的按 7 天阈值（新鲜快照可能是别的标签正在进行的导入，绝不碰）；
+           没有时间戳的只可能是历史残留或损坏件，直接回收。 */
+        if (snapAt > 0 && Date.now() - snapAt < ORPHAN_SNAPSHOT_MS) continue;
         try {
             await storageManager.forage.removeItem(rk);
-            jvWarn("已回收一个无标记指向且超过 7 天的孤儿回滚快照：" + rk);
+            jvWarn("已回收一个无标记指向的孤儿回滚快照：" + rk + (snapAt > 0 ? "（超过 7 天）" : "（无时间戳）"));
         } catch (eRmOrph) {
             jvWarn("孤儿回滚快照回收失败（不影响其他功能）：" + rk, eRmOrph && eRmOrph.message ? eRmOrph.message : eRmOrph);
         }
@@ -3254,9 +3274,6 @@ class Utils {
             }));
         }));
     }
-    simpleId() {
-        return crypto.randomUUID().replace("-", "");
-    }
     isUrl(urlString) {
         try {
             new URL(urlString);
@@ -3292,9 +3309,6 @@ class Utils {
         let separator = -1 !== baseUrl.indexOf("?") ? "&" : "?";
         return baseUrl.match(regex) ? baseUrl.replace(regex, "$1" + key + "=" + encodedValue + "$2") + hash : baseUrl + separator + key + "=" + encodedValue + hash;
     }
-    reBuildSignature() {
-        return javDbApi.buildSignature();
-    }
     getResponsiveArea(defaultArea) {
         const screenWidth = window.innerWidth;
         return screenWidth >= 1200 ? defaultArea || this.getDefaultArea() : screenWidth >= 768 ? [ "70%", "90%" ] : [ "95%", "95%" ];
@@ -3312,25 +3326,6 @@ class Utils {
     htmlTo$dom(html) {
         const parser = new DOMParser;
         return $(parser.parseFromString(html, "text/html"));
-    }
-    addCookie(cookieStr, options = {}) {
-        const {maxAge: maxAge = 604800, path: path = "/", domain: domain = "", secure: secure = !1, sameSite: sameSite = "Lax"} = options;
-        cookieStr.split(";").forEach((cookie => {
-            const trimmed = cookie.trim();
-            if (trimmed) {
-                const parts = trimmed.split("=");
-                if (parts.length >= 2 && parts[0].trim()) {
-                    let cookieParts = [ `${parts[0].trim()}=${parts.slice(1).join("=")}` ];
-                    maxAge > 0 && cookieParts.push(`max-age=${maxAge}`);
-                    cookieParts.push(`path=${path}`);
-                    domain && cookieParts.push(`domain=${domain}`);
-                    secure && cookieParts.push("Secure");
-                    sameSite && cookieParts.push(`SameSite=${sameSite}`);
-                    console.log("document.cookie = '" + cookieParts.join("; ") + "'");
-                    document.cookie = cookieParts.join("; ");
-                }
-            }
-        }));
     }
     isHidden(el) {
         const element = el.jquery ? el[0] : el;
@@ -4876,17 +4871,6 @@ function jvActDetailVideoId() {
     } catch (e) { return ""; }
 }
 
-/* 详情页取 review 容器（含「我想看這部影片」标记与删除链接的那块）。 */
-function jvActDetailReviewRoot() {
-    try {
-        const $tag = $(".review-title").first();
-        if ($tag.length) return $tag.parent();
-        const $del = $('a[data-method="delete"][href*="/reviews/"]').first();
-        if ($del.length) return $del.parent();
-        return null;
-    } catch (e) { return null; }
-}
-
 /* ---- 动作 1：想看 ---- */
 async function jvActWantWatch(opts) {
     const o = opts || {};
@@ -5861,83 +5845,6 @@ ${value}\r
         body += `--${boundary}--`;
         return this.gmRequest("POST", url, body, null, headers);
     }
-    async downloadFileInChunks(url, headers = {}) {
-        const httpTimeout = await storageManager.getSetting("httpTimeout", 5e3), httpRetryCount = await storageManager.getSetting("httpRetryCount", 3);
-        clog.log("正在获取文件大小...");
-        let fileSize, mimeType;
-        try {
-            const sizeResponse = await utils.retry((() => new Promise(((resolve, reject) => {
-                GM_xmlhttpRequest({
-                    method: "GET",
-                    url: url,
-                    headers: {
-                        ...headers,
-                        Range: "bytes=0-0"
-                    },
-                    timeout: httpTimeout,
-                    onload: resolve,
-                    onerror: e => reject(new Error("网络错误：无法获取文件大小")),
-                    ontimeout: () => reject(new Error("超时：获取文件大小"))
-                });
-            }))), httpRetryCount);
-            if (206 !== sizeResponse.status && 200 !== sizeResponse.status) throw new Error(`请求文件大小失败，状态码: ${sizeResponse.status}`);
-            {
-                const rangeHeader = sizeResponse.responseHeaders.match(/content-range:\s*bytes\s*\d+-\d+\/(\d+)/i), typeHeader = sizeResponse.responseHeaders.match(/content-type:\s*([^\s;]+)/i);
-                if (rangeHeader && rangeHeader[1]) fileSize = parseInt(rangeHeader[1], 10); else {
-                    if (!sizeResponse.responseHeaders.match(/content-length:\s*(\d+)/i) || 200 !== sizeResponse.status) throw new Error("无法从响应头中获取文件总大小，服务器可能不支持 Range 请求。");
-                    {
-                        const lengthHeader = sizeResponse.responseHeaders.match(/content-length:\s*(\d+)/i);
-                        fileSize = parseInt(lengthHeader[1], 10);
-                        clog.warn("服务器返回 200 状态码，可能不支持 Range 请求。将尝试完整下载。");
-                    }
-                }
-                typeHeader && typeHeader[1] && (mimeType = typeHeader[1]);
-                clog.log(`文件总大小：${(fileSize / 1024 / 1024).toFixed(2)} MB, MIME 类型: ${mimeType || "未知"}`);
-            }
-        } catch (e) {
-            clog.error("获取文件大小失败:", e.message);
-            throw e;
-        }
-        if (!fileSize || fileSize <= 0) throw new Error("获取到的文件大小无效或服务器拒绝提供大小信息。");
-        const numChunks = Math.ceil(fileSize / 1048576), chunkPromises = [], downloadedChunks = new Array(numChunks);
-        clog.log(`文件将被分为 ${numChunks} 块进行下载 (每块约 ${1..toFixed(2)} MB)`);
-        for (let i = 0; i < numChunks; i++) {
-            const start = 1048576 * i, rangeHeader = `bytes=${start}-${Math.min(start + 1048576 - 1, fileSize - 1)}`, chunkPromise = await utils.retry((() => new Promise(((resolve, reject) => {
-                const currentHeaders = {
-                    ...headers,
-                    Range: rangeHeader,
-                    Accept: "application/octet-stream"
-                };
-                GM_xmlhttpRequest({
-                    method: "GET",
-                    url: url,
-                    headers: currentHeaders,
-                    timeout: httpTimeout,
-                    responseType: "arraybuffer",
-                    onload: response => {
-                        if (206 === response.status || 200 === response.status) if (response.response instanceof ArrayBuffer) {
-                            downloadedChunks[i] = response.response;
-                            clog.log(`成功下载第 ${i + 1}/${numChunks} 块 (${rangeHeader})`);
-                            resolve();
-                        } else reject(new Error(`第 ${i + 1} 块响应不是 ArrayBuffer。`)); else reject(new Error(`第 ${i + 1} 块请求失败，状态码: ${response.status}`));
-                    },
-                    onerror: error => reject(new Error(`第 ${i + 1} 块网络错误: ${error.error}`)),
-                    ontimeout: () => reject(new Error(`第 ${i + 1} 块超时。`))
-                });
-            }))), httpRetryCount);
-            chunkPromises.push(chunkPromise);
-        }
-        try {
-            await Promise.all(chunkPromises);
-            clog.log("所有分块下载完成，开始合并...");
-        } catch (e) {
-            clog.error("分块下载过程中发生错误:", e.message);
-            throw e;
-        }
-        const finalBlob = new Blob(downloadedChunks);
-        finalBlob.size !== fileSize && clog.warn(`警告：合并后的 Blob 大小 (${finalBlob.size}) 与预期文件大小 (${fileSize}) 不匹配！`);
-        return await finalBlob.text();
-    }
     async gmRequest(method, url, data = {}, params = {}, headers = {}, noRedirect = !1) {
         if (params && Object.keys(params).length) {
             const queryString = new URLSearchParams(params).toString();
@@ -6042,11 +5949,6 @@ function jvMapToDelta(cur, prev){
    本区间不得直接触碰 GM_*（沙箱未注入），一律走 typeof 守卫。 */
 const JV_SYNC_PROTO_V2 = 2;
 const JV_SYNC_TOMBSTONE_MS = 30 * 24 * 60 * 60 * 1000;
-/* Q-2 已知边界（必须随代码一起留档）：墓碑到期后会被物理清理，此后一个**离线超过 30 天**的旧标签
-   再上线，它手里那条「删除前」的记录没有任何东西能拦住，会把旧数据带回列表。这是 30 天策略
-   自带的取舍（换来的是存储与索引不会被无限增长的墓碑拖住），不是缺陷；见界面备份说明与
-   notes/V2.9.2/103 施工记录 §5。 */
-const JV_SYNC_TOMBSTONE_EDGE = "墓碑保留 30 天：离线超过 30 天的旧标签再上线，仍可能把已删除的旧记录带回";
 const JV_SYNC_TOMB_KEY = 'jv_sync_tombstone';
 let __jvSyncOidSeq = 0;
 let __jvSyncTombLoaded = false;
@@ -6207,16 +6109,6 @@ function jvSyncMergeChange(a, b){
   const ai = String(a.inst || ''), bi = String(b.inst || '');
   if (ai !== bi) return ai > bi ? a : b;
   return String(a.oid || '') >= String(b.oid || '') ? a : b;
-}
-function jvSyncMergeChangeMap(target, incoming){
-  const out = target || {};
-  Object.keys(incoming || {}).forEach(function (c) {
-    const cur = out[c], nxt = incoming[c];
-    if (!cur) { out[c] = nxt; return; }
-    const win = jvSyncMergeChange(cur, nxt);
-    if (win && win !== cur) out[c] = win;
-  });
-  return out;
 }
 /* V2.5.1 性能：`jvCarListToMap` + `jvMapToDelta` 每次写库都要新建 43,126 个 {s,t} 对象
    再全表比一遍，实测一次快捷键标注额外 ~30ms 且制造大量短命对象（GC 峰值 623ms 的主要来源之一）。
@@ -6858,9 +6750,6 @@ function jvEmbyQuery(code) {
         sortOrder: "Ascending",
         imageTypeLimit: 1
     };
-}
-function jvEmbyHit(resp) {
-    return !!(resp && Array.isArray(resp.Items) && resp.Items.length > 0);
 }
 /* V2.5.4（缺陷修复 D1/D2）：命中判定从「服务器返回了任意条目」升级为「返回的条目里确有同一部片」。
    原因（notes/062 §2.6 + 074 §8）：EMBY 的 searchTerm 是模糊匹配，
@@ -9551,7 +9440,7 @@ class JavTrailersPlugin extends BasePlugin {
         let href = window.location.href;
         if (!href.includes("handle=1")) return;
         if ($("h1:contains('Page not found')").length) {
-            console.log("番号无法匹配, 跳搜索");
+            console.warn("番号无法匹配, 跳搜索");
             let keyword = href.split("?")[0].split("video/")[1].toLowerCase().replace("00", "-");
             window.location.href = "/search/" + encodeURIComponent(keyword) + window.location.search;
             return;
@@ -9586,7 +9475,6 @@ class JavTrailersPlugin extends BasePlugin {
                 setTimeout((() => {
                     this.hasBand = !0;
                     let videoEl = document.getElementById("vjs_video_3_html5_api");
-                    console.log(videoEl);
                     videoEl.play();
                     videoEl.currentTime = 5;
                     videoEl.addEventListener("timeupdate", (function() {
@@ -9663,132 +9551,9 @@ class Fc2Plugin extends BasePlugin {
         return "Fc2Plugin";
     }
     async initCss() {
-        return "\n            <style>/* 弹层样式 */ .movie-detail-layer .layui-layer-title{font-size: 18px;color: #333;background: #f8f8f8;}/* 容器样式 */ .movie-detail-container{margin: 40px;height: 100%;background: #fff;}.movie-poster-container{flex: 0 0 60%;padding: 15px;}.right-box{flex: 1;padding: 20px;overflow-y: auto;}/* 预告片iframe */ .movie-trailer{width: 100%;height: 100%;min-height: 400px;background: #000;border-radius: 4px;}/* 电影信息样式 */ .movie-title{font-size: 24px;margin-bottom: 15px;color: #333;}.movie-meta{margin-bottom: 20px;color: #666;}.movie-meta span{margin-right: 15px;}/* 演员列表 */ .actor-list{display: flex;flex-wrap: wrap;gap: 8px;margin-top: 10px;}.actor-tag{padding: 4px 12px;background: #f0f0f0;border-radius: 15px;font-size: 12px;color: #555;}/* 图片列表 */ .image-list{display: flex;flex-wrap: wrap;gap: 10px;margin-top: 10px;}.movie-image-thumb{width: 120px;height: 80px;object-fit: cover;border-radius: 4px;cursor: pointer;transition: transform 0.3s;}.movie-image-thumb:hover{transform: scale(1.05);}/* 加载中和错误状态 */ .search-loading,.movie-error{padding: 40px;text-align: center;color: #999;}.movie-error{color: #f56c6c;}.fancybox-container{z-index:99999999}/* 错误提示样式 */ .movie-not-found,.movie-error{text-align: center;padding: 30px;color: #666;}.movie-not-found h3,.movie-error h3{color: #f56c6c;margin: 15px 0;}.icon-warning,.icon-error{font-size: 50px;color: #e6a23c;}.icon-error{color: #f56c6c;}.fc2-movie-panel-info .panel-block{padding: 0 !important;}</style>\n        ";
+        return "\n            <style>/* 弹层样式 */ .movie-detail-layer .layui-layer-title{font-size: 18px;color: #333;background: #f8f8f8;}/* 容器样式 */ .movie-detail-container{margin: 40px;height: 100%;background: #fff;}.movie-poster-container{flex: 0 0 60%;padding: 15px;}.right-box{flex: 1;padding: 20px;overflow-y: auto;}/* 预告片iframe */ .movie-trailer{width: 100%;height: 100%;min-height: 400px;background: #000;border-radius: 4px;}/* 电影信息样式 */ .movie-title{font-size: 24px;margin-bottom: 15px;color: #333;}.movie-meta{margin-bottom: 20px;color: #666;}.movie-meta span{margin-right: 15px;}/* 演员列表 */ .actor-list{display: flex;flex-wrap: wrap;gap: 8px;margin-top: 10px;}.actor-tag{padding: 4px 12px;background: #f0f0f0;border-radius: 15px;font-size: 12px;color: #555;}/* 图片列表 */ .image-list{display: flex;flex-wrap: wrap;gap: 10px;margin-top: 10px;}.movie-image-thumb{width: 120px;height: 80px;object-fit: cover;border-radius: 4px;cursor: pointer;transition: transform 0.3s;}.movie-image-thumb:hover{transform: scale(1.05);}/* 加载中和错误状态 */ .search-loading,.movie-error{padding: 40px;text-align: center;color: #999;}.movie-error{color: #f56c6c;}.fancybox-container{z-index:99999999}.fc2-movie-panel-info .panel-block{padding: 0 !important;}</style>\n        ";
     }
     handle() {}
-    openFc2Dialog(movieId, carNum2, href) {
-        let tempCarNum = carNum2.replace("FC2-", "");
-        if (href.includes("123av")) {
-            this.getBean("Fc2By123AvPlugin").open123AvFc2Dialog(carNum2, href);
-            return;
-        }
-        layer.open({
-            type: 1,
-            title: carNum2,
-            content: '\n            <div class="movie-detail-container">\n                \x3c!--<div class="movie-poster-container">\n                    <iframe class="movie-trailer" frameborder="0" allowfullscreen scrolling="no"></iframe>\n                </div>--\x3e\n               \x3c!-- <div class="right-box">--\x3e\n                    <div class="movie-info-container">\n                        <div class="search-loading">加载中...</div>\n                    </div>\n                    \n                    <div class="movie-panel-info fc2-movie-panel-info" style="margin-top:20px"><strong>第三方资源: </strong></div>\n                    \n                    <div style="margin: 30px 0">\n                        <a id="filterBtn" class="menu-btn" style="background-color:#de3333"><span>🚫 屏蔽</span></a>\n                        <a id="favoriteBtn" class="menu-btn" style="background-color:#25b1dc"><span>⭐ 收藏</span></a>\n                        <a id="hasDownBtn" class="menu-btn" style="background-color:#7bc73b"><span>📥️ 已下载</span></a>\n                        <a id="hasWatchBtn" class="menu-btn" style="background-color:#d7a80c;"><span>🎬 已观看</span></a>\n                        <a id="waitDownBtn2" class="menu-btn" style="background-color:#e8ab39"><span>⏳ 待下载</span></a>\n                        <a id="noResBtn" class="menu-btn" style="background-color:#7f7f7f"><span>🔎 暂无资源</span></a>\n                        \n                        <a id="search-subtitle-btn" class="menu-btn fr-btn" style="background:linear-gradient(to bottom, #8d5656, rgb(196,159,91))">\n                            <span>字幕 (SubTitleCat)</span>\n                        </a>\n                        <a id="xunLeiSubtitleBtn" class="menu-btn fr-btn" style="background:linear-gradient(to left, #375f7c, #2196F3)">\n                            <span>字幕 (迅雷)</span>\n                        </a>\n                        <a id="magnetSearchBtn" class="menu-btn fr-btn" style="width: 120px; background: linear-gradient(to right, rgb(245,140,1), rgb(84,161,29)); color: white; text-align: center; padding: 8px 0;">\n                            <span>磁力搜索</span>\n                        </a>\n                    </div>\n                    <div class="message video-panel" style="margin-top:20px">\n                        <div id="magnets-content" class="magnet-links" style="margin: 0 0.75rem">\n                            <div class="search-loading">加载中...</div>\n                        </div>\n                    </div>\n                    <div id="reviews-content">\n                    </div>\n                    <div id="related-content">\n                    </div>\n                    <span id="data-actress" style="display: none"></span>\n                \x3c!--</div>--\x3e\n            </div>\n        ',
-            area: utils.getResponsiveArea([ "70%", "90%" ]),
-            skin: "movie-detail-layer",
-            scrollbar: !1,
-            success: (layero, index) => {
-                this.loadData(movieId, carNum2);
-                $("#favoriteBtn").on("click", (async event => {
-                    const actress = $("#data-actress").text(), publishTime = $("#data-releaseDate").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_FAVORITE,
-                        publishTime: publishTime
-                    });
-                    window.refresh();
-                    layer.closeAll();
-                }));
-                $("#filterBtn").on("click", (event => {
-                    utils.q(event, `是否屏蔽${carNum2}?`, (async () => {
-                        const actress = $("#data-actress").text(), publishTime = $("#data-releaseDate").text();
-                        await storageManager.saveCar({
-                            carNum: carNum2,
-                            url: href,
-                            names: actress,
-                            actionType: Status_FILTER,
-                            publishTime: publishTime
-                        });
-                        window.refresh();
-                        layer.closeAll();
-                        window.location.href.includes("collection_codes?movieId") && utils.closePage();
-                    }));
-                }));
-                $("#hasDownBtn").on("click", (async event => {
-                    const actress = $("#data-actress").text(), publishTime = $("#data-releaseDate").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_HAS_DOWN,
-                        publishTime: publishTime
-                    });
-                    window.refresh();
-                    layer.closeAll();
-                }));
-                $("#hasWatchBtn").on("click", (async event => {
-                    const actress = $("#data-actress").text(), publishTime = $("#data-releaseDate").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_HAS_WATCH,
-                        publishTime: publishTime
-                    });
-                    window.refresh();
-                    layer.closeAll();
-                }));
-                $("#waitDownBtn2").on("click", (async event => {
-                    const actress = $("#data-actress").text(), publishTime = $("#data-releaseDate").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_WAIT_DOWN,
-                        publishTime: publishTime
-                    });
-                    window.refresh();
-                    layer.closeAll();
-                }));
-                $("#noResBtn").on("click", (async event => {
-                    const actress = $("#data-actress").text(), publishTime = $("#data-releaseDate").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_NO_RES,
-                        publishTime: publishTime
-                    });
-                    window.refresh();
-                    layer.closeAll();
-                }));
-                /* F-11：SubTitleCat 走服务端 search 参数 —— 必须先 encodeURIComponent，且用归一化后的首选形态
-           （完整前缀形态优先）。实测 300MIUM-689 服务端返回 120 行但本地过滤 0 命中，
-           原因是服务端按「300MIUM-689」模糊匹配到的是别的片；改发首选形态后仍靠本地 jvCarCodeKey 复核。 */
-        $("#search-subtitle-btn").on("click", (event => {
-            const _t = (typeof jvSearchTerms === "function") ? jvSearchTerms(carNum2) : [];
-            const _q = _t.length ? _t[0] : String(carNum2 == null ? "" : carNum2);
-            utils.openPage(`https://subtitlecat.com/index.php?search=${encodeURIComponent(_q)}`, carNum2, !1, event);
-        }));
-                $("#xunLeiSubtitleBtn").on("click", (() => this.getBean("DetailPageButtonPlugin").searchXunLeiSubtitle(carNum2)));
-                $("#magnetSearchBtn").on("click", (() => {
-                    let magnetHub = this.getBean("MagnetHubPlugin").createMagnetHub(carNum2);
-                    /* V2.9.0：同详情页那份，补 shadeClose + index 记账（见上方注释）。 */
-                    __jvMagnetLayer = layer.open({
-                        type: 1,
-                        title: "磁力搜索",
-                        content: '<div id="magnetHubBox"></div>',
-                        area: utils.getResponsiveArea([ "60%", "80%" ]),
-                        scrollbar: !1,
-                        shadeClose: !0,
-                        success: () => {
-                            $("#magnetHubBox").append(magnetHub);
-                        },
-                        end: () => { __jvMagnetLayer = null; }
-                    });
-                }));
-                this.getBean("OtherSitePlugin").loadOtherSite(tempCarNum, carNum2).then();
-                utils.setupEscClose(index);
-            },
-            end() {
-                window.location.href.includes("collection_codes?movieId") && utils.closePage();
-            }
-        });
-    }
     loadData(movieId, carNum2) {
         let tempCarNum = carNum2.replace("FC2-", "");
         this.handleMovieDetail(movieId);
@@ -10227,38 +9992,6 @@ class HitShowPlugin extends BasePlugin {
         for (let i = 0; i < fullStars; i++) stars += '<i class="icon-star"></i>';
         for (let i = 0; i < 5 - fullStars; i++) stars += '<i class="icon-star gray"></i>';
         return stars;
-    }
-    loadScore(movies) {
-        if (0 === movies.length) return;
-        (async () => {
-            for (const movie of movies) try {
-                const movieId = movie.id;
-                if (!$(`#score_${movieId}`).length) return;
-                if ($(`#${movieId}`).is(":hidden")) continue;
-                const cacheData = localStorage.getItem("jhs_score_info") ? JSON.parse(localStorage.getItem("jhs_score_info")) : {}, cached = cacheData[movieId];
-                if (cached) {
-                    this.appendScoreHtml(movieId, cached);
-                    continue;
-                }
-                for (;!document.hasFocus(); ) await new Promise((r => setTimeout(r, 500)));
-                const res = await javDbApi.getMovieDetail(movieId);
-                let score = res.score, watchedCount = res.watchedCount, html = `
-                        <span class="value">
-                            <span class="score-stars">${this.getStarRating(score)}</span> 
-                            &nbsp; ${score}分，由<span class="highlight-red">${watchedCount}</span>人評價
-                        </span>
-                    `;
-                this.appendScoreHtml(movieId, html);
-                cacheData[movieId] = html;
-                localStorage.setItem("jhs_score_info", JSON.stringify(cacheData));
-                await new Promise((r => setTimeout(r, 500)));
-            } catch (err) {
-                clog.error(`🚨 解析评分数据失败 | 编号: ${movie.number}
-`, `错误详情: ${err.message}
-`, err.stack ? `调用栈:
-${err.stack}` : "");
-            }
-        })();
     }
     appendScoreHtml(movieId, scoreHtml) {
         let $scoreBox = $(`#score_${movieId}`);
@@ -12912,7 +12645,6 @@ class BlacklistPlugin extends BasePlugin {
                                 prefix: prefix,
                                 count: count
                             }))).sort(((a, b) => b.count - a.count));
-                            console.log(sortedPrefixList);
                         }));
                     }));
                     return '\n                           \x3c!-- <a class="a-normal keyword-btn"> <span>提取屏蔽词</span> </a>--\x3e\n                            <a class="a-danger delete-btn"> <span>✂️ 删除</span> </a>\n                        ';
@@ -12940,21 +12672,6 @@ class BlacklistPlugin extends BasePlugin {
                 }
             }
         });
-    }
-    getCurrentStarUrl() {
-        let urlWithoutSortType = window.location.href.replace(/([&?])sort_type=[^&]+(&|$)/, "$1");
-        urlWithoutSortType = urlWithoutSortType.replace(/[&?]$/, "");
-        urlWithoutSortType = urlWithoutSortType.replace(/\?&/, "?");
-        let urlWithoutPageNumber = urlWithoutSortType;
-        urlWithoutPageNumber = urlWithoutPageNumber.replace(/([&?])page=\d+(&|$)/, "$1");
-        urlWithoutPageNumber = urlWithoutPageNumber.replace(/[&?]$/, "");
-        urlWithoutPageNumber = urlWithoutPageNumber.replace(/\?&/, "?");
-        urlWithoutPageNumber = urlWithoutPageNumber.replace(/\/(\d+)(?:\/(\d+))?(\?|$)/, ((match, id, page, suffix) => void 0 !== page ? `/${id}${suffix}` : match));
-        return urlWithoutPageNumber;
-    }
-    parseUrlId(url) {
-        if (!url) throw new Error("url未传入");
-        return new URL(url).pathname.split("/").filter((segment => "" !== segment.trim())).pop();
     }
     async filterAllVideo(actorName, $dom) {
         let movieList, nextPageLink;
@@ -14621,13 +14338,6 @@ class AutoPagePlugin extends BasePlugin {
         if (!window.isListPage) return !0;
         await storageManager.getSetting("autoPage", YES);
         return [ "search?q", "handlePlayback=1", "handleTop=1", "/want_watch_videos", "/watched_videos", "/search_advanced?type=100" ].some((path => currentHref.includes(path)));
-    }
-    updatePageUrl_old(href) {
-        window.history.pushState({}, "", href);
-        if (isJavBus) {
-            const match = href.match(/\/(page|star\/.*?)\/(\d+)/), pageNumber = match ? parseInt(match[2], 10) : null;
-            document.title = document.title.replace(/第\d+頁/, "第" + pageNumber + "頁");
-        }
     }
     updatePageUrl(url) {
         window.history.replaceState({}, "", url);
@@ -18491,7 +18201,6 @@ class Fc2By123AvPlugin extends BasePlugin {
                 }
             }
             if (0 === dataList.length) {
-                console.log(dataList);
                 show.error("无结果");
                 let errorUrl = `${baseUrl}/makers/fc2?sort=${this.sortVal}`;
                 this.keyword && (errorUrl = `${baseUrl}/search?keyword=${this.keyword}`);
@@ -18757,23 +18466,6 @@ class Fc2By123AvPlugin extends BasePlugin {
         $(".image-list").html(imagesHtml);
         this.handleLongImg(tempCarNum);
     }
-    async getMovie(id, moviePoster) {
-        let url = `${await this.getBaseUrl()}/ajax/v/${id}/videos`, loadObj = loading();
-        try {
-            let movieList = (await gmHttp.get(url)).result.watch;
-            if (movieList.length > 0) {
-                movieList.forEach((movieItem => {
-                    movieItem.url = movieItem.url + "?poster=" + moviePoster;
-                }));
-                return movieList;
-            }
-            return null;
-        } catch (e) {
-            console.error(e);
-        } finally {
-            loadObj.close();
-        }
-    }
     markDataListHtml(movies) {
         let moviesHtml = "";
         movies.forEach((movie => {
@@ -18965,39 +18657,6 @@ class MagnetHubPlugin extends BasePlugin {
             }
             document.body.removeChild(textarea);
         }
-    }
-    // 保留兼容/暂未启用：JHS 基底函数原样保留，当前无调用点，不删除
-    parseBTSOW($container, engine, keyword, cacheKey) {
-        const _this = this;
-        GM_xmlhttpRequest({
-            method: "POST",
-            url: engine.url,
-            headers: {
-                "Content-Type": "application/json"
-            },
-            data: `[{"search":"${keyword}"},50,1]`,
-            onload: response => {
-                try {
-                    const dataList = JSON.parse(response.responseText).data, results = [];
-                    for (let i = 0; i < dataList.length; i++) {
-                        let item = dataList[i];
-                        results.push({
-                            title: item.name,
-                            magnet: "magnet:?xt=urn:btih:" + item.hash,
-                            size: (item.size / 1073741824).toFixed(2) + " GB",
-                            date: utils.formatDate(new Date(1e3 * item.lastUpdateTime))
-                        });
-                    }
-                    results.length > 0 && sessionStorage.setItem(cacheKey, JSON.stringify(results));
-                    _this.displayResults($container, results, engine.name);
-                } catch (e) {
-                    $container.html(`<div class="magnet-error">解析 ${engine.name} 结果失败: ${e.message}</div>`);
-                }
-            },
-            onerror: error => {
-                $container.html(`<div class="magnet-error">从 ${engine.name} 获取数据失败: ${error.statusText}</div>`);
-            }
-        });
     }
     parseU3C3(html, keyword) {
         const $dom = utils.htmlTo$dom(html), results = [];
@@ -19258,7 +18917,6 @@ class WangPan115TaskPlugin extends BasePlugin {
             };
             return await gmHttp.postForm("https://115.com/web/lixian/?ct=lixian&ac=add_task_url", data);
         })(magnetLink, userId, sign, time, wpPathId);
-        console.log("离线下载返回值:", result);
         let infoHash = result.info_hash, fileId = await this.getFileId(userId, sign, time, infoHash), openUrl = "https://115.com/?tab=offline&mode=wangpan";
         fileId && (openUrl = `https://115.com/?cid=${fileId}&offset=0&mode=wangpan`);
         let title = "添加成功, 是否前往查看?";
@@ -19303,7 +18961,6 @@ class WangPan115TaskPlugin extends BasePlugin {
             };
             return (await gmHttp.postForm("https://115.com/web/lixian/?ct=lixian&ac=task_lists", data)).tasks;
         })(userId, sign, time);
-        console.log("云离线列表:", taskList);
         let fileId = null;
         for (let i = 0; i < taskList.length; i++) {
             let task = taskList[i];
@@ -20170,7 +19827,6 @@ async function searchActorAvatars(searchNames) {
                 }
                 return G_FRIENDS_DATA_CACHE;
             }
-            console.log(data);
             throw new Error("解析头像数据源失败");
         }();
     } catch (e) {
