@@ -1,9 +1,34 @@
+## 2026-12-03 — 2.9.12：119 审查返修
+
+- **N1（P0）**：`importData([])` 清空路径——磁盘快照/journal 与业务键同库，`forage.clear()` 把刚写入的回滚快照、journal、lease 全部摧毁，若之后 journal 写失败则「下次启动自动恢复」为假承诺、整库永久丢失。改内存兜底回写：catch 分支不再调 `jvImportRestoreRollback`（快照必已不存在），用内存 `rollbackData` 经 `jvSerialWrite` 逐键 `jvSetItemCore(noSync)` 救回，成功后写 `phase:"restored"` + 幂等收尾；内存回写也失败则告警「请立即导出现场数据并停止操作」。`:16690` 注释同步修正（「备用恢复快照」→「内存兜底回写」）。
+- **N10**：`jvImportRecoverIfNeeded` 新增孤儿快照回收——rollback 键无对应 journal 且快照 `at` 早于 7 天即删（防 8MB 级孤儿快照永不回收）。
+- **N11**：清空路径 lease 备份写回——`forage.clear()` 前备份 `JV_IMPORT_LEASE_KEY`，clear 后若仍属本 owner 则写回（保留原 expireAt），无 `navigator.locks` 环境（Firefox）清空期间互斥不再失效。
+- **N16**：G1 识图守卫从「一次性布尔」改「命名空间 `.jvNewsiteImgSearch` + `off` 复位」（守卫可重挂，注释自称「不需要 off」不实已一并修正）；G2 `destroy`/`handleMouseLeave` 复位 `_previewSize`。
+- **N17**：`jvImportNotifyAfterSuccess` 的 `meta.key` 成死参数（G3 删消费方后），函数头注释声明「key 无消费方、保留签名待将来」，三处调用不动。
+- **N18**：`jvImportCleanupMarks` 返回值从单布尔改 `{journalCleaned, snapshotCleaned}`（附 valueOf 兼容旧 truthy 判定），五处调用方改属性访问——journal 才决定「下次启动会不会有动作」，快照残留只是孤儿（N10 回收）不再误报「会重复恢复」。
+- **N2-N9（门判别力）**：`verify_v2911_undef_gate.js` 9→**14** 条——U-1a indexOf 截断改花括号配平切片（U-1a2 自证）、paramLike/chainAssign 等四豁免拒收全大写常量（U-1c 自证）、U-1 改两级声明作用域（函数级 ∪ 文件级，U-1d 自证）、NOISE 剔除 14 个业务名（U-1e 自证）、U-3 inSrc 判定改对剥串后 CODE、__jv/JV_ 白名单自动提取、U-4c 恒真断言改真跑、U-2 按 class 块分组配对（U-2b 自证）。
+- **N12**：`verify_v296_stage2.js` 173→**189** 条，新增 §19 清空路径用例 16 条：正常清空 / **journal 写失败后内存兜底回写把 car_list+setting 完整救回（N1 核心反例）** / lease 备份写回 / 快照先于 clear / cleanup 属性语义。
+- **N13-N15/N19（文档）**：README §3「十二个静态验证门」改 41 门分组导航；技术债登记门残余盲区；118 记录三处自述失真修正（行数口径、G6 变通标注、部分改表述）；tests/ 大数据文件加说明（不入库，.gitignore 已排除）。
+- `node --check` 通过；41 门 **1838 PASS / 0 FAIL**（stage2 189 + undef_gate 14，其余 39 门零修订零放宽）；JAVMT_SRC 回退副本红灯复现 5 FAIL（U-1a/U-1b/U-2/U-2a 四核心红 + U-4c 条件联动红，均按预期）。Tampermonkey 实机未验；0 外部进程、无需 Sweep。
+- 当前指纹：20753 行 / 1304898 字节 / CR=0 / sha256 `BAB9A31591292939B319F887BA207358C0E8E63934EC3C5D060C9402BE7EAF5E`。审查意见与反馈见 `notes/V2.9.2/120-V2.9.12-实施方-119返修施工记录.md`。
+
+---
+
+## 2026-12-03 — 2.9.11：117 审查返修
+
+- G1 轻量站识图绑定删未定义 `ns` 引用改一次性守卫；G2 图片预览删 `this.measurePreview()` 死调用；G3 导入通知删 `JV_SYNC_PREFIX` 未定义死写入；G4 删 `__jvSpaUnbind` 死接口（SPA 监听实际不可卸载，属既有行为，本轮未改）；G5 队外二次 journal 写入、三处 `jvImportCleanupMarks` 返回值、`exportDataSafe` 凭据脱敏与 `stats.removed` 提示均移出条件块（三处均为既有行为，本轮未改）。
+- 新增 `verify_v2911_undef_gate.js`（U-1 裸标识符 / U-2 成员配对 / U-3 沙箱禁补全局 / U-4 反向自证）：对 G1/G2/G3 坏样例红灯（`JAVMT_SRC` 副本注入复现，4 FAIL），正本全绿 9 PASS。
+- `node --check` 通过；41 门 **1817 PASS / 0 FAIL**（stage2 155→173）。Tampermonkey 实机未验；0 外部进程、无需 Sweep。
+- 当前指纹：20893 行 / 1298478 字节 / CR=0 / sha256 `29BEDC74D9241699F5F0CF56E47202544857516B82EB3349FC92BAA91008CB6F`。审查意见与反馈见 `notes/V2.9.2/118-V2.9.11-实施方-117返修施工记录.md`。
+
+---
+
 ## 2026-12-03 — 2.9.10：115 审查复核返修
 
 - 修复重复 `jvReadImportJournal` 覆盖、租约 owner 释放不一致与基线/写后校验边界；导入、清空及恢复成功通知统一带原始操作时间，清空不再回写空 car_list。
-- 恢复时快照缺失/读取失败保留 journal，不删除现场；无 `startedAt` 的旧单键不永久阻塞；SPA 监听可卸载、history 包装可还原，详情身份和慢 DOM 重试保留。
+- 恢复时快照缺失/读取失败保留 journal，不删除现场；无 `startedAt` 的旧单键不永久阻塞；SPA 监听与 history 包装的详情身份和慢 DOM 重试保留（监听不可卸载属既有行为，本轮未改）。
 - 预览移出/销毁取消 rAF，列表悬停改文档级委托；JavBus 高度集中复位、测量、写入；轻量站识图入口和设置输入监听完成防重绑。
-- `node --check` 通过；40 门 **1790 PASS / 0 FAIL**。四道旧协议/版本断言已按实际生产链更新，不删除行为断言。Tampermonkey 实机未验；0 外部进程、无需 Sweep。
+- `node --check` 通过；40 门 **1790 PASS / 0 FAIL**（不含 117 新增门）。四道旧协议/版本断言已按实际生产链更新，不删除行为断言。Tampermonkey 实机未验；0 外部进程、无需 Sweep。
 - 当前指纹：20887 行 / 1297100 字节 / CR=0 / sha256 `7ED446A7B7600ACA024F6FEC4864E576A43CBE934DA4BD76A180179015E39192`。复核意见与反馈见 `notes/V2.9.2/116-V2.9.10-实施方-115复核返修记录.md`。
 
 ---

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 2.9.10
+// @version 2.9.12
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; 免VIP查看热播、Top250排行榜、Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -771,9 +771,16 @@ function jvEnsureNewSiteEntries() {
     }, 50, 3000, true);
     /* V2.7.3：识图入口的点击委托（一次性绑定，点击时才取 bean，避免插件注册早于本函数的时序问题）。
        ImageRecognitionPlugin 没有 handle()，只能靠外部调用 open()，故这里显式接线。 */
-    if (window.__jvNewsiteImgSearchBound) $(document).off("click" + ns, "#jv-newsite-imgsearch-btn");
-    window.__jvNewsiteImgSearchBound = true;
-        $(document).on("click" + ns, "#jv-newsite-imgsearch-btn", function (e) {
+    /* 2.9.11（117 审查 G1）：本函数内已无命名空间变量 ns（2.9.9 修 F4 时删除），
+       原来的 "click" + ns 会当场 ReferenceError 使整段入口装配失效。委托只绑一次（守卫防重复），
+       重复装配在守卫处短路。
+       2.9.12（119 审查 N16）：守卫永不复位在 SPA 长驻页里是既有取舍——选择器固定、
+       事件委托挂在 document 上，绑定本身无状态、重复绑定被守卫短路，没有泄漏面；
+       现改用固定命名空间 jvNewsiteImgSearch，需要卸载时 `$(document).off("click.jvNewsiteImgSearch")`
+       即可，不再宣称「不需要 off」。 */
+    if (!window.__jvNewsiteImgSearchBound) {
+        window.__jvNewsiteImgSearchBound = true;
+        $(document).on("click.jvNewsiteImgSearch", "#jv-newsite-imgsearch-btn", function (e) {
             e.preventDefault();
             try {
                 var pm = window.pluginManager;
@@ -783,6 +790,7 @@ function jvEnsureNewSiteEntries() {
                 p.open();
             } catch (err) { jvWarn("识图入口异常", err && err.message ? err.message : err); }
         });
+    }
 }
 
 /* V2.7.3（用户 m01818 勾选 T3-L2）：轻量站「六态单键热键」。
@@ -2019,26 +2027,54 @@ let StorageManager = class _StorageManager {
             const rollbackData = await __sm.snapshotForImport();
             await __sm.forage.setItem(rname, { at: startedAt, data: rollbackData, owner: journalOwner });
             await __sm.forage.setItem(jname, { phase: "prepared", keys: [], owner: journalOwner, startedAt: startedAt, clearAll: true });
+            /* 2.9.12（119 审查 N11）：forage.clear() 会把上面的 lease 一并清掉。
+               在没有 navigator.locks 的环境（Firefox）里，lease 是唯一的互斥凭据，
+               清空期间 lease 丢失 = 互斥窗口敞开。先备份，clear 后立即写回。 */
+            let __leaseBackup = null;
+            try { __leaseBackup = await __sm.forage.getItem(JV_IMPORT_LEASE_KEY); } catch (eLease) {}
             try {
                 await jvSerialWrite(async function () {
                     await jvImportCheckBaseline(__sm, guard); // JV_IMPORT_OWNER_LOST：基线变化即中止
                     await __sm.forage.setItem(jname, { phase: "clearing", keys: [], owner: journalOwner, startedAt: startedAt, clearAll: true });
                     await __sm.forage.clear();
+                    if (__leaseBackup && String(__leaseBackup.owner || "") === String(journalOwner)) {
+                        try { await __sm.forage.setItem(JV_IMPORT_LEASE_KEY, __leaseBackup); } catch (eLease2) {}
+                    }
                     await __sm.forage.setItem(jname, { phase: "written", keys: [], clearAll: true, owner: journalOwner, startedAt: startedAt });
                 });
             } catch (eClear) {
+                /* 2.9.12（119 审查 N1）：clear() 已把 rollback 快照与 journal 一并摧毁
+                   （它们与业务数据同库同 store），jvImportRestoreRollback 读不到快照必抛
+                   「没有可用的导入回滚快照」→ 旧文案「下次启动会自动恢复」是假承诺，
+                   jvImportRecoverIfNeeded 枚举不到任何 journal，无从恢复 → 整库永久丢失。
+                   现在的兜底：内存里的 rollbackData（快照入队前读出的那份）仍在，
+                   直接用 jvSetItemCore 逐键写回（noSync，不广播半截状态），
+                   再把 journal 补写成 restored —— 与启动恢复路径的幂等收尾语义一致。 */
                 let rolledBack = false;
-                try { await jvImportRestoreRollback(__sm, { owner: journalOwner, startedAt: startedAt }); rolledBack = true; } catch (eRb) {
-                    jvWarn("清空失败后自动回滚失败，已保留本标签快照", eRb && eRb.message ? eRb.message : eRb);
+                try {
+                    await jvSerialWrite(async function () {
+                        const __keys = Object.keys(rollbackData);
+                        for (let __i = 0; __i < __keys.length; __i++) {
+                            await jvSetItemCore.call(__sm, __keys[__i], rollbackData[__keys[__i]], { noSync: true });
+                        }
+                    });
+                    rolledBack = true;
+                } catch (eMemRb) {
+                    jvWarn("清空失败后内存兜底回写也失败，请立即导出现场并停止使用本页", eMemRb && eMemRb.message ? eMemRb.message : eMemRb);
                 }
                 if (rolledBack) {
                     try { await __sm.forage.setItem(jname, { phase: "restored", keys: [], owner: journalOwner, startedAt: startedAt, restoredAt: Date.now() }); } catch (eSt) {}
-                    await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+                    /* 2.9.11（117 审查 G5-b）：同上，清空回滚路径也接住清理返回值。
+                       2.9.12（119 N18）：返回值改 {journalCleaned, snapshotCleaned}，
+                       「下次启动会重复一次幂等恢复」只取决于 journal 是否删掉。 */
+                    const clearCleanupOk = await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+                    if (!clearCleanupOk.journalCleaned) jvWarn("已恢复原数据，但恢复标记清理未完成；下次启动会重复一次幂等恢复");
                 }
-                throw new Error("清空数据失败，已" + (rolledBack ? "恢复原有数据" : "记录待恢复快照，下次启动会自动恢复") + "：" + (eClear && eClear.message ? eClear.message : eClear));
+                throw new Error("清空数据失败，已" + (rolledBack ? "恢复原有数据" : "尝试恢复失败，请立即导出现场数据并停止操作") + "：" + (eClear && eClear.message ? eClear.message : eClear));
             }
             const clearedOk = await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
-            if (!clearedOk) jvWarn("数据已清空，但恢复标记清理未完成；下次启动只做幂等收尾");
+            if (!clearedOk.journalCleaned) jvWarn("数据已清空，但恢复标记清理未完成；下次启动只做幂等收尾");
+            if (!clearedOk.snapshotCleaned) jvWarn("数据已清空，但回滚快照删除失败；残留快照无标记指向，不影响使用");
             __sm.cacheCarList = null; __sm.cacheSettingObj = null; __sm._settingVer = null;
             try { if (typeof jvImportNotifyAfterSuccess === "function") jvImportNotifyAfterSuccess([], { at: startedAt, key: __sm.car_list_key }); } catch (eNotify) { jvWarn("清空后同步通知失败（本地清空已完成）", eNotify); }
             return { cleared: true, restoredKeys: Object.keys(rollbackData).length };
@@ -2172,15 +2208,20 @@ let StorageManager = class _StorageManager {
                 try { await this.forage.setItem(jname, { phase: "restored", keys: importedKeys, owner: journalOwner, startedAt: startedAt, restoredAt: Date.now() }); } catch (eStage) {
                     jvWarn("导入失败后已回滚，但阶段标记推进失败；下次启动会重复一次幂等恢复", eStage && eStage.message ? eStage.message : eStage);
                 }
-                await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+                /* 2.9.11（117 审查 G5-b）：接住清理返回值——失败时如实告警，不再静默丢弃。
+                   2.9.12（119 N18）：journalCleaned 才决定「下次启动会不会有动作」。 */
+                const rollbackCleanupOk = await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+                if (!rollbackCleanupOk.journalCleaned) jvWarn("已回滚，但恢复标记清理未完成；下次启动会重复一次幂等恢复");
+                if (!rollbackCleanupOk.snapshotCleaned) jvWarn("已回滚，但回滚快照删除失败；残留快照无标记指向，不影响使用");
             }
             throw new Error("导入失败，已" + (rolledBack ? "恢复导入前的数据" : "记录待恢复快照，下次启动会自动恢复") + "：" + (eImport && eImport.message ? eImport.message : eImport));
         }
-        try {
-            const __dg = await jvImportDigestOfKeys(this, importedKeys);
-            await this.forage.setItem(jname, { phase: "written", keys: importedKeys, owner: journalOwner, startedAt: startedAt, finishedAt: Date.now(), digest: __dg || undefined });
-        } catch (e1) {}
-        await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+        /* 2.9.11（117 审查 G5-a）：删除队外第二次 journal 写入（phase:"written" + digest: __dg || undefined
+           —— 会把队列内刚写入的有效 digest 覆盖成 undefined，触发 jvImportVerifyWritten 的「无法证明写入完整」
+           降级路径；finishedAt 也无任何读取方）。written 的唯一事实来源是队列内的写入。 */
+        const cleanupOk = await jvImportCleanupMarks("", { owner: journalOwner, startedAt: startedAt });
+        if (!cleanupOk.journalCleaned) jvWarn("导入成功，但恢复标记清理未完成；下次启动只做幂等收尾");
+        if (!cleanupOk.snapshotCleaned) jvWarn("导入成功，但回滚快照删除失败；残留快照无标记指向，不影响使用");
         jvImportNotifyAfterSuccess(carListForSync, { at: startedAt, key: this.car_list_key });
         /* 成功收尾后再通知，避免读回未提交的旧列表。 */
         /* === V2.7.2 修复（用户 m01923 缺陷2）：导入后设置"看似成功、重载即丢"。
@@ -2207,38 +2248,41 @@ let StorageManager = class _StorageManager {
     }
     async exportDataSafe() {
         const dataMap = await this.exportData(), credKeys = this.getCredentialKeys();
+        /* V2.9.6 阶段2 B6（审查报告 P1-2）：旧实现只做 credKeys.forEach(k => delete cleanSetting[k])，
+           即「只剥 setting 第一层、只认写死的 10 个键名」。于是 apiKey / translateApiKey 原样导出，
+           而且任何嵌在子对象或数组里的 token 也漏网。这里改为递归脱敏：
+             ① 显式名单（getCredentialKeys）优先命中，大小写归一后比较；
+             ② 名字里带 api_key / apikey / token / password / secret / credential / username /
+                authorization / cookie / private_key 的键一律剥掉（兜住以后新增的凭据字段）；
+             ③ 数组与嵌套对象逐层递归，深度上限防环。
+           全程只统计「剥掉了几个键」，不打印任何值（日志面板里不能出现凭据明文）。 */
+        /* === V2.9.6 阶段2 二次返修（108 审查 R3 同族自查）===
+           B6 只脱敏了 setting 一段，其余白名单键（favorite_actresses / highlighted_tags /
+           blacklist_car_list / filter_* / code_filter_rule_list …）原样进备份文件。
+           「只守一扇门」等于没守：凭据完全可以被塞进任何一段结构化数据里跟着备份外流，
+           而导出是用户主动发给别人/传网盘的动作，泄漏面比日志大得多。
+           现在对**所有键**统一跑同一个递归脱敏，脱敏结果与 setting 段共用一份统计。 */
+        /* 2.9.11（117 审查 G5-c）：整段脱敏原先包在 if (dataMap[this.setting_key] …) 里——
+           库里没有 setting 键（新库 / setting 丢失）时整段被跳过，备份原样带凭据出库。
+           现在只有「写回脱敏后的 setting」这一句留在 if 内，其余键的脱敏无条件执行。 */
+        const stats = { removed: 0, names: [], byRegex: 0 };
         if (dataMap[this.setting_key] && "object" == typeof dataMap[this.setting_key]) {
-            /* V2.9.6 阶段2 B6（审查报告 P1-2）：旧实现只做 credKeys.forEach(k => delete cleanSetting[k])，
-               即「只剥 setting 第一层、只认写死的 10 个键名」。于是 apiKey / translateApiKey 原样导出，
-               而且任何嵌在子对象或数组里的 token 也漏网。这里改为递归脱敏：
-                 ① 显式名单（getCredentialKeys）优先命中，大小写归一后比较；
-                 ② 名字里带 api_key / apikey / token / password / secret / credential / username /
-                    authorization / cookie / private_key 的键一律剥掉（兜住以后新增的凭据字段）；
-                 ③ 数组与嵌套对象逐层递归，深度上限防环。
-               全程只统计「剥掉了几个键」，不打印任何值（日志面板里不能出现凭据明文）。 */
-            const stats = { removed: 0, names: [], byRegex: 0 };
             dataMap[this.setting_key] = jvSanitizeCredentials(dataMap[this.setting_key], credKeys, stats, 0);
-            /* === V2.9.6 阶段2 二次返修（108 审查 R3 同族自查）===
-               B6 只脱敏了 setting 一段，其余白名单键（favorite_actresses / highlighted_tags /
-               blacklist_car_list / filter_* / code_filter_rule_list …）原样进备份文件。
-               「只守一扇门」等于没守：凭据完全可以被塞进任何一段结构化数据里跟着备份外流，
-               而导出是用户主动发给别人/传网盘的动作，泄漏面比日志大得多。
-               现在对**所有键**统一跑同一个递归脱敏，脱敏结果与 setting 段共用一份统计。 */
-            const __safeKeys = this.getSafeDataKeys();
-            for (let __i = 0; __i < __safeKeys.length; __i++) {
-                const __k = __safeKeys[__i];
-                if (__k === this.setting_key) continue;
-                if (!Object.prototype.hasOwnProperty.call(dataMap, __k)) continue;
-                dataMap[__k] = jvSanitizeCredentials(dataMap[__k], credKeys, stats, 0);
-            }
-            /* 白名单外的键本来就不该出现在导出里（导入侧会忽略它们）；真出现了说明库里有遗留数据，
-               这里不删（避免导出与库内容不一致的误解），但同样过一遍脱敏，绝不让凭据借道出门。 */
-            Object.keys(dataMap).forEach(function (__k2) {
-                if (__safeKeys.indexOf(__k2) !== -1) return;
-                dataMap[__k2] = jvSanitizeCredentials(dataMap[__k2], credKeys, stats, 0);
-            });
-            stats.removed > 0 && jvInfo("[V2.9.6] 导出脱敏：已剥离敏感设置项 " + stats.removed + " 个（" + stats.names.slice(0, 8).join(", ") + (stats.names.length > 8 ? " …" : "") + "）");
         }
+        const __safeKeys = this.getSafeDataKeys();
+        for (let __i = 0; __i < __safeKeys.length; __i++) {
+            const __k = __safeKeys[__i];
+            if (__k === this.setting_key) continue;
+            if (!Object.prototype.hasOwnProperty.call(dataMap, __k)) continue;
+            dataMap[__k] = jvSanitizeCredentials(dataMap[__k], credKeys, stats, 0);
+        }
+        /* 白名单外的键本来就不该出现在导出里（导入侧会忽略它们）；真出现了说明库里有遗留数据，
+           这里不删（避免导出与库内容不一致的误解），但同样过一遍脱敏，绝不让凭据借道出门。 */
+        Object.keys(dataMap).forEach(function (__k2) {
+            if (__safeKeys.indexOf(__k2) !== -1) return;
+            dataMap[__k2] = jvSanitizeCredentials(dataMap[__k2], credKeys, stats, 0);
+        });
+        stats.removed > 0 && jvInfo("[V2.9.6] 导出脱敏：已剥离敏感设置项 " + stats.removed + " 个（" + stats.names.slice(0, 8).join(", ") + (stats.names.length > 8 ? " …" : "") + "）");
         return dataMap;
     }
 };
@@ -2581,6 +2625,8 @@ async function jvImportRestoreRollback(sm, mark) {
 /* 导入通知不消费延迟500ms的定时器：直接构造del/upsert并写GM，
    记录导入startedAt供接收端防重放；仅显式携带car_list时调用。 */
 function jvImportNotifyAfterSuccess(carList, meta) {
+    /* 2.9.12（119 审查 N17）：meta.key 自 2.9.11 G3 删除死写入后已无消费方（本函数只读 meta.at）。
+       三处调用方仍传 key（清空/导入成功/恢复完成），签名保留兼容，参数仅作调用侧溯源，不再有行为。 */
     if (!Array.isArray(carList)) return false;
     try {
         const prev = window.__jvSyncMirror || {};
@@ -2591,9 +2637,9 @@ function jvImportNotifyAfterSuccess(carList, meta) {
         if (Object.keys(r.changes).length && typeof GM_setValue === "function") {
             GM_setValue(JV_SYNC_DELTA_KEY, { from: jvInstanceId, v: JV_SYNC_PROTO_V2, changes: r.changes, ts: at });
         }
-        if (meta && meta.key && typeof storageManager !== "undefined" && storageManager.forage) {
-            storageManager.forage.setItem(JV_SYNC_PREFIX + meta.key + ":ts", at).catch(function () {});
-        }
+        /* 2.9.11（117 审查 G3）：删除死写入 JV_SYNC_PREFIX + meta.key + ":ts"——
+           该常量在全文无声明（仅测试沙箱里凭空 var 过），每次导入必抛并被下方 catch 吞成
+           恒 false + 误导性警告。delta 广播（上方）不受影响。 */
         return true;
     } catch (e) {
         jvWarn("导入成功后广播失败（不影响本地数据）", e && e.message ? e.message : e);
@@ -2640,25 +2686,33 @@ async function jvImportStillOwner(journal) {
 }
 /* 收尾：先删 journal 再删快照。顺序不能反 —— journal 在而快照没了会走「无快照」分支，
    那是「数据可能不完整」的告警路径；journal 删掉而快照残留则没有任何副作用（没有标记就不会重放）。
-   任一步失败都返回 false 并保留现场，绝不当成功。 */
+   任一步失败都返回 false 并保留现场，绝不当成功。
+   2.9.12（119 审查 N18）：快照删除失败与 journal 删除失败不同义——journal 已删时，
+   下次启动什么都**不会**发生（没有标记就不会重放），旧实现把两类失败都归成 ok=false
+   让上层报「下次启动会重复一次幂等恢复」是误报。现在返回 {journalCleaned, snapshotCleaned}，
+   上层只以 journalCleaned 为准判断「会不会有下次启动动作」；snapshot 残留只产生孤儿
+   （由 jvImportRecoverIfNeeded 末尾的回收兜底，见 N10）。旧布尔调用方自动迁移：
+   truthy 判定等价于旧 ok（两者都成功才 truthy）。 */
 async function jvImportCleanupMarks(msg, mark) {
-    let ok = true;
+    let journalCleaned = true, snapshotCleaned = true;
     const jname = jvImportMarkName(mark, "journal");
     const rname = mark && mark.__key && mark.__key.indexOf(JV_IMPORT_JOURNAL_PREFIX) === 0 ? JV_IMPORT_ROLLBACK_PREFIX + mark.__key.slice(JV_IMPORT_JOURNAL_PREFIX.length) : jvImportMarkName(mark, "rollback");
     try {
         await storageManager.forage.removeItem(jname);
     } catch (eJ) {
-        ok = false;
+        journalCleaned = false;
         jvWarn("恢复已完成，但清理恢复标记失败；已保留标记与快照，下次启动只做收尾", eJ && eJ.message ? eJ.message : eJ);
     }
     try {
         await storageManager.forage.removeItem(rname);
     } catch (eR) {
         jvWarn("恢复标记已清理，但回滚快照删除失败；该快照已无标记指向，不会被自动使用", eR && eR.message ? eR.message : eR);
-        ok = false;
+        snapshotCleaned = false;
     }
     if (msg) jvWarn(msg);
-    return ok;
+    const out = { journalCleaned: journalCleaned, snapshotCleaned: snapshotCleaned };
+    Object.defineProperty(out, "valueOf", { value: function () { return journalCleaned && snapshotCleaned ? 1 : 0; } });
+    return out;
 }
 async function jvImportRecoverIfNeeded() {
     const marks = await jvImportMarkKeys(storageManager);
@@ -2679,11 +2733,11 @@ async function jvImportRecoverIfNeeded() {
         if (phase === "written") {
             const verdict = await jvImportVerifyWritten(current);
             if (!verdict.ok) { jvWarn("导入完成标记校验不通过，已保留快照：" + verdict.reason); ok = false; continue; }
-            if (!(await jvImportCleanupMarks("上次导入已完成，清理残留日志", current))) ok = false;
+            if (!(await jvImportCleanupMarks("上次导入已完成，清理残留日志", current)).journalCleaned) ok = false;
             continue;
         }
         if (phase === "restored") {
-            if (!(await jvImportCleanupMarks("上次中断的数据已恢复，本次仅做幂等收尾", current))) ok = false;
+            if (!(await jvImportCleanupMarks("上次中断的数据已恢复，本次仅做幂等收尾", current)).journalCleaned) ok = false;
             continue;
         }
         const snap = await storageManager.forage.getItem(jvImportMarkName(current, "rollback"));
@@ -2702,12 +2756,34 @@ async function jvImportRecoverIfNeeded() {
                 continue;
             }
             await storageManager.forage.setItem(jvImportMarkName(current, "journal"), { phase: "restored", keys: Array.isArray(current.keys) ? current.keys : [], owner: current.owner, startedAt: current.startedAt, restoredAt: Date.now() });
-            if (!(await jvImportCleanupMarks("上次导入中断，已用该标签导入前快照恢复数据", current))) ok = false;
+            if (!(await jvImportCleanupMarks("上次导入中断，已用该标签导入前快照恢复数据", current)).journalCleaned) ok = false;
             const restoredList = snap.data && snap.data[storageManager.car_list_key];
             if (Array.isArray(restoredList)) jvImportNotifyAfterSuccess(restoredList, { at: Date.now(), key: storageManager.car_list_key });
         } catch (e) {
             ok = false;
             jvWarn("导入中断恢复失败，已保留该 owner 的恢复标记与快照", e && e.message ? e.message : e);
+        }
+    }
+    /* 2.9.12（119 审查 N10）：孤儿 rollback 快照回收。jvImportMarkKeys 收集的
+       rollback 键此前没有任何消费方——清理失败或历史残留的快照会永久躺在库里
+       （car_list 8MB 级 → 每次中断泄漏一次 8MB）。安全判据：
+         ① 对应的 journal 键已不存在（没有标记指向它 = 不会被任何恢复逻辑使用）；
+         ② 快照时间戳早于 7 天前（新鲜快照可能是别的标签正在进行的导入，绝不碰）。
+       删除失败只告警，不影响恢复主流程的返回值。 */
+    const ORPHAN_SNAPSHOT_MS = 7 * 24 * 60 * 60 * 1000;
+    for (let ri = 0; ri < marks.rollback.length; ri++) {
+        const rk = marks.rollback[ri];
+        const jk = rk === JV_IMPORT_ROLLBACK_KEY ? JV_IMPORT_JOURNAL_KEY : JV_IMPORT_JOURNAL_PREFIX + rk.slice(JV_IMPORT_ROLLBACK_PREFIX.length);
+        if (marks.journal.indexOf(jk) >= 0) continue;
+        let snapMeta = null;
+        try { snapMeta = await storageManager.forage.getItem(rk); } catch (eOrph) { continue; }
+        const snapAt = Number(snapMeta && snapMeta.at || 0);
+        if (!(snapAt > 0) || Date.now() - snapAt < ORPHAN_SNAPSHOT_MS) continue;
+        try {
+            await storageManager.forage.removeItem(rk);
+            jvWarn("已回收一个无标记指向且超过 7 天的孤儿回滚快照：" + rk);
+        } catch (eRmOrph) {
+            jvWarn("孤儿回滚快照回收失败（不影响其他功能）：" + rk, eRmOrph && eRmOrph.message ? eRmOrph.message : eRmOrph);
         }
     }
     try { window.clean_cacheCarList && window.clean_cacheCarList(); } catch (e) {}
@@ -8203,7 +8279,6 @@ window.ImageHoverPreview = class {
             this._previewSize = { width: width, height: height };
             this.preview.style.width = `${width}px`;
             this.preview.style.height = `${height}px`;
-            this._previewSize = this.measurePreview();
             this.preview.classList.add("active");
             this.handleMouseMove(e);
         };
@@ -8236,7 +8311,9 @@ window.ImageHoverPreview = class {
             const p = this._pendingMove;
             let {offsetX: offsetX, offsetY: offsetY} = this.config, left = p.clientX + offsetX, top = p.clientY + offsetY;
             if (this.config.autoAdjustPosition) {
-                const size = this._previewSize && (this._previewSize.width || this._previewSize.height) ? this._previewSize : this.measurePreview();
+                /* 2.9.11（117 审查 G2）：原兜底调用未定义的 this.measurePreview() 会抛 TypeError
+                   中断 handleMouseMove；_previewSize 缺失时用零尺寸占位（仅跳过自动避让计算）。 */
+                const size = this._previewSize && (this._previewSize.width || this._previewSize.height) ? this._previewSize : { width: 0, height: 0 };
                 this._previewSize = size;
                 const previewWidth = size.width, previewHeight = size.height;
                 left + previewWidth > window.innerWidth && (left = p.clientX - previewWidth - offsetX);
@@ -8255,6 +8332,9 @@ window.ImageHoverPreview = class {
         this.preview.style.display = "none";
         this.currentTarget = null;
         this.imgElement = null;
+        /* 2.9.12（119 审查 N16）：离开即复位尺寸缓存，避免下一目标沿用旧图的
+           width/height 做定位兜底（实测因 active 早退无视觉缺陷，此处仅状态卫生）。 */
+        this._previewSize = { width: 0, height: 0 };
     }
     destroy() {
         if (this._moveFrame) { this._cancelMoveFrame(this._moveFrame); this._moveFrame = 0; }
@@ -8267,6 +8347,8 @@ window.ImageHoverPreview = class {
         }
         this.boundElements.clear();
         this.preview && this.preview.parentNode && this.preview.parentNode.removeChild(this.preview);
+        /* 2.9.12（119 审查 N16）：销毁复位尺寸缓存，防止实例复用时残留旧图尺寸。 */
+        this._previewSize = { width: 0, height: 0 };
     }
 };
 
@@ -16654,8 +16736,10 @@ class SettingPlugin extends BasePlugin {
             }));
         /* V2.9.6 阶段2 二次返修（108 审查 R1 同族自查）：清空是最危险的一次写库操作，
            旧路径没有回滚点 —— 万一 forage.clear() 之后写 journal 失败，用户就永久失去了库。
-           现在 importData([]) 走「快照 → journal → 原子清空 → 备用恢复快照」，
-           失败时会抛出可读错误并保留恢复标记，所以这里必须接住异常并如实告知。 */
+           现在 importData([]) 走「快照 → journal → 原子清空 → 内存兜底回写」，
+           失败时会抛出可读错误并用内存快照回滚，所以这里必须接住异常并如实告知。
+           （2.9.12 修正：磁盘快照与 journal 同库，clear 之后已不存在；
+             兜底依赖的是清空前读入内存的 rollbackData，不是「备用恢复快照」。） */
         $("#cleanJhsDataBtn").on("click", (event => {
             utils.q(null, "是否清空所有数据? 即鉴定记录、黑名单数据、配置等...<br/><span style='color: #f40'>此操作不可逆, 请备份好数据</span>", (async () => {
                 try {
@@ -20859,16 +20943,10 @@ const pluginManager = function() {
         const onPageShow = function (e) { if (e.persisted) { lastUrl = ""; onRoute(); } };
         window.addEventListener("popstate", onRoute);
         window.addEventListener("pageshow", onPageShow);
-        window.__jvSpaUnbind = function () {
-            clearTimeout(routeTimer);
-            window.removeEventListener("popstate", onRoute);
-            window.removeEventListener("pageshow", onPageShow);
-            ["pushState", "replaceState"].forEach(function (name) {
-                if (history[name] && history[name].__jvSpaWrapped && typeof history[name].__jvSpaOriginal === "function") history[name] = history[name].__jvSpaOriginal;
-            });
-            window.__jvSpaLifecycleBound = false;
-            window.__jvSpaUnbind = null;
-        };
+        /* 2.9.11（117 审查 G4）：删除 window.__jvSpaUnbind 死接口——2.9.10 定义后置 null，
+           全仓 0 调用方 0 测试，属于「看似可卸载、实际无人能调」的夸大接口。
+           生命周期守卫 __jvSpaLifecycleBound 与 history 包装的 __jvSpaWrapped/__jvSpaOriginal
+           幂等标记保持不变。 */
     }
     /* V2.7.3 T3-L2：轻量站六态单键热键（自建绑定，不复用 ListPagePlugin，原因见函数上方注释）。
        放在这里而不是插件 handle 里：轻量站没有 ListPagePlugin 实例，热键又必须在 DOM 就绪前注册才不漏按。 */

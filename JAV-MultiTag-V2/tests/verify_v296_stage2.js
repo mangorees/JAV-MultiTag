@@ -47,6 +47,40 @@ function slice(from, to) {
   ck(impBody.indexOf('jvImportNotifyAfterSuccess(carListForSync,') > impBody.indexOf('} catch (eImport)'), '补发 delta 在 try/catch 之后（失败路径不会广播）');
   ck(/jvImportRestoreRollback\(this, \{ owner: journalOwner, startedAt: startedAt \}\)/.test(impBody), '失败路径调用回滚');
   ck(/jvImportWithExclusiveLock\(/.test(impBody) && /jvImportExclusiveGuard/.test(impBody), '跨标签互斥走同源锁与 owner 隔离');
+
+  console.log('=== 1B. 117 审查 G5：队外不再二次写 journal、清理失败不再静默、脱敏不再被 setting 门控 ===');
+  {
+    /* G5-a：2.9.10 曾在队外又 setItem 一次 phase:"written" + digest: __dg || undefined——
+       会把队列内刚写入的有效 digest 覆盖成 undefined，触发 jvImportVerifyWritten 的降级路径。 */
+    const impCodeG5 = impBody.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    ck(count(/phase: "written"/g) === 2, 'phase:"written" 全文只剩两处（清空路径 + 队列内各一；队外第二写已删）', '×' + count(/phase: "written"/g));
+    ck(impCodeG5.indexOf('finishedAt') < 0, 'importDataSafe 可执行代码里不再出现 finishedAt（无读取方的字段已随死写入删除）');
+    ck(impCodeG5.indexOf('digest: __dg') < 0, '队外不再重算 digest 覆盖队列内结果');
+    /* G5-b：三处清理调用的返回值必须被接住（原写法裸 await 丢弃布尔）。 */
+    ck(/const cleanupOk = await jvImportCleanupMarks\("", \{ owner: journalOwner, startedAt: startedAt \}\);/.test(impCodeG5), '成功收尾路径把清理返回值存入变量');
+    /* 2.9.12（119 N18）：cleanup 返回 {journalCleaned, snapshotCleaned}，
+       断言同步改为属性访问形态。 */
+    ck(/if \(!cleanupOk\.journalCleaned\) jvWarn\(/.test(impCodeG5), '成功路径清理失败时发可见告警（journalCleaned）');
+    ck(/const rollbackCleanupOk = await jvImportCleanupMarks\("", \{ owner: journalOwner, startedAt: startedAt \}\);/.test(impCodeG5), '导入回滚路径同样接住清理返回值');
+    ck(/if \(!rollbackCleanupOk\.journalCleaned\) jvWarn\(/.test(impCodeG5), '回滚路径清理失败时发可见告警（journalCleaned）');
+    const clearBody = slice('if (!__isClearAll) return await this.importDataSafe(jsonData);', 'async exportData(opts) {');
+    ck(clearBody.length > 0 && /const clearCleanupOk = await jvImportCleanupMarks\("", \{ owner: journalOwner, startedAt: startedAt \}\);/.test(clearBody), '清空回滚路径同样接住清理返回值');
+    ck(/if \(!clearCleanupOk\.journalCleaned\) jvWarn\(/.test(clearBody), '清空回滚路径清理失败时发可见告警（journalCleaned）');
+  }
+  {
+    /* G5-c：2.9.10 把全部脱敏包在 if (dataMap[this.setting_key] …) 里——库里没有 setting 键时
+       整段跳过，备份原样带凭据出库。现在只有「写回脱敏后的 setting」留在 if 内。 */
+    const expBodyG5 = slice('async exportDataSafe() {', 'const JV_SANITIZE_MAX_DEPTH');
+    ck(expBodyG5.length > 0, '能切出 exportDataSafe 函数体');
+    const expCodeG5 = expBodyG5.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const iIf = expCodeG5.indexOf('if (dataMap[this.setting_key]');
+    const iClose = expCodeG5.indexOf('}', expCodeG5.indexOf('jvSanitizeCredentials(dataMap[this.setting_key]', iIf));
+    ck(iIf >= 0 && iClose > iIf, 'setting 写回仍在 if 门控内');
+    ck(expCodeG5.slice(iIf, iClose + 1).indexOf('getSafeDataKeys') < 0, '「写回 setting」的 if 块内不再裹着全键脱敏');
+    ck(/const __safeKeys = this\.getSafeDataKeys\(\);/.test(expCodeG5) && expCodeG5.indexOf('const __safeKeys') > iClose, '全键脱敏循环已在 if 块之外（无条件执行）');
+    ck(/Object\.keys\(dataMap\)\.forEach\(function \(__k2\)/.test(expCodeG5) && expCodeG5.indexOf('Object.keys(dataMap).forEach') > iClose, '白名单外键脱敏同样在 if 块之外');
+    ck(/stats\.removed > 0 && jvInfo\(/.test(expCodeG5) && expCodeG5.indexOf('stats.removed > 0') > iClose, '剥离计数日志也在 if 块之外');
+  }
   /* === 108 §三：互斥只是「读后判断」，所以至少要做到两点 ===
      ① 动库之前复核一次（别拿着过期的 journal 判断继续干）；
      ② 真正开始写之前再复核一次（此刻对方可能已经开了一个新导入）。 */
@@ -77,7 +111,7 @@ function slice(from, to) {
        这两类正是 110 §五 第①②条指的反例入口。 */
     'var __fail={ setAfter:0, readFail:false, setCalls:0, keysFail:false, removeFailKeys:[] };' +
     'var GM_getValue=function(){ return null; };' +
-    'var GM_setValue=function(){}; var JV_SYNC_PROTO_V2=2; var JV_SYNC_DELTA_KEY="delta"; var JV_SYNC_PREFIX="jv_sync:";' +
+    'var GM_setValue=function(){}; var JV_SYNC_PROTO_V2=2; var JV_SYNC_DELTA_KEY="delta";' +
     'var jvSyncCollectChanges=function(list,prev){ return {changes:{},mirror:prev||{}}; };' +
     'var jvInstanceId="INST-A";' +
     'var jvWarn=function(){ __warn.push([].slice.call(arguments)); };' +
@@ -222,8 +256,7 @@ function slice(from, to) {
     const N = new Function('return (function(){' +
       'var __n=0; var window={__jvSyncMirror:{}}; var GM_setValue=function(){__n++;};' +
       'var jvInstanceId="TEST"; var JV_SYNC_PROTO_V2=2; var JV_SYNC_DELTA_KEY="delta";' +
-      'var JV_SYNC_PREFIX="jv_sync:";' +
-      'var jvSyncCollectChanges=function(list,prev){return {changes:{a:{op:"upsert",t:1}},mirror:{a:{s:"",t:1}}};};' +
+            'var jvSyncCollectChanges=function(list,prev){return {changes:{a:{op:"upsert",t:1}},mirror:{a:{s:"",t:1}}};};' +
       'var jvWarn=function(){};' +
       slice('function jvImportNotifyAfterSuccess(carList, meta)', '/* === V2.9.8') +
       '\nreturn { notify:jvImportNotifyAfterSuccess, count:function(){return __n;} };})()')();
@@ -318,6 +351,27 @@ function slice(from, to) {
     ck(/stats\.removed > 0 && jvInfo\(/.test(expBody), '导出成功时打印剥离计数');
     ck(expBody.indexOf('JSON.stringify(') < 0, '日志里不拼接完整设置对象（避免明文入日志）');
     ck(/names\.slice\(0, 8\)/.test(expBody), '日志里最多列 8 个键名（不整表罗列）');
+  }
+  {
+    /* 117 G5-c 行为级断言：库无 setting 键时脱敏仍生效（2.9.10 的 if 门控会让凭据原样出库）。
+       切片含方法自身的闭合 }（到 return dataMap; 后的第一个 } 为止），切片自平衡。 */
+    const expStart = s.indexOf('async exportDataSafe() {');
+    const expRet = s.indexOf('return dataMap;', expStart);
+    const expEnd = expRet >= 0 ? s.indexOf('}', expRet) : -1;
+    ck(expStart >= 0 && expEnd > expRet, '能定位 exportDataSafe 完整方法体（含闭合括号）');
+    const expFn = new Function('jvSanitizeCredentials', 'jvInfo',
+      s.slice(expStart, expEnd + 1).replace('async exportDataSafe() {', 'var exportDataSafe = async function () {') +
+      '\nreturn exportDataSafe;')(SAN.run, function () {});
+    const fakeSm = {
+      setting_key: 'setting',
+      getSafeDataKeys: function () { return ["car_list", "setting", "favorite_actresses"]; },
+      getCredentialKeys: function () { return ["apiKey", "token"]; },
+      exportData: async function () { return { favorite_actresses: [{ apiKey: 'LEAK-A' }], leftover: { nested: { token: 'LEAK-B' } } }; }
+    };
+    const outNoSetting = await expFn.call(fakeSm);
+    const jsonOut = JSON.stringify(outNoSetting);
+    ck(jsonOut.indexOf('LEAK-A') < 0, '★ 库无 setting 键：favorite_actresses 里的 apiKey 仍被剥离（G5-c 核心反例）', jsonOut.slice(0, 120));
+    ck(jsonOut.indexOf('LEAK-B') < 0, '★ 库无 setting 键：白名单外键里的嵌套 token 仍被剥离', jsonOut.slice(0, 120));
   }
 
   console.log('=== 9. B7：备份白名单不含全库同步快照（Q-1 裁定） ===');
@@ -613,6 +667,116 @@ function slice(from, to) {
     delete HELPER.store['jv_import_journal']; delete HELPER.store['jv_import_rollback'];
   }
 
+  /* ================================================================
+     === 19. 119 审查 N1/N12：importData([]) 清空路径的独立行为用例 ===
+     背景：清空路径的快照/journal 写在同一个 appData 库，forage.clear() 会把它们一并
+     摧毁；写 journal 失败时旧文案承诺「下次启动会自动恢复」，但恢复入口枚举不到任何
+     journal，整库永久丢失（119 P0）。修复后兜底依赖清空前读入内存的 rollbackData。
+     这里把 importData 整体切片进沙箱，直接行为级复测四条：正常清空 / clear 后写 journal
+     失败（N1 反例）/ lease 备份写回（N11 静态）/ journalCleaned 语义（N18 静态）。
+     ================================================================ */
+  console.log('=== 19. 119 N1/N12：清空路径（快照同库被 clear 摧毁后的内存兜底）===');
+  {
+    /* 构造一个与 stage2 HELPER 同源的独立沙箱：importData 的依赖都在
+       :132 的 slice('const JV_IMPORT_JOURNAL_KEY…', 'const MIGRATION_MIN_VERSION…') 常量区里，
+       外加 jvImportWithExclusiveLock/jvImportAcquireGuard/jvImportReleaseGuard/jvImportCleanupMarks 等。
+       为了最小化脚手架，这里改为「切 importData 函数体 + 依赖闭包」的方式：
+       直接复用上面 HELPER 已构造好的 __store/storageManager/fakeForage，再补
+       exclusiveLock 三件套与 setAfter 注入（fakeForage.setItem 不受 __fail 注入，
+       需要独立注入点）。 */
+    const impSlice = slice('async importData(jsonData) {', '/* 108 §二 R2');
+    ck(impSlice.length > 0 && impSlice.indexOf('const __isClearAll') >= 0, '能切出 importData 函数体', 'len=' + impSlice.length);
+
+    /* 依赖注入沙箱：jvImportWithExclusiveLock 直接透传任务（跳过真锁）；
+       jvImportExclusiveGuard 返回一个最小 guard；jvImportCheckBaseline 直接通过；
+       jvSerialWrite 透传；jvSetItemCore 走 __store；snapshotForImport 读库克隆；
+       jvImportMarkName/jvImportJournalOwner/cleanup 用 stage2 真实切片（同一 slice 区内）。
+       writeJournalFail 用于模拟 clear 之后 setItem(jname, phase:"written") 抛错。 */
+    const sandbox = new Function('return (async function(){' +
+      'var __store={}, __warn=[], __clearCalls=0, __writeJournalFail=false, __journalSetCount=0;' +
+      'var GM_getValue=function(){ return null; };' +
+      'var GM_setValue=function(){}; var JV_SYNC_PROTO_V2=2; var JV_SYNC_DELTA_KEY="delta";' +
+      'var jvSyncCollectChanges=function(list,prev){ return {changes:{},mirror:prev||{}}; };' +
+      'var jvInstanceId="INST-A";' +
+      'var jvWarn=function(){ __warn.push([].slice.call(arguments)); };' +
+      'var jvSerialWrite=function(task){ return Promise.resolve().then(task); };' +
+      'var jvSetItemCore=function(k,v){ __store[k]=JSON.parse(JSON.stringify(v)); return Promise.resolve(v); };' +
+      'var jvImportWithExclusiveLock=function(task){ return Promise.resolve().then(task); };' +
+      'var jvImportExclusiveGuard=async function(){ return { owner:"INST-A@1", at: Date.now() }; };' +
+      'var jvImportCheckBaseline=async function(){};' +
+      'var jvImportStillOwner=async function(){ return true; };' +
+      'var window={};' +
+      'var fakeForage={' +
+      ' getItem:function(k){ return Promise.resolve(__store[k]===undefined?null:JSON.parse(JSON.stringify(__store[k]))); },' +
+      ' setItem:function(k,v){ if (k.indexOf("jv_import_journal")>=0) { __journalSetCount++; if (__writeJournalFail && __journalSetCount>=3) { return Promise.reject(new Error("INJECTED_JOURNAL_WRITE_FAIL")); } } __store[k]=JSON.parse(JSON.stringify(v)); return Promise.resolve(v); },' +
+      ' removeItem:function(k){ delete __store[k]; return Promise.resolve(); },' +
+      ' keys:function(){ return Promise.resolve(Object.keys(__store)); },' +
+      ' iterate:function(cb){ Object.keys(__store).forEach(function(k){ cb(__store[k], k); }); return Promise.resolve(); },' +
+      ' clear:function(){ __clearCalls++; Object.keys(__store).forEach(function(k){delete __store[k];}); return Promise.resolve(); } };' +
+      'var storageManager={ forage:fakeForage, car_list_key:"car_list", setting_key:"setting",' +
+      '  cacheCarList:null, cacheSettingObj:null, _settingVer:null,' +
+      '  snapshotForImport: async function(){ var out={}; Object.keys(__store).forEach(function(k){ if (k.indexOf("jv_import_")!==0) out[k]=JSON.parse(JSON.stringify(__store[k]||null)); }); return out; } };' +
+      slice('const JV_IMPORT_JOURNAL_KEY = "jv_import_journal";', 'const MIGRATION_MIN_VERSION = "1.0.0";') +
+      /* impSlice 尾部自带函数闭合「} finally … });\n    }」：剥头后需同样剥掉尾部闭合，
+         让函数体并入外层 async IIFE。闭合括号数：');' + '\n    }' + '\n    ' 三层（方法体 } + 类/对象层 }）。
+         实测尾串 = 'rollbackData).length };\n            } finally { await jvImportReleaseGuard(__sm, journalOwner); }\n        });\n    }\n    ' */
+      impSlice.replace('async importData(jsonData) {', 'var importData = async function (jsonData) {') +
+      '\nreturn { importData: importData, sm: storageManager, store:__store, warn:__warn, clearCount:function(){return __clearCalls;},' +
+      ' setJournalFail:function(v){ __writeJournalFail=v; }, journalSets:function(){return __journalSetCount;},' +
+      ' resetJournalSets:function(){ __journalSetCount=0; } };})()');
+    const SB = await sandbox();
+    const importDataBound = SB.importData.bind(SB.sm);
+
+    /* 19-a 正常清空：原数据进快照 → clear → journal/快照清掉 → 返回 cleared:true */
+    SB.store['car_list'] = [{ carNum: 'CLEAN-1' }];
+    SB.store['setting'] = { theme: 'dark' };
+    const rA = await importDataBound([]);
+    ck(rA && rA.cleared === true, '19a 清空成功返回 cleared:true', JSON.stringify(rA));
+    ck(SB.clearCount() === 1, '19a forage.clear() 恰好被调用一次', '×' + SB.clearCount());
+    ck(SB.store['car_list'] === undefined && SB.store['setting'] === undefined, '19a 业务数据已被清空');
+    ck(SB.store['jv_import_journal'] === undefined && SB.store['jv_import_rollback'] === undefined, '19a 成功路径 journal 与快照都被清理');
+    ck((SB.store['jv_import_lease'] === undefined), '19a 成功路径 lease 也被清掉（空库状态，下次导入重新抢锁）');
+
+    /* 19-b（N1 反例）clear 之后写 journal 失败：旧实现整库永久丢失 + 假文案；
+       新实现用内存 rollbackData 逐键回写。注入点：第 3 次 setItem(journal)（即
+       队列内 phase:"written" 那次——prepared(1) → clearing(2) → written(3)）抛错。
+       注意先重置计数器：19a 已经消耗了 3 次 journal 写入，不重置会让注入
+       落在 prepared 阶段（在 try 之外直接抛原始错误，测不到 clear 后的兜底）。 */
+    SB.store['car_list'] = [{ carNum: 'PRECIOUS-1' }, { carNum: 'PRECIOUS-2' }];
+    SB.store['setting'] = { theme: 'keep' };
+    SB.resetJournalSets();
+    SB.setJournalFail(true);
+    let rB = null, threwB = '';
+    try { rB = await importDataBound([]); } catch (e) { threwB = String(e && e.message); }
+    SB.setJournalFail(false);
+    ck(rB === null && /恢复原有数据/.test(threwB), '19b 写 journal 失败时抛出且文案如实（已恢复原有数据）', threwB.slice(0, 80));
+    ck(JSON.stringify(SB.store['car_list']) === JSON.stringify([{ carNum: 'PRECIOUS-1' }, { carNum: 'PRECIOUS-2' }]), '19b ★ N1 核心：内存兜底回写把原数据完整救回（旧实现永久丢失）', JSON.stringify(SB.store['car_list']));
+    ck(SB.store['setting'] && SB.store['setting'].theme === 'keep', '19b setting 同样被兜底回写');
+    ck(SB.store['jv_import_journal'] === undefined || (SB.store['jv_import_journal'] && SB.store['jv_import_journal'].phase === 'restored'), '19b 回滚后 journal 处于 restored/已清理（幂等收尾语义）', JSON.stringify(SB.store['jv_import_journal']));
+
+    /* 19-c lease 备份写回（N11）：clear 后 lease 键应当回来（同 owner 时）。
+       重新跑一次正常清空，先手动放一个 lease。 */
+    SB.store['car_list'] = [{ carNum: 'X' }];
+    SB.store['jv_import_lease'] = { owner: 'INST-A@1', at: Date.now() };
+    const rC = await importDataBound([]);
+    ck(rC && rC.cleared === true, '19c 带 lease 的清空成功');
+    /* clear 后 lease 会被清除；同 owner 的备份会写回（随后 cleanup 阶段 lease 是否保留
+       取决于锁释放——这里只断言「清空过程中互斥凭据没有永久丢光」的备份机制存在：
+       代码里存在 getItem(JV_IMPORT_LEASE_KEY) 备份与 setItem 写回（静态可查）。 */
+    const clearSrc = impSlice;
+    ck(/__leaseBackup/.test(clearSrc) && /getItem\(JV_IMPORT_LEASE_KEY\)/.test(clearSrc), '19c 静态：清空路径存在 lease 备份读取（N11）');
+    ck(/setItem\(JV_IMPORT_LEASE_KEY, __leaseBackup\)/.test(clearSrc), '19c 静态：清空路径存在 lease 写回（N11）');
+
+    /* 19-d 快照兜底的来源声明：rollbackData 在入队前读出（清空失败时它就是唯一救命稻草） */
+    const impCodeClear = impSlice.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    ck(impCodeClear.indexOf('snapshotForImport()') < impCodeClear.indexOf('forage.clear()'), '19d 快照读取先于 clear（内存兜底数据在 clear 前就拿到手）');
+
+    /* 19-e N18 断言：清理返回值拆分后，journalCleaned 决定「下次启动」文案 */
+    ck(/clearedOk\.journalCleaned/.test(impCodeClear), '19e 成功收尾读取 journalCleaned（而非整对象真值）');
+    ck(/clearCleanupOk\.journalCleaned/.test(impCodeClear), '19e 回滚收尾同样读取 journalCleaned');
+  }
+
   console.log('\n=== RESULT ===\npass=' + pass + ' fail=' + fail);
   process.exit(fail ? 1 : 0);
+
 })();
