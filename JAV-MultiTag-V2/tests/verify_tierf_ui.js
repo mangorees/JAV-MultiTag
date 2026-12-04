@@ -47,10 +47,10 @@ ok('F-5 读 jvMagnetColor 设置项同源缓存', /sv\.jvMagnetColor/.test(t) &&
 ok('F-5 UI 控件 id=jvMagnetColor (type=color)', /type="color" id="jvMagnetColor"/.test(t));
 ok('F-5 load 回填 jvMagnetColor', /\$\("#jvMagnetColor"\)\.val\(/.test(t));
 ok('F-5 save 写入 jvMagnetColor', /settingObj\.jvMagnetColor = \$\("#jvMagnetColor"\)\.val/.test(t));
-// 消费点：handleMagnets / 评论磁力 / ed2k / MagnetHub 共 ≥5 处 jvMagnetColor() 调用（含定义内引用）
+// 消费点：评论磁力 / ed2k / MagnetHub 共 ≥4 处 jvMagnetColor() 调用（含定义内引用）；Fc2Plugin.handleMagnets 已于 2.9.15 删除（127 N-1），其磁力 a 套色模板随之消失
 const magCalls = countOf(t, 'jvMagnetColor()');
 ok('F-5 磁力渲染消费点 ≥4 处', magCalls >= 4, 'calls=' + magCalls);
-ok('F-5 handleMagnets 磁力 a 套色', /href="magnet:\?xt=urn:btih:\$\{magnet\.hash\}"[^>]*style="color:\$\{jvMagnetColor\(\)\}/.test(t));
+ok('F-5 handleMagnets 磁力 a 套色模板已随死码删除（127 N-1）', !/href="magnet:\?xt=urn:btih:\$\{magnet\.hash\}"/.test(t));
 ok('F-5 评论磁力/ed2k 消费点套色', /color:\$\{jvMagnetColor\(\)\}/.test(t));
 ok('F-5 MagnetHub 磁力标题套色', /href="\$\{result\.magnet\}" style="color:\$\{jvMagnetColor\(\)\}/.test(t));
 

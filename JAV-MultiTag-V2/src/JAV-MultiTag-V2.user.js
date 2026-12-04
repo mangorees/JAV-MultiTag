@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 2.9.14
+// @version 2.9.15
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; 免VIP查看热播、Top250排行榜、Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -2900,53 +2900,9 @@ const _updateImgServer = originalStr => originalStr.replace(/https:\/\/.*?\/rhe9
             limit: pageSize
         }, headers)).data.reviews;
     },
-    searchMovie: async keyword => {
-        let url = `${apiUrl}/v2/search`, headers = {
-            "user-agent": "Dart/3.5 (dart:io)",
-            "accept-language": "zh-TW",
-            host: "jdforrepam.com",
-            jdsignature: await buildSignature()
-        }, params = {
-            q: keyword,
-            page: 1,
-            type: "movie",
-            limit: 1,
-            movie_type: "all",
-            from_recent: "false",
-            movie_filter_by: "all",
-            movie_sort_by: "relevance"
-        };
-        return (await gmHttp.get(url, params, headers)).data.movies;
-    },
     searchMovieId: async carNum2 => {
         const otherSitePlugin = window.pluginManager.getBean("OtherSitePlugin"), url = `${await otherSitePlugin.getJavDbUrl()}/search?q=${null == carNum2 ? void 0 : carNum2.trim()}`, html = await gmHttp.get(url), $dom = utils.htmlTo$dom(html), itemSelector = otherSitePlugin.getSelector("javdb").itemSelector, $boxList = $dom.find(itemSelector);
         return otherSitePlugin.getBoxCarInfoList($boxList);
-    },
-    getMovieDetail: async movieId => {
-        let url = `${apiUrl}/v4/movies/${movieId}`, headers = {
-            jdSignature: await buildSignature()
-        };
-        const res = await gmHttp.get(url, null, headers);
-        if (!res.data) {
-            show.error("获取视频详情失败: " + res.message);
-            throw new Error(res.message);
-        }
-        const movie = res.data.movie, preview_images = movie.preview_images, imgList = [];
-        preview_images.forEach((item => {
-            const newSrc = _updateImgServer(item.large_url);
-            imgList.push(newSrc);
-        }));
-        return {
-            movieId: movie.id,
-            actors: movie.actors,
-            duration: movie.duration,
-            title: movie.origin_title,
-            carNum: movie.number,
-            score: movie.score,
-            releaseDate: movie.release_date,
-            watchedCount: movie.watched_count,
-            imgList: imgList
-        };
     },
     related: async (movieId, page = 1, limit = 20) => {
         let url = `${apiUrl}/v1/lists/related?movie_id=${movieId}&page=${page}&limit=${limit}`, headers = {
@@ -2964,12 +2920,6 @@ const _updateImgServer = originalStr => originalStr.replace(/https:\/\/.*?\/rhe9
             });
         }));
         return dataList;
-    },
-    getMagnets: async movieId => {
-        let url = `${apiUrl}/v1/movies/${movieId}/magnets`, headers = {
-            jdSignature: await buildSignature()
-        };
-        return (await gmHttp.get(url, null, headers)).data.magnets;
     },
     playback: async (period = "daily", filter_by = "high_score") => {
         let url = `${apiUrl}/v1/rankings/playback?period=${period}&filter_by=${filter_by}`, headers = {
@@ -3011,6 +2961,7 @@ const _updateImgServer = originalStr => originalStr.replace(/https:\/\/.*?\/rhe9
                         <img loading="lazy" src="${newSrc}" alt="">
                     </div>
                     <div class="video-title"><strong>${movie.number}</strong> ${movie.origin_title}</div>
+                    <!-- 基地期起无填充方（评分抓取链路已于 2.9.15 删除，见 notes/V2.9.2/127 N-2），保留占位待评分功能另行设计 -->
                     <div class="score" id="score_${movie.id}">
                     </div>
                     <div class="meta">
@@ -9550,128 +9501,7 @@ class Fc2Plugin extends BasePlugin {
     getName() {
         return "Fc2Plugin";
     }
-    async initCss() {
-        return "\n            <style>/* 弹层样式 */ .movie-detail-layer .layui-layer-title{font-size: 18px;color: #333;background: #f8f8f8;}/* 容器样式 */ .movie-detail-container{margin: 40px;height: 100%;background: #fff;}.movie-poster-container{flex: 0 0 60%;padding: 15px;}.right-box{flex: 1;padding: 20px;overflow-y: auto;}/* 预告片iframe */ .movie-trailer{width: 100%;height: 100%;min-height: 400px;background: #000;border-radius: 4px;}/* 电影信息样式 */ .movie-title{font-size: 24px;margin-bottom: 15px;color: #333;}.movie-meta{margin-bottom: 20px;color: #666;}.movie-meta span{margin-right: 15px;}/* 演员列表 */ .actor-list{display: flex;flex-wrap: wrap;gap: 8px;margin-top: 10px;}.actor-tag{padding: 4px 12px;background: #f0f0f0;border-radius: 15px;font-size: 12px;color: #555;}/* 图片列表 */ .image-list{display: flex;flex-wrap: wrap;gap: 10px;margin-top: 10px;}.movie-image-thumb{width: 120px;height: 80px;object-fit: cover;border-radius: 4px;cursor: pointer;transition: transform 0.3s;}.movie-image-thumb:hover{transform: scale(1.05);}/* 加载中和错误状态 */ .search-loading,.movie-error{padding: 40px;text-align: center;color: #999;}.movie-error{color: #f56c6c;}.fancybox-container{z-index:99999999}.fc2-movie-panel-info .panel-block{padding: 0 !important;}</style>\n        ";
-    }
     handle() {}
-    loadData(movieId, carNum2) {
-        let tempCarNum = carNum2.replace("FC2-", "");
-        this.handleMovieDetail(movieId);
-        this.handleLongImg(tempCarNum);
-        this.handleMagnets(movieId);
-        this.getBean("ReviewPlugin").showReview(movieId, $("#reviews-content")).then();
-        this.getBean("RelatedPlugin").showRelated($("#related-content"), movieId).then();
-    }
-    handleMovieDetail(movieId) {
-        javDbApi.getMovieDetail(movieId).then((res => {
-            const actors = res.actors || [], imgList = res.imgList || [];
-            let actorsHtml = "";
-            if (actors.length > 0) {
-                let actress = "";
-                for (let i = 0; i < actors.length; i++) {
-                    let actor = actors[i];
-                    actorsHtml += `<span class="actor-tag"><a href="/actors/${actor.id}" target="_blank">${actor.name}</a></span>`;
-                    0 === actor.gender && (actress += actor.name + " ");
-                }
-                $("#data-actress").text(actress);
-            } else actorsHtml = '<span class="no-data">暂无演员信息</span>';
-            let imagesHtml = "";
-            imagesHtml = Array.isArray(imgList) && imgList.length > 0 ? imgList.map(((img, index) => `
-                <a href="${img}" data-fancybox="movie-gallery" data-caption="剧照 ${index + 1}">
-                    <img src="${img}" class="movie-image-thumb"  alt=""/>
-                </a>
-            `)).join("") : '<div class="no-data">暂无剧照</div>';
-            $(".movie-info-container").html(`
-                <h3 class="movie-title"><strong class="current-title">${res.title || "无标题"}</strong></h3>
-                <div class="movie-meta">
-                    <span><strong>番号: </strong>${res.carNum || "未知"}</span>
-                    <span><strong>年份: </strong>${res.releaseDate || "未知"}</span>
-                    <span><strong>评分: </strong>${res.score || "无"}</span>
-                    <span><strong>时长: </strong>${res.duration + " m" || "无"}</span>
-                </div>
-                <div class="movie-meta">
-                    <span>
-                        <strong>站点: </strong>
-                        <a href="https://fc2ppvdb.com/articles/${res.carNum.replace("FC2-", "")}" target="_blank">fc2ppvdb</a>
-                        <a style="margin-left: 5px;" href="https://adult.contents.fc2.com/article/${res.carNum.replace("FC2-", "")}/" target="_blank">fc2电子市场</a>
-                    </span>
-                </div>
-                <div class="movie-actors">
-                    <div class="actor-list"><strong>主演: </strong>${actorsHtml}</div>
-                </div>
-                <div class="movie-gallery" style="margin-top:10px">
-                    <strong>剧照: </strong>
-                    <div class="image-list">${imagesHtml}</div>
-                </div>
-                <div id="data-releaseDate" style="display: none">${res.releaseDate || ""}</div>
-            `);
-            this.getBean("TranslatePlugin").translate(res.carNum, !1).then();
-        })).catch((err => {
-            console.error(err);
-            $(".movie-info-container").html(`
-                <div class="movie-error">加载失败: ${err.message}</div>
-            `);
-        }));
-    }
-    handleLongImg(carNum2) {
-        utils.loopDetector((() => $(".movie-gallery .image-list").length > 0), (async () => {
-            $(".movie-gallery .image-list").prepend(' <a class="tile-item screen-container" style="overflow:hidden;max-height: 150px;max-width:150px; text-align:center;"><div style="margin-top: 50px;color: #000;cursor: auto">正在加载缩略图</div></a> ');
-            const screenShotPlugin = this.getBean("ScreenShotPlugin"), imgUrl = await screenShotPlugin.getScreenshot(carNum2);
-            imgUrl && await screenShotPlugin.addImg("缩略图", imgUrl);
-        }));
-    }
-    handleMagnets(movieId) {
-        javDbApi.getMagnets(movieId).then((magnetList => {
-            let magnetsHtml = "";
-            if (magnetList.length > 0) for (let i = 0; i < magnetList.length; i++) {
-                let magnet = magnetList[i], oddClass = "";
-                i % 2 == 0 && (oddClass = "odd");
-                magnetsHtml += `
-                        <div class="item columns is-desktop ${oddClass}">
-                            <div class="magnet-name column is-four-fifths">
-                                <a href="magnet:?xt=urn:btih:${magnet.hash}" title="右鍵點擊並選擇「複製鏈接地址」" style="color:${jvMagnetColor()};word-break:break-all;">
-                                    <span class="name">${magnet.name}</span>
-                                    <br>
-                                    <span class="meta">
-                                        ${(magnet.size / 1024).toFixed(2)}GB, ${magnet.files_count}個文件 
-                                     </span>
-                                    <br>
-                                    <div class="tags">
-                                        ${magnet.hd ? '<span class="tag is-primary is-small is-light">高清</span>' : ""}
-                                        ${magnet.cnsub ? '<span class="tag is-warning is-small is-light">字幕</span>' : ""}
-                                    </div>
-                                </a>
-                            </div>
-                            <div class="buttons column">
-                                <button class="button is-info is-small copy-to-clipboard" data-clipboard-text="magnet:?xt=urn:btih:${magnet.hash}" type="button">&nbsp;複製&nbsp;</button>
-                            </div>
-                            <div class="date column"><span class="time">${magnet.created_at}</span></div>
-                        </div>
-                    `;
-            } else magnetsHtml = '<span class="no-data">暂无磁力信息</span>';
-            $("#magnets-content").html(magnetsHtml);
-            $(".buttons button[data-clipboard-text*='magnet:']").each(((i, el) => {
-                $(el).parent().append($("<button>").text("115离线下载").addClass("button is-info is-small").click((async event => {
-                    event.stopPropagation();
-                    event.preventDefault();
-                    let loadObj = loading();
-                    try {
-                        await this.getBean("WangPan115TaskPlugin").handleAddTask($(el).attr("data-clipboard-text"));
-                    } catch (e) {
-                        show.error("发生错误:" + e);
-                        console.error(e);
-                    } finally {
-                        loadObj.close();
-                    }
-                })));
-            }));
-        })).catch((err => {
-            console.error(err);
-            $("#magnets-content").html(`
-                <div class="movie-error">加载失败: ${err.message}</div>
-            `);
-        }));
-    }
     async openFc2Page(movieId, carNum2, url) {
         const otherSitePlugin = this.getBean("OtherSitePlugin");
         await otherSitePlugin.getJavDbUrl();
@@ -9985,19 +9815,6 @@ class HitShowPlugin extends BasePlugin {
             </div>
         `;
         this.$contentBox.append(conditionHtml);
-    }
-    getStarRating(score) {
-        let stars = "";
-        const fullStars = Math.floor(score);
-        for (let i = 0; i < fullStars; i++) stars += '<i class="icon-star"></i>';
-        for (let i = 0; i < 5 - fullStars; i++) stars += '<i class="icon-star gray"></i>';
-        return stars;
-    }
-    appendScoreHtml(movieId, scoreHtml) {
-        let $scoreBox = $(`#score_${movieId}`);
-        $scoreBox.length && "" === $scoreBox.html().trim() && $scoreBox.slideUp(0, (function() {
-            $(this).html(scoreHtml).slideDown(500);
-        }));
     }
 }
 
@@ -14546,10 +14363,6 @@ class SettingPlugin extends BasePlugin {
             key: "jhs_actress_info",
             text: "👩 演员信息",
             title: "演员的年龄三围等数据信息"
-        }, {
-            key: "jhs_score_info",
-            text: "⭐ Top250|热播 评分数据",
-            title: "Top250及热播的评分数据"
         } ]);
     }
     getName() {
@@ -18063,6 +17876,11 @@ class Fc2By123AvPlugin extends BasePlugin {
     }
     getName() {
         return "Fc2By123AvPlugin";
+    }
+    /* 2.9.15（127 N-5）：本 CSS 自 Fc2Plugin.initCss 迁入——123av 弹窗（open123AvFc2Dialog）的唯一样式来源，
+       历史上误挂在 Fc2Plugin 上；已剔除 4 条孤儿规则（.fancybox-container/.movie-poster-container/.movie-trailer/.movie-error） */
+    async initCss() {
+        return "\n            <style>/* 弹层样式 */ .movie-detail-layer .layui-layer-title{font-size: 18px;color: #333;background: #f8f8f8;}/* 容器样式 */ .movie-detail-container{margin: 40px;height: 100%;background: #fff;}.right-box{flex: 1;padding: 20px;overflow-y: auto;}/* 电影信息样式 */ .movie-title{font-size: 24px;margin-bottom: 15px;color: #333;}.movie-meta{margin-bottom: 20px;color: #666;}.movie-meta span{margin-right: 15px;}/* 演员列表 */ .actor-list{display: flex;flex-wrap: wrap;gap: 8px;margin-top: 10px;}.actor-tag{padding: 4px 12px;background: #f0f0f0;border-radius: 15px;font-size: 12px;color: #555;}/* 图片列表 */ .image-list{display: flex;flex-wrap: wrap;gap: 10px;margin-top: 10px;}.movie-image-thumb{width: 120px;height: 80px;object-fit: cover;border-radius: 4px;cursor: pointer;transition: transform 0.3s;}.movie-image-thumb:hover{transform: scale(1.05);}/* 加载中状态 */ .search-loading{padding: 40px;text-align: center;color: #999;}.fc2-movie-panel-info .panel-block{padding: 0 !important;}</style>\n        ";
     }
     async getBaseUrl() {
         const otherSitePlugin = this.getBean("OtherSitePlugin");

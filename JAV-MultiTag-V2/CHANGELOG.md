@@ -1,3 +1,16 @@
+## 2026-12-04 — 2.9.15：127 审查返修（级联死码清理 + 新增死码门）
+
+- **级联死码清理（127 N-1/N-2/N-3/N-5，按审查方 §十二 顺序「先清后立门」）**：2.9.14 按符号删 18 项后遗留的整棵子树一并删除，20621→**20438 行**（ReadAllLines 口径，-183 行）：
+  - N-1：`Fc2Plugin.loadData` 及其独占的 `handleMovieDetail/handleLongImg/handleMagnets` 整块（118 行；入口 `openFc2Dialog` 已于 2.9.14 删除）。`openFc2Page` 为活方法（3 处调用）保留；`Fc2By123AvPlugin.handleLongImg` 是另一类的活方法（`loadData` 调用），未动。
+  - N-2：`HitShowPlugin.getStarRating/appendScoreHtml`（14 行）+ 设置面板 `jhs_score_info` 缓存控件行（唯一读写方已删，控件点击无效——审查方推荐方案 A）。`<div class="score" id="score_${movie.id}">` 保留并加注释说明无填充方（方案 B2，基地期起即如此，非本轮回归）。
+  - N-3：`javDbApi.searchMovie/getMovieDetail/getMagnets`（`searchMovieId` 为活方法保留，`buildSignature()` 调用点 8→5）。
+  - N-5：`Fc2Plugin.initCss` 整个方法删除，仍在用的 11 条样式迁入 `Fc2By123AvPlugin.initCss`（123av 弹窗才是实际消费者）；剔除 4 条孤儿 CSS `.fancybox-container/.movie-poster-container/.movie-trailer/.movie-error`。
+- **新门 `tests/verify_dead_code.js`（127 N-4，33 条）**：负向门——2.9.14 的 18 个符号 + 2.9.15 的 8 个符号在 src 整词计数必须为 0、4 条孤儿 CSS 不得出现在 `<style>` 块内；文件头写明 **DEAD 清单只减不增**；含负对照（注回 4 符号必红 4 条）与活方法保护（`searchMovieId`/`Fc2By123AvPlugin.handleLongImg` 必须仍在）。支持 `JAVMT_SRC` 指向副本。
+- **门侧配套**：`verify_tierf_ui` F-5 原「handleMagnets 磁力 a 套色」断言改为「该模板已随死码删除」；`verify_v291_lazylib` L5-3 `await buildSignature()` 计数 8→5（3 处随 N-3 死接口消失）。
+- **文档（N-6/N-7/N-8/N-11/O-1/O-3）**：详解 4 处失实修正；行数统一 ReadAllLines 口径；@connect 口径写死「指令行」（2.9.14 实际 33→31，与审查方一致，此前「35→33」是把 2 条注释计入）；`tests/README.md` 当前口径改指 127/128；技术债删 `tests/_*` 误报条（`.gitignore:12` 已排除）、M12 条补失效条件。
+- `node --check` EXIT=0；**43 门 1932 PASS / 0 FAIL**（1899 + 新门 33；tierf_ui 45、lazylib 47）；真机未验，0 外部进程、无需 Sweep。
+- 指纹：20438 行 / 1276657 字节 / CR=0 / sha256 `634A6C268F36FA3BCF7EE65C5ECD696B3512C234608B8EDD9C25EAFD1A5CB0FA`；反馈与证据见 `notes/V2.9.2/128-V2.9.15-实施方-127返修施工记录.md`。
+
 ## 2026-12-04 — 2.9.14：123/124 审查返修
 
 - **死码清理（124 C-1/C-2/C-3/C-6/C-10）**：删 18 个零调用符号，-384 行 / -23037 字节（21004→20620 行）：`openFc2Dialog`（123 行，连带其专属 `.movie-not-found/.icon-warning/.icon-error` 样式）、`downloadFileInChunks`（77）、`parseBTSOW`（33）、`loadScore`（32）、`addCookie`（19）、`getMovie`（17）、`getCurrentStarUrl`+`parseUrlId`（15）、`jvActDetailReviewRoot`（10）、`jvSyncMergeChangeMap`（10）、`updatePageUrl_old`（7）、`__jvSettingVerProbe`（5）、`JV_SYNC_TOMBSTONE_EDGE`（5）、`jvEmbyHit`（3）、`simpleId`（3）、`reBuildSignature`（3）、`jvImportMarkNameForKey`（4）、`batchRemoveBlacklistCars`。
