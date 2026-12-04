@@ -16,7 +16,13 @@
  *
  * 验什么：A 整词/前缀计数=0；B 候选集−白名单=∅；C 打印值==常数。
  * 不验什么：不断言活符号存在（verify_no_dead_wiring.js 的职责）；不做 owner-aware 分析（137 S-3 明确否决）；
- *   粗扫只认「行首恰 4 空格」的 class 成员（DEF_RE）——单行 class `class X { m(a){…} }`、对象字面量方法、箭头函数属性不在口径内；
+ *   粗扫只认「行首恰 4 空格」的 class 成员（DEF_RE）——单行 class `class X { m(a){…} }`、箭头函数属性不在口径内；
+ *   **对象字面量方法**：4 空格缩进的 `name(a) {` 形态会被 DEF_RE 捕获（141 探针 C 红），但 `name: value` 属性形态不捕获（141 T-1 的 javDbApi.buildSignature 死属性即此类盲区）；
+ *   不验：getter / setter（`get name()` / `set name(v)`）；
+ *   不验：私有方法（`#name()`）；
+ *   不验：生成器方法（`*name()`）；
+ *   不验：箭头函数属性（`name = (a) => {}` / `name: async (a) => {}`）；
+ *   理由：DEF_RE 只认 "4 空格 + [static] [async] + 普通名 + (...) + {" 这一种（141 T-2 甲方案：只补声明不改判据；扩 DEF_RE 留下一轮并须重算常数）。
  *   粗扫对「非调用式活着」形态（.bind / X: X / typeof X）主动放行，对「只在字符串里被引用」只 WARN 不 FAIL（139 两级判据）。
  *
  * 已知盲区（写明，不假装覆盖）：框架钩子 handle/initCss/getName 靠名字调用，B 对它们失明；
@@ -242,7 +248,12 @@ ck(SCAN.unique === EXPECTED_UNIQUE, "S-count-unique", "unique=" + SCAN.unique + 
     //   getCar(:1264) 注释 :1269 称「有两个调用点」已过时；removeNewVideoList(:1510) 注释 :1562 称「已在队列内调用」也查无调用。
     //   139 K-6 把 removeNewVideoList 列为「体内回调判活」样本，实测不成立。两条均为真·死码候选，**本轮不删**（超出 139 授权范围），
     //   登记为 KNOWN_DEAD 停在 WARN，交 141 审查方复核后再决定删除或加白名单。与 R-5（handlePlayback/handleTop 停 WARN）同一处理。
-    const KNOWN_DEAD = { getCar: "注释 :1269 称两处调用，实测 0（verify_write_key.js:32 有字面断言，删前须同步门）", removeNewVideoList: "注释 :1562 称队列内调用，实测 0；139 K-6 样本误判" };
+    // 141 T-5：删任一 KNOWN_DEAD 项前的固定流程——先 `findstr /s /c:"<名字>" tests\*.js`，把命中的门逐条列进施工记录（名字会以
+    //   slice('async X(') 子串形态出现在门里，符号表扫不到）。两条各牵动两条门，不止一条：
+    const KNOWN_DEAD = {
+        getCar: "注释 :1269 称两处调用，实测 0；verify_write_key.js:32 有方法体字面断言，删前须同 commit 改断言 + 新增 getCarFast 正向断言（141 T-3，已加）；src:1268-1272 过时注释随删（141 O-3）",
+        removeNewVideoList: "注释 :1562 称队列内调用，实测 0；verify_v296_stage2.js:423-424 有 slice + 正则断言（141 实测改名后 pass=216 fail=1），删前须同 commit 改该断言或整条移除；139 K-6 样本误判"
+    };
     ck(hard.filter(h => !(h.split("(")[0] in KNOWN_DEAD)).length === 0, "S-dead-hard", hard.filter(h => !(h.split("(")[0] in KNOWN_DEAD)).length ? "疑似死方法（剥串后零引用）：" + hard.filter(h => !(h.split("(")[0] in KNOWN_DEAD)).join(" ; ") : "剥串后零引用的非钩子方法=0（KNOWN_DEAD 另计 WARN）");
     for (const h of hard.filter(h => h.split("(")[0] in KNOWN_DEAD)) { warn++; console.log("WARN S-known-dead-" + h.split("(")[0] + " | 已识别死码候选·本轮不删：" + h + " | " + KNOWN_DEAD[h.split("(")[0]]); }
     // 137 K-6 样本验收：三个「非调用式活着」必须判活（不进 hard）；removeNewVideoList 实测为 KNOWN_DEAD（见上），不再作 alive 样本

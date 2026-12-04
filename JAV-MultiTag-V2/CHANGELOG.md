@@ -1,3 +1,12 @@
+## 2026-12-04 — 2.9.17：141 审查返修（死属性收尾 + 门补漏）
+
+- **T-1 `javDbApi.buildSignature` 死属性删除（P1）**：2.9.16 收敛 javDbApi 9→5 时漏掉属性形态的 `buildSignature: buildSignature,`（`javDbApi.buildSignature` 全文件 0 调用）。删除后 javDbApi 为 **4 成员**（getReviews/searchMovieId/related/removeSignature）；`buildSignature` 函数本体与 `await buildSignature()` 两处调用（getReviews/related）不动，`buildSignature` 整词计数 4→3。暴露死码门对 `name: value` 对象字面量属性结构性失明，门头已补声明。
+- **T-3 `getCarFast` 补门（P2）**：`verify_write_key.js` 新增正向断言「getCarFast 快路径存在」（定义 + `storageManager.getCarFast(` 调用），61→**62**。此前 getCar（死）有字面断言、其唯一替代 getCarFast（活，src:10353/:12206）零断言。
+- **T-2 死码门口径声明补全（P2，甲方案只补声明不改判据）**：门头「不验」补 getter/setter、`#private`、`*generator`、箭头函数属性四类；并注明对象字面量 4 空格方法可抓、`name: value` 属性不抓。
+- **T-5 KNOWN_DEAD 前置条件补全（P3）**：`getCar` → `verify_write_key.js:32`；`removeNewVideoList` → `verify_v296_stage2.js:423-424`（141 实测改名后 pass=216 fail=1）。新增固定流程：删任一 KNOWN_DEAD 项前先 `findstr /s /c:"<名字>" tests\*.js` 把命中的门逐条列进施工记录。
+- **T-4/T-6/T-7 文档**：140 记录空体 `handle() {}` 2→3 处（补 BasePlugin :8691）；索引 140 行压至 ≤200 字符、状态改「有效」；审查方认账 139 的 436/329 为推算错误，口径统一「以门实跑输出为准」（425/324）。
+- `node --check` EXIT=0；43 门 **1970 PASS / 0 FAIL**（write_key +1）；指纹 20139 行 / 1259677 字节 / CR=0 / sha256 `4D1B9A207EB83B68AB7D53D76A5E761C8A8EB8C43CBDB78497C31A0A25325D9D`；真机未验；详见 `notes/V2.9.2/143`。
+
 ## 2026-12-04 — 2.9.16：131/134/137/139 审查返修（免VIP 移除 + 死码门重构）
 
 - **免VIP 功能移除（用户拍板放弃，M-7 走 C；139 §八）**：删 `HitShowPlugin`（原 :9770-9819）+ `TOP250Plugin`（原 :9821-10020）——两插件 `handle()` 自基地期起为空体，`processPlugins` 只调 `handle`，229 行永不可达；连带删别名表 `HitShowPlugin: HitShowPlugin` 与 `pluginManager2.register` 两行（K-3 同 commit，否则启动 IIFE ReferenceError）。`@description` 删「免VIP查看热播、Top250排行榜、」14 字（K-5）。

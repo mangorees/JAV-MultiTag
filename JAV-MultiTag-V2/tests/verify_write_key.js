@@ -30,6 +30,8 @@ ok("_handleSingleCar 增量维护索引", /jvCarListKeyIndexAdd\(carList, carKey
 ok("_handleSingleCar 先算 carKey2", /const carKey2 = jvCarListKeyOf\(carNum2\);/.test(t));
 
 ok("getCar 走归一 key", /return jvCarListFindByKey\(await this\.getCarList\(\), carNum2\);/.test(t));
+// 141 T-3：getCarFast 是 getCar 的唯一替代路径（src:10353 / :12206 两处调用），此前 43 门对它零断言。
+ok("getCarFast 快路径存在（getCar 的唯一替代实现）", /async getCarFast\(carNum2\) \{/.test(t) && /storageManager\.getCarFast\(/.test(t), "actual: getCarFast 定义或调用缺失");
 ok("updateCarInfo 走归一 key", /let carData = jvCarListFindByKey\(carList, carNum2\);/.test(t));
 ok("removeCar 按归一 key 过滤", /const updatedList = carList\.filter\(\(car => jvCarListKeyOf\(car\.carNum\) !== _rmKey\)\);/.test(t));
 ok("batchRemoveCars 字面或归一 key 命中都删",
