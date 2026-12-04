@@ -67,9 +67,9 @@ ok("L4-5 自检函数体内不抛异常", selfCheck.indexOf("throw") < 0);
 ok("L4-6 启动尾调用了一次 jvRequireSelfCheck", countOf("jvRequireSelfCheck();") >= 1, "actual=" + countOf("jvRequireSelfCheck();"));
 
 console.log("=== 五、四个调用点的守卫仍在且有降级 ===");
-ok("L5-1 md5 守卫在 buildSignature 内", grab("async function buildSignature() {").indexOf("jvLazyLib(\"md5\")") >= 0);
+ok("L5-1 md5 守卫在 buildSignature 内（2.9.16 起 md5 仅服务评论 getReviews 与相关清单 related 两条鉴权链）", grab("async function buildSignature() {").indexOf("jvLazyLib(\"md5\")") >= 0);
 ok("L5-2 md5 缺失时抛明确错误（不静默返回坏签名）", grab("async function buildSignature() {").indexOf("throw new Error(\"md5") >= 0);
-ok("L5-3 5 个调用点本来就是 await buildSignature()（原 8 处，javDbApi.getMovieDetail/getMagnets 两方法共 3 处随 2.9.15 死码删除，见 notes/V2.9.2/127 N-3）", countOf("await buildSignature()") === 5, "actual=" + countOf("await buildSignature()"));
+ok("L5-3 2 个调用点本来就是 await buildSignature()（原 8 处：2.9.15 删 getMovieDetail/getMagnets 共 3 处，见 notes/V2.9.2/127 N-3；2.9.16 免VIP 移除随 HitShowPlugin/TOP250Plugin 删 playback/login/top250 共 3 处，见 notes/V2.9.2/137 §八；getReviews/related 两处保留——评论与相关清单的唯一鉴权）", countOf("await buildSignature()") === 2, "actual=" + countOf("await buildSignature()"));
 ok("L5-4 新 Tabulator 共 4 处", countOf("new Tabulator(") === 4, "actual=" + countOf("new Tabulator("));
 ok("L5-5 四处都有 tabulator 守卫", countOf("await jvLazyLib(\"tabulator\")") === 4, "actual=" + countOf("await jvLazyLib(\"tabulator\")"));
 ok("L5-6 四处都有降级文案", countOf("表格组件未就绪") >= 4, "actual=" + countOf("表格组件未就绪"));

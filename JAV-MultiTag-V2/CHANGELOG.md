@@ -1,6 +1,27 @@
+## 2026-12-04 — 2.9.16：131/134/137/139 审查返修（免VIP 移除 + 死码门重构）
+
+- **免VIP 功能移除（用户拍板放弃，M-7 走 C；139 §八）**：删 `HitShowPlugin`（原 :9770-9819）+ `TOP250Plugin`（原 :9821-10020）——两插件 `handle()` 自基地期起为空体，`processPlugins` 只调 `handle`，229 行永不可达；连带删别名表 `HitShowPlugin: HitShowPlugin` 与 `pluginManager2.register` 两行（K-3 同 commit，否则启动 IIFE ReferenceError）。`@description` 删「免VIP查看热播、Top250排行榜、」14 字（K-5）。
+- **javDbApi 9→5 方法（S2，与 lazylib 门同 commit）**：删 `playback/login/top250/markDataListHtml` + `_updateImgServer`（同行 `const` 拆开）；`removeSignature` 后 `},`→`}`。**三保不动**：`buildSignature`+`md5` @require+`JV_LAZY_LIBS.md5`、`apiUrl`+`@connect jdforrepam.com`、`getReviews/related/searchMovieId/removeSignature`（评论与相关清单唯一鉴权）。`await buildSignature()` 5→2（仅 getReviews/related）。
+- **K-4**：`shouldDisablePaging` 保留 `handlePlayback=1`/`handleTop=1` 两条 URL 防御（防历史链接触发瀑布流），上方加注释。
+- **M-8（131）**：`:13651`/`:13667` 两处 `this.getBean("Fc2By123AvPlugin").open123AvFc2Dialog(...)` 改为先取 bean 再三元判空，兜底 `jvWarn("Fc2By123AvPlugin 未注册，跳过 123av 弹窗", carNum2)`（R-7：不用 console.warn，console.warn 行数 14→14 不增）。
+- **M-12**：`Fc2By123AvPlugin.initCss` 头注释补 `.layui-layer-title 非孤儿`（layui 运行时注入类，`skin:"movie-detail-layer"` 使用）。
+- **死码门 `verify_dead_code.js` 33→70 条**：
+  - M-1：`src.match(re,"g")` 第二参被丢弃 → `new RegExp(source,"g")`；自证 D-0m「zzQ×3 计数=3」。
+  - M-3/M-4：D3 由「剥串后匹配」（R-1：本项目 CSS 全在 JS 字符串里，剥串=删待检对象，恒绿）改**原文匹配** `\.sel[^{}"'`\n]{0,40}\{`（`{` 锚定），保留 `<style>` 兼容路径；四层自证：裸串必红 / `<style>` 包裹必红 / 注释无 `{` 不误伤 / 注释带 `{` 必红（134 R-1 HTML 注释反向自证）。
+  - M-2b 扁平粗扫两级判据：口径写死 `SCOPE`（4-space / ctor excluded / static included / async included / getset none / anchor off / one-line-body included）+ 关键字排除；门首行打印 `[scope]`/`[count]`，常数断言 **methods=425 unique=324**（139 手算 436/329 不可复现，取门自身可复现输出，差异登记技术债待 141 重推）。级 1 剥串后整词计数 ≤ 定义数且无 `.bind/X:X/typeof` 活形态 → **FAIL**；级 2 只在字符串里被引用 → **WARN**。掩码器（递归下降 ' " ` 三模式 + 注释抹空 + `${` 深度栈 + 正则字面量启发式）四自证 Z-mask-methods/brace/template/parse（V8 `vm.Script`），任一不过门 exit 1（R-6）。K-6 样本 `parseU3C3/parseSukebei/_handleGlobalEscKey` 判活；P-1 探针多行形态进 hard 并点名；有调用新类不进 hard。
+  - M-8 门侧：D-0g（两处判空形态）+ D-0g2（无直链）。
+  - D-0 由写死 `2.9.15` 改形状 `/@version 2\.\d+\.\d+/`（Q-2 甲）。
+  - `DEAD_2_9_16`：整词 5（`HitShowPlugin/TOP250Plugin/openLoginDialog/_updateImgServer/jhs_appAuthorization`）+ 前缀正则 3（`javDbApi\.(playback|top250|markDataListHtml)\s*\(`，Q-1：通用词整词会误伤，带括号形态在 `word()` 里 SyntaxError）+ 三保正向 `KEEP_2_9_16` 4（删后必须非 0）。
+  - **门首次真跑抓到 2 条新死码候选**：`getCar`（src:1264，注释称两处调用，实测 0；`verify_write_key.js:32` 有字面断言）、`removeNewVideoList`（src:1510，注释称队列内调用，实测 0；139 K-6 把它列为 alive 样本是误判）。**本轮不删**（超出 139 授权），登记 `KNOWN_DEAD` 停 WARN，交 141 复核。
+- **配套门**：`verify_v291_lazylib.js:72` L5-3 `===5`→`===2` + 注释（K-1：与 S2 同 commit）。
+- **负对照凭证**：注回 `HitShowPlugin` 类 → 红；裸串 `.movie-error{` → 红；`getBean` 直链 → 红；`javDbApi.top250(` → 红；多行死方法 → 三红点名。131 原文**单行** class 形态探针全绿——不在口径内（DEF_RE 只认行首 4 空格成员），文件头已写明。
+- 文档：README §0 / 详解 :5,:228,:322,:491-495,:835,:991 / 规格书 :349（6→5 项缓存，128 遗漏）,:653 / 验收手册 :134,:598 / 技术债 / tests README / 索引；128 修正 M-5「D1 17 条」→18、M-9「-183 行」→-182（ReadAllLines 口径 20620→20438）、M-11 复合选择器拆分记录、M-6 行号改标 V2.9.15 口径。
+- `node --check` EXIT=0；43 门 **1969 PASS / 0 FAIL**（1932 + dead_code 37）；真机未验；0 浏览器 / 0 服务，门串行单进程，GUARD_RESULT=CLEAN。
+- 指纹：20140 行 / 1259713 字节 / CR=0 / sha256 `FB7ADF3023191D8C47756A115856D69CAD57335D34CBA23109B6A647D53ADD02`；反馈与证据见 `notes/V2.9.2/140-V2.9.16-实施方-139返修施工记录.md`。步骤 0 已先把 V2.9.15 入库（commit 788b767）。
+
 ## 2026-12-04 — 2.9.15：127 审查返修（级联死码清理 + 新增死码门）
 
-- **级联死码清理（127 N-1/N-2/N-3/N-5，按审查方 §十二 顺序「先清后立门」）**：2.9.14 按符号删 18 项后遗留的整棵子树一并删除，20621→**20438 行**（ReadAllLines 口径，-183 行）：
+- **级联死码清理（127 N-1/N-2/N-3/N-5，按审查方 §十二 顺序「先清后立门」）**：2.9.14 按符号删 18 项后遗留的整棵子树一并删除，20620→**20438 行**（ReadAllLines 口径，-182 行；131 M-9 更正，原写 21004→20621/-183 为 LF+1 口径）：
   - N-1：`Fc2Plugin.loadData` 及其独占的 `handleMovieDetail/handleLongImg/handleMagnets` 整块（118 行；入口 `openFc2Dialog` 已于 2.9.14 删除）。`openFc2Page` 为活方法（3 处调用）保留；`Fc2By123AvPlugin.handleLongImg` 是另一类的活方法（`loadData` 调用），未动。
   - N-2：`HitShowPlugin.getStarRating/appendScoreHtml`（14 行）+ 设置面板 `jhs_score_info` 缓存控件行（唯一读写方已删，控件点击无效——审查方推荐方案 A）。`<div class="score" id="score_${movie.id}">` 保留并加注释说明无填充方（方案 B2，基地期起即如此，非本轮回归）。
   - N-3：`javDbApi.searchMovie/getMovieDetail/getMagnets`（`searchMovieId` 为活方法保留，`buildSignature()` 调用点 8→5）。
