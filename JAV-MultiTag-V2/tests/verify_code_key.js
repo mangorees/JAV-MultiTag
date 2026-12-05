@@ -19,7 +19,7 @@ ok("已无硬写 V2.0.1", t.indexOf('JAV-MultiTag V2.0.1') < 0);
 ok("key 下划线收敛", /s\.replace\(\/\(\[0-9A-Z\]\)\[_-\]\(\?=\[0-9A-Z\]\)\/g, "\$1-"\)/.test(t));
 ok("variants 下划线收敛", /\.toUpperCase\(\)\.replace\(\/\(\[0-9A-Z\]\)\[_-\]\(\?=\[0-9A-Z\]\)\/g, "\$1-"\)/.test(t));
 ok("key 走前缀表补全字母段", /const full = JV_CODE_PREFIX_MAP && JV_CODE_PREFIX_MAP\[cd2\[1\]\];/.test(t));
-ok("版本号形状 2.x.y 或 2.x.y-test.N", /\/\/ @version\s+2\.\d+\.\d+(-test\.\d+)?/.test(t));
+ok("版本号形状 x.y.z 或 x.y.z-test.N（只锁形状不锁值，参照 verify_cross_tab_guard.js:881）", /\/\/ @version\s+\d+\.\d+\.\d+(-test\.\d+)?/.test(t));
 
 /* ---------- 行为 ---------- */
 const s = t.indexOf("const JV_CODE_PREFIX_ROWS");

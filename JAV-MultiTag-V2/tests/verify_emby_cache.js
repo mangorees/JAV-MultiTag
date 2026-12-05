@@ -34,7 +34,7 @@ ok("jvEmbyGetTerm 命中直接 return", /if \(cached !== undefined\) return cach
 ok("fetch 成功后写缓存", /const j = await resp\.json\(\);[\s\S]{0,120}?jvEmbyCacheSet\(term, cfg, headers, j\);/.test(t));
 ok("GM 回落后写缓存", /const resp2 = await window\.gmHttp\.get[\s\S]{0,160}?jvEmbyCacheSet\(term, cfg, headers, resp2\);/.test(t));
 ok("重置跨源授权清缓存", /jvEmbyCacheClear/.test(t.slice(t.indexOf("async function jvResetXhrAuth"), t.indexOf("async function jvResetXhrAuth") + 900)));
-ok("版本号形状 2.x.y 或 2.x.y-test.N", /\/\/ @version\s+2\.\d+\.\d+(-test\.\d+)?/.test(t));
+ok("版本号形状 x.y.z 或 x.y.z-test.N（只锁形状不锁值）", /\/\/ @version\s+\d+\.\d+\.\d+(-test\.\d+)?/.test(t));
 
 /* ---------- 行为断言：抽真实源码跑 ---------- */
 const s = t.indexOf("// ===== V2-EMBY-DUP-START =====");

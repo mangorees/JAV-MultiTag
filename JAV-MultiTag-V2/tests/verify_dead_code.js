@@ -86,7 +86,10 @@ const FRAMEWORK_HOOKS = Object.freeze({
 //   2.9.16 施工实测（S1/S2 后，node 独立复算与门输出一致）：methods=425 unique=324。
 //   差 11/5 的来源是 139 §三 PowerShell 原型的关键字集/正则与本门 DEF_RE 不完全相同（具体哪 5 个名字见 140 施工记录 §口径差异）。
 //   按 139 R-2「口径写死在门里由门打印」原则，常数取门自己的可复现输出；审查方若要改口径，改 DEF_RE/SCOPE 并同步此处。
-const EXPECTED_METHODS = 425, EXPECTED_UNIQUE = 324;
+// 3.0.0-test.6 入库（S-1 avbase 修复）：src 新增 4 个方法（_jvNoteEmptyCarNum / _jvFlushEmptyCarNumWarn /
+//   _jvPageCarNumProbe / _jvWarnNonListPage），门实测 methods 425→429、unique 324→328，增量 4/4
+//   与新增方法数一致（无方法被掩盖/重复计入）；按本节既定规则同步口径常数（与 test/tests 副本一致）。
+const EXPECTED_METHODS = 429, EXPECTED_UNIQUE = 328;
 
 function scanMethods(text) {
     const lines = text.split("\n"), perName = Object.create(null), sites = Object.create(null);
@@ -154,7 +157,7 @@ console.log("[scope] indent=" + SCOPE.indent + " ctor=" + SCOPE.ctor + " static=
 console.log("[count] methods=" + SCAN.methods + " unique=" + SCAN.unique + " masked_methods=" + SCAN_M.methods);
 
 // M-1 / 139 Q-2：版本断言改形状匹配，不再写死 2.9.15
-ck(/@version 2\.\d+\.\d+/.test(src), "D-0", "@version 形状 2.x.y 存在（不写死小版本，升版不再误红）");
+ck(/@version \d+\.\d+\.\d+/.test(src), "D-0", "@version 形状 x.y.z 存在（只锁形状不锁值，升版不再误红）");
 // M-1 自证：计数器对多次出现必须计准（修前 match(re,"g") 第二参被丢弃，恒 0/1）
 ck(count("zzQ zzQ zzQ", word("zzQ")) === 3, "D-0m", "计数自证：zzQ×3 计数=" + count("zzQ zzQ zzQ", word("zzQ")) + "（期望 3）");
 // 139 Q-1 自证：word() 对带括号/点号入参不抛

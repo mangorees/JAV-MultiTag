@@ -41,7 +41,7 @@ ok("迅雷入口改为异步多形态", /async searchXunLeiSubtitle\(carNum2\)/.
 ok("迅雷按候选循环", /for \(let _i = 0; _i < _list\.length; _i\+\+\)/.test(t) || /for \(var _i = 0; _i < _list\.length/.test(t));
 ok("迅雷请求做了 encodeURIComponent", /name=\$\{encodeURIComponent\(_list\[_i\]\)\}/.test(t));
 ok("迅雷命中即 break", /break;/.test(t));
-ok("版本号形状 2.x.y 或 2.x.y-test.N", /\/\/ @version\s+2\.\d+\.\d+(-test\.\d+)?/.test(t));
+ok("版本号形状 x.y.z 或 x.y.z-test.N（只锁形状不锁值）", /\/\/ @version\s+\d+\.\d+\.\d+(-test\.\d+)?/.test(t));
 
 /* ---------- 2. 行为：切真实实现 ---------- */
 const keyStart = t.indexOf("const JV_CODE_PREFIX_ROWS");

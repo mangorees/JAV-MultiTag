@@ -105,7 +105,7 @@ for (const [x, y] of SAME_KEY) {
 /* ---------- 版本号 ---------- */
 console.log("=== 版本号 ===");
 const ver = (t.match(/\/\/ @version\s+(\S+)/) || [])[1] || "";
-ok("@version 是 2.x.y 或 2.x.y-test.N", /^2\.\d+\.\d+(-test\.\d+)?$/.test(ver), "ver=" + ver);
+ok("@version 是 x.y.z 或 x.y.z-test.N（只锁形状不锁值）", /^\d+\.\d+\.\d+(-test\.\d+)?$/.test(ver), "ver=" + ver);
 
 console.log("=== RESULT ===");
 console.log("pass=" + pass + " fail=" + fail);

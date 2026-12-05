@@ -1,3 +1,28 @@
+## 2026-12-05 — 3.0.0-test.6：avbase 番号提取修复 + 非列表页静默 + 空号日志去重 + 首页白名单 + EMBY 读数修正（test.1~test.6 批次入库）
+
+- **D1 卡片番号提取（严重，avbase 四类列表页 0/30）**：旧 `cardCarNum` 取 `div[dir="rtl"] span` 的 `.last()`，而同一容器既是六态键注入锚点（`tagSel`/`toolBoxAnchor`）——插件自身注入的弹层把番号 span 挤出末位。改为只认 `div[dir="rtl"] span.font-bold` 且排除自身注入子树 `.jv-newsite-toolbox`（`src:924-930`）。真机：`/works` 173/175（2 卡站点本身无号）、`/works/recent` 30/30、`/makers/Flower88` 30/30、`/talents/<id>` 28/28。
+- **D2 首页被判非列表且零日志（中）**：`isList` 路径白名单不含 `/`，avbase 首页 24 张卡被静默跳过。补 `|| p === "/"`（`src:926`）并在整页判非列表时打一条 `doFilter.skipNonList` warn。真机首页 24 卡/24 链接、`doFilter` 正常跑。
+- **D3 空号 warn 计数口径（小）**：`×N` 原为取数调用次数（30 卡×3 条循环=90、175 卡=525）而非卡片数。改为 `_jvNoteEmptyCarNum(channel, el)` 按节点去重（`src:9548`/`9552-9560`/`9567-9568`），`doFilter` 收尾强制 flush（`src:13798`/`13803`）。真机 `/works` 文案 ×2 = 实际 2 张无号卡。
+- **整页判据 + 聚合**：新增 `_jvPageCarNumProbe`/`_jvWarnNonListPage` 等 4 个方法；整页 itemSelector 命中>0 而非空番号=0 时只记一条 warn 并 `return`（`src:13771-13775`），`finally` 的 `doFilter.total/rounds` 与两打点保留（`src:13783-13785`）。
+- **EMBY 读数三修**：① `doFilter-EMBY查重` 只在真进批处理时记录（`_jvEm0` 守卫，`src:13960` 前）；② `jvEmbyVisibleRefresh` 加同页番号签名 1200ms 去抖；③ `jvApplyHighlight` 仅对未描边卡 `outlined++`。真机重复「EMBY 查重高亮」javdb 3→0、javbus 6~28→0。
+- **门侧**：`tests/verify_dead_code.js:89` 口径常数 425/324→429/328（新增 4 方法，增量 4/4 与方法数一致）；`tests/run_gates.ps1` 原生进程捕获改 .NET Process + cmd 重定向（本机沙箱禁命名管道，原写法 43 门全灭 PASS=0）。
+- **验证**：`node --check` exit=0；根 `tests/run_gates.ps1` 对 `src/` 真跑 **43 门 PASS=1970 / FAIL=0 / WARN=2 / TIMEOUT=0 / exit!=0=0**（SHA_SAME=True、GUARD_RESULT=CLEAN）；test 副本 PASS=1945/FAIL=0（门集不同）。三站真机（用户装 test.6）见 README §0「实机验证」行与 `test/tests/_s1_matrix_test04.md`。
+- **指纹**：20881 行 / 1318468 字节 / 纯 LF（CR=0）/ sha256 `41B7306B08BDD4DFBCC91C35CC228B3A14B32AD1A3E9E08EA5079F4416A96846`。
+- **注**：下方 2026-12-05「3.0.0 V3 施工」条目对应另一构建（20448 行 / sha `B8030941…`），其 `jvRepaintCode`/`optimisticPaint` 在当前 `src/` 整词命中 0（未合入）；本版以 2.9.17 + 本批为基线，合并计划见 `notes/V3.0.0/145`。
+
+## 2026-12-05 — 3.0.0：V3 施工（乐观 UI + 局部重画 + 图片高度降频 + 版本门只锁形状）
+
+- **T-23 乐观更新（列表页六态热键）**：`handleAction` 重写（`src:13663` 起）。旧写法 `parseActressName`（内部 `gmHttp.get` 一次详情页）在 `saveCar` 之前 `await`，按键到看见变化隔着一次网络往返。现改为「① 先画 → ② 再存 → ③ 后台补 names → ④ 最后广播」：`optimisticPaint`（`src:13647`）当场改这一张卡的 `.status-tag`，`jvRepaintCode`（`src:4048`）补画已挂链接，`window.refresh()` 保持在 `src:13736` 独立成句、任何 try 之外。
+- **T-402 软更新模式**：`_paintStatusTag` 加第 7 形参 `opts`（`src:13388`），`opts.soft` 分支（`src:13432`）只改 `data-tip` / 文本 / `style` 三个位、**不 remove 不重建**，无旧徽标时返回 0（「改」不是「造」）。`.status-tag` 的 `remove()` 仍**恰 2 处**（`src:13397` 空 tag 分支、`src:13449` 重建前）。
+- **T-24 回滚值改取卡片 DOM**：`oldStatus` 优先 `jvStatusFromCard`（`src:4641`，从已渲染 `.status-tag` 文本反查），`jvStatusSnapshotGet` 只作兜底（快照 R-2 只在启动建一次、写库不更新，拿它当回滚值会把正确徽标画错）。`src:13673`-`src:13677`。
+- **T-27 回滚不擦正确徽标（P1）**：取不到旧状态且这张卡本来有徽标时，回滚改为只告警不动（`oldHadTag` 守卫，`src:13685` / `src:13711`-`src:13720`）。否则 `optimisticPaint("")` 会走空 key → `IS_WAIT_CHECK`（`text` 为空）→ `src:13397` remove，把用户看得见的正确徽标擦成无状态。
+- **T-23 新增 `jvRepaintCode(carNum, status)`**（`src:4048`）：三路取锚点（`__jvTitleLinks` 原始串 → 归一键 → 按 `data-jv-code` 精确查询，带 `i` 标志防大小写、`catch` 回落「原样/小写」双形态），逐锚点就地改 `data-jv-status` / `data-jv-state-icon` 与 `.jv-state-icon`，尊重 `data-jv-emby`，全函数 try/catch 不外抛。
+- **T-23 新增 `jvBackfillCarNames(carNum, name)`**（`src:4151`）：走 `jvSerialWrite` + `jvSetItemCore`，只改 `names` 不动 `status`。
+- **B1-b 图片高度整理降频**：`getVisibleImageItems` 加第 3 参 `opts.skipDone`，`logImageHeightsByRow` 传 `{ skipDone: true }`，已整理过的卡片挂 `data-jv-height-done="1"` 跳过；全部已 done 时**整体提前返回**（不做 removeProperty→offsetHeight→setProperty 那一轮）。50 张卡第二次 `doFilter` 实测对照：`removeProperty` 100→0、`offsetHeight` 50→0、`getBoundingClientRect` 50→0。新增 `jvClearHeightDone()`（`src:19210`），在 `applyImageMode`（`containerColumns` / `enableVerticalModel` 变更）与 `jvBindDelegates` 的 resize 去抖（`src:5419`）里清标记。
+- **门：9 个版本正则改为「只锁形状」**：`verify_code_key.js:22`、`verify_code_prefix.js:108`、`verify_dead_code.js:157`、`verify_emby_cache.js:37`、`verify_emby_merge.js:42`、`verify_overwrite_guard.js:24`、`verify_reset_auth.js:62`、`verify_search_terms.js:44` 一律 `2\.\d+\.\d+` → `\d+\.\d+\.\d+`（参照 `verify_cross_tab_guard.js:881` 既有写法）；`verify_v291_lazylib.js:88` 保留 2.x 原下界（≥2.9.2）仅新增大版本分支。**负对照**：把 `@version` 临时改成 `abc`，9 门全部转红（9/9），改回后 sha256 复原。
+- **出包**：`dist/JAV-MultiTag-V3.0.0.user.js`（src 逐字节副本，未压缩未加工）+ `dist/SHA256.txt`。`node --check` exit=0。
+- `node --check` EXIT=0；43 门 **1970 PASS / 0 FAIL**（断言总数与 2.9.17 一致，门数 43 不变）；指纹 20448 行 / 1280868 字节 / CR=0 / sha256 `B8030941BC29882113350B8F38FF2B7D3485251F2C0A9AA0C5CFB5181D7ED47A`。**Tampermonkey 实机未验**。
+
 ## 2026-12-04 — 2.9.17：141 审查返修（死属性收尾 + 门补漏）
 
 - **T-1 `javDbApi.buildSignature` 死属性删除（P1）**：2.9.16 收敛 javDbApi 9→5 时漏掉属性形态的 `buildSignature: buildSignature,`（`javDbApi.buildSignature` 全文件 0 调用）。删除后 javDbApi 为 **4 成员**（getReviews/searchMovieId/related/removeSignature）；`buildSignature` 函数本体与 `await buildSignature()` 两处调用（getReviews/related）不动，`buildSignature` 整词计数 4→3。暴露死码门对 `name: value` 对象字面量属性结构性失明，门头已补声明。

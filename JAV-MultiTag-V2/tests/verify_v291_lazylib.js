@@ -85,7 +85,9 @@ ok("L6-1 旧的误导文案「网络不通或被站点 CSP 拦截」已全部清
 ok("L6-2 新文案指明是 @require 未加载并给出处置", t.indexOf("请在 Tampermonkey 中重新安装本脚本") >= 0 || t.indexOf("可在 Tampermonkey 中重新安装本脚本") >= 0);
 // V2.9.3 修订：本门原来写死 "// @version 2.9.2"。2.9.3 只是把回滚成果继续带着往前走，不改变本门
 // 要守的东西（@require 回滚必须还在），所以改成「2.9.2 或更高」的形状断言，避免每次升版都要动它。
-ok("L6-3 头部 @version 已升至 2.9.2 或更高", /\/\/ @version\s+2\.(?:9\.(?:[2-9]|\d{2,})|[1-9]\d\.\d+)/.test(t));
+// V3.0.0 修订：只放宽「大版本号」这一维（3.x 起亦放行），2.x 的原有下界（≥2.9.2）原样保留，
+// 不放宽其他判据——回退到 1.x 或更低的 2.x 仍然会红。
+ok("L6-3 头部 @version 为 x.y.z 形状且不低于 2.9.2（3.x 起大版本亦放行）", /\/\/ @version\s+(?:(?:[3-9]|\d{2,})\.\d+\.\d+|2\.(?:9\.(?:[2-9]|\d{2,})|[1-9]\d\.\d+))/.test(t));
 ok("L6-4 回滚理由已写进源码注释（防再次踩坑）", t.indexOf("USER_SCRIPT 隔离 world") >= 0 && t.indexOf("external_update_interval") >= 0);
 ok("L6-5 未引入 use strict", countOf("\"use strict\"") === 0);
 ok("L6-6 CSS 仍是运行期 importResource（与 JS 加载方式无关）", t.indexOf("toastify-js@1.12.0/src/toastify.min.css") >= 0 && t.indexOf("tabulator_semanticui.min.css") >= 0);

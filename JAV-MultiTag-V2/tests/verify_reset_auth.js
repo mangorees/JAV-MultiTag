@@ -59,7 +59,7 @@ ok("不 reload 页面", fnBody.indexOf("location.reload") < 0);
 
 /* ---------- 5. 版本号 ---------- */
 const vm = /\/\/ @version\s+(\S+)/.exec(t);
-ok("版本号是 2.0.5 或更高（R-44 起，F 系列继续递增）", !!vm && /^2\.\d+\.\d+(-test\.\d+)?$/.test(vm[1]), vm && vm[1]);
+ok("版本号是 x.y.z 形状（F 系列继续递增，只锁形状不锁值）", !!vm && /^\d+\.\d+\.\d+(-test\.\d+)?$/.test(vm[1]), vm && vm[1]);
 
 /* ---------- 5b. 自检判据：只认「JSON 可解析」，不把命中 0 当失败 ---------- */
 const probeBlock = fnBody.slice(fnBody.indexOf("var probe"), fnBody.indexOf("var text = lines.join"));

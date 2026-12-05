@@ -21,7 +21,7 @@ ok("查重改用 queryCodes", t.indexOf("jvMapLimit(queryCodes, limit,") >= 0);
 ok("建记录用 queryCodes", t.indexOf("jvBuildHasDownRecords(queryCodes, results,") >= 0);
 ok("全受保护时提前返回", /全部处于受保护状态（屏蔽\/看过），未改动任何数据/.test(t));
 ok("成功提示带跳过数", /跳过 \$\{skippedCodes\.length\} 个受保护番号/.test(t));
-ok("版本号 2.0.7 或更高（含 -test.N）", /\/\/ @version\s+2\.\d+\.\d+(-test\.\d+)?/.test(t));
+ok("版本号 x.y.z 或更高形状（含 -test.N，只锁形状不锁值）", /\/\/ @version\s+\d+\.\d+\.\d+(-test\.\d+)?/.test(t));
 
 /* ---------- 行为：从源码切出真实实现 ---------- */
 const STATUS = [

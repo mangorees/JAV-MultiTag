@@ -39,7 +39,7 @@ ok("jvRescan 不再直接排 jvOutlineVisibleLinks", schedBlock.indexOf("setTime
 const resetBlock = t.slice(t.indexOf("async function jvResetXhrAuth"), t.indexOf("async function jvResetXhrAuth") + 1200);
 ok("重置授权清 in-flight", resetBlock.indexOf("jvEmbyInflightClear") >= 0);
 ok("重置授权仍清响应缓存", resetBlock.indexOf("jvEmbyCacheClear") >= 0);
-ok("版本号形状 2.x.y 或 2.x.y-test.N", /\/\/ @version\s+2\.\d+\.\d+(-test\.\d+)?/.test(t));
+ok("版本号形状 x.y.z 或 x.y.z-test.N（只锁形状不锁值）", /\/\/ @version\s+\d+\.\d+\.\d+(-test\.\d+)?/.test(t));
 
 /* ---------- 行为 ---------- */
 const s = t.indexOf("// ===== V2-EMBY-DUP-START =====");
