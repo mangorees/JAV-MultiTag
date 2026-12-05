@@ -89,7 +89,9 @@ const FRAMEWORK_HOOKS = Object.freeze({
 // 3.0.0-test.6 入库（S-1 avbase 修复）：src 新增 4 个方法（_jvNoteEmptyCarNum / _jvFlushEmptyCarNumWarn /
 //   _jvPageCarNumProbe / _jvWarnNonListPage），门实测 methods 425→429、unique 324→328，增量 4/4
 //   与新增方法数一致（无方法被掩盖/重复计入）；按本节既定规则同步口径常数（与 test/tests 副本一致）。
-const EXPECTED_METHODS = 429, EXPECTED_UNIQUE = 328;
+// 3.2.0 发布（test.7~test.10 并入 src）：test07 新增 1 方法、test08 新增 5 方法 + 5 模块函数，
+//   门实测 methods 429→435、unique 328→334，与 test/tests 副本同一口径；其余批次只增注释/改实现。
+const EXPECTED_METHODS = 435, EXPECTED_UNIQUE = 334;
 
 function scanMethods(text) {
     const lines = text.split("\n"), perName = Object.create(null), sites = Object.create(null);

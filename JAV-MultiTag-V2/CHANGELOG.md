@@ -1,3 +1,16 @@
+## 2026-12-06 — 3.2.0 正式版：test.7~test.10 并入（六态徽标本页重绘 / prof 两段 / 翻译缓存 / 派生索引缓存 / 启动期 GM 镜像）
+
+- **B 六态键点后本页徽标实时更新**（test.7，用户 m01485）：新增 `ListPagePlugin._jvRepaintCardStatus($box2, carNum2, status)`（`src:14517` 起，紧跟 `_paintStatusTag`）：`TAG_STYLES` 映射六态 → `_paintStatusTag` → 同步卡内 `.jv-link/.jv-title-link` 的 `data-jv-status`/`data-jv-state-icon` + `jvMountStateIcon`（`data-jv-emby` 跳过）→ 写 `window.__jvStatusMap`；调用点在六态键委托（`src:18744` 附近）`window.refresh()` 之前，经 `getBean("ListPagePlugin")` 取实例，轻量站 try/catch 跳过。根因：`window.refresh` 只 `BroadcastChannel.postMessage`，广播不回自身 → 本页永不重绘。真机：avbase 42/71ms、javdb 284ms、javbus 269ms（改前 2.5s 仍空、需 reload）。
+- **A 导出耗时两段分记**（test.7）：`jvProfNewStats` 新增 `eeEmby:{total,n,outlined,marked,runs}`（`src:129`）；`jvProfSegText`（`src:216`）新增 `EMBY补标(EE后): 总/请求/描边/标记/轮数` 一行 + 口径提示。真机 avbase `/works` 改前实发 346 条请求却显示 0/0 → 改后两段各自成行。
+- **翻译缓存 A1–A5**（test.8，用户 m02183 / 172 号议案）：写入去抖 300ms + `pagehide/visibilitychange` 强制 flush、TTL 30 天 + LRU 3000 条、文本键 `zh-CN:ja:<title>` + 旧番号键懒迁移、在途去重 + 3 路并发、清理缓存兼容 `jhs_translate`。落点：`jvTrTextKey`（`src:13753`）、`jvLoadTranslateCache`（`src:13761`）、`jvTranslatePump`（`src:13803`）、`_jvScheduleTranslatePersist`/`_jvFlushTranslateCache`/`_jvPruneTranslateCache`/`_jvLookupTranslate`/`_jvStoreTranslate`。真机：avbase `/works` 逐卡翻译 6,667.7ms/175 次 → 30 卡 282–453ms（≈9.4–15.1ms/卡）；javdb 搜索页冷缓存 15 条 12,429ms → 4,875ms。
+- **B1/B3 派生索引缓存**（test.8）：`filterMovieList` 的 6 个 Set 改为按 `__jvListRev` + carList 引用 + 10 分钟 TTL 复用（`src:14079-14098`），新增 `setsHit/setsMiss` 打点；导出耗时新增 `缓存: 建集 命中=N 未命中=M 翻译缓存 条数/命中/未命中/旧键迁移`。边界（实测）：缓存挂在 document 内，**每次页面加载必 miss**，收益只在同页多轮（如 javbus 首页 2 轮）。§13.4「六路串行改 Promise.all」经核对不成立（早已并行），作废不改。
+- **A 启动期存储读优化**（test.9/test.10，172 §12）：`getSetting` 空缓存分支先同步读 GM 镜像（零 IndexedDB 事务），命中即用并把 IDB 校准挪到空闲；无镜像（首次安装）保留原三读。新增 `jvCalibrateSettingIdle`（`src:1708`）+ `__jvListRoundN` 首轮完成标记（`src:14042`）后再进 `requestIdleCallback`。真机冷启 setting 读：102.6/775.4/758.3ms → 23.6/54.8/31.6ms；doFilter 总 javdb −43%、javbus −36%；avbase +141ms（其 carList 变成该域第一笔 IDB 事务，吃冷盘首笔 60–350ms，已记账不追）。§12 B（三键合一 / Promise.all）被 5 条门断言否决，恢复原串行路径。
+- **门侧**：`tests/verify_dead_code.js:92` 口径常数 429/328→435/334（test.07 新增 1 方法 + test.08 新增 5 方法 + 5 模块函数，门实测 methods=435/unique=334），断言总数 +1。
+- **验证**：`node --check` exit=0；根 `tests/run_gates.ps1` 对 `src/` 真跑 **43 门 PASS=1971 / FAIL=0 / WARN=2 / TIMEOUT=0 / exit!=0=0**（SHA_SAME=True、GUARD_RESULT=CLEAN）；三站 13 页热机矩阵 + 冷启 3 次×3 站（`test/tests/_s1e_test10_verify.md`、`_t15_hot_test10.json`）。
+- **指纹**：21427 行 / 1338847 字节 / 纯 LF（CR=0）/ sha256 `536FAB6E32F14D6BBA99A38874EC68C749B242E0C8484E21B864BE3FFBC85F30`。
+- **出包**：`dist/JAV-MultiTag-V3.2.0.user.js`（src 逐字节副本）+ `dist/SHA256.txt` 追加行；本地交付件不入库（与既有 dist 做法一致）。
+- **未做 / 已知**：D6（avbase 库仅 75 条、与 43k 主库不同步）仅立案未修；avbase 冷启首笔 IDB 事务延迟未消；S-2 日志 L-1~L-6 未开工（用户要求探针先行）；六态 EMBY 补标时延矩阵列口径为早期采样，专项数据以 627/536ms 为准。
+
 ## 2026-12-05 — 3.0.0-test.6：avbase 番号提取修复 + 非列表页静默 + 空号日志去重 + 首页白名单 + EMBY 读数修正（test.1~test.6 批次入库）
 
 - **D1 卡片番号提取（严重，avbase 四类列表页 0/30）**：旧 `cardCarNum` 取 `div[dir="rtl"] span` 的 `.last()`，而同一容器既是六态键注入锚点（`tagSel`/`toolBoxAnchor`）——插件自身注入的弹层把番号 span 挤出末位。改为只认 `div[dir="rtl"] span.font-bold` 且排除自身注入子树 `.jv-newsite-toolbox`（`src:924-930`）。真机：`/works` 173/175（2 卡站点本身无号）、`/works/recent` 30/30、`/makers/Flower88` 30/30、`/talents/<id>` 28/28。

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.0.0-test.6
+// @version 3.2.0
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -117,7 +117,16 @@ function jvProfNewStats() {
         summary: {},
         boot: { importRecover: 0, migrateDb: 0, processCss: 0, processPlugins: 0, buildSnapshot: 0, loadLinkSetting: 0 },
         doFilter: { total: 0, rounds: 0, framework: 0 },
-        filterMovieList: { readData: 0, reduceSets: 0, cardLoop: 0, embyCheck: 0, embyN: 0, rounds: 0 },
+        /* 3.0.0-test.8 / B1：6 个状态 Set 跨轮缓存命中统计（setsHit/setsMiss 与 reduceSets 同轮对账，
+           命中时 reduceSets 应为 0ms —— 两者不自洽说明缓存键或失效链有问题）。 */
+        filterMovieList: { readData: 0, reduceSets: 0, cardLoop: 0, embyCheck: 0, embyN: 0, rounds: 0, setsHit: 0, setsMiss: 0 },
+        /* 3.0.0-test.8 / A1–A5：标题翻译缓存命中统计。条数在导出时现算，不常驻累加。 */
+        trCache: { hit: 0, miss: 0, migrated: 0 },
+        /* m01485-A（2026-12-05 真机）：EE 之后的 EMBY 兜底补标（jvEmbyMarkVisibleLinks +
+           jvOutlineVisibleLinks）原来完全没有打点 —— 导出耗时里只有 doFilter 批处理那一行
+           「EMBY查重 0ms 请求0个」，而同一页实际发出的 8096 请求绝大多数发生在这两段。
+           这里单独记账：批处理段与 EE 兜底段各记各的，不再互相冒充。 */
+        eeEmby: { total: 0, n: 0, outlined: 0, marked: 0, runs: 0 },
         /* V3.0.0-test02 计时口径拆分：doFilter-读取数据 真机稳定 125ms 下界，
            而 IDB 实测（005 报告）单次小键 0.2–0.6ms、car_list 2.7MB 单键 5.8ms、
            6 Set reduce 1.3ms —— 三项相加也到不了 125。必须拆开才追得下去：
@@ -201,7 +210,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.0.0-test.6";
+    return "3.2.0";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -218,9 +227,19 @@ function jvProfSegText() {
         out.push("取数拆分(" + (rd.count || 0) + "轮): dispatch=" + r2(rd.dispatch) + "ms  carList=" + r2(rd.carList) + "  keyword=" + r2(rd.filterKeyword) + "  blacklist=" + r2(rd.blacklist) + "  bcl=" + r2(rd.blacklistCarList) + "  setting=" + r2(rd.setting) + "  codeRules=" + r2(rd.codeRules) + "（各为累计，含同轮并发重叠，不可相加）");
         const fm = p.filterMovieList || {};
         out.push("filterMovieList: 读取=" + r2(fm.readData) + "ms  建集=" + r2(fm.reduceSets) + "ms  逐卡总=" + r2(fm.cardLoop) + "ms  EMBY查重=" + r2(fm.embyCheck) + "ms  EMBY请求数=" + (fm.embyN || 0) + "  轮数=" + (fm.rounds || 0));
+        /* 3.0.0-test.8 / B3：缓存命中率与代次，用来判断「建集 0ms」是真命中还是没跑。 */
+        const tc = p.trCache || {};
+        let _trN = 0;
+        try {
+            const _lp = window.pluginManager && window.pluginManager.getBean ? window.pluginManager.getBean("ListPagePlugin") : null;
+            if (_lp && _lp.cache) _trN = Object.keys(_lp.cache).length;
+        } catch (e) {}
+        out.push("缓存: 建集 命中=" + (fm.setsHit || 0) + " 未命中=" + (fm.setsMiss || 0) + "  翻译缓存 条数=" + _trN + " 命中=" + (tc.hit || 0) + " 未命中=" + (tc.miss || 0) + " 旧键迁移=" + (tc.migrated || 0));
+        const ee = p.eeEmby || {};
+        out.push("EMBY补标(EE后): 总=" + r2(ee.total) + "ms  请求=" + (ee.n || 0) + "个  描边=" + (ee.outlined || 0) + "张  标记=" + (ee.marked || 0) + "条  轮数=" + (ee.runs || 0));
         /* P-3：下面「处理页面」的口径是包含逐卡循环 + EMBY 查重 + 徽标自愈的整体段，
            与上面的 逐卡总 / EMBY查重 是包含关系，三行不可相加。此处显式提示，避免误读。 */
-        out.push("口径提示: 「doFilter-处理页面(含逐卡+EMBY)」= 逐卡总 + EMBY查重 + 徽标自愈，不可与上两行相加");
+        out.push("口径提示: 「doFilter-处理页面(含逐卡+EMBY)」= 逐卡总 + EMBY查重 + 徽标自愈，不可与上两行相加；「EMBY查重」只含 doFilter 批处理，「EMBY补标(EE后)」是按键/重渲染后的兜底段，两段独立、互不包含");
         const pc = p.perCard || {}, pk = ["getBoxCarInfo", "paintTag", "injectCard", "attachCover", "translate"];
         out.push("逐卡累计: " + pk.map((k) => { const v = pc[k] || {}; return k + "=" + r2(v.total) + "ms/" + (v.n || 0) + "次"; }).join("  "));
         const hf = p.heightFix || {};
@@ -1681,6 +1700,66 @@ function jvWriteMirrorSetting(settingObj, ver) {
         return false;
     }
 }
+/* V3.0.0-test.9（172 §12 A）：启动期镜像命中后的空闲校准。
+   三笔 IndexedDB 读（setting / setting_ts / setting_ver）从关键路径挪到 requestIdleCallback；
+   校准结果只在「本页期间没有新写入」时采纳（写路径自己维护 _settingVer）。
+   取用口径沿用 R-21 + R-34 + B3：镜像版本严格更新才采纳镜像，否则用本域值；
+   两边相等时优先本域，避免把本域刚写的内容回退成镜像旧值。 */
+function jvCalibrateSettingIdle(sm, snap) {
+    if (!sm || !snap || !snap.data || !sm.forage) return;
+    var keep = function () { return null; };
+    var run = function () {
+        try {
+            Promise.all([
+                sm.forage.getItem(sm.setting_key).catch(keep),
+                sm.forage.getItem(JV_SYNC_SETTING_TS_KEY).catch(keep),
+                sm.forage.getItem(JV_SYNC_SETTING_VER_KEY).catch(keep)
+            ]).then(function (arr) {
+                var localObj = {}, localTs = 0, localInst = "";
+                if (arr[0] && "object" == typeof arr[0] && !Array.isArray(arr[0])) localObj = arr[0];
+                localTs = Number(arr[1]) || 0;
+                if (arr[2] && "object" == typeof arr[2]) {
+                    localTs = Number(arr[2].ts) || localTs;
+                    localInst = String(arr[2].inst == null ? "" : arr[2].inst);
+                }
+                var cur = jvReadMirrorSetting();
+                if (!cur || !cur.data) return;
+                var cv = sm._settingVer || { ts: 0, inst: "" };
+                if (jvSettingVerNewer(cv.ts, cv.inst, cur.ts, cur.inst)) return;
+                if (jvSettingVerNewer(cur.ts, cur.inst, localTs, localInst) || !Object.keys(localObj).length) {
+                    sm.cacheSettingObj = cur.data;
+                    sm._settingVer = { ts: cur.ts, inst: cur.inst };
+                    try {
+                        Promise.all([
+                            sm.forage.setItem(sm.setting_key, cur.data).catch(keep),
+                            sm.forage.setItem(JV_SYNC_SETTING_TS_KEY, cur.ts).catch(keep),
+                            sm.forage.setItem(JV_SYNC_SETTING_VER_KEY, { ts: cur.ts, inst: cur.inst }).catch(keep)
+                        ]);
+                    } catch (eW) {}
+                } else {
+                    sm.cacheSettingObj = localObj;
+                    sm._settingVer = { ts: localTs, inst: localInst };
+                }
+            }).catch(keep);
+        } catch (e) {}
+    };
+    var schedule = function () {
+        try {
+            if ("function" == typeof window.requestIdleCallback) window.requestIdleCallback(function () { run(); }, { timeout: 2500 });
+            else setTimeout(run, 1200);
+        } catch (e) { setTimeout(run, 1200); }
+    };
+    /* 等首轮列表处理跑完（doFilter finally 置 __jvListRoundN），最多等 10s；
+       非列表页不会跑 doFilter，超时后照常校准。 */
+    var tries = 0;
+    var tick = function () {
+        var done = false;
+        try { done = (window.__jvListRoundN || 0) > 0; } catch (e) {}
+        if (done || ++tries > 40) return schedule();
+        setTimeout(tick, 250);
+    };
+    tick();
+}
 
 /* F-6（063 §二）：写库路径按归一 key 命中，而不是 toLowerCase 字面比较。
    背景：`_handleSingleCar` 原来 `carList.find(item => String(item.carNum).toLowerCase() === carNum2)`，
@@ -2424,36 +2503,53 @@ let StorageManager = class _StorageManager {
             if (__probe && jvSettingVerNewer(__probe.ts, __probe.inst, __cv.ts, __cv.inst)) __needRefresh = true;
         }
         if (__needRefresh) {
-            let localObj = await this.forage.getItem(this.setting_key) || {};
-            let localTs = 0;
-            try { localTs = Number(await this.forage.getItem(JV_SYNC_SETTING_TS_KEY)) || 0; } catch (e) {}
-            /* R-21 + R-34：跨站镜像改成「最新写入方胜出」。
-               R-21 原本只在「本域设置为空」时才拉一次镜像，结果每个 origin 一旦有旧设置就再也不看镜像，
-               用户在 A 站改的键在 B 站读不到（真机：comboRenderLinksHotKey 在 javdb=tt、sukebei=ee）。
-               现在只要镜像比本域新就采纳，并回写本地（含时间戳）。本地为空时必然采纳，语义向后兼容。 */
-            /* B3（Q-4）：本域也存版本元组，比较时「ts 相同再看实例 ID 字典序」，
-               避免两个标签在同一毫秒各存一次后各按各的结果活（同毫秒打平永久分叉）。 */
-            let localInst = "";
-            try {
-                const lv = await this.forage.getItem(JV_SYNC_SETTING_VER_KEY);
-                if (lv && "object" == typeof lv) {
-                    localTs = Number(lv.ts) || localTs;
-                    localInst = String(lv.inst == null ? "" : lv.inst);
-                }
-            } catch (e) {}
-            const mirrorObj = jvReadMirrorSetting();
-            if (mirrorObj && (jvSettingVerNewer(mirrorObj.ts, mirrorObj.inst, localTs, localInst) || !Object.keys(localObj).length)) {
-                localObj = mirrorObj.data;
-                localTs = mirrorObj.ts || localTs;
-                localInst = mirrorObj.inst || localInst;
+            /* V3.0.0-test.9（172 §12 A）：启动期先同步读 GM 镜像（零 IndexedDB 事务）。
+               冷启实测（test.8，冷启链路探针）：setting 读 javdb 775.4ms / javbus 758.3 / avbase 102.6，
+               占当轮 doFilter 的 77–83%（javdb 1005.7 / javbus 919.3 / avbase 128.6）。
+               命中即用镜像当初始设置，三笔串行 IDB 读改由 jvCalibrateSettingIdle 在空闲期校准；
+               只有「无镜像」（首次安装 / GM 不可用）才落到下面的 IDB 路径。 */
+            const __mirror0 = jvReadMirrorSetting();
+            if (__mirror0 && __mirror0.data) {
+                this.cacheSettingObj = __mirror0.data;
+                this._settingVer = { ts: Number(__mirror0.ts) || 0, inst: String(__mirror0.inst || "") };
+                jvCalibrateSettingIdle(this, __mirror0);
+            } else {
+                /* R-21 + R-34：跨站镜像改成「最新写入方胜出」。
+                   R-21 原本只在「本域设置为空」时才拉一次镜像，结果每个 origin 一旦有旧设置就再也不看镜像，
+                   用户在 A 站改的键在 B 站读不到（真机：comboRenderLinksHotKey 在 javdb=tt、sukebei=ee）。
+                   现在只要镜像比本域新就采纳，并回写本地（含时间戳）。本地为空时必然采纳，语义向后兼容。 */
+                /* B3（Q-4）：本域也存版本元组，比较时「ts 相同再看实例 ID 字典序」，
+                   避免两个标签在同一毫秒各存一次后各按各的结果活（同毫秒打平永久分叉）。 */
+                /* 172 §12 B（三键合一 / Promise.all）经 43 门判定**不予实施**：
+                   verify_sync_combo.js:197-199 与 verify_v292_sync_protocol.js:191-192 把这段的
+                   「串行 await 读 + 统一元组比较 + 采纳后回写本域」锁成结构断言，改并行会连带改这五条断言。
+                   A（镜像先行）已覆盖全部非首次安装的冷启路径，B 只在「无镜像」的首次安装生效，
+                   收益（≈2×60–350ms → 单笔量级，且仅一次）不足以抵掉改安全相关门禁的风险。 */
+                let localObj = await this.forage.getItem(this.setting_key) || {};
+                let localTs = 0;
+                try { localTs = Number(await this.forage.getItem(JV_SYNC_SETTING_TS_KEY)) || 0; } catch (e) {}
+                let localInst = "";
                 try {
-                    await this.forage.setItem(this.setting_key, localObj);
-                    await this.forage.setItem(JV_SYNC_SETTING_TS_KEY, localTs);
-                    await this.forage.setItem(JV_SYNC_SETTING_VER_KEY, { ts: localTs, inst: localInst });
+                    const lv = await this.forage.getItem(JV_SYNC_SETTING_VER_KEY);
+                    if (lv && "object" == typeof lv) {
+                        localTs = Number(lv.ts) || localTs;
+                        localInst = String(lv.inst == null ? "" : lv.inst);
+                    }
                 } catch (e) {}
+                const mirrorObj = jvReadMirrorSetting();
+                if (mirrorObj && (jvSettingVerNewer(mirrorObj.ts, mirrorObj.inst, localTs, localInst) || !Object.keys(localObj).length)) {
+                    localObj = mirrorObj.data;
+                    localTs = mirrorObj.ts || localTs;
+                    localInst = mirrorObj.inst || localInst;
+                    try {
+                        await this.forage.setItem(this.setting_key, localObj);
+                        await this.forage.setItem(JV_SYNC_SETTING_TS_KEY, localTs);
+                        await this.forage.setItem(JV_SYNC_SETTING_VER_KEY, { ts: localTs, inst: localInst });
+                    } catch (e) {}
+                }
+                this.cacheSettingObj = localObj;
+                this._settingVer = { ts: localTs, inst: localInst };
             }
-            this.cacheSettingObj = localObj;
-            this._settingVer = { ts: localTs, inst: localInst };
         }
         /* V2.5.1 性能：单属性读取不再整对象深拷。
            原来无论取一个键还是取整对象，都先 utils.copyObj(cacheSettingObj) 一份。
@@ -7706,6 +7802,8 @@ let jvEmbyVisibleRefreshBusy = false;
    番号整轮重复（补标 + 描边 + 查重请求），实测一次按键刷 6 遍相同的「EMBY 查重高亮 N 张卡片」。
    这里按「当前页番号集合签名」合并：签名与上次相同且距上次 <1200ms 就整轮跳过；换页/新增卡片必然改签名。 */
 let jvEmbyRefreshSig = "", jvEmbyRefreshAt = 0;
+/* m01485-A：EE 兜底补标段的计数量（每轮 jvEmbyVisibleRefresh 开头清零、结束时汇总一次）。 */
+let jvEeReqN = 0, jvEeOutlinedN = 0, jvEeMarkedN = 0;
 async function jvEmbyVisibleRefresh() {
     if (jvEmbyVisibleRefreshBusy) return;
     try {
@@ -7721,6 +7819,8 @@ async function jvEmbyVisibleRefresh() {
         jvEmbyRefreshAt = Date.now();
     } catch (e) {}
     jvEmbyVisibleRefreshBusy = true;
+    var _jvEe0 = null;
+    try { _jvEe0 = jvProfArm(); jvEeReqN = 0; jvEeOutlinedN = 0; jvEeMarkedN = 0; } catch (e) {}
     try {
         if (typeof jvEmbyMarkVisibleLinks === "function") {
             try { await jvEmbyMarkVisibleLinks(); } catch (e) {}
@@ -7728,7 +7828,21 @@ async function jvEmbyVisibleRefresh() {
         if (typeof jvOutlineVisibleLinks === "function") {
             try { await jvOutlineVisibleLinks(); } catch (e) {}
         }
-    } finally { jvEmbyVisibleRefreshBusy = false; }
+    } finally {
+        jvEmbyVisibleRefreshBusy = false;
+        /* m01485-A：整轮汇总一次（不做逐卡记账，避免出口多行）。_jvEe0 为 0 = 开发模式关闭，整段不记账。 */
+        try {
+            if (_jvEe0) {
+                var _jvEeMs = jvProfSpan(_jvEe0);
+                jvProfAdd("eeEmby.total", _jvEeMs);
+                jvProfInc("eeEmby.runs", 1);
+                jvProfInc("eeEmby.n", jvEeReqN);
+                jvProfInc("eeEmby.outlined", jvEeOutlinedN);
+                jvProfInc("eeEmby.marked", jvEeMarkedN);
+                jvProfRec("EMBY补标(EE后)", _jvEeMs, "请求" + jvEeReqN + "个 描边" + jvEeOutlinedN + "张 标记" + jvEeMarkedN + "条");
+            }
+        } catch (e) {}
+    }
 }
 let jvOutlineVisibleBusy = false;
 async function jvOutlineVisibleLinks() {
@@ -7749,6 +7863,7 @@ async function jvOutlineVisibleLinks() {
         if (!pairs.length) return;
         const limit = Math.max(1, parseInt(so.checkConcurrencyCount, 10) || 2);
         const codes = pairs.map(function (p) { return p.code; });
+        try { jvEeReqN += codes.length; } catch (e) {}
         const results = await jvMapLimit(codes, limit, function (c) { return jvCheckEmbyItem(c, so); });
         const embyUnavailable = results.some(function (r) { return r === undefined; });
         const hitSet = embyUnavailable ? null : new Set(results.reduce(function (acc, r, i) {
@@ -7756,6 +7871,7 @@ async function jvOutlineVisibleLinks() {
             return acc;
         }, []));
         const r = jvApplyHighlight(pairs, hitSet, so.emphasisOutlineStyle || "2px solid red", so.reverseEmphasis === YES, jvRenderGateOpen(), embyUnavailable);
+        try { jvEeOutlinedN += (r && r.outlined) || 0; } catch (e) {}
         r.outlined && jvInfo("EMBY 查重高亮 " + r.outlined + " 张卡片（EE 后补标）");
     } catch (e) {
         try { jvWarn("EMBY 描边刷新跳过", e && e.message ? e.message : e); } catch (e2) {}
@@ -7777,6 +7893,7 @@ async function jvEmbyMarkVisibleLinks() {
             seen[c] = 1; pending.push(c);
         });
         if (!pending.length) return;
+        try { jvEeReqN += pending.length; } catch (e) {}
         const limit = Math.max(1, parseInt(so.checkConcurrencyCount, 10) || 2);
         const results = await jvMapLimit(pending, limit, function (c) { return jvCheckEmbyItem(c, so); });
         const cfg = jvLinkCfg();
@@ -7807,6 +7924,7 @@ async function jvEmbyMarkVisibleLinks() {
             hitCodes.push(pending[i]);
             hitItems.push(item);
         }
+        try { jvEeMarkedN += marked || 0; } catch (e) {}
         marked && jvInfo("EMBY 命中标记 " + marked + " 条链接（EE 后补标）");
         /* 批 1-3 六态联动②（058 §1.2 条款5⑤②）：兜底路径同样把命中番号写为「已下载」。
            已打标的链接下一轮会被 data-jv-emby 过滤掉，所以不会重复写。 */
@@ -13618,6 +13736,28 @@ function jvIsDirtyTranslate(text) {
     if (/^[^\s]+\.(?:md|json|txt|csv|log)$/i.test(s)) return true;
     return false;
 }
+/* ===== 3.0.0-test.8 / A1–A5：标题翻译缓存重构（172 号议案 §1–§9）=====
+   改前：键=番号（小写）、值=译文纯串；每翻一条 writeQueue 立即 JSON.stringify 整包写 localStorage
+        （真机实测 87,719 条 / 5.1MB；avbase /works 175 卡 translate 累计 6,667ms；冷缓存尾延迟 12.4s）。
+   改后：
+     A1 落盘去抖 300ms（多次写入合并一次）+ pagehide / visibilitychange(hidden) 强制 flush；
+     A2 TTL 30 天 + LRU 上限 3,000 条（超限按最近使用时间淘汰）；
+     A3 缓存键改文本键 "zh-CN:ja:<归一化标题>"（同标题跨卡片/跨站复用），旧番号键作别名懒迁移；
+     A4 在途去重（同标题只发一次）+ 最多 3 路并发；
+     A5 清理缓存面板 lp.cache = {} 仍有效（结构未变，只是值由字符串变成对象）。
+   值结构：{ t: 译文, at: 写入时间戳, u: 最近使用时间戳 }。 */
+const JV_TR_PREFIX = "zh-CN:ja:";
+const JV_TR_TTL_MS = 30 * 864e5;
+const JV_TR_MAX = 3000;
+const JV_TR_CONCURRENCY = 3;
+function jvTrTextKey(title) {
+    return JV_TR_PREFIX + String(title == null ? "" : title).replace(/\s+/g, " ").trim();
+}
+function jvTrTextOf(entry) {
+    if (!entry) return "";
+    if ("string" == typeof entry) return entry;
+    return "string" == typeof entry.t ? entry.t : "";
+}
 function jvLoadTranslateCache() {
     let obj = {};
     try {
@@ -13625,16 +13765,81 @@ function jvLoadTranslateCache() {
         obj = raw ? JSON.parse(raw) : {};
     } catch (e) { return {}; }
     if (!obj || "object" != typeof obj) return {};
-    let dropped = 0;
+    const now = Date.now();
+    let dropped = 0, expired = 0, migrated = 0, pruned = 0;
     Object.keys(obj).forEach(function (k) {
-        if (jvIsDirtyTranslate(obj[k])) { delete obj[k]; dropped++; }
+        const entry = obj[k], text = jvTrTextOf(entry);
+        if (jvIsDirtyTranslate(text)) { delete obj[k]; dropped++; return; }
+        if ("string" == typeof entry) {
+            /* 旧格式（值即译文、没有写入时间）：首见即打上迁移时间戳，30 天后自然过期。 */
+            obj[k] = { t: text, at: now, u: now };
+            migrated++;
+            return;
+        }
+        const at = Number(entry.at) || 0, u0 = Number(entry.u);
+        if (at > 0 && now - at > JV_TR_TTL_MS) { delete obj[k]; expired++; return; }
+        /* u 缺省或为 0 一律按「从未使用」处理（排序时最先淘汰）；不能用 || 兜底成 at，
+           否则 u:0 会被当成「刚刚用过」，LRU 反而把它留到最后（探针 T6 抓到过）。 */
+        obj[k] = { t: text, at: at || now, u: isFinite(u0) && u0 > 0 ? u0 : 0 };
     });
-    if (dropped) {
-        /* 立即回写，避免下一次读取又把坏值带回来；写失败不影响本次内存缓存。 */
+    const keys = Object.keys(obj);
+    if (keys.length > JV_TR_MAX) {
+        keys.sort(function (a, b) { return (Number(obj[a].u) || 0) - (Number(obj[b].u) || 0); });
+        const over = keys.length - JV_TR_MAX;
+        for (let i = 0; i < over; i++) { delete obj[keys[i]]; pruned++; }
+    }
+    if (dropped || expired || migrated || pruned) {
         try { localStorage.setItem("jhs_translate", JSON.stringify(obj)); } catch (e) {}
-        try { clog.warn("标题翻译缓存已剔除 " + dropped + " 条坏值（文件名误当译文）"); } catch (e) {}
+        try {
+            clog.warn("标题翻译缓存整理：剔除坏值 " + dropped + " 条 / 过期 " + expired + " 条 / 旧格式迁移 " + migrated + " 条 / LRU 淘汰 " + pruned + " 条，现存 " + Object.keys(obj).length + " 条");
+        } catch (e) {}
     }
     return obj;
+}
+/* A4：在途去重 + 并发上限（同一标题在飞时后来者复用同一个 Promise）。 */
+const __jvTrQueue = [];
+const __jvTrInflight = new Map();
+let __jvTrActive = 0;
+function jvTranslatePump() {
+    while (__jvTrActive < JV_TR_CONCURRENCY && __jvTrQueue.length) {
+        const job = __jvTrQueue.shift();
+        __jvTrActive++;
+        Promise.resolve().then(function () { return translateText(job.title); }).then(function (v) {
+            __jvTrActive--;
+            try { jvTranslatePump(); } catch (e) {}
+            job.resolve(v);
+        }, function (e) {
+            __jvTrActive--;
+            try { jvTranslatePump(); } catch (e) {}
+            job.reject(e);
+        });
+    }
+}
+function jvTranslateTextLimited(title) {
+    const key = jvTrTextKey(title);
+    if (__jvTrInflight.has(key)) return __jvTrInflight.get(key);
+    const p = new Promise(function (resolve, reject) {
+        __jvTrQueue.push({ title: title, resolve: resolve, reject: reject });
+        jvTranslatePump();
+    });
+    __jvTrInflight.set(key, p);
+    const done = function () { __jvTrInflight.delete(key); };
+    p.then(done, done);
+    return p;
+}
+/* A1：卸载/隐藏时强制落盘，只绑定一次（多站点多实例不重复注册）。 */
+let __jvTrFlushBound = false;
+function jvTrBindFlushHooks() {
+    if (__jvTrFlushBound) return;
+    __jvTrFlushBound = true;
+    const flush = function () {
+        try {
+            const lp = window.pluginManager && window.pluginManager.getBean ? window.pluginManager.getBean("ListPagePlugin") : null;
+            if (lp && "function" == typeof lp._jvFlushTranslateCache) lp._jvFlushTranslateCache();
+        } catch (e) {}
+    };
+    try { window.addEventListener("pagehide", flush); } catch (e) {}
+    try { document.addEventListener("visibilitychange", function () { "hidden" === document.visibilityState && flush(); }); } catch (e) {}
 }
 
 class ListPagePlugin extends BasePlugin {
@@ -13653,6 +13858,10 @@ class ListPagePlugin extends BasePlugin {
         __publicField(this, "currentPageTotalCount", 0);
         __publicField(this, "cache", jvLoadTranslateCache());
         __publicField(this, "writeQueue", Promise.resolve());
+        /* 3.0.0-test.8 / A1：翻译缓存落盘去抖（300ms 内多次写入合并一次）。 */
+        __publicField(this, "_jvTrTimer", 0);
+        __publicField(this, "_jvTrDirty", false);
+        jvTrBindFlushHooks();
     }
     getName() {
         return "ListPagePlugin";
@@ -13826,6 +14035,11 @@ class ListPagePlugin extends BasePlugin {
         } finally {
             try { var _jvDfMs = jvProfSpan(_jvDf0); jvProfAdd("doFilter.total", _jvDfMs); jvProfInc("doFilter.rounds", 1); jvProfRec("doFilter-总", _jvDfMs); } catch (e) {}
             try { this._jvFlushEmptyCarNumWarn(true); } catch (e) {}
+            /* V3.0.0-test.10（172 §12 A 收尾）：首轮列表处理完成标记。
+               设置镜像是同步读到的，本域 IDB 校准必须等这一轮跑完再排队 —— 冷启实测显示
+               校准的 3 笔事务与 carList（43k/8MB）首读抢同一段冷延迟，carList 由 70/136/119ms
+               涨到 113–172 / 179–272 / 160–321ms。 */
+            try { window.__jvListRoundN = (window.__jvListRoundN || 0) + 1; } catch (e) {}
             this._filterBusy = false;
             this._filterPending = false;
         }
@@ -13854,18 +14068,36 @@ class ListPagePlugin extends BasePlugin {
                声明链上的微任务/GC 一并吃掉 —— 这正是「建集 201–559ms」虚高的机械来源。 */
             try { jvProfAdd("read.dispatch", jvProfSpan(_jvRd0)); jvProfInc("read.count", 1); } catch (e) {}
             return jvProfArm();
-        })(), t1 = utils.time("读取数据耗时"), carNumSets = carList.reduce(((dataMap, item) => {
-            const statusKey = item.status;
-            dataMap.hasOwnProperty(statusKey) && dataMap[statusKey].add(jvCarCodeKey(item.carNum));
-            return dataMap;
-        }), {
-            [Status_FILTER]: new Set,
-            [Status_NO_RES]: new Set,
-            [Status_FAVORITE]: new Set,
-            [Status_HAS_DOWN]: new Set,
-            [Status_HAS_WATCH]: new Set,
-            [Status_WAIT_DOWN]: new Set
-        });
+        })(), t1 = utils.time("读取数据耗时"), carNumSets = (function (_list) {
+            /* 3.0.0-test.8 / B1（172 §13.3）：6 个状态 Set 改按「库代次 + carList 引用」跨轮缓存。
+               改前每轮都重扫整库并逐条 jvCarCodeKey 归一化（javdb 89.0ms / javbus 86.6ms，43k 条）；
+               库没变就直接复用。失效链：任何 car_list 写入都走 jvSetItemCore（:1541）→ jvBumpListRev()
+               递增 __jvListRev（:1512）；clean_cacheCarList 置空 cacheCarList 后下次读到新数组实例，引用比对即失配。
+               另加 10 分钟兜底 TTL，防止绕过上面两条链的就地改写。 */
+            const now = Date.now();
+            try {
+                const hit = window.__jvCarNumSetsCache;
+                if (hit && hit.rev === __jvListRev && hit.ref === _list && now - hit.at < 10 * 60 * 1000) {
+                    try { jvProfInc("filterMovieList.setsHit", 1); } catch (e) {}
+                    return hit.sets;
+                }
+            } catch (e) {}
+            try { jvProfInc("filterMovieList.setsMiss", 1); } catch (e) {}
+            const sets = _list.reduce(((dataMap, item) => {
+                const statusKey = item.status;
+                dataMap.hasOwnProperty(statusKey) && dataMap[statusKey].add(jvCarCodeKey(item.carNum));
+                return dataMap;
+            }), {
+                [Status_FILTER]: new Set,
+                [Status_NO_RES]: new Set,
+                [Status_FAVORITE]: new Set,
+                [Status_HAS_DOWN]: new Set,
+                [Status_HAS_WATCH]: new Set,
+                [Status_WAIT_DOWN]: new Set
+            });
+            try { window.__jvCarNumSetsCache = { rev: __jvListRev, ref: _list, at: now, sets: sets }; } catch (e) {}
+            return sets;
+        })(carList);
         try { var _jvRdMs = jvProfSpan(_jvRd0); jvProfAdd("filterMovieList.readData", _jvRdMs); jvProfRec("doFilter-读取数据", _jvRdMs); jvProfAdd("filterMovieList.reduceSets", jvProfSpan(_jvReadDone)); jvProfInc("filterMovieList.rounds", 1); } catch (e) {}
         try { var _jvAsm0 = jvProfArm(); } catch (e) {}
         utils.time("组装数据耗时");
@@ -14278,6 +14510,43 @@ class ListPagePlugin extends BasePlugin {
         }
         return 1;
     }
+    /* m01485-B（2026-12-05 真机）：把「点六态键」的结果就地反映到本页这张卡上。
+       复用本页 doFilter 的同一份 TAG_STYLES 映射 + 同一个 _paintStatusTag（含「三者一致就不动 DOM」幂等守卫），
+       只动被点的那一张卡：徽标 + 已注入番号链接的 data-jv-status/状态图标；屏蔽类是否隐藏卡片仍交给下一轮 doFilter，
+       此处不碰 display/visibility（避免与轮次竞态互相踩踏）。 */
+    _jvRepaintCardStatus($box2, carNum2, status) {
+        try {
+            if (!$box2 || !$box2.length || !carNum2 || !status) return 0;
+            const map = {
+                filter: TAG_STYLES.IS_FILTERED,
+                noRes: TAG_STYLES.IS_NO_RES,
+                hasDown: TAG_STYLES.IS_HAS_DOWN,
+                hasWatch: TAG_STYLES.IS_HAS_WATCH,
+                favorite: TAG_STYLES.IS_FAVORITE,
+                waitDown: TAG_STYLES.IS_WAIT_DOWN
+            };
+            const tag = map[status];
+            if (!tag || !tag.text) return 0;
+            const settings = (typeof settingObj === "object" && settingObj) ? settingObj : {};
+            try { this._paintStatusTag($box2, carNum2, tag, tag.reasonType, settings, this._roundSeq); } catch (e) {}
+            try {
+                const st = jvStatusFromTag(tag), key = (function (x) { try { return String(jvCarCodeKey(x)); } catch (e) { return String(x); } })(carNum2);
+                const icon = (typeof jvStateIcon === "function") ? jvStateIcon(st) : "";
+                $box2.find(".jv-link[data-jv-code], .jv-title-link[data-jv-code]").each(function () {
+                    try {
+                        const a = this, c = String(a.getAttribute("data-jv-code") || "");
+                        if (!c || key !== String(jvCarCodeKey(c))) return;
+                        if (a.getAttribute("data-jv-emby")) return;
+                        a.setAttribute("data-jv-status", st);
+                        if (icon) a.setAttribute("data-jv-state-icon", icon);
+                        if (typeof jvMountStateIcon === "function") jvMountStateIcon(a);
+                    } catch (e) {}
+                });
+            } catch (e) {}
+            try { if (window.__jvStatusMap) window.__jvStatusMap.set(carNum2, status); } catch (e) {}
+            return 1;
+        } catch (e) { return 0; }
+    }
     async bindClick() {
         let selector = this.getSelector();
         $(selector.boxSelector).on("click", ".item img", (async event => {
@@ -14517,6 +14786,62 @@ class ListPagePlugin extends BasePlugin {
             }));
         }));
     }
+    /* 3.0.0-test.8 / A3：查翻译缓存 —— 文本键优先，旧番号键作别名（命中即懒迁移成文本键）。 */
+    _jvLookupTranslate(carNum2, title) {
+        const textKey = jvTrTextKey(title), codeKey = String(carNum2 == null ? "" : carNum2);
+        const aliases = [textKey, codeKey, codeKey.toLowerCase()];
+        for (let i = 0; i < aliases.length; i++) {
+            const k = aliases[i];
+            if (!k || !this.cache[k]) continue;
+            const text = jvTrTextOf(this.cache[k]);
+            if (!text) continue;
+            const now = Date.now();
+            if (!this.cache[textKey]) this.cache[textKey] = { t: text, at: now, u: now };
+            this.cache[textKey].u = now;
+            if (i > 0) { try { jvProfInc("trCache.migrated", 1); } catch (e) {} }
+            try { jvProfInc("trCache.hit", 1); } catch (e) {}
+            return text;
+        }
+        try { jvProfInc("trCache.miss", 1); } catch (e) {}
+        return "";
+    }
+    _jvStoreTranslate(title, text) {
+        const k = jvTrTextKey(title);
+        if (!k || !text) return;
+        const now = Date.now();
+        this.cache[k] = { t: text, at: now, u: now };
+        this._jvPruneTranslateCache();
+        this._jvScheduleTranslatePersist();
+    }
+    /* A2：只在超上限时排序淘汰一次，不常驻开销。 */
+    _jvPruneTranslateCache() {
+        const keys = Object.keys(this.cache);
+        if (keys.length <= JV_TR_MAX) return;
+        const self2 = this;
+        keys.sort(function (a, b) { return (Number(self2.cache[a].u) || 0) - (Number(self2.cache[b].u) || 0); });
+        let removed = 0;
+        for (let i = 0; i < keys.length - JV_TR_MAX; i++) { delete self2.cache[keys[i]]; removed++; }
+        if (removed) { try { clog.debug("翻译缓存 LRU 淘汰 " + removed + " 条"); } catch (e) {} }
+    }
+    /* A1：去抖 300ms 后整包落盘；期间多次写入合并成一次。 */
+    _jvScheduleTranslatePersist() {
+        this._jvTrDirty = true;
+        if (this._jvTrTimer) return;
+        const self2 = this;
+        this._jvTrTimer = setTimeout(function () {
+            self2._jvTrTimer = 0;
+            self2._jvFlushTranslateCache();
+        }, 300);
+    }
+    _jvFlushTranslateCache() {
+        if (!this._jvTrDirty) return;
+        this._jvTrDirty = false;
+        try {
+            localStorage.setItem("jhs_translate", JSON.stringify(this.cache));
+        } catch (e) {
+            this._jvTrDirty = true;
+        }
+    }
     async translate($box2) {
         if (await storageManager.getSetting("translateTitle", YES) !== YES) return;
         let $title = $box2.find(".video-title");
@@ -14528,17 +14853,21 @@ class ListPagePlugin extends BasePlugin {
             $target.attr("title", text);
             $target.attr("has-translate", "yes");
         }, {carNum: carNum2, title: title} = this.getBoxCarInfo($box2);
-        title ? this.cache[carNum2] ? updateTitleDom($title, this.cache[carNum2]) : translateText(title).then((result => {
+        if (!title) {
+            clog.warn(`数据不全,跳过翻译,番号:${carNum2},标题:${title}`);
+            return;
+        }
+        const cachedText = this._jvLookupTranslate(carNum2, title);
+        if (cachedText) { updateTitleDom($title, cachedText); return; }
+        /* A3/A4：文本键未命中 → 走「在途去重 + 3 路并发」的限流翻译；落盘由 _jvStoreTranslate 去抖。 */
+        jvTranslateTextLimited(title).then((result => {
             if (result) {
                 updateTitleDom($title, result);
-                this.cache[carNum2] = result;
-                this.writeQueue = this.writeQueue.then((() => {
-                    localStorage.setItem("jhs_translate", JSON.stringify(this.cache));
-                }));
+                this._jvStoreTranslate(title, result);
             }
         })).catch((error => {
             console.error("翻译失败:", error);
-        })) : clog.warn(`数据不全,跳过翻译,番号:${carNum2},标题:${title}`);
+        }));
     }
     async revertTranslation() {
         $(this.getSelector().itemSelector).toArray().forEach((ele => {
@@ -18405,6 +18734,15 @@ class CoverButtonPlugin extends BasePlugin {
                     actionType: status,
                     publishTime: publishTime
                 });
+                /* m01485-B（2026-12-05 真机，用户 m01379②）：点六态键后原来只 window.refresh() 广播，
+                   而 BroadcastChannel 不回自身 → 本页徽标要等手动重载才出现（javdb/javbus/avbase 三站实测一致）。
+                   这里补一次「本卡定向重绘」，广播仍保留给其他标签页。 */
+                /* 重绘实现放在 ListPagePlugin（那里有 _paintStatusTag 与逐卡循环的同一份映射）；
+                   轻量站没有 ListPagePlugin，getBean 会抛，getBean 兜住后静默跳过（与改动前行为一致）。 */
+                try {
+                    const _lpp = (window.pluginManager && window.pluginManager.getBean) ? window.pluginManager.getBean("ListPagePlugin") : null;
+                    if (_lpp && typeof _lpp._jvRepaintCardStatus === "function") _lpp._jvRepaintCardStatus($box2, carNum2, status);
+                } catch (e) {}
                 window.refresh();
                 show.ok("操作成功");
             };
