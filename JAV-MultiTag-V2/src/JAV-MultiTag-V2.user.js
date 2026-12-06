@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.2
+// @version 3.2.3
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -213,7 +213,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.2";
+    return "3.2.3";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1230,33 +1230,71 @@ const avbaseListStyle = `<style>
 </style>`;
 isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbaseListStyle);
 
-/* V3.2.2（用户 m03783「最多八列」/ m03900「同意你的建议，开始吧」）：avbase 作品网格列数解锁。
-   现状：站点列表网格写死 `grid sm:grid-cols-2 gap-4`，且外层主面板 .cl-container 有站点自带
-   的窄宽上限（实测 1280 视口下网格总宽恒 702px、两张 343px 卡），宽屏两侧大片空白、密度远低于
-   javdb/javbus。这里只改「这条作品网格」的列模板和容纳它的 .cl-container 宽度：
-   ① 列模板改成 auto-fill + 保底 320px，列数随视口走（1280→3 列、1920→5、2560→7），
-      不用固定 N 列：固定列会把卡压到比站内图片块（w-28=112px）还窄，密度反而更差；
-   ② .cl-container 只在「里面确实有这条网格」时放宽，上限按 8 列算
-      （8×320 + 7×16 gap = 2672），超宽屏最多 8 列；
-   ③ 详情页没有这条网格，:has() 不命中，.cl-container 仍是站点原宽，页面结构零改动；
-   ④ 不动站点 HTML、不加/删任何卡片，翻页仍由站点控制（30 条/页）。 */
-const avbaseGridStyle = `<style>
-    div.grid[class*="sm:grid-cols-2"][class*="gap-4"]{
-        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important;
+/* V3.2.2 → 3.0.0-test.17（用户 m03783「最多八列」/ m03900 / m04833「先做 A1」）：avbase
+   列数、宽度接入设置面板已有的两个滑块（三站共用容器设置，avbase 上限 8 列）。
+   站点列表网格写死 `grid sm:grid-cols-2 gap-4`，外层 .cl-container 又被 flex 收缩到 768px，
+   宽屏两侧大片空白。这里只改「这条作品网格」的列模板和容纳它的 .cl-container：
+   ① 列模板 = auto-fill + minmax(max(<保底>px, (100%+16px)/N − 16.5px), 1fr)：
+      N 是「页面列数」（上限语义）——容器够宽时正好 N 列，不够时按「当前版式保底」（横卡 232 / 竖卡 180）自动降列；
+      保底随版式走（用户 m05012 选 A 方案；m05009 指出「卡死保底会浪费竖图空间」）：
+      横卡 232px（112px 固定封面块 + 119px 文字列）、竖卡 180px；竖图阶段给 <html> 挂
+      data-jv-avb-vertical 即自动切 180px，不把横卡的值写死。
+      232 是实测校准值（_t51_colsA2.json，1280 视口网格可用宽 1233px）：保底 240 时 1280 的 N=5
+      只出 4 列 296px（用户 m04921 报的正是这个），232 时 N=5 正好 5 列 233px；N≥6 需
+      6×232+5×16=1472px > 1233，1280 降到 5 列，1920 起 N=6/7/8 精确达成。
+      不做固定 N 列：1280 视口下拉 8 列只剩 140px/卡，文字列被压到 28px（实测 _t41/_t42）。
+   ② −16.5px 是实测校准值：减 15px 会让每档少一列（auto-fill 向下取整 + 百分比舍入），
+      减 16.5px 在 1280/1920/2560/3200 四档、N=2~8 全部命中预期（_t42_ab_cols2.json）。
+   ③ 宽度滑块 = width:X%（db/bus 用 min-width，对 flex 子项不生效），max-width 恒 100%。
+   ④ 详情页没有这条网格，:has() 不命中；首页网格是 gap-2（不在选择器里），保持站点原样 2 列。
+   ⑤ 单一 <style id="jv-avbase-grid"> 反复覆写，滑块 input 即时生效，不会叠出多份打架的规则。 */
+const JV_AVB_CARD_MIN_H = 232, JV_AVB_CARD_MIN_V = 180, JV_AVB_GAP = 16, JV_AVB_MAX_COLS = 8;
+function jvAvbCardMin() {
+    return document.documentElement.hasAttribute('data-jv-avb-vertical') ? JV_AVB_CARD_MIN_V : JV_AVB_CARD_MIN_H;
+}
+let _jvAbCols = JV_AVB_MAX_COLS, _jvAbWidthPct = 100;
+function jvApplyAvbaseGrid(cols, widthPct) {
+    if (!(isNewSite && activeAdapter && activeAdapter.id === 'avbase')) return;
+    if (null != cols) { const n = parseInt(cols, 10); _jvAbCols = isNaN(n) ? JV_AVB_MAX_COLS : Math.max(2, Math.min(JV_AVB_MAX_COLS, n)); }
+    if (null != widthPct) { const w = parseInt(widthPct, 10); _jvAbWidthPct = isNaN(w) ? 100 : Math.max(70, Math.min(100, w)); }
+    const g = 'div.grid[class*="sm:grid-cols-2"][class*="gap-4"]';
+    const card = g + ' > div > div[class*="bg-background"]';
+    const headLine = card + ' div.px-2.flex.items-center.gap-2.text-xs';
+    const track = 'max(' + jvAvbCardMin() + 'px,calc((100% + ' + JV_AVB_GAP + 'px)/' + _jvAbCols + ' - ' + (JV_AVB_GAP + 0.5) + 'px))';
+    let css = g + '{grid-template-columns:repeat(auto-fill,minmax(' + track + ',1fr)) !important;}' +
+        'div.cl-container:has(' + g + '),main:has(' + g + ') section.bg-background > .cl-container{' +
+        'width:' + _jvAbWidthPct + '% !important;max-width:100% !important;}';
+    /* 头部第一行折行（3.0.0-test.19，用户 m05324「修复番号显示和六态标识」）：
+       番号行要放「番号 62px + 六态药丸 63px」共约 137px，而该行原来是 nowrap 且与日期(71px)/图标同排，
+       1280 视口「列数 5」时卡片只有 233px、文本列 117px → 番号被行盒 overflow:hidden 剪掉 20px
+       （真机实测 _t54_head_fit.json：显示成「…-408」）。让日期落到第二行后番号行拿到整宽，
+       overflowPx 20→0、药丸完整落在卡内（同文件 vertwrap_* 段）。 */
+    css += headLine + '{flex-wrap:wrap !important;}' +
+        headLine + ' > div[dir="rtl"]{flex:1 1 100% !important;width:100% !important;max-width:100% !important;}';
+    /* 竖卡（3:4、标题在封面下方；用户 m05175 定比例、m05324 要求先落能力）：
+       卡片主行改纵向，封面块拉满卡片宽度并按 3:4 裁切，文字列（标题）落到封面下方；
+       只在 <html data-jv-avb-vertical> 时输出，切回横卡只删这段规则，站点 DOM 一律不动。
+       实测 _t57_vertical_card.json：1280→6 列 192×538（封面 190×253），1600→6 列 245×609（封面 243×324），
+       标题 y 770 > 封面底 659、标题宽 182、演员脚 y 903；标题在封面下方 true / 在右侧 false。 */
+    if (document.documentElement.hasAttribute('data-jv-avb-vertical')) {
+        const main = card + ' > div.flex.min-w-0.border-y';
+        css += main + '{flex-direction:column !important;}' +
+            main + ' > div:first-child{width:100% !important;flex:0 0 auto !important;height:auto !important;}' +
+            main + ' > div:first-child > a{display:block !important;width:100% !important;height:auto !important;aspect-ratio:3 / 4 !important;overflow:hidden !important;}' +
+            main + ' > div:first-child img{display:block !important;width:100% !important;height:100% !important;object-fit:cover !important;}' +
+            main + ' > div:nth-child(2){width:100% !important;border-left:0 !important;}';
     }
-    div.cl-container:has(div.grid[class*="sm:grid-cols-2"][class*="gap-4"]){
-        width: 100% !important;
-        max-width: min(2720px, 100%) !important;
-    }
-    /* 列表页顶部的标题条（SNOS の検索結果 N 件）是另一个 .cl-container：
-       只放宽它会让标题仍居中在 768px 里、和右边铺满的网格错位。
-       这里限定「主区里确实有作品网格的页面」，标题条与网格同宽；首页没有 .cl-container，天然不受影响。 */
-    main:has(div.grid[class*="sm:grid-cols-2"][class*="gap-4"]) section.bg-background > .cl-container{
-        width: 100% !important;
-        max-width: min(2720px, 100%) !important;
-    }
-</style>`;
-isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbaseGridStyle);
+    let el = document.getElementById('jv-avbase-grid');
+    if (!el) { el = document.createElement('style'); el.id = 'jv-avbase-grid'; (document.head || document.documentElement).appendChild(el); }
+    el.textContent = css;
+}
+function jvSetAvbaseVertical(on) {
+    const root = document.documentElement;
+    if (on) root.setAttribute('data-jv-avb-vertical', '1');
+    else root.removeAttribute('data-jv-avb-vertical');
+    jvApplyAvbaseGrid();
+}
+jvApplyAvbaseGrid();
 
 /* V2.7.0 底线（用户 m00749）：设置 / 鉴定记录两个入口必须在「全部站点」出现，一个都不能少。
    本节把原先只服务 SITE_ADAPTERS 新站（isNewSite）的注入链路扩到轻量站（isLightSite）：
@@ -15716,6 +15754,13 @@ class SettingPlugin extends BasePlugin {
                     grid-template-columns: repeat(${containerColumns}, minmax(0, 1fr));
                 }
             `);
+        /* avbase 的列数/宽度走自己的网格（:has() 限定作品网格），这里读到设置后再覆写一次；
+           启动早期已经用兜底值（最多 8 列 / 满宽）插过一次，同一个 <style id> 覆写即可。 */
+        jvApplyAvbaseGrid(
+            (settingObj && null != settingObj.containerColumns) ? settingObj.containerColumns : JV_AVB_MAX_COLS,
+            containerWidth);
+        /* 启动时按「竖图模式」开关决定是否给 <html> 挂 data-jv-avb-vertical（只在 avbase 生效） */
+        jvSetAvbaseVertical(!!(settingObj && settingObj.enableVerticalModel === YES));
         return `
             <style>${containerWidthCss}.nav-btn::after{content:none !important;}#cache-data-display pre{font-family: Consolas,Monaco,'Andale Mono',monospace;white-space: pre-wrap;word-wrap: break-word;line-height: 1.5;color: #333;border: 1px solid #ddd;}.cache-item{transition: all 0.2s ease;}.cache-item:hover{box-shadow: 0 2px 8px rgba(0,0,0,0.1);transform: translateY(-2px);}.tooltip-icon{display: inline-block;width: 16px;height: 16px;line-height: 16px;text-align: center;border-radius: 50%;background-color: #ccc;color: white;font-size: 12px;margin-right: 5px;cursor: help;}.setting-item{display: flex;align-items: baseline;justify-content: space-between;margin-bottom: 3px;padding: 3px;/*border: 1px solid #ddd;border-radius: 5px;*/}.simple-setting .setting-item{align-items:center;}.setting-label{font-size: 14px;min-width: 160px;font-weight: bold;margin-right: 10px;}.form-content{max-width: 160px;min-width: 160px;box-sizing: border-box;}/* UI-01 修复：宽控件（EMBY 服务器地址/API 密钥/描边样式/人数正则）需要更宽的容器， 原先 160px 限宽 + 内联 260px 会造成横向溢出被裁切。单独放宽这类容器，其余控件保持 160px。 */ .form-content.wide{max-width: 300px;min-width: 300px;box-sizing: border-box;}.form-content *{width: 100%;padding: 5px;margin-right: 10px;text-align: center;box-sizing: border-box;}/* R7 补修（notes/022 P1-4）：开关类控件不吃 .form-content * 的 100% 宽与 5px 内边距， 统一按 .mini-switch 自身的 40x20 渲染，避免同一弹窗里各页开关尺寸不一致。 */ .form-content input.mini-switch{width: 40px;min-width: 40px;padding: 0;margin-right: 0;box-sizing: border-box;}/* 026 方案②：页内分组标题。domain-panel 原有 32 项混排（域名 8 + 跳转配色 8 + 重排序/发行日期 8 + 行为参数 5 + 本地番号 3）， 加分组标题让用户能看出每组在讲什么，不改变任何控件归属与键值。 */ .jv-group-title{margin: 14px 0 6px;padding: 4px 8px;background: #eef4fd;border-left: 3px solid #236ed0;border-radius: 3px;font-size: 13px;font-weight: bold;color: #1a4b8c;box-sizing: border-box;}.jv-group-title:first-child{margin-top: 0;}/* DISP-02：标题内番号链接 hover 反馈 */ .jv-title-link:hover{text-decoration: underline;}.keyword-label{display: inline-flex;align-items: center;padding: 4px 8px;border-radius: 4px;font-size: 14px;position: relative;margin-left: 8px;margin-bottom: 5px;}.keyword-remove{margin-left: 6px;cursor: pointer;font-size: 12px;line-height: 1;}.keyword-input{padding: 6px 12px;border: 1px solid #ccc;border-radius: 4px;font-size: 14px;float:right;}.add-tag-btn{padding: 6px 12px;background-color: #e2e8f0;color: #334155;border: none;border-radius: 4px;cursor: pointer;font-size: 14px;margin-left: 8px;float:right;}.add-tag-btn:hover{background-color: #cbd5e1;}.tag-box{margin-top:15px;}#saveBtn,#moreBtn,#helpBtn,#clean-all{padding: 8px 20px;background-color: #4CAF50;color: white;border: none;border-radius: 4px;cursor: pointer;font-size: 16px;margin-top: 10px;}#saveBtn:hover{background-color: #45a049;}#moreBtn{background-color: #5cb85c;color: white;}#moreBtn:hover{background-color: #4cae4c;}#helpBtn{background-color: #e67e22;color: white;}#helpBtn:hover{background-color: #d35400;}.simple-setting,.mini-simple-setting{display: none;background: rgba(255,255,255,1);position: absolute;top: ${isJavDb ? "35px" : "25px"};right: ${isJavDb ? "-300%" : "0"};z-index: 1000;border: 1px solid #ddd;border-radius: 4px;box-shadow: 0 2px 10px rgba(0,0,0,0.1);padding: 0;margin-top: 5px;/* 稍微拉开一点距离 */ color: #333;}.mini-switch{appearance: none;-webkit-appearance: none;width: 40px;height: 20px;background: #e0e0e0;border-radius: 20px;position: relative;cursor: pointer;outline: none;/*transition: all 0.2s ease;*/}.mini-switch:checked{background: #4CAF50;}.mini-switch::before{content: "";position: absolute;width: 16px;height: 16px;border-radius: 50%;background: white;top: 2px;left: 2px;box-shadow: 0 1px 3px rgba(0,0,0,0.2);/*transition: all 0.2s ease;*/}.mini-switch:checked::before{left: calc(100% - 18px);}.side-menu-item{padding: 12px 12px;cursor: pointer;color: #333;border-left: 3px solid transparent;transition: all 0.2s;display: flex;gap: 5px;}.side-menu-item .icon{height: 24px;width: 24px;}.side-menu-item:hover{background-color: #e9e9e9;}.side-menu-item.active{background-color: #e0e0e0;border-left: 3px solid #5d87c2;font-weight: bold;}.content-panel{display: none;margin-top:20px;padding: 0 10px 10px 0;height: 100%;overflow-x: hidden;overflow-y: auto;}.content-panel.active{display: block;}input[type="checkbox"]:disabled{opacity: 0.6;cursor: default !important;}
 /* === V2.7.2 UI-02 修复（用户 m01923 缺陷1）：设置面板内容显示不全 / 控件横向溢出面板 ===
@@ -17258,8 +17303,11 @@ class SettingPlugin extends BasePlugin {
     }
     async initSimpleSettingForm() {
         let settingObj = await storageManager.getSetting();
-        $("#containerColumns").val(settingObj.containerColumns || 5);
-        $("#showContainerColumns").text(settingObj.containerColumns || 5);
+        /* avbase 的上限默认取 8 列（与插件既有 8 列上限一致），其余站点仍 5：两者共用同一个存储键，
+           未设置过时各自按自己的默认值显示，避免「滑块写 5、页面实际 8 列」的自相矛盾。 */
+        const _jvColsDefault = (isNewSite && activeAdapter && activeAdapter.id === 'avbase') ? 8 : 5;
+        $("#containerColumns").val(settingObj.containerColumns || _jvColsDefault);
+        $("#showContainerColumns").text(settingObj.containerColumns || _jvColsDefault);
         $("#containerWidth").val((settingObj.containerWidth || 100) - 70);
         $("#showContainerWidth").text((settingObj.containerWidth || 100) + "%");
         $("#dialogOpenDetail").prop("checked", !settingObj.dialogOpenDetail || settingObj.dialogOpenDetail === YES);
@@ -17278,6 +17326,7 @@ class SettingPlugin extends BasePlugin {
             if (isJavBus) {
                 document.querySelector(".masonry").style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
             }
+            isNewSite && activeAdapter && activeAdapter.id === 'avbase' && jvApplyAvbaseGrid(columns, null);
             await storageManager.saveSettingItem("containerColumns", columns);
             this.applyImageMode();
         }));
@@ -17291,6 +17340,7 @@ class SettingPlugin extends BasePlugin {
             if (isJavBus) {
                 document.querySelector(".container-fluid .row").style.minWidth = value;
             }
+            isNewSite && activeAdapter && activeAdapter.id === 'avbase' && jvApplyAvbaseGrid(null, containerWidth + 70);
             storageManager.saveSettingItem("containerWidth", containerWidth + 70);
         }));
         $("#dialogOpenDetail").on("change", (event => {
@@ -17426,6 +17476,8 @@ class SettingPlugin extends BasePlugin {
             const enableVerticalModel = $("#enableVerticalModel").is(":checked") ? YES : NO;
             await storageManager.saveSettingItem("enableVerticalModel", enableVerticalModel);
             this.applyImageMode();
+            /* avbase 的竖卡由本脚本自己接管，不走 db/bus 的 .cover 规则；开关一动就重算网格（保底 232↔180） */
+            if (isNewSite && activeAdapter && activeAdapter.id === 'avbase') jvSetAvbaseVertical(enableVerticalModel === YES);
         }));
         $("#moreBtn").on("click", (() => {
             $(".simple-setting").html("").hide();
