@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.0
+// @version 3.2.1
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -210,7 +210,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.0";
+    return "3.2.1";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -6829,6 +6829,8 @@ function jvSyncFlushWrite(carList){
       /* V2.9.2 B2（Q-5）：同一旧键、宽松解析。顶层仍保留 changes，每条仍保留旧式 {s,t}，
          新版另带 v 声明协议版本；旧版收到新消息沿用旧逻辑（只承诺不崩溃）。 */
       GM_setValue(JV_SYNC_DELTA_KEY, { from:jvInstanceId, v:(typeof JV_SYNC_PROTO_V2 === "number" ? JV_SYNC_PROTO_V2 : 2), changes:changes, ts:Date.now() });
+      /* D6（175 号）：同一笔变更再追加到跨站 journal 环，供新 origin 采纳快照后重放。 */
+      try { jvSyncLibJournalAppend(changes, isSeed); } catch (eJ) { jvSyncWarn('库增量 journal 跳过', eJ); }
     }
   }catch(e){ jvSyncWarn('跨站同步写入失败', e); }
 }
@@ -7001,14 +7003,280 @@ async function jvSyncStartup(){
         }catch(e){ jvSyncWarn('跨站缓存失效失败', e); }
       });
     }
-    const list = await storageManager.getCarList();
-    window.__jvSyncMirror = jvCarListToMap(list, null);
+    let list = await storageManager.getCarList();
     jvSyncTombPrune();
+    /* D6（175 号）：新 origin 启动全量引导 —— 本地库远小于跨站快照时才采纳（avbase 83 / 新站 0）。
+       javdb / javbus 本地 4.3 万条，永不进入本分支。失败静默降级，不阻断启动。 */
+    try {
+      const adopted = await jvSyncLibMaybeAdoptSnapshot(list);
+      if (adopted) { list = adopted; jvSyncLibKickRefresh(0); }
+    } catch (eAdopt) { jvSyncWarn('库快照引导跳过', eAdopt); }
+    window.__jvSyncMirror = jvCarListToMap(list, null);
     if(typeof GM_getValue === 'function'){
       const d = GM_getValue(JV_SYNC_DELTA_KEY, null); if(d) await jvSyncOnRemote(d);
     }
+    /* D6（175 号）：大库站空闲时发布跨站快照；6 小时内已发布过则跳过。 */
+    try { jvSyncLibSchedulePublish(list); } catch (ePub) {}
   }catch(e){ jvSyncWarn('跨站同步启动失败', e); }
 }
+/* ===== V3.3.0 D6（175 号议案）：跨站库快照 + 增量 journal =====
+   根因：跨 origin 只有单键 delta（jvSyncFlushWrite 后写覆盖先写），启动只补最后一条
+   （jvSyncStartup 末尾 GM_getValue(JV_SYNC_DELTA_KEY)）。新 origin 首次访问时本地库为空，
+   历史 4.3 万条永远不会到来，于是 avbase 长期停在 83 条（173 号立案、175 §1 实测）。
+   方案：
+     ① 大库站（>=2000 条）空闲时把整库 JSON gzip + base64 分片写进 GM（meta 最后写，读侧不见半份）；
+     ② 每次 delta 发布时向 GM journal 环追加一笔（环形上限 120 条 / 400KB）；
+     ③ 新 origin 启动时，若本地库远小于快照（<500 且 <快照一半），读快照 → 与本地归并 →
+        重放 seq 大于快照的 journal → 走 jvReplaceCarListCore 落库 → 重跑筛选。
+   回退：把 JV_LIB_SNAPSHOT_ENABLE 改 false，或 GM_deleteValue('jv_sync_lib_snap')。 */
+const JV_LIB_SNAPSHOT_ENABLE = true;
+const JV_LIB_SNAP_META_KEY = 'jv_sync_lib_snap';
+const JV_LIB_SNAP_CHUNK_PREFIX = 'jv_sync_lib_snap_';
+const JV_LIB_SNAP_CHUNK_B64 = 512 * 1024;
+const JV_LIB_JOURNAL_KEY = 'jv_sync_lib_journal';
+const JV_LIB_JOURNAL_MAX = 120;
+const JV_LIB_JOURNAL_MAX_CHARS = 400 * 1024;
+const JV_LIB_SNAP_MIN_COUNT = 2000;
+const JV_LIB_ADOPT_MAX_LOCAL = 500;
+const JV_LIB_ADOPT_MIN_SNAP = 1000;
+const JV_LIB_SNAP_TTL_MS = 6 * 60 * 60 * 1000;
+const JV_LIB_APPLIED_KEY = 'jv_sync_lib_applied';
+
+function jvLibGmOk() {
+    return typeof GM_setValue === 'function' && typeof GM_getValue === 'function';
+}
+/* 分块 btoa：8MB 一次 btoa 会爆 call stack，按 32KB 切片拼接。 */
+function jvLibB64FromBytes(bytes) {
+    const CH = 0x8000; let s = '';
+    for (let i = 0; i < bytes.length; i += CH) {
+        s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    }
+    return btoa(s);
+}
+function jvLibBytesFromB64(b64) {
+    const bin = atob(String(b64 || ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+}
+async function jvLibEncodeList(list) {
+    const json = JSON.stringify(list || []);
+    try {
+        if (typeof CompressionStream === 'function') {
+            const cs = new CompressionStream('gzip');
+            const writer = cs.writable.getWriter();
+            writer.write(new TextEncoder().encode(json));
+            writer.close();
+            const ab = await new Response(cs.readable).arrayBuffer();
+            return { enc: 'gzip', b64: jvLibB64FromBytes(new Uint8Array(ab)), jsonChars: json.length };
+        }
+    } catch (e) { jvWarn('库快照压缩失败，回落 raw', e); }
+    return { enc: 'raw', b64: jvLibB64FromBytes(new TextEncoder().encode(json)), jsonChars: json.length };
+}
+async function jvLibDecodeList(enc, b64) {
+    const bytes = jvLibBytesFromB64(b64);
+    let json;
+    if (enc === 'gzip') {
+        const ds = new DecompressionStream('gzip');
+        const w = ds.writable.getWriter();
+        w.write(bytes);
+        w.close();
+        json = await new Response(ds.readable).text();
+    } else {
+        json = new TextDecoder().decode(bytes);
+    }
+    const arr = JSON.parse(json);
+    if (!Array.isArray(arr)) throw new Error('快照内容不是数组');
+    return arr;
+}
+function jvLibReadSnapMeta() {
+    try {
+        const m = GM_getValue(JV_LIB_SNAP_META_KEY, null);
+        return (m && typeof m === 'object' && Number(m.v) === 1) ? m : null;
+    } catch (e) { return null; }
+}
+function jvLibReadJournal() {
+    try {
+        const j = GM_getValue(JV_LIB_JOURNAL_KEY, null);
+        if (j && typeof j === 'object' && Array.isArray(j.entries)) return j;
+    } catch (e) {}
+    return { v: 1, head: 0, entries: [] };
+}
+function jvLibJournalWrite(j) {
+    try {
+        while (j.entries.length > JV_LIB_JOURNAL_MAX) j.entries.shift();
+        let chars = JSON.stringify(j).length;
+        while (chars > JV_LIB_JOURNAL_MAX_CHARS && j.entries.length > 1) {
+            j.entries.shift();
+            chars = JSON.stringify(j).length;
+        }
+        j.head = j.entries.length ? Number(j.entries[j.entries.length - 1].seq) || 0 : 0;
+        GM_setValue(JV_LIB_JOURNAL_KEY, j);
+        return true;
+    } catch (e) { jvWarn('库增量 journal 写入失败', e); return false; }
+}
+/* delta 发布后追加 journal；isSeed（首次播种整表）跳过，避免把整库 diff 塞进环形。 */
+function jvSyncLibJournalAppend(changes, isSeed) {
+    if (!JV_LIB_SNAPSHOT_ENABLE || isSeed || !jvLibGmOk()) return false;
+    if (!changes || !Object.keys(changes).length) return false;
+    try {
+        const j = jvLibReadJournal();
+        const now = Date.now();
+        j.entries.push({ seq: now, ts: now, from: jvInstanceId, changes: changes });
+        return jvLibJournalWrite(j);
+    } catch (e) { jvWarn('库增量 journal 追加失败', e); return false; }
+}
+function jvLibTrimJournal(keepAfterSeq) {
+    try {
+        const j = jvLibReadJournal();
+        const keep = (j.entries || []).filter(function (en) { return en && Number(en.seq) > Number(keepAfterSeq); });
+        if (keep.length === j.entries.length) return false;
+        j.entries = keep;
+        return jvLibJournalWrite(j);
+    } catch (e) { return false; }
+}
+async function jvLibPublishSnapshotNow(list, reason) {
+    if (!JV_LIB_SNAPSHOT_ENABLE || !jvLibGmOk()) return null;
+    const arr = Array.isArray(list) ? list : [];
+    if (arr.length < JV_LIB_SNAP_MIN_COUNT) return null;
+    const t0 = Date.now();
+    const pack = await jvLibEncodeList(arr);
+    const chunks = Math.max(1, Math.ceil(pack.b64.length / JV_LIB_SNAP_CHUNK_B64));
+    const seq = Date.now();
+    try {
+        for (let i = 0; i < chunks; i++) {
+            GM_setValue(JV_LIB_SNAP_CHUNK_PREFIX + i, pack.b64.slice(i * JV_LIB_SNAP_CHUNK_B64, (i + 1) * JV_LIB_SNAP_CHUNK_B64));
+        }
+        const meta = { v: 1, seq: seq, ts: seq, count: arr.length, enc: pack.enc, chunks: chunks, b64len: pack.b64.length, jsonChars: pack.jsonChars, inst: String(jvInstanceId), reason: String(reason || '') };
+        GM_setValue(JV_LIB_SNAP_META_KEY, meta);
+        jvLibTrimJournal(seq);
+        try { jvProfRec && jvProfRec('库快照发布', Date.now() - t0, 'count=' + arr.length + ' b64=' + pack.b64.length + ' ' + pack.enc); } catch (eP) {}
+        jvInfo('跨站库快照已发布：' + arr.length + ' 条 / ' + pack.b64.length + ' 个 B64 字符 / ' + chunks + ' 片 / 耗时 ' + (Date.now() - t0) + 'ms / ' + pack.enc);
+        return meta;
+    } catch (e) { jvWarn('库快照发布失败', e); return null; }
+}
+function jvLibRecTime(rec) {
+    const t = Date.parse(String((rec && rec.updateDate) || ''));
+    return isNaN(t) ? 0 : t;
+}
+/* 快照与本地归并：同一 carNum 以 updateDate 新者胜；同一毫秒按状态等级（jvSyncRank）高者胜。 */
+function jvLibMergeLists(baseList, localList) {
+    const map = {}; const order = [];
+    (baseList || []).forEach(function (it) {
+        if (!it) return;
+        const c = String(it.carNum || '').toLowerCase();
+        if (!c || map[c]) return;
+        map[c] = it; order.push(c);
+    });
+    (localList || []).forEach(function (it) {
+        if (!it) return;
+        const c = String(it.carNum || '').toLowerCase();
+        if (!c) return;
+        const old = map[c];
+        if (!old) { map[c] = it; order.push(c); return; }
+        const lt = jvLibRecTime(it), ot = jvLibRecTime(old);
+        const pick = (lt !== ot) ? (lt > ot) : (jvSyncRank(it.status || '') >= jvSyncRank(old.status || ''));
+        map[c] = pick ? it : old;
+    });
+    return order.map(function (c) { return map[c]; });
+}
+function jvLibFilterTombstones(list) {
+    return (list || []).filter(function (it) {
+        const c = String((it && it.carNum) || '').toLowerCase();
+        if (!c) return true;
+        let tomb = null;
+        try { tomb = (typeof jvSyncTombOf === 'function') ? jvSyncTombOf(c) : null; } catch (e) { tomb = null; }
+        return !(tomb && jvLibRecTime(it) <= Number(tomb.t || 0));
+    });
+}
+/* 新 origin 启动引导：本地库远小于跨站快照时才采纳。返回归并后的数组或 null。 */
+async function jvSyncLibMaybeAdoptSnapshot(localList) {
+    if (!JV_LIB_SNAPSHOT_ENABLE || !jvLibGmOk()) return null;
+    const local = Array.isArray(localList) ? localList : [];
+    const meta = jvLibReadSnapMeta();
+    if (!meta || Number(meta.count) < JV_LIB_ADOPT_MIN_SNAP) return null;
+    if (!(local.length < JV_LIB_ADOPT_MAX_LOCAL && local.length < Number(meta.count) * 0.5)) return null;
+    try {
+        let applied = 0;
+        try { applied = Number(localStorage.getItem(JV_LIB_APPLIED_KEY) || 0) || 0; } catch (eL) {}
+        if (applied >= Number(meta.seq)) return null;
+        const t0 = Date.now();
+        let b64 = '';
+        for (let i = 0; i < Number(meta.chunks); i++) {
+            const part = GM_getValue(JV_LIB_SNAP_CHUNK_PREFIX + i, '');
+            if (typeof part !== 'string' || !part) throw new Error('快照分片缺失 #' + i);
+            b64 += part;
+        }
+        const snapList = await jvLibDecodeList(meta.enc, b64);
+        if (snapList.length < JV_LIB_ADOPT_MIN_SNAP) throw new Error('快照条数异常 ' + snapList.length);
+        let merged = jvLibMergeLists(snapList, local);
+        const j = jvLibReadJournal();
+        const replay = (j.entries || []).filter(function (en) { return en && Number(en.seq) > Number(meta.seq); })
+            .sort(function (a, b) { return Number(a.seq) - Number(b.seq); });
+        if (replay.length) {
+            let mirror = jvCarListToMap(merged, null);
+            replay.forEach(function (en) {
+                const r = jvApplyDeltaToList(merged, en.changes || {}, mirror);
+                if (r.changed) merged = r.list;
+                try { jvSyncUpdateMirror(en.changes || {}, mirror); } catch (eM) {}
+            });
+        }
+        merged = jvLibFilterTombstones(merged);
+        await jvReplaceCarListCore(merged, { noSync: true });
+        window.__jvSyncMirror = jvCarListToMap(merged, null);
+        try { localStorage.setItem(JV_LIB_APPLIED_KEY, String(meta.seq)); } catch (eS) {}
+        try { jvProfRec && jvProfRec('库快照采纳', Date.now() - t0, 'local=' + local.length + ' snap=' + snapList.length + ' replay=' + replay.length + ' out=' + merged.length); } catch (eP) {}
+        jvInfo('跨站库快照已采纳：' + local.length + ' → ' + merged.length + ' 条（快照 ' + snapList.length + ' 条，重放增量 ' + replay.length + ' 笔，耗时 ' + (Date.now() - t0) + 'ms）');
+        return merged;
+    } catch (e) { jvWarn('库快照采纳失败', e); return null; }
+}
+/* 采纳后重跑筛选：pluginManager 可能尚未就绪，最多重试 6 次 × 700ms。 */
+function jvSyncLibKickRefresh(attempt) {
+    const n = Number(attempt) || 0;
+    const fire = function () {
+        try {
+            if (!window.pluginManager && n < 6) { jvSyncLibKickRefresh(n + 1); return; }
+            if (window.pluginManager && typeof jvRemoteRefreshFlush === 'function') jvRemoteRefreshFlush();
+            window.refresh && window.refresh();
+        } catch (e) { jvWarn('库快照采纳后刷新失败', e); }
+    };
+    setTimeout(fire, n === 0 ? 0 : 700);
+}
+function jvSyncLibSchedulePublish(list) {
+    try {
+        if (!JV_LIB_SNAPSHOT_ENABLE || !jvLibGmOk()) return;
+        const arr = Array.isArray(list) ? list : [];
+        if (arr.length < JV_LIB_SNAP_MIN_COUNT) return;
+        const meta = jvLibReadSnapMeta();
+        if (meta && (Date.now() - Number(meta.ts || 0)) < JV_LIB_SNAP_TTL_MS) return;
+        const run = function () {
+            if (document.hidden) return;
+            jvLibPublishSnapshotNow(arr, 'idle').catch(function (e) { jvWarn('库快照发布异常', e); });
+        };
+        if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 15000 });
+        else setTimeout(run, 8000);
+    } catch (e) {}
+}
+/* 真机取证/救急入口。 */
+try {
+    window.__jvLibSnapInfo = function () {
+        const m = jvLibReadSnapMeta();
+        const j = jvLibReadJournal();
+        let applied = 0;
+        try { applied = Number(localStorage.getItem(JV_LIB_APPLIED_KEY) || 0) || 0; } catch (e) {}
+        return { meta: m, journalCount: (j.entries || []).length, journalHead: j.head, applied: applied };
+    };
+    window.__jvLibJournalInfo = function () { const j = jvLibReadJournal(); return { count: (j.entries || []).length, head: j.head, chars: JSON.stringify(j).length }; };
+    window.__jvLibPublishSnapshot = function () { return storageManager.getCarList().then(function (l) { return jvLibPublishSnapshotNow(l, 'manual'); }); };
+    window.__jvLibAdoptSnapshot = function () {
+        return storageManager.getCarList().then(function (l) {
+            return jvSyncLibMaybeAdoptSnapshot(l).then(function (r) {
+                if (r) { jvSyncLibKickRefresh(0); }
+                return r ? r.length : 0;
+            });
+        });
+    };
+} catch (e) {}
 const __jvOrigSetItemFn = setItem_fn;
 /* V2.9.5 返修（审查方 105 §3）：这里原来在 core 之外**又**触发一次 jvSyncOnWrite。
    V2.9.4 把触发点下沉到 jvSetItemCore 之后，走公开口写一次 car_list 会发两次 delta：
@@ -14439,8 +14707,13 @@ class ListPagePlugin extends BasePlugin {
                 const _newText = String(tag.text == null ? "" : tag.text).trim();
                 const _oldStyle = String($oldTag.attr("style") || "");
                 /* newSite 是行内静态徽标、不含 tagPositionCss，故只有非新站才比定位串 */
+                /* D6 补（用户 m03610）：旧写法只看文案/定位串，徽标一旦被插进 .jv-newsite-toolbox
+                   就会因为「文案没变」被永久判新鲜、永远不重建，必须刷新页面才可能恢复。
+                   落在插件工具箱内部的徽标一律视为脏，走 remove + 重建。 */
+                const _oldInTb = !!($oldTag.closest && $oldTag.closest(".jv-newsite-toolbox").length);
                 _tagFresh = _oldTip === _newTip && _oldText === _newText
-                    && (isNewSite || _oldStyle.indexOf(tagPositionCss) !== -1);
+                    && (isNewSite || _oldStyle.indexOf(tagPositionCss) !== -1)
+                    && !_oldInTb;
             }
         } catch (e) {
             _tagFresh = false;
@@ -14483,9 +14756,21 @@ class ListPagePlugin extends BasePlugin {
                找不到番号（少数行标题不带番号）才退回 <a> 之后。 */
             var $h = activeAdapter.tagSel ? $box2.find(activeAdapter.tagSel).first() : $();
             if (!$h.length) $h = $box2;
-            var anchor = $h.find("a").first()[0] || null;
+            /* D6 补（用户 m03610 授权）：avbase 的 tagSel（div[dir="rtl"]）同时也是 toolBoxAnchor，
+               插件自己的 .jv-newsite-toolbox（含 display:none 的 .more-tools 下拉）先注入，
+               旧写法 $h.find("a").first() 命中的「第一个 <a>」其实是下拉层里的「🎬 已观看」菜单项，
+               于是兜底 insertBefore 把徽标插进 .more-tools → 0×0 不可见（真机 67/67 全中）。
+               这里与 cardCarNum（:950 同一排除口径）一致，先把插件子树排掉。 */
+            var anchor = $h.find("a").not(".jv-newsite-toolbox a").not(".more-tools a").first()[0] || null;
             var node = $($.parseHTML(tagHtml))[0];
-            if (!anchor || !anchor.parentNode) { $h.append(node); return; }
+            if (!anchor || !anchor.parentNode) {
+                /* 没有站点自己的 <a> 可挂时，插到工具箱前面（紧跟番号），
+                   绝不 append 到 $h 末尾 —— avbase 上末尾正是工具箱，插进去就等于丢进隐藏层。 */
+                var $tb0 = $h.find(".jv-newsite-toolbox").first();
+                if ($tb0.length) { $tb0[0].parentNode.insertBefore(node, $tb0[0]); }
+                else { $h.append(node); }
+                return;
+            }
             var re2 = null;
             try { re2 = jvTitleCodeRe(carNum2); } catch (e) {}
             if (re2) {

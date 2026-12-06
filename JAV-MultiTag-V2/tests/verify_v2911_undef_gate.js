@@ -278,6 +278,8 @@ console.log("== U-1 裸标识符扫描（117 G7 ①：引用不存在的标识�
     "localStorage,sessionStorage,indexedDB,caches,Notification,MutationObserver,IntersectionObserver,ResizeObserver," +
     "URL,URLSearchParams,FormData,Blob,File,FileReader,AbortController,Headers,Request,Response," +
     "performance,structuredClone," +
+    /* 175-D6：跨站库快照的 gzip 编解码走浏览器内置 Web 流对象；缺失时 encode 回落 enc=raw（探针已覆盖回落）。 */
+    "CompressionStream,DecompressionStream,TextEncoder,TextDecoder," +
     "GM_addValueChangeListener,GM_deleteValue,GM_download,GM_getResourceText,GM_getResourceURL,GM_getTabs,GM_getValue," +
     "GM_info,GM_listValues,GM_log,GM_notification,GM_openInTab,GM_registerMenuCommand,GM_setClipboard,GM_setValue," +
     "GM_unregisterMenuCommand,GM_xmlhttpRequest,GM_webRequest,unsafeWindow,cloneInto,exportFunction," +
