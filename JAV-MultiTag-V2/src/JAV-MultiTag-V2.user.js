@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.1
+// @version 3.2.2
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
-// @icon         https://javdb.com/favicon-32x32.png
+// @icon64       data:image/png;base64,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
+// @icon         data:image/png;base64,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
 // @match        https://javdb.com/*
 // @match        https://www.javbus.com/*
 // @match        https://*.javday.app/*
@@ -98,8 +99,10 @@
 // @grant        GM_getValue
 // @grant        GM_addValueChangeListener
 // @run-at       document-idle
-// @downloadURL https://update.greasyfork.org/scripts/558525/JAV-MultiTag.user.js
-// @updateURL https://update.greasyfork.org/scripts/558525/JAV-MultiTag.meta.js
+// 上游更新通道已切断（原因见下三行）
+// V3.2.2 用户 m04057：本脚本 fork 自 JAV-JHS，原 @downloadURL/@updateURL 仍指向
+// greasyfork 558525，TM 会提示「可更新」并在点击后把本脚本覆盖成 JAV-JHS v3.3.6.031。
+// 本项目无自有发布通道，故删除两条更新元数据：TM 不再提示更新，升级一律手动装包。
 // ==/UserScript==
 
 /* ===== V2.9.17-PROF-START：开发模式性能记录（只计时，不改任何逻辑分支）
@@ -210,7 +213,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.1";
+    return "3.2.2";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -932,7 +935,12 @@ const SITE_ADAPTERS = [
        font-mono 末位 span（形如 FCT-236），退化取标题区 span.select-text（形如 326FCT-236，前导数字是站内 ID）。
      - 演员链接是 /talents/ 不是 /actresses/；分页参数是 page，与 resortPageParam 默认值一致。 */
   { id: 'avbase', test: function(h){ return h.indexOf('avbase') !== -1; },
-    selectors: { boxSelector: 'div[class*="sm:grid-cols-2"][class*="gap-4"]', itemSelector: 'div[class*="bg-background"][class*="rounded-lg"][class*="overflow-hidden"]', coverImgSelector: 'img', requestDomItemSelector: 'div[class*="bg-background"][class*="rounded-lg"][class*="overflow-hidden"]', nextPageSelector: 'a[aria-label="Go to next page"]' },
+    /* V3.0.0-test.15（用户 m04462 ①「首页的影片没有六态标识」/ m04478「先改药丸所涉及的内容」）：
+       首页作品网格是 `grid sm:grid-cols-2 gap-2`（列表页才是 gap-4），旧 boxSelector 只认 gap-4，
+       checkDom() 拿不到容器就 console.error + return，首页过滤链整条不跑 ⇒ 24 张卡 0 个药丸。
+       这里补上 gap-2 分支；两分支都是「作品网格」这一层容器，checkDom 的 querySelector 取文档序第一个，
+       列表页只有 gap-4 网格、首页只有 gap-2 网格，不会互相串到。 */
+    selectors: { boxSelector: 'div[class*="sm:grid-cols-2"][class*="gap-4"], div[class*="sm:grid-cols-2"][class*="gap-2"]', itemSelector: 'div[class*="bg-background"][class*="rounded-lg"][class*="overflow-hidden"]', coverImgSelector: 'img', requestDomItemSelector: 'div[class*="bg-background"][class*="rounded-lg"][class*="overflow-hidden"]', nextPageSelector: 'a[aria-label="Go to next page"]' },
     isDetail: function(h){ var p = new URL(h, window.location.href).pathname; if (!/^\/works\/[^\/]+\/?$/.test(p)) return false; var seg = p.replace(/^\/works\//, '').replace(/\/$/, ''); if (!seg || seg === 'date' || seg === 'recent') return false; return seg.indexOf(':') !== -1 || /^\d{3,}$/.test(seg); },
     /* V3.0.0-test03 F-1：原实现末尾带 `|| document.querySelectorAll('a[href^="/works/"]').length > 0`，
       于是任何带站内作品链接的页面（详情页 /talents/recent 榜单页 等）都被判成列表页，
@@ -1221,6 +1229,34 @@ const avbaseListStyle = `<style>
     }
 </style>`;
 isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbaseListStyle);
+
+/* V3.2.2（用户 m03783「最多八列」/ m03900「同意你的建议，开始吧」）：avbase 作品网格列数解锁。
+   现状：站点列表网格写死 `grid sm:grid-cols-2 gap-4`，且外层主面板 .cl-container 有站点自带
+   的窄宽上限（实测 1280 视口下网格总宽恒 702px、两张 343px 卡），宽屏两侧大片空白、密度远低于
+   javdb/javbus。这里只改「这条作品网格」的列模板和容纳它的 .cl-container 宽度：
+   ① 列模板改成 auto-fill + 保底 320px，列数随视口走（1280→3 列、1920→5、2560→7），
+      不用固定 N 列：固定列会把卡压到比站内图片块（w-28=112px）还窄，密度反而更差；
+   ② .cl-container 只在「里面确实有这条网格」时放宽，上限按 8 列算
+      （8×320 + 7×16 gap = 2672），超宽屏最多 8 列；
+   ③ 详情页没有这条网格，:has() 不命中，.cl-container 仍是站点原宽，页面结构零改动；
+   ④ 不动站点 HTML、不加/删任何卡片，翻页仍由站点控制（30 条/页）。 */
+const avbaseGridStyle = `<style>
+    div.grid[class*="sm:grid-cols-2"][class*="gap-4"]{
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important;
+    }
+    div.cl-container:has(div.grid[class*="sm:grid-cols-2"][class*="gap-4"]){
+        width: 100% !important;
+        max-width: min(2720px, 100%) !important;
+    }
+    /* 列表页顶部的标题条（SNOS の検索結果 N 件）是另一个 .cl-container：
+       只放宽它会让标题仍居中在 768px 里、和右边铺满的网格错位。
+       这里限定「主区里确实有作品网格的页面」，标题条与网格同宽；首页没有 .cl-container，天然不受影响。 */
+    main:has(div.grid[class*="sm:grid-cols-2"][class*="gap-4"]) section.bg-background > .cl-container{
+        width: 100% !important;
+        max-width: min(2720px, 100%) !important;
+    }
+</style>`;
+isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbaseGridStyle);
 
 /* V2.7.0 底线（用户 m00749）：设置 / 鉴定记录两个入口必须在「全部站点」出现，一个都不能少。
    本节把原先只服务 SITE_ADAPTERS 新站（isNewSite）的注入链路扩到轻量站（isLightSite）：
@@ -14711,8 +14747,17 @@ class ListPagePlugin extends BasePlugin {
                    就会因为「文案没变」被永久判新鲜、永远不重建，必须刷新页面才可能恢复。
                    落在插件工具箱内部的徽标一律视为脏，走 remove + 重建。 */
                 const _oldInTb = !!($oldTag.closest && $oldTag.closest(".jv-newsite-toolbox").length);
+                /* V3.0.0-test.15（用户 m04478）：avbase 药丸从「番号旁行内」改成「封面右上角绝对定位」。
+                   文案没变，但旧版徽标样式里没有 position:absolute —— 不额外判这一条就会永远判新鲜、
+                   升级后必须刷新页面才换位。这里要求 avbase 的现存徽标必须已经是绝对定位才算新鲜。 */
+                const _isAvbPill = !!(activeAdapter && activeAdapter.id === "avbase");
+                /* V3.0.0-test.16（用户 m04613）：avbase 药丸回到「番号后面」的行内位置，
+                   并补了内边距/字号（旧版 56×15 且无 padding，文字贴着圆角边、看着像溢出）。
+                   文案与定位串都不足以区分新旧两版，这里用专属属性当版本戳，保证升级后强制重建。 */
+                const _oldAvbVer = String($oldTag.attr("data-jv-avb-pill") || "");
                 _tagFresh = _oldTip === _newTip && _oldText === _newText
                     && (isNewSite || _oldStyle.indexOf(tagPositionCss) !== -1)
+                    && (!_isAvbPill || _oldAvbVer === "2")
                     && !_oldInTb;
             }
         } catch (e) {
@@ -14726,12 +14771,18 @@ class ListPagePlugin extends BasePlugin {
            新站点改成行内静态徽标，直接跟在标题 <a> 后面，读作「标题… 📥已下载」，
            既不遮字也不会飘走；此时番号链接还没注入（要按 EE），所以只能以标题 <a> 为锚。
            EE 之后 jvInjectCard 会把同一个徽标再挪到番号右侧（见那里的 data-jv-tag-inline 分支）。 */
-        const newSiteTagCss = "margin-right: 0; margin-left: 8px; border-radius:10px; position:static; "
+        /* V3.0.0-test.16（用户 m04613「药丸放在番号后面，注意大小 / 能否完整覆盖文字 / 是否跟行号对齐」）：
+           avbase 番号行 div[dir="rtl"] 是 block + nowrap + overflow:hidden，高度只由 12px/16px 的番号行盒决定，
+           行内药丸要「正好嵌进这一行」：inline + 左右 6px 内边距 + 8px 圆角 + 11px 字号 / 15px 行高，
+           实测几何 63×14、与番号中心差 1px、右边缘 408 远在行盒 515 之内（不裁切）。 */
+        const _isAvbNow = !!(activeAdapter && activeAdapter.id === "avbase");
+        const newSiteTagCss = "margin-right: 0; margin-left: 8px; border-radius:" + (_isAvbNow ? "8px" : "10px") + "; position:static; "
             + "vertical-align: middle; color:#fff !important; text-decoration:none; "
+            + (_isAvbNow ? "padding:0 6px; font-size:11px; font-weight:600; line-height:15px; " : "")
             + "background-color: " + tag.color + " !important;";
         /* data-jv-tag-inline 让 jvBindDelegates 里的点击拦截生效：徽标现在物理上落在站点的 <a> 里，
            不拦的话点徽标会跳去 sukebei 详情页（EE 之后 jvInjectCard 会复用同一个属性）。 */
-        const tagHtml = isNewSite ? `<span class="tag is-success status-tag" data-jv-tag-inline="1" data-tip="${filterReason}" title=""
+        const tagHtml = isNewSite ? `<span class="tag is-success status-tag" data-jv-tag-inline="1"${_isAvbNow ? ' data-jv-avb-pill="2"' : ""} data-tip="${filterReason}" title=""
                 style="${newSiteTagCss}">
                 ${tag.text}
             </span>` : ((isJavDb) ? `<span class="tag is-success status-tag" data-tip="${filterReason}" title=""
@@ -14748,6 +14799,11 @@ class ListPagePlugin extends BasePlugin {
            原因：jQuery 空集合 .append() 静默无操作，徽标就凭空消失。
            这里补三级回落：.tags → .cover（封面容器，正好是用户要的「封面右上角」）→ 卡片本体。 */
         isNewSite ? (function(){
+            /* V3.0.0-test.16（用户 m04613「药丸放在封面上不太合适，因为图片太小了，还是放在番号后面吧」）：
+               test.15 曾把 avbase 药丸挪到 112px 宽的封面块右上角，用户实测嫌封面太小、药丸占位过重，
+               本版退回「番号后面」的行内位置；改的是药丸自身样式（左右 6px 内边距、8px 圆角、11px 字号、
+               15px 行高），见上面 newSiteTagCss 的 _isAvbNow 分支 —— 旧版 56×15 无内边距，
+               文字贴圆角边、看着像溢出，正是用户这条反馈指的问题。 */
             /* R-39 之二：徽标位置必须「紧跟番号」，不能 append 到整格末尾 —— sukebei 的标题是
                <a> 里一长串 nowrap 文字（实测 794px，远超 821px 的 td 的可见宽度并被 overflow:hidden 裁掉），
                append 到 <a> 后面会落到被裁掉的区域、只剩半截；absolute 更是飘到整格最右。
