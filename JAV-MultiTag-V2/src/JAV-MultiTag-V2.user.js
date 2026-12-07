@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.4
+// @version 3.2.5
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -213,7 +213,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.4";
+    return "3.2.5";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -5283,8 +5283,15 @@ function jvOpen(code, cfg, mode) {
          左键 = 主站模板；Shift+左键 = 次站模板；Ctrl+左键 = **仍是主站模板，只是新标签在后台**。
        V2 过去把 Ctrl 做成 target="_self"（当前标签跳站点），与 JEL 完全相反，此处纠正：
        "self" 模式不再代表「当前页」，而是「主站模板 + 后台新标签」。 */
-    let tpl = cfg.openSite, bg = false;
-    if ("secondary" === mode) tpl = cfg.secondarySite;
+    /* R-40（用户 m01717「同意施工」）：FC2 番号在任何点击分支都走 FC2 模板。
+       旧行为：Ctrl(=self) 分支排在 FC2 判定之前就直接返回，用的是 cfg.openSite；
+       一旦用户把主站模板改成 javdb，Ctrl+点击 FC2 就表现为「跳 DB 站」（用户 m01689 实测）。
+       对齐 JEL `:2265-2301` 的 type==='fc2' 语义（shiftKey ? secondaryFc2Site||fc2Site : fc2Site），
+       V2 没有单独 FC2 次站模板，故一律回落到 fc2Site。 */
+    const isFc2 = jvIsFc2(code, cfg);
+    let tpl = cfg.openSite, bg = ("self" === mode);
+    if (isFc2) tpl = cfg.fc2Site || cfg.openSite;
+    else if ("secondary" === mode) tpl = cfg.secondarySite;
     else if ("fc2" === mode) tpl = cfg.fc2Site || cfg.openSite;
     else if ("self" === mode) bg = true;
     jvOpenTab(jvFill(tpl, code), bg);
@@ -6048,12 +6055,16 @@ function jvBindDelegates() {
         }
         if (a.getAttribute("data-jv-keep-href")) {
             const codeKeep = a.getAttribute("data-jv-code"), cfgKeep = cfg;
-            if (!jvModPressed(e, cfgKeep.selfModKey) && !jvModPressed(e, cfgKeep.secondaryModKey)) return;
+            /* R-40：FC2 番号即使走 keep-href（整段 <a> 文本就是番号、脚本没抢 href）
+               也必须接住点击去 FC2 模板，否则无修饰键时 return 会把用户放回站点自己的详情页
+               （sukebei/javbus 上就表现为「点了没反应 / 跳回本站」）。非 FC2 保持原样放行。 */
+            if (!jvIsFc2(codeKeep, cfgKeep) && !jvModPressed(e, cfgKeep.selfModKey) && !jvModPressed(e, cfgKeep.secondaryModKey)) return;
             e.preventDefault();
             e.stopPropagation();
             jvMarkVisited(codeKeep);
             if (!a.getAttribute("data-jv-emby")) a.style.color = cfgKeep.visitedColor;
-            if (jvModPressed(e, cfgKeep.selfModKey)) jvOpen(codeKeep, cfgKeep, "self");
+            if (jvIsFc2(codeKeep, cfgKeep)) jvOpen(codeKeep, cfgKeep, "fc2");
+            else if (jvModPressed(e, cfgKeep.selfModKey)) jvOpen(codeKeep, cfgKeep, "self");
             else jvOpen(codeKeep, cfgKeep, "secondary");
             return;
         }
