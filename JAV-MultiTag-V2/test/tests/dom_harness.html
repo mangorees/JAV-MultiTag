@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>R-37 真 DOM 验证</title>
+<style>
+  body { font: 16px/1.6 Consolas, monospace; background:#111; color:#ddd; padding:16px; }
+  h1 { font-size:20px; margin:0 0 8px; }
+  .pass { color:#4ade80; } .fail { color:#f87171; font-weight:bold; }
+  #sum { font-size:26px; font-weight:bold; margin:12px 0; padding:10px; border:2px solid #444; }
+  .ok { border-color:#4ade80; color:#4ade80; } .bad { border-color:#f87171; color:#f87171; }
+  table { border-collapse:collapse; margin-top:8px; } td { border:1px solid #333; padding:3px 8px; font-size:14px; }
+</style>
+</head>
+<body>
+<h1>R-37 sukebei 番号（&lt;sup&gt; 拆开）真 DOM 验证</h1>
+<div>按 F5 可重跑。全部结果由本页真实 Chrome DOM 计算。</div>
+<div id="sum">running…</div>
+<div id="out"></div>
+<script>
+(function () {
+  var SRC = '/src/JAV-MultiTag-V2.user.js';
+  var pass = 0, fail = 0, out = document.getElementById('out');
+
+  function ok(name, cond, detail) {
+    var d = document.createElement('div');
+    d.className = cond ? 'pass' : 'fail';
+    d.textContent = (cond ? 'PASS ' : 'FAIL ') + name + (detail ? '  ::  ' + detail : '');
+    out.appendChild(d);
+    cond ? pass++ : fail++;
+  }
+
+  function grab(src, sig) {
+    var i = src.indexOf(sig);
+    if (i < 0) throw new Error('not found: ' + sig);
+    var j = src.indexOf('\n}', i);
+    return src.slice(i, j + 2);
+  }
+
+  fetch(SRC, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (src) {
+    /* 只取被验证的三个函数本体，其余依赖用桩替代 */
+    var body = [
+      grab(src, 'function jvTitleCodeRe(code, sup)'),
+      grab(src, 'function jvSupJoinedNodes(root)'),
+      grab(src, 'function jvWrapSupCode(root, code)')
+    ].join('\n');
+
+    var stubs = {
+      YES: 'YES',
+      jvCfgTruthy: function (v) { return v === 'YES' || v === true || v === 'true' || v === 1 || v === '1'; },
+      jvLinkCfg: function () { return { titleCodeLink: true, color: '#236ED0FF', existColor: '#2A7B5FFF' }; },
+      jvStateIcon: function () { return ''; },
+      jvTitleLinkRemember: function () {},
+      jvEmbyMark: function () {},
+      __jvEmbyItemMap: new Map(),
+      __jvStatusMap: new Map()
+    };
+    window.__jvEmbyItemMap = stubs.__jvEmbyItemMap;
+    window.__jvStatusMap = stubs.__jvStatusMap;
+    window.jvCfgTruthy = stubs.jvCfgTruthy;
+    window.jvLinkCfg = stubs.jvLinkCfg;
+    window.jvStateIcon = stubs.jvStateIcon;
+    window.jvTitleLinkRemember = stubs.jvTitleLinkRemember;
+    window.jvEmbyMark = stubs.jvEmbyMark;
+    window.YES = 'YES';
+    (0, eval)(body);
+
+    /* ---- 构造与 sukebei 一致的标题结构 ---- */
+    function build(prefix, head, supNum, tail) {
+      var a = document.createElement('a');
+      a.href = '/view/123';
+      a.appendChild(document.createTextNode(prefix + head));
+      var sup = document.createElement('sup');
+      sup.textContent = supNum;
+      a.appendChild(sup);
+      a.appendChild(document.createTextNode(tail));
+      var td = document.createElement('td');
+      td.appendChild(a);
+      document.body.appendChild(td);
+      return { td: td, a: a };
+    }
+
+    var rows = [
+      ['[MP4/720p] ', 'VENX-', '387', ' 人妻の誘惑'],
+      ['[MP4/720p] ', 'SW-',   '1076', ' タイトル'],
+      ['[MP4/720p] ', 'MILK-', '315', ' タイトル'],
+      ['[MP4/720p] ', 'MILK-', '313', ' タイトル']
+    ];
+
+    rows.forEach(function (r) {
+      var code = r[1] + r[2];
+      var b = build(r[0], r[1], r[2], r[3]);
+      var before = b.a.textContent;
+      var link = window.jvWrapSupCode(b.a, code);
+      var after = b.a.textContent;
+      ok(code + ' 切出链接', !!link);
+      ok(code + ' 链接文字=番号本体', !!link && link.textContent === code, link ? JSON.stringify(link.textContent) : 'null');
+      ok(code + ' 前缀 [MP4/720p] 未被吞', !!link && link.textContent.indexOf('MP4') < 0);
+      ok(code + ' 整行文字无损', after === before, JSON.stringify(after));
+      ok(code + ' 站点 <a> 内改用 span（无嵌套 a）', !!link && link.tagName === 'SPAN', link ? link.tagName : 'n/a');
+      ok(code + ' <sup> 上标样式保留', !!link && !!link.querySelector('sup') && link.querySelector('sup').tagName === 'SUP');
+      ok(code + ' 尾随标题留在链接外', !!link && link.textContent.indexOf(r[3].trim()) < 0);
+    });
+
+    /* 负样本：ABP-340 不能命中 ABP-3400 */
+    var n = build('', 'ABP-', '3400', ' t');
+    ok('ABP-340 不误切 ABP-3400', window.jvWrapSupCode(n.a, 'ABP-340') === null);
+
+    /* 幂等：同一标签内不重复包 */
+    var i1 = build('[MP4/720p] ', 'VENX-', '387', ' x');
+    window.jvWrapSupCode(i1.a, 'VENX-387');
+    var count = i1.a.querySelectorAll('.jv-title-link').length;
+    ok('重复调用不产生第二个链接', count === 1, 'count=' + count);
+
+    var sum = document.getElementById('sum');
+    sum.textContent = 'pass=' + pass + '  fail=' + fail + (fail ? '  ❌ 有失败' : '  ✅ 全绿');
+    sum.className = fail ? 'bad' : 'ok';
+    document.title = 'RESULT pass=' + pass + ' fail=' + fail;
+    var lines = Array.prototype.map.call(out.children, function (d) { return d.textContent; });
+    fetch('/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'R-37 sup DOM', pass: pass, fail: fail, lines: lines, ua: navigator.userAgent })
+    }).catch(function () {});
+  }).catch(function (e) {
+    var sum = document.getElementById('sum');
+    sum.textContent = 'ERROR ' + e.message;
+    sum.className = 'bad';
+    document.title = 'RESULT ERROR ' + e.message;
+    fetch('/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'R-37 sup DOM', pass: 0, fail: 1, lines: ['ERROR ' + e.message + '\n' + e.stack] }) }).catch(function () {});
+  });
+})();
+</script>
+</body>
+</html>

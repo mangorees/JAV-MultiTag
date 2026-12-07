@@ -28,6 +28,18 @@ JAV-MultiTag-V2/tests/verify_*.log
 !JAV-MultiTag-V2/tests/_baseline_noise_run2.json
 !JAV-MultiTag-V2/tests/_equiv_probe.js
 !JAV-MultiTag-V2/tests/_bench_codes.txt
+# 白名单（R-40 交付，2026-12-07）：FC2 跳转分支链的纯函数级对照探针，CHANGELOG 3.2.5 的改前/改后 8 组表由它产出，缺它则该批结论不可复现
+!JAV-MultiTag-V2/tests/_r40_probe.js
+
+# 探索副本 test/（2026-12-07 用户 m01947「也入库吧」+ m01953「也同步消除噪音」授权入库）
+# 只入库可复现的部分：test/src 唯一源码副本 + test/tests 的 43 道门与跑门脚本；
+# 门产生的一次性产物（_* 探针日志 / 抓图 / JSON / 变体目录 / _sandbox / _vendor）一律不入库，口径与主线 tests/ 一致。
+JAV-MultiTag-V2/test/tests/_*
+JAV-MultiTag-V2/test/tests/*.log
+JAV-MultiTag-V2/test/tests/*.png
+JAV-MultiTag-V2/test/tests/*.jpg
+JAV-MultiTag-V2/test/tests/*.json
+# 历史上已被跟踪的三份 _s1_*.md 是旧交付记录，保留跟踪（上面的 ignore 不影响已跟踪文件）
 
 # 网页「全文件另存」的伴生素材目录（<页面名>_files/ 下的站点 CSS/JS 与封面缩略图）
 # 体积大、可重新访问站点获得；只入库 .html 快照本身，不入库这些伴生素材
