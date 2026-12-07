@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.5-test.3
+// @version 3.2.5-test.4
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -46,12 +46,28 @@
 // @include      https://*seejav*/*
 // @include      https://javtrailers.com/*
 // @include      https://subtitlecat.com/*
-// @exclude      https://*javbus*/forum/*
-// @exclude      https://*javbus*/*actresses
-// @exclude      https://*javsee*/forum/*
-// @exclude      https://*javsee*/*actresses
-// @exclude      https://*seejav*/forum/*
-// @exclude      https://*seejav*/*actresses
+/* G-1（用户 m04390「需要将所有站点域名下的所有子域名包含在内！实现所有站点全域的番号链接化」）：
+   上面每条 @match 只钉住「裸域 + www」，漏掉 avbase 的 m.avbase.net、javlibrary 的
+   www.javlibrary.com/cn 之外的语种子域、sehuatang 的 bbs./www. 等一切其它子域。
+   这里按站点逐个补一条通配 @include，覆盖「任意子域」（`*域名/*` 同时匹配裸域与任意子域）。
+   刻意不再区分 forum / actresses 等路径 —— 原 6 条 @exclude 已按用户口径删除，
+   论坛、女优列表页同样要跑番号链接化（javbus 论坛帖里全是番号，正是用户 m04390 点名要覆盖的场景）。 */
+// @include      https://*javdb.com/*
+// @include      https://*javday.app/*
+// @include      https://*jav321.com/*
+// @include      https://*javranking.cc/*
+// @include      https://*fd2ppv.cc/*
+// @include      https://*fc2db.net/*
+// @include      https://*sukebei.nyaa.si/*
+// @include      https://*avbase.net/*
+// @include      https://*javlibrary.com/*
+// @include      https://*jinjier.art/*
+// @include      https://*fc2cmadb.com/*
+// @include      https://*manko.fun/*
+// @include      https://*sehuatang.net/*
+// @include      https://*u3c3.com/*
+// @include      https://*u9a9.com/*
+// @include      https://*onejav.com/*
 // @require      https://update.greasyfork.org/scripts/515994/1478507/gh_2215_make_GM_xhr_more_parallel_again.js
 // @require      https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js
 // @require      https://cdn.jsdelivr.net/npm/layui-layer@1.0.9/dist/layer.min.js
@@ -213,7 +229,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.5-test.3";
+    return "3.2.5-test.4";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1372,7 +1388,9 @@ isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbas
    ③ 宽度滑块 = width:X%（db/bus 用 min-width，对 flex 子项不生效），max-width 恒 100%。
    ④ 详情页没有这条网格，:has() 不命中；首页网格是 gap-2（不在选择器里），保持站点原样 2 列。
    ⑤ 单一 <style id="jv-avbase-grid"> 反复覆写，滑块 input 即时生效，不会叠出多份打架的规则。 */
-const JV_AVB_CARD_MIN_H = 232, JV_AVB_CARD_MIN_V = 180, JV_AVB_GAP = 16, JV_AVB_MAX_COLS = 8;
+/* P1-6（用户 m04390「列数上限最高12，具体由用户在使用时自行操作」）：列数上限由 8 提到 12，
+   并删掉原来按视口宽度写死 8/10 列的两条 @media 规则——列数一律由设置面板滑块决定。 */
+const JV_AVB_CARD_MIN_H = 232, JV_AVB_CARD_MIN_V = 180, JV_AVB_GAP = 16, JV_AVB_MAX_COLS = 12;
 function jvAvbCardMin() {
     return document.documentElement.hasAttribute('data-jv-avb-vertical') ? JV_AVB_CARD_MIN_V : JV_AVB_CARD_MIN_H;
 }
@@ -1387,10 +1405,11 @@ function jvApplyAvbaseGrid(cols, widthPct) {
     const track = 'max(' + jvAvbCardMin() + 'px,calc((100% + ' + JV_AVB_GAP + 'px)/' + _jvAbCols + ' - ' + (JV_AVB_GAP + 0.5) + 'px))';
     let css = g + '{grid-template-columns:repeat(auto-fill,minmax(' + track + ',1fr)) !important;}' +
         'div.cl-container:has(' + g + '),main:has(' + g + ') section.bg-background > .cl-container{' +
-        'width:' + _jvAbWidthPct + '% !important;max-width:100% !important;}' +
-        /* P1-6: 高分辨率最大列数限制 */
-        '@media(min-width:2400px){' + g + '{grid-template-columns:repeat(8,1fr) !important;}}' +
-        '@media(min-width:3200px){' + g + '{grid-template-columns:repeat(10,1fr) !important;}}';
+        'width:' + _jvAbWidthPct + '% !important;max-width:100% !important;}';
+    /* P1-6（用户 m04390）：删除原先 @media(min-width:2400px) 写死 8 列、
+       @media(min-width:3200px) 写死 10 列的两条规则。理由：这两条会无视滑块设置、
+       在宽屏上强制覆盖用户选择，与「列数交用户按显示器与分辨率自行决定」的口径冲突。
+       现在列数只由 _jvAbCols（滑块 2~12）决定，宽屏要几列就拖到几列。 */
     /* 头部第一行折行（3.0.0-test.19，用户 m05324「修复番号显示和六态标识」）：
        番号行要放「番号 62px + 六态药丸 63px」共约 137px，而该行原来是 nowrap 且与日期(71px)/图标同排，
        1280 视口「列数 5」时卡片只有 233px、文本列 117px → 番号被行盒 overflow:hidden 剪掉 20px
@@ -5279,6 +5298,12 @@ function jvLinkifyLightRoot(root) {
                 // 这条不依赖 closest 的复合选择器解析，是幂等的第一道闸（第二道才是下面那句 closest）。
                 if (tag === "a" && p.getAttribute && p.getAttribute("data-jv-code")) return NodeFilter.FILTER_REJECT;
                 if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box")) return NodeFilter.FILTER_REJECT;
+                /* G-2（用户 m04390）：全域文本层落地后，卡片站点也会有这条 TreeWalker 跑。
+                   [data-jv-injected] 卡片内部已由 jvInjectCard 渲染过番号，这里整块跳过，
+                   避免同一段标题被「卡片注入」与「文本层」各染色一次。轻量站没有这个属性，零影响。 */
+                if (p.closest && p.closest("[data-jv-injected]")) return NodeFilter.FILTER_REJECT;
+                /* 评论区里已有的 <a>（磁链 / 115 / 外链）整块跳过：见 jvLinkifyHtmlString 的临时标记说明。 */
+                if (p.closest && p.closest("[data-jv-skip-linkify]")) return NodeFilter.FILTER_REJECT;
                 const v = node.nodeValue || "";
                 if (!v || v.length > 300) return NodeFilter.FILTER_REJECT;
                 /* V2.8.0 层1 1-B（097 §1.1）：原闸是 /[A-Za-z]/，把「纯数字 + 分隔符」的无码番号
@@ -5319,6 +5344,17 @@ function jvLinkifyLightRoot(root) {
 function jvLinkifyLightPage(roots) {
     try {
         if (!isLightSite) return 0;
+        return jvLinkifyAnyPage(roots);
+    } catch (e) { return 0; }
+}
+/* G-2（用户 m04390「不要限制容器…实现所有站点全域的番号链接化」）：
+   文本层链接化的通用入口。与 jvLinkifyLightPage 的唯一区别是**不要求 isLightSite**，
+   因此卡片型站点（javdb/javbus/avbase/javlibrary/javranking…）的评论区、论坛帖、副标题、
+   侧栏、简介等所有非卡片文字也能就地变链接。
+   与卡片注入互不冲突的处理：jvLinkifyLightRoot 的 acceptNode 会跳过 [data-jv-injected] 卡片内部，
+   避免同一段标题被「卡片注入」和「文本层」各渲染一次。 */
+function jvLinkifyAnyPage(roots) {
+    try {
         if (!jvRenderGateOpen()) return 0;
         let count = 0;
         const list = Array.isArray(roots) && roots.length ? roots : [document.body];
@@ -5328,6 +5364,24 @@ function jvLinkifyLightPage(roots) {
         }
         return count;
     } catch (e) { return 0; }
+}
+/* G-3（用户 m04390）：把一小段 HTML 字符串里的番号变成链接（评论区走这里）。
+   做法与文本层同源：先塞进临时容器，再用同一支 jvLinkifyLightRoot 处理文本节点，
+   这样磁链 / 115 离线按钮 / 普通外链都不受影响（它们不是番号文本，命中不了番号正则）。 */
+function jvLinkifyHtmlString(html) {
+    try {
+        if (!html || typeof html !== "string") return html;
+        const box = document.createElement("div");
+        box.innerHTML = html;
+        /* m04390 安全边界：评论正文里既有磁链 <a>、普通外链 <a>，文本层若不避开它们，
+           长 URL 里的十六进制串有机会被当成番号切出来，把好好的磁链切成「链接里套链接」。
+           这里给所有 <a> 打临时标记，acceptNode 会整块跳过，处理完立刻摘掉，不污染输出。 */
+        const anchors = box.querySelectorAll("a");
+        for (let i = 0; i < anchors.length; i++) anchors[i].setAttribute("data-jv-skip-linkify", "1");
+        jvLinkifyLightRoot(box);
+        for (let i = 0; i < anchors.length; i++) anchors[i].removeAttribute("data-jv-skip-linkify");
+        return box.innerHTML;
+    } catch (e) { return html; }
 }
 let __jvLocalCodeSet = null;   // 本地番号清单索引（null=未构建或同步缓存未就绪）
 let __jvLocalCodeCfg = null;   // { enable, force }，来自设置面板
@@ -6157,6 +6211,11 @@ function jvRescan(force, roots) {
     });
     // 门禁开启后：详情页补渲染 + 已渲染链接补一次 EMBY 命中标记（列表页由批量查重负责）
     try { if (window.isDetailPage && typeof jvDetailLinkEnsure === "function") jvDetailLinkEnsure(); } catch (e) {}
+    /* G-2（用户 m04390「不要限制容器…所有站点全域的番号链接化」）：卡片循环之后，
+       对本次扫描的根再做一遍文本层就地链接化，覆盖评论区、论坛帖、简介、侧栏、页脚等
+       一切非卡片文字。卡片内部已被 acceptNode 的 [data-jv-injected] 闸挡掉，不会重复渲染。
+       轻量站走上面的早退分支，不会重复执行到这里。 */
+    try { if (typeof jvLinkifyAnyPage === "function") jvLinkifyAnyPage(roots); } catch (e) {}
     /* F-3：原来这里排两个定时器（60ms 补绿菱形、120ms 补描边），两条路径查的是同一批番号。
        现在只排一个调度点，由 jvEmbyVisibleRefresh 顺序跑完两条路径；F-2 缓存 + F-3 in-flight 保证
        同一批番号只真正查一次。 */
@@ -13044,7 +13103,7 @@ class ReviewPlugin extends BasePlugin {
                     ${item.username} &nbsp;&nbsp; <span class="score-stars">${starsHtml}</span> 
                     <span class="time">${utils.formatDate(item.created_at)}</span> 
                     &nbsp;&nbsp; 点赞:${item.likes_count}
-                    <p class="review-content" style="margin-top: 5px;"> ${content} </p>
+                    <p class="review-content" style="margin-top: 5px;"> ${(typeof jvLinkifyHtmlString === "function") ? jvLinkifyHtmlString(content) : content} </p>
                 </div>
             `;
                 $container.append(commentHtml);
@@ -17315,7 +17374,7 @@ class SettingPlugin extends BasePlugin {
                     <div class="setting-item">
                         <span class="setting-label">页面列数: <span id="showContainerColumns"></span></span>
                         <div class="form-content">
-                            <input type="range" id="containerColumns" min="2" max="10" step="1" style="padding:5px 0">
+                            <input type="range" id="containerColumns" min="2" max="12" step="1" style="padding:5px 0">
                         </div>
                     </div>
                     

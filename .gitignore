@@ -39,6 +39,12 @@ JAV-MultiTag-V2/test/tests/*.log
 JAV-MultiTag-V2/test/tests/*.png
 JAV-MultiTag-V2/test/tests/*.jpg
 JAV-MultiTag-V2/test/tests/*.json
+# 白名单（批次 3+4 交付，2026-12-07）：G-2/G-3 的真行为探针（自建最小 DOM shim，13 条断言），
+# CHANGELOG test.4 的「13/13 PASS」与「评论磁链不嵌套」结论由它产出，缺它则该批结论不可复现。
+!JAV-MultiTag-V2/test/tests/_g23_probe.js
+# 白名单（批次 2 交付，2026-12-07）：FC2 前缀 / 多番号 / 点分日期 / N-1 降噪的纯函数探针（95 条），
+# CHANGELOG test.3 的全部实测对照由它产出。
+!JAV-MultiTag-V2/test/tests/_b2_probe.js
 # 历史上已被跟踪的三份 _s1_*.md 是旧交付记录，保留跟踪（上面的 ignore 不影响已跟踪文件）
 
 # 网页「全文件另存」的伴生素材目录（<页面名>_files/ 下的站点 CSS/JS 与封面缩略图）
