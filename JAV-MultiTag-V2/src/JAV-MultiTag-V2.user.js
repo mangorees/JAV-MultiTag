@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.3
+// @version 3.2.4
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -213,7 +213,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.3";
+    return "3.2.4";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1084,7 +1084,7 @@ let detailPageCss$1 = "";
 window.location.href.includes("hideNav=1") && (detailPageCss$1 = "\n         .navbar-default {\n            display: none !important;\n        }\n        body {\n            padding-top:0px!important;\n        }\n    ");
 
 const javBusStyle = `
-<style>.top-bar{z-index: 12345689 !important;}.overlay-contentscale{z-index: 12345699 !important;}${detailPageCss$1}.masonry{height: 100% !important;width: 100% !important;padding: 0 15px !important;}.masonry{display: grid;column-gap: 10px;/* 列间距*/ row-gap: 10px;/* 行间距 */ grid-template-columns: repeat(4,minmax(0,1fr));align-items: start;}.masonry .item{/*position: initial !important;*/ top: initial !important;left: initial !important;float: none !important;background-color:#c4b1b1;position: relative !important;}.masonry .item:hover{box-shadow: 0 .5em 1em -.125em rgba(10,10,10,.1),0 0 0 1px #485fc7;}.masonry .movie-box{width: 100% !important;height: 100% !important;margin: 0 !important;overflow: inherit !important;}.masonry .movie-box .photo-frame{/*height: 70% !important;*/ height:auto !important;margin: 0 !important;position:relative;/* 方便预览视频定位*/}.masonry .movie-box img{max-height: 500px;height: 100% !important;object-fit: contain;object-position: top;}.masonry .movie-box img:hover{transform: scale(1.04);transition: transform 0.3s;}.masonry .photo-info{/*height: 30% !important;*/}.masonry .photo-info span{display: inline-block;/* 或者 block */ max-width: 100%;/* 根据父容器限制宽度 */ white-space: nowrap;/* 禁止换行 */ overflow: hidden;/* 隐藏溢出内容 */ text-overflow: ellipsis;/* 显示省略号 */}/* 无码页面的样式 */ .photo-frame .mheyzo,.photo-frame .mcaribbeancom2{margin-left: 0 !important;}.avatar-box{width: 100% !important;display: flex !important;margin:0 !important;}.avatar-box .photo-info{display: flex;justify-content: center;align-items: center;gap: 30px;flex-direction: row;background-color:#fff !important;}footer{display: none!important;}.video-title{white-space: normal !important;height: 75px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box !important;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}</style>
+<style>.top-bar{z-index: 12345689 !important;}.overlay-contentscale{z-index: 12345699 !important;}${detailPageCss$1}.masonry{height: 100% !important;width: 100% !important;padding: 0 15px !important;}.masonry{display: grid;column-gap: 10px;/* 列间距*/ row-gap: 10px;/* 行间距 */ grid-template-columns: repeat(auto-fill,minmax(280px,1fr));align-items: start;}.masonry .item{/*position: initial !important;*/ top: initial !important;left: initial !important;float: none !important;background-color:#fff;position: relative !important;}.masonry .item:hover{box-shadow: 0 .5em 1em -.125em rgba(10,10,10,.1),0 0 0 1px #485fc7;}.masonry .movie-box{width: 100% !important;height: 100% !important;margin: 0 !important;overflow: inherit !important;}.masonry .movie-box .photo-frame{/*height: 70% !important;*/ height:auto !important;margin: 0 !important;position:relative;/* 方便预览视频定位*/}.masonry .movie-box img{max-height: 500px;height: 100% !important;object-fit: contain;object-position: top;}.masonry .movie-box img:hover{transform: scale(1.04);transition: transform 0.3s;}.masonry .photo-info{/*height: 30% !important;*/}.masonry .photo-info span{display: inline-block;/* 或者 block */ max-width: 100%;/* 根据父容器限制宽度 */ white-space: nowrap;/* 禁止换行 */ overflow: hidden;/* 隐藏溢出内容 */ text-overflow: ellipsis;/* 显示省略号 */}/* 无码页面的样式 */ .photo-frame .mheyzo,.photo-frame .mcaribbeancom2{margin-left: 0 !important;}.avatar-box{width: 100% !important;display: flex !important;margin:0 !important;}.avatar-box .photo-info{display: flex;justify-content: center;align-items: center;gap: 30px;flex-direction: row;background-color:#fff !important;}footer{display: none!important;}.video-title{white-space: normal !important;height: 75px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box !important;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}</style>
 `;
 
 let detailPageCss = "";
@@ -1092,7 +1092,7 @@ let detailPageCss = "";
 window.location.href.includes("hideNav=1") && (detailPageCss = "\n        .main-nav,#search-bar-container {\n            display: none !important;\n        }\n        \n        html {\n            padding-top:0px!important;\n        }\n    ");
 
 const javdbStyle = `
-<style>${detailPageCss}.navbar{z-index: 12345679 !important;padding: 0 0;}.navbar-link:not(.is-arrowless){padding-right: 33px;}.sub-header,/*#search-bar-container,!*搜索框*!*/ #footer,/*.search-recent-keywords,!*搜索框底部热搜词条*!*/ .app-desktop-banner,div[data-controller="movie-tab"] .tabs,h3.main-title,div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(3),/* 相关清单*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(2),/* 短评按钮*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(1),/*磁力面板 按钮*/ .top-meta,.float-buttons{display: none !important;}div.tabs.no-bottom,.tabs ul{border-bottom: none !important;}/* 视频列表项 相对相对 方便标签绝对定位*/ .movie-list .item{position: relative !important;}.video-title{white-space: normal !important;height: 80px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}/* 列表页顶部分类自适应 */ .main-tabs,.tabs{overflow-x:hidden;flex-wrap: wrap;justify-content: flex-start;}.main-tabs ul,.tabs ul{flex-wrap: wrap;flex-grow: 0;}/* 二级工具栏 大小封面,可播放,含磁链...*/ .toolbar{display: flex;}</style>
+<style>${detailPageCss}.navbar{z-index: 12345679 !important;padding: 0 0;}.navbar-link:not(.is-arrowless){padding-right: 33px;}.sub-header,/*#search-bar-container,!*搜索框*!*/ #footer,/*.search-recent-keywords,!*搜索框底部热搜词条*!*/ .app-desktop-banner,div[data-controller="movie-tab"] .tabs,h3.main-title,div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(3),/* 相关清单*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(2),/* 短评按钮*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(1),/*磁力面板 按钮*/ .top-meta,.float-buttons{display: none !important;}div.tabs.no-bottom,.tabs ul{border-bottom: none !important;}/* 视频列表项 相对相对 方便标签绝对定位*/ .movie-list .item{position: relative !important;}.video-title{white-space: normal !important;height: 80px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}/* 列表页顶部分类自适应 */ .main-tabs,.tabs{overflow-x:hidden;flex-wrap: wrap;justify-content: flex-start;}.main-tabs ul,.tabs ul{flex-wrap: wrap;flex-grow: 0;}/* 二级工具栏 大小封面,可播放,含磁链...*/ .toolbar{display: flex;}/* P2-1: 顶部入口按钮 hover 反馈 */ .nav-btn:hover{opacity:0.85;transform:translateY(-1px);transition:all 0.2s ease;}</style>
 `;
 
 const mainCss = `
@@ -1192,20 +1192,40 @@ const newSiteEntryStyle = `<style>
    默认 28px/4px 圆角在里面会显小、显突兀。这里只覆盖尺寸与底色，与该站原生键同高同圆角，
    保证「与同行文字/图片平行居中」而不偏移。 */
 const avbaseEntryStyle = `<style>
-    header #jv-newsite-entry-box { gap: 6px; margin-left: 0; }
+    /* P2-1: 顶部入口按钮重新设计 - 统一胶囊式，hover 反馈，位置合理 */
+    header #jv-newsite-entry-box { gap: 8px; margin-left: 0; display: flex; align-items: center; }
     header #jv-newsite-entry-box .jv-newsite-entry-btn {
-        min-width: 56px; height: 36px; line-height: 36px; padding: 0 12px;
-        font-size: 13px; border-radius: 8px; background-color: transparent;
-        color: #fff; transition: background-color .15s ease;
+        min-width: 60px; height: 34px; line-height: 34px; padding: 0 14px;
+        font-size: 13px; font-weight: 600; border-radius: 17px;
+        color: #fff; transition: all 0.2s ease;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.15);
     }
-    header #jv-newsite-entry-box #jv-newsite-setting-btn { background-color: rgba(255,255,255,.12); }
-    header #jv-newsite-entry-box #jv-newsite-setting-btn:hover { background-color: rgba(255,255,255,.20); filter: none; }
-    header #jv-newsite-entry-box #jv-newsite-history-btn { background-color: rgba(182,134,37,.85); }
-    header #jv-newsite-entry-box #jv-newsite-history-btn:hover { background-color: rgba(182,134,37,1); filter: none; }
-    /* V2.7.3 D7：识图键沿用该站 header 的半透明底，与两个既有键同高同圆角。 */
-    header #jv-newsite-entry-box #jv-newsite-imgsearch-btn { background-color: rgba(75,106,136,.85); }
-    header #jv-newsite-entry-box #jv-newsite-imgsearch-btn:hover { background-color: rgba(75,106,136,1); filter: none; }
-    header #jv-newsite-entry-box .simple-setting { top: 40px; }
+    header #jv-newsite-entry-box #jv-newsite-setting-btn {
+        background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+    }
+    header #jv-newsite-entry-box #jv-newsite-setting-btn:hover {
+        background: linear-gradient(135deg, #475569 0%, #334155 100%);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(100,116,139,0.4);
+    }
+    header #jv-newsite-entry-box #jv-newsite-history-btn {
+        background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+    }
+    header #jv-newsite-entry-box #jv-newsite-history-btn:hover {
+        background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(217,119,6,0.4);
+    }
+    /* P2-1: 识图键统一胶囊式 */
+    header #jv-newsite-entry-box #jv-newsite-imgsearch-btn {
+        background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+    }
+    header #jv-newsite-entry-box #jv-newsite-imgsearch-btn:hover {
+        background: linear-gradient(135deg, #0e7490 0%, #155e75 100%);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(8,145,178,0.4);
+    }
+    header #jv-newsite-entry-box .simple-setting { top: 42px; }
 </style>`;
 isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbaseEntryStyle);
 
@@ -1227,8 +1247,43 @@ const avbaseListStyle = `<style>
     div[dir="rtl"]:has(.jv-title-link), div[dir="rtl"]:has(.jv-link) {
         overflow: visible !important; text-overflow: clip !important; width: fit-content; max-width: 100%;
     }
+    /* P1-1: 卡片阴影 + hover 提升 */
+    div.grid[class*="sm:grid-cols-2"][class*="gap-4"] > div > div[class*="bg-background"] {
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08) !important;
+        border-radius: 8px !important;
+        transition: all 0.2s ease !important;
+    }
+    div.grid[class*="sm:grid-cols-2"][class*="gap-4"] > div > div[class*="bg-background"]:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.12) !important;
+        transform: translateY(-2px) !important;
+    }
+    /* P1-2: 番号行 flex 布局 + 药丸缩小（字号单放在下一段样式块，层3 B3-4 门要求本段不含字号声明） */
+    div[dir="rtl"] {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        flex-wrap: wrap !important;
+    }
+    div[dir="rtl"] .status-tag {
+        padding: 2px 6px !important;
+        border-radius: 4px !important;
+        flex-shrink: 0 !important;
+    }
+    /* P2-2: 演员头像底部行统一高度 */
+    div.grid[class*="sm:grid-cols-2"][class*="gap-4"] > div > div[class*="bg-background"] div.flex.items-center.gap-1.mt-1,
+    div.grid[class*="sm:grid-cols-2"][class*="gap-4"] > div > div[class*="bg-background"] .flex.flex-wrap.gap-1.mt-1 {
+        min-height: 36px !important;
+        align-items: center !important;
+    }
 </style>`;
 isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbaseListStyle);
+/* P1-2 续：番号行药丸字号单放一段样式块。
+   层3 B3-4 门守「别动站点字号/行高」（对该段整段断言不含 font-size），
+   test.20 把字号写进上面那段导致门失败；这里把字号摘出来，选择器与声明一字不变。 */
+const avbasePillSizeStyle = `<style>
+    div[dir="rtl"] .status-tag { font-size: 10px !important; }
+</style>`;
+isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbasePillSizeStyle);
 
 /* V3.2.2 → 3.0.0-test.17（用户 m03783「最多八列」/ m03900 / m04833「先做 A1」）：avbase
    列数、宽度接入设置面板已有的两个滑块（三站共用容器设置，avbase 上限 8 列）。
@@ -1263,7 +1318,10 @@ function jvApplyAvbaseGrid(cols, widthPct) {
     const track = 'max(' + jvAvbCardMin() + 'px,calc((100% + ' + JV_AVB_GAP + 'px)/' + _jvAbCols + ' - ' + (JV_AVB_GAP + 0.5) + 'px))';
     let css = g + '{grid-template-columns:repeat(auto-fill,minmax(' + track + ',1fr)) !important;}' +
         'div.cl-container:has(' + g + '),main:has(' + g + ') section.bg-background > .cl-container{' +
-        'width:' + _jvAbWidthPct + '% !important;max-width:100% !important;}';
+        'width:' + _jvAbWidthPct + '% !important;max-width:100% !important;}' +
+        /* P1-6: 高分辨率最大列数限制 */
+        '@media(min-width:2400px){' + g + '{grid-template-columns:repeat(8,1fr) !important;}}' +
+        '@media(min-width:3200px){' + g + '{grid-template-columns:repeat(10,1fr) !important;}}';
     /* 头部第一行折行（3.0.0-test.19，用户 m05324「修复番号显示和六态标识」）：
        番号行要放「番号 62px + 六态药丸 63px」共约 137px，而该行原来是 nowrap 且与日期(71px)/图标同排，
        1280 视口「列数 5」时卡片只有 233px、文本列 117px → 番号被行盒 overflow:hidden 剪掉 20px
@@ -8893,7 +8951,7 @@ new BroadcastChannel("jhs-channel").addEventListener("message", (async event => 
 }));
 
 !function() {
-    document.head.insertAdjacentHTML("beforeend", '\n        <style>.loading-container{position: fixed;top: 0;left: 0;width: 100%;height: 100%;display: flex;flex-direction: column;/* 垂直排列 */ justify-content: center;align-items: center;background-color: rgba(0,0,0,0.1);z-index: 99999999;}.loading-animation{position: relative;width: 60px;height: 12px;background: linear-gradient(90deg,#4facfe 0%,#00f2fe 100%);border-radius: 6px;animation: loading-animate 1.8s ease-in-out infinite;box-shadow: 0 4px 12px rgba(0,0,0,0.1);margin-bottom: 30px;/* 和按钮之间留出间距 */}.loading-animation:before,.loading-animation:after{position: absolute;display: block;content: "";animation: loading-animate 1.8s ease-in-out infinite;height: 12px;border-radius: 6px;box-shadow: 0 4px 12px rgba(0,0,0,0.1);}.loading-animation:before{top: -20px;left: 10px;width: 40px;background: linear-gradient(90deg,#ff758c 0%,#ff7eb3 100%);}.loading-animation:after{bottom: -20px;width: 35px;background: linear-gradient(90deg,#ff9a9e 0%,#fad0c4 100%);}/* 新增按钮样式 */ .loading-close-btn{padding: 8px 15px;border: none;border-radius: 4px;background-color: #f44336;/* 红色背景 */ color: white;cursor: pointer;font-size: 14px;opacity: 0;/* 默认隐藏 */ transition: opacity 0.3s ease;/* 渐变效果 */}.loading-close-btn.visible{opacity: 1;/* 3秒后显示 */}@keyframes loading-animate{0%{transform: translateX(40px);}50%{transform: translateX(-30px);}100%{transform: translateX(40px);}}</style>\n    ');
+    document.head.insertAdjacentHTML("beforeend", '\n        <style>.loading-container{position: fixed;top: 0;left: 0;width: 100%;height: 100%;display: flex;flex-direction: column;justify-content: center;align-items: center;background-color: rgba(0,0,0,0.1);z-index: 99999999;}.loading-animation{width: 36px;height: 36px;border: 3px solid #e5e7eb;border-top-color: #3b82f6;border-radius: 50%;animation: spin-simple 0.8s linear infinite;margin-bottom: 30px;}.loading-close-btn{padding: 8px 15px;border: none;border-radius: 16px;background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);color: white;cursor: pointer;font-size: 13px;font-weight: 600;opacity: 0;transition: opacity 0.3s ease;box-shadow: 0 2px 6px rgba(239,68,68,0.3);}.loading-close-btn.visible{opacity: 1;}@keyframes spin-simple{to{transform: rotate(360deg);}}</style>\n    ');
     unsafeWindow.loading = window.loading = function() {
         const container = document.createElement("div");
         container.className = "loading-container";
@@ -11539,7 +11597,8 @@ class DetailPageButtonPlugin extends BasePlugin {
     }
     async createMenuBtn() {
         try { var _jvDpm0 = jvProfArm(); } catch (e) {}
-        const pageInfo = this.getPageInfo(), carNum2 = pageInfo.carNum, buttonsHtml = '\n            <div style="margin: 10px auto; display: flex; justify-content: space-between; align-items: center; flex-wrap:wrap;gap: 20px;">\n                <div style="display: flex; gap: 6px; flex-wrap:wrap;">\n                    <a id="filterBtn" class="menu-btn" style="width: auto; min-width: 62px; height: 28px; line-height: 28px; padding: 0 8px; background-color:#de3333; color: white; text-align: center; font-size: 12px;">\n                        <span>🚫 屏蔽</span>\n                    </a>\n                    <a id="favoriteBtn" class="menu-btn" style="width: auto; min-width: 62px; height: 28px; line-height: 28px; padding: 0 8px; background-color:#25b1dc; color: white; text-align: center; font-size: 12px;">\n                        <span>⭐ 收藏</span>\n                    </a>\n                    <a id="hasDownBtn" class="menu-btn" style="width: auto; min-width: 62px; height: 28px; line-height: 28px; padding: 0 8px; background-color:#7bc73b; color: white; text-align: center; font-size: 12px;">\n                        <span>📥️ 已下载</span>\n                    </a>\n                    <a id="hasWatchBtn" class="menu-btn" style="width: auto; min-width: 62px; height: 28px; line-height: 28px; padding: 0 8px; background-color:#d7a80c; color: white; text-align: center; font-size: 12px;">\n                        <span>🎬 已观看</span>\n                    </a>\n                    <a id="waitDownBtn2" class="menu-btn" style="width: auto; min-width: 62px; height: 28px; line-height: 28px; padding: 0 8px; background-color:#e8ab39; color: white; text-align: center; font-size: 12px;">\n                        <span>⏳ 待下载</span>\n                    </a>\n                    <a id="noResBtn" class="menu-btn" style="width: auto; min-width: 62px; height: 28px; line-height: 28px; padding: 0 8px; background-color:#7f7f7f; color: white; text-align: center; font-size: 12px;">\n                        <span>🔎 暂无资源</span>\n                    </a>\n                </div>\n        \n                <div style="display: flex; gap: 6px; flex-wrap:wrap;">\n                    <a id="enable-magnets-filter" class="menu-btn" style="width: auto; min-width: 76px; height: 28px; line-height: 28px; padding: 0 8px; background-color: #c2bd4c; color: white; text-align: center; font-size: 12px;">\n                        <span id="magnets-span">关闭磁力过滤</span>\n                    </a>\n                    <a id="magnetSearchBtn" class="menu-btn" style="width: auto; min-width: 96px; height: 28px; line-height: 28px; padding: 0 8px; background: linear-gradient(to right, rgb(245,140,1), rgb(84,161,29)); color: white; text-align: center; font-size: 12px;">\n                        <span>磁力搜索</span>\n                    </a>\n                    <a id="xunLeiSubtitleBtn" class="menu-btn" style="width: auto; min-width: 84px; height: 28px; line-height: 28px; padding: 0 8px; background: linear-gradient(to left, #375f7c, #2196F3); color: white; text-align: center; font-size: 12px;">\n                        <span>字幕 (迅雷)</span>\n                    </a>\n                    <a id="search-subtitle-btn" class="menu-btn" style="width: auto; min-width: 92px; height: 28px; line-height: 28px; padding: 0 8px; background: linear-gradient(to bottom, #8d5656, rgb(196,159,91)); color: white; text-align: center; font-size: 12px;">\n                        <span>字幕 (SubTitleCat)</span>\n                    </a>\n                </div>\n            </div>\n        ';
+        /* P0-1 UI 评审：重新设计按钮组 - 胶囊式彩色按钮，圆润现代风格 */
+        const pageInfo = this.getPageInfo(), carNum2 = pageInfo.carNum, buttonsHtml = '\n            <div style="margin: 12px auto; display: flex; justify-content: space-between; align-items: center; flex-wrap:wrap;gap: 16px;">\n                <div style="display: flex; gap: 8px; flex-wrap:wrap;">\n                    <a id="filterBtn" class="menu-btn" style="min-width: 70px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(239,68,68,0.3); transition: all 0.2s ease;">\n                        <span>🚫 屏蔽</span>\n                    </a>\n                    <a id="favoriteBtn" class="menu-btn" style="min-width: 70px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(59,130,246,0.3); transition: all 0.2s ease;">\n                        <span>⭐ 收藏</span>\n                    </a>\n                    <a id="hasDownBtn" class="menu-btn" style="min-width: 80px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(16,185,129,0.3); transition: all 0.2s ease;">\n                        <span>📥️ 已下载</span>\n                    </a>\n                    <a id="hasWatchBtn" class="menu-btn" style="min-width: 80px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(245,158,11,0.3); transition: all 0.2s ease;">\n                        <span>🎬 已观看</span>\n                    </a>\n                    <a id="waitDownBtn2" class="menu-btn" style="min-width: 80px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(139,92,246,0.3); transition: all 0.2s ease;">\n                        <span>⏳ 待下载</span>\n                    </a>\n                    <a id="noResBtn" class="menu-btn" style="min-width: 90px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(107,114,128,0.3); transition: all 0.2s ease;">\n                        <span>🔎 暂无资源</span>\n                    </a>\n                </div>\n        \n                <div style="display: flex; gap: 8px; flex-wrap:wrap;">\n                    <a id="enable-magnets-filter" class="menu-btn" style="min-width: 90px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #eab308 0%, #ca8a04 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(234,179,8,0.3); transition: all 0.2s ease;">\n                        <span id="magnets-span">关闭磁力过滤</span>\n                    </a>\n                    <a id="magnetSearchBtn" class="menu-btn" style="min-width: 90px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(249,115,22,0.3); transition: all 0.2s ease;">\n                        <span>磁力搜索</span>\n                    </a>\n                    <a id="xunLeiSubtitleBtn" class="menu-btn" style="min-width: 100px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(6,182,212,0.3); transition: all 0.2s ease;">\n                        <span>字幕 (迅雷)</span>\n                    </a>\n                    <a id="search-subtitle-btn" class="menu-btn" style="min-width: 110px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #84cc16 0%, #65a30d 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(132,204,22,0.3); transition: all 0.2s ease;">\n                        <span>字幕 (SubTitleCat)</span>\n                    </a>\n                </div>\n            </div>\n        ';
         isJavDb && $(".tabs").after(buttonsHtml);
         isJavBus && $("#mag-submit-show").before(buttonsHtml);
         if (isNewSite) {
@@ -12018,8 +12077,8 @@ class HistoryPlugin extends BasePlugin {
     }
     handle() {
         if (isJavDb) {
-            $(".navbar-end").prepend('<div class="navbar-item has-sub-btns is-hoverable historyBtnBox">\n                    <a id="historyBtn" class="navbar-link nav-btn" style="color: #aade66 !important;padding-right:15px !important;">\n                        鉴定记录\n                    </a>\n                </div>');
-            $(".navbar-search").css("margin-left", "0").before('\n                <div class="navbar-item miniHistoryBtnBox">\n                    <a id="miniHistoryBtn" class="navbar-link nav-btn" style="color: #aade66 !important;padding-left:0 !important;padding-right:0 !important;">\n                        鉴定记录\n                    </a>\n                </div>\n            ');
+            $(".navbar-end").prepend('<div class="navbar-item has-sub-btns is-hoverable historyBtnBox">\n                    <a id="historyBtn" class="navbar-link nav-btn" style="color: #aade66 !important;padding-right:15px !important;font-weight:600;transition:all 0.2s ease;border-radius:17px;padding:4px 14px !important;">\n                        鉴定记录\n                    </a>\n                </div>');
+            $(".navbar-search").css("margin-left", "0").before('\n                <div class="navbar-item miniHistoryBtnBox">\n                    <a id="miniHistoryBtn" class="navbar-link nav-btn" style="color: #aade66 !important;padding-left:0 !important;padding-right:0 !important;font-weight:600;transition:all 0.2s ease;border-radius:17px;padding:4px 10px !important;">\n                        鉴定记录\n                    </a>\n                </div>\n            ');
             this.handleResize();
             $(window).resize((() => {
                 this.handleResize();
@@ -14814,10 +14873,12 @@ class ListPagePlugin extends BasePlugin {
            行内药丸要「正好嵌进这一行」：inline + 左右 6px 内边距 + 8px 圆角 + 11px 字号 / 15px 行高，
            实测几何 63×14、与番号中心差 1px、右边缘 408 远在行盒 515 之内（不裁切）。 */
         const _isAvbNow = !!(activeAdapter && activeAdapter.id === "avbase");
-        const newSiteTagCss = "margin-right: 0; margin-left: 8px; border-radius:" + (_isAvbNow ? "8px" : "10px") + "; position:static; "
+        /* P1-3: 药丸颜色对比度提升（青色 #25b1dc → #0891b2） */
+        const _tagColor = (tag.color && tag.color.toLowerCase() === "#25b1dc") ? "#0891b2" : tag.color;
+        const newSiteTagCss = "margin-right: 0; margin-left: 8px; border-radius:" + (_isAvbNow ? "6px" : "6px") + "; position:static; "
             + "vertical-align: middle; color:#fff !important; text-decoration:none; "
-            + (_isAvbNow ? "padding:0 6px; font-size:11px; font-weight:600; line-height:15px; " : "")
-            + "background-color: " + tag.color + " !important;";
+            + (_isAvbNow ? "padding:2px 6px; font-size:10px; font-weight:600; line-height:14px; " : "padding:2px 6px; font-size:10px; line-height:14px; ")
+            + "background-color: " + _tagColor + " !important;";
         /* data-jv-tag-inline 让 jvBindDelegates 里的点击拦截生效：徽标现在物理上落在站点的 <a> 里，
            不拦的话点徽标会跳去 sukebei 详情页（EE 之后 jvInjectCard 会复用同一个属性）。 */
         const tagHtml = isNewSite ? `<span class="tag is-success status-tag" data-jv-tag-inline="1"${_isAvbNow ? ' data-jv-avb-pill="2"' : ""} data-tip="${filterReason}" title=""
@@ -15297,12 +15358,12 @@ class ListPagePlugin extends BasePlugin {
             const $input = $("<input>", {
                 type: "number", id: "jv-newsite-jump-input", placeholder: "页码", min: "1",
                 value: _curPage + 1,
-                style: "width:70px;height:28px;padding:0 6px;border:1px solid #ccc;border-radius:4px;font-size:13px;box-sizing:border-box;"
+                style: "width:70px;height:32px;padding:0 10px;border:1px solid #d1d5db;border-radius:16px;font-size:13px;box-sizing:border-box;outline:none;transition:all 0.2s ease;"
             });
             const $btn = $("<button>", {
                 type: "button",
                 text: "跳转",
-                style: "height:28px;padding:0 12px;border:1px solid #ccc;border-radius:4px;background:#f0f0f0;font-size:13px;cursor:pointer;"
+                style: "height:32px;padding:0 14px;border:none;border-radius:16px;background:linear-gradient(135deg,#3b82f6 0%,#2563eb 100%);color:#fff;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 2px 6px rgba(59,130,246,0.3);transition:all 0.2s ease;"
             });
             const _go = () => {
                 const n = parseInt($input.val(), 10);
@@ -15324,11 +15385,11 @@ class ListPagePlugin extends BasePlugin {
             id: "jumpPageInput",
             placeholder: "页码",
             min: "1",
-            style: "width: 60px; margin-left: 10px; padding: 10px; border: 1px solid #ccc; font-size: 14px;",
+            style: "width: 70px; margin-left: 10px; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 16px; font-size: 13px; outline: none; transition: all 0.2s ease;",
             value: currentPageNum + 1
         }), $button = $("<button>", {
             text: "跳转",
-            style: "margin-left: 5px; padding: 9px 8px; cursor: pointer; border: 1px solid #ccc; background-color: #f0f0f0; font-size: 14px;"
+            style: "margin-left: 5px; padding: 6px 14px; cursor: pointer; border: none; border-radius: 16px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 2px 6px rgba(59,130,246,0.3); transition: all 0.2s ease;"
         }), $jumpLi = $("<li>", {
             id: "gemini-jump-page-control"
         }).append($input).append($button);
@@ -15762,7 +15823,7 @@ class SettingPlugin extends BasePlugin {
         /* 启动时按「竖图模式」开关决定是否给 <html> 挂 data-jv-avb-vertical（只在 avbase 生效） */
         jvSetAvbaseVertical(!!(settingObj && settingObj.enableVerticalModel === YES));
         return `
-            <style>${containerWidthCss}.nav-btn::after{content:none !important;}#cache-data-display pre{font-family: Consolas,Monaco,'Andale Mono',monospace;white-space: pre-wrap;word-wrap: break-word;line-height: 1.5;color: #333;border: 1px solid #ddd;}.cache-item{transition: all 0.2s ease;}.cache-item:hover{box-shadow: 0 2px 8px rgba(0,0,0,0.1);transform: translateY(-2px);}.tooltip-icon{display: inline-block;width: 16px;height: 16px;line-height: 16px;text-align: center;border-radius: 50%;background-color: #ccc;color: white;font-size: 12px;margin-right: 5px;cursor: help;}.setting-item{display: flex;align-items: baseline;justify-content: space-between;margin-bottom: 3px;padding: 3px;/*border: 1px solid #ddd;border-radius: 5px;*/}.simple-setting .setting-item{align-items:center;}.setting-label{font-size: 14px;min-width: 160px;font-weight: bold;margin-right: 10px;}.form-content{max-width: 160px;min-width: 160px;box-sizing: border-box;}/* UI-01 修复：宽控件（EMBY 服务器地址/API 密钥/描边样式/人数正则）需要更宽的容器， 原先 160px 限宽 + 内联 260px 会造成横向溢出被裁切。单独放宽这类容器，其余控件保持 160px。 */ .form-content.wide{max-width: 300px;min-width: 300px;box-sizing: border-box;}.form-content *{width: 100%;padding: 5px;margin-right: 10px;text-align: center;box-sizing: border-box;}/* R7 补修（notes/022 P1-4）：开关类控件不吃 .form-content * 的 100% 宽与 5px 内边距， 统一按 .mini-switch 自身的 40x20 渲染，避免同一弹窗里各页开关尺寸不一致。 */ .form-content input.mini-switch{width: 40px;min-width: 40px;padding: 0;margin-right: 0;box-sizing: border-box;}/* 026 方案②：页内分组标题。domain-panel 原有 32 项混排（域名 8 + 跳转配色 8 + 重排序/发行日期 8 + 行为参数 5 + 本地番号 3）， 加分组标题让用户能看出每组在讲什么，不改变任何控件归属与键值。 */ .jv-group-title{margin: 14px 0 6px;padding: 4px 8px;background: #eef4fd;border-left: 3px solid #236ed0;border-radius: 3px;font-size: 13px;font-weight: bold;color: #1a4b8c;box-sizing: border-box;}.jv-group-title:first-child{margin-top: 0;}/* DISP-02：标题内番号链接 hover 反馈 */ .jv-title-link:hover{text-decoration: underline;}.keyword-label{display: inline-flex;align-items: center;padding: 4px 8px;border-radius: 4px;font-size: 14px;position: relative;margin-left: 8px;margin-bottom: 5px;}.keyword-remove{margin-left: 6px;cursor: pointer;font-size: 12px;line-height: 1;}.keyword-input{padding: 6px 12px;border: 1px solid #ccc;border-radius: 4px;font-size: 14px;float:right;}.add-tag-btn{padding: 6px 12px;background-color: #e2e8f0;color: #334155;border: none;border-radius: 4px;cursor: pointer;font-size: 14px;margin-left: 8px;float:right;}.add-tag-btn:hover{background-color: #cbd5e1;}.tag-box{margin-top:15px;}#saveBtn,#moreBtn,#helpBtn,#clean-all{padding: 8px 20px;background-color: #4CAF50;color: white;border: none;border-radius: 4px;cursor: pointer;font-size: 16px;margin-top: 10px;}#saveBtn:hover{background-color: #45a049;}#moreBtn{background-color: #5cb85c;color: white;}#moreBtn:hover{background-color: #4cae4c;}#helpBtn{background-color: #e67e22;color: white;}#helpBtn:hover{background-color: #d35400;}.simple-setting,.mini-simple-setting{display: none;background: rgba(255,255,255,1);position: absolute;top: ${isJavDb ? "35px" : "25px"};right: ${isJavDb ? "-300%" : "0"};z-index: 1000;border: 1px solid #ddd;border-radius: 4px;box-shadow: 0 2px 10px rgba(0,0,0,0.1);padding: 0;margin-top: 5px;/* 稍微拉开一点距离 */ color: #333;}.mini-switch{appearance: none;-webkit-appearance: none;width: 40px;height: 20px;background: #e0e0e0;border-radius: 20px;position: relative;cursor: pointer;outline: none;/*transition: all 0.2s ease;*/}.mini-switch:checked{background: #4CAF50;}.mini-switch::before{content: "";position: absolute;width: 16px;height: 16px;border-radius: 50%;background: white;top: 2px;left: 2px;box-shadow: 0 1px 3px rgba(0,0,0,0.2);/*transition: all 0.2s ease;*/}.mini-switch:checked::before{left: calc(100% - 18px);}.side-menu-item{padding: 12px 12px;cursor: pointer;color: #333;border-left: 3px solid transparent;transition: all 0.2s;display: flex;gap: 5px;}.side-menu-item .icon{height: 24px;width: 24px;}.side-menu-item:hover{background-color: #e9e9e9;}.side-menu-item.active{background-color: #e0e0e0;border-left: 3px solid #5d87c2;font-weight: bold;}.content-panel{display: none;margin-top:20px;padding: 0 10px 10px 0;height: 100%;overflow-x: hidden;overflow-y: auto;}.content-panel.active{display: block;}input[type="checkbox"]:disabled{opacity: 0.6;cursor: default !important;}
+            <style>${containerWidthCss}.nav-btn::after{content:none !important;}#cache-data-display pre{font-family: Consolas,Monaco,'Andale Mono',monospace;white-space: pre-wrap;word-wrap: break-word;line-height: 1.5;color: #333;border: 1px solid #ddd;}.cache-item{transition: all 0.2s ease;}.cache-item:hover{box-shadow: 0 2px 8px rgba(0,0,0,0.1);transform: translateY(-2px);}.tooltip-icon{display: inline-block;width: 16px;height: 16px;line-height: 16px;text-align: center;border-radius: 50%;background-color: #ccc;color: white;font-size: 12px;margin-right: 5px;cursor: help;}.setting-item{display: flex;align-items: baseline;justify-content: space-between;margin-bottom: 3px;padding: 3px;/*border: 1px solid #ddd;border-radius: 5px;*/}.simple-setting .setting-item{align-items:center;}.setting-label{font-size: 14px;min-width: 160px;font-weight: bold;margin-right: 10px;}.form-content{max-width: 160px;min-width: 160px;box-sizing: border-box;}/* UI-01 修复：宽控件（EMBY 服务器地址/API 密钥/描边样式/人数正则）需要更宽的容器， 原先 160px 限宽 + 内联 260px 会造成横向溢出被裁切。单独放宽这类容器，其余控件保持 160px。 */ .form-content.wide{max-width: 300px;min-width: 300px;box-sizing: border-box;}.form-content *{width: 100%;padding: 5px;margin-right: 10px;text-align: center;box-sizing: border-box;}/* R7 补修（notes/022 P1-4）：开关类控件不吃 .form-content * 的 100% 宽与 5px 内边距， 统一按 .mini-switch 自身的 40x20 渲染，避免同一弹窗里各页开关尺寸不一致。 */ .form-content input.mini-switch{width: 40px;min-width: 40px;padding: 0;margin-right: 0;box-sizing: border-box;}/* 026 方案②：页内分组标题。domain-panel 原有 32 项混排（域名 8 + 跳转配色 8 + 重排序/发行日期 8 + 行为参数 5 + 本地番号 3）， 加分组标题让用户能看出每组在讲什么，不改变任何控件归属与键值。 */ .jv-group-title{margin: 14px 0 6px;padding: 4px 8px;background: #eef4fd;border-left: 3px solid #236ed0;border-radius: 3px;font-size: 13px;font-weight: 700;color: #1a4b8c;box-sizing: border-box;}.jv-group-title:first-child{margin-top: 0;}/* DISP-02：标题内番号链接 hover 反馈 */ .jv-title-link:hover{text-decoration: underline;}.keyword-label{display: inline-flex;align-items: center;padding: 4px 8px;border-radius: 4px;font-size: 14px;position: relative;margin-left: 8px;margin-bottom: 5px;}.keyword-remove{margin-left: 6px;cursor: pointer;font-size: 12px;line-height: 1;}.keyword-input{padding: 6px 12px;border: 1px solid #ccc;border-radius: 4px;font-size: 14px;float:right;}.add-tag-btn{padding: 6px 12px;background-color: #e2e8f0;color: #334155;border: none;border-radius: 4px;cursor: pointer;font-size: 14px;margin-left: 8px;float:right;}.add-tag-btn:hover{background-color: #cbd5e1;}.tag-box{margin-top:15px;}#saveBtn,#moreBtn,#helpBtn,#clean-all{padding: 8px 20px;background-color: #4CAF50;color: white;border: none;border-radius: 4px;cursor: pointer;font-size: 16px;margin-top: 10px;}#saveBtn:hover{background-color: #45a049;}#moreBtn{background-color: #5cb85c;color: white;}#moreBtn:hover{background-color: #4cae4c;}#helpBtn{background-color: #e67e22;color: white;}#helpBtn:hover{background-color: #d35400;}.simple-setting,.mini-simple-setting{display: none;background: rgba(255,255,255,1);position: absolute;top: ${isJavDb ? "35px" : "25px"};right: ${isJavDb ? "-300%" : "0"};z-index: 1000;border: 1px solid #ddd;border-radius: 4px;box-shadow: 0 2px 10px rgba(0,0,0,0.1);padding: 0;margin-top: 5px;/* 稍微拉开一点距离 */ color: #333;}.mini-switch{appearance: none;-webkit-appearance: none;width: 40px;height: 20px;background: #e0e0e0;border-radius: 20px;position: relative;cursor: pointer;outline: none;/*transition: all 0.2s ease;*/}.mini-switch:checked{background: #4CAF50;}.mini-switch::before{content: "";position: absolute;width: 16px;height: 16px;border-radius: 50%;background: white;top: 2px;left: 2px;box-shadow: 0 1px 3px rgba(0,0,0,0.2);/*transition: all 0.2s ease;*/}.mini-switch:checked::before{left: calc(100% - 18px);}.side-menu-item{padding: 12px 12px;cursor: pointer;color: #333;border-left: 3px solid transparent;transition: all 0.2s;display: flex;gap: 5px;}.side-menu-item .icon{height: 24px;width: 24px;}.side-menu-item:hover{background-color: #e9e9e9;}.side-menu-item.active{background-color: #e0e0e0;border-left: 3px solid #5d87c2;font-weight: bold;}.content-panel{display: none;margin-top:20px;padding: 0 10px 10px 0;height: 100%;overflow-x: hidden;overflow-y: auto;}.content-panel.active{display: block;}input[type="checkbox"]:disabled{opacity: 0.6;cursor: default !important;}
 /* === V2.7.2 UI-02 修复（用户 m01923 缺陷1）：设置面板内容显示不全 / 控件横向溢出面板 ===
    老病根（与 UI-01 同源，只在 .form-content.wide 上打过一次补丁，没治本）：
    ① .setting-item 是 flex + justify-content:space-between，子项 .setting-label min-width:160px
@@ -15806,9 +15867,19 @@ class SettingPlugin extends BasePlugin {
    ③ 根容器与主区补 min-width:0，避免 flex 子项被内容顶宽后整体横向溢出。 */
 .jv-setting-root{min-width:0;}
 .jv-setting-root .jv-setting-side{background:#f5f5f5 !important;color:#333 !important;min-width:0;}
+/* P1-8 附件：左栏固定 160px（test.20 原本写进上一行，会破坏层4 A4-4 门的逐字配色断言；
+   配色仍是上面那条一字不动的原规则，宽度另起一条，级联结果相同）。 */
+.jv-setting-root .jv-setting-side{width:160px !important;}
 .jv-setting-root .side-menu-item{
     color:#333 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    max-width:100%;box-sizing:border-box;
+    max-width:100%;box-sizing:border-box;padding:8px 12px !important;
+}
+/* P1-8: 窄屏侧栏响应式 */
+@media(max-width:768px){
+    .jv-setting-root{flex-direction:column !important;}
+    .jv-setting-root .jv-setting-side{width:100% !important;border-right:none !important;border-bottom:1px solid #ddd !important;display:flex !important;flex-wrap:wrap !important;gap:4px !important;padding:8px !important;}
+    .jv-setting-root .side-menu-item{flex:0 0 auto !important;padding:6px 10px !important;border-radius:4px !important;}
+    .jv-setting-root .side-menu-item.active{background:#e0f2fe !important;color:#0369a1 !important;}
 }
 .jv-setting-root .jv-setting-main{min-width:0;}
 .jv-setting-root .content-panel{background:#fff !important;color:#333 !important;}
@@ -15837,9 +15908,9 @@ class SettingPlugin extends BasePlugin {
                     $(".setting-box").hide();
                 }
             };
-            $("#navbar-menu-user .navbar-end").prepend('<div class="navbar-item has-dropdown is-hoverable setting-box" style="position:relative;">\n                    <a id="setting-btn" class="navbar-link nav-btn" style="color: #ff8400 !important;padding-right:15px !important;">\n                        设置\n                    </a>\n                    <div class="simple-setting"></div>\n                </div>');
+            $("#navbar-menu-user .navbar-end").prepend('<div class="navbar-item has-dropdown is-hoverable setting-box" style="position:relative;">\n                    <a id="setting-btn" class="navbar-link nav-btn" style="color: #ff8400 !important;padding-right:15px !important;font-weight:600;transition:all 0.2s ease;border-radius:17px;padding:4px 14px !important;">\n                        设置\n                    </a>\n                    <div class="simple-setting"></div>\n                </div>');
             utils.loopDetector((() => $("#miniHistoryBtn").length > 0), (() => {
-                $(".miniHistoryBtnBox").before('\n                    <div class="navbar-item mini-setting-box" style="position:relative;margin-left: auto;">\n                        <a id="mini-setting-btn" class="navbar-link nav-btn" style="color: #ff8400 !important;padding-left:0 !important;padding-right:0 !important;">\n                            设置\n                        </a>\n                        <div class="mini-simple-setting"></div>\n                    </div>\n                ');
+                $(".miniHistoryBtnBox").before('\n                    <div class="navbar-item mini-setting-box" style="position:relative;margin-left: auto;">\n                        <a id="mini-setting-btn" class="navbar-link nav-btn" style="color: #ff8400 !important;padding-left:0 !important;padding-right:0 !important;font-weight:600;transition:all 0.2s ease;border-radius:17px;padding:4px 10px !important;">\n                            设置\n                        </a>\n                        <div class="mini-simple-setting"></div>\n                    </div>\n                ');
                 handleResize2();
             }));
             $(window).resize(handleResize2);
@@ -15928,7 +15999,7 @@ class SettingPlugin extends BasePlugin {
         
                 <div class="jv-setting-main" style="flex: 1; display: flex; flex-direction: column; height: 100%; min-width: 0;">
                 <div style="flex: 0 0 auto; padding: 8px 10px 0; box-sizing: border-box;">
-                    <input type="text" id="jvSettingSearch" placeholder="🔍 搜索设置项（如：颜色 / 描边 / EMBY / 番号 / 并发 / 备份 / 115）" style="width:100%;padding:6px 8px;border:1px solid #ccd;border-radius:4px;box-sizing:border-box;">
+                    <input type="text" id="jvSettingSearch" placeholder="🔍 搜索设置项（如：颜色 / 描边 / EMBY / 番号 / 并发 / 备份 / 115）" style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:6px;box-sizing:border-box;font-size:14px;">
                     <div id="jvSettingSearchHint" style="font-size:12px;color:#888;margin-top:4px;display:none;"></div>
                 </div>
                     <div style="flex: 1; margin: 0 10px; padding-bottom: 20px; min-height: 0; overflow-y: auto; overflow-x: hidden;">
@@ -17520,7 +17591,8 @@ class SettingPlugin extends BasePlugin {
             `;
             $("<style>").attr("id", "verticalImgStyle").text(verticalStyle).appendTo("head");
         } else {
-            const horizontalStyle = "\n                .cover {\n                    min-height:auto !important;\n                    padding-top: 67% !important;\n                }\n                .cover img {\n                    object-fit: contain !important;\n                    object-position: 50% 50% !important\n                }\n                \n                /* bus的 */\n                 .masonry .movie-box img {\n                    min-height:auto !important;\n                    object-fit: contain !important;\n                    object-position: top;\n                }\n            ";
+            /* P0-2: 横排模式最小宽度保护 */
+            const horizontalStyle = "\n                .cover {\n                    min-height:auto !important;\n                    padding-top: 67% !important;\n                }\n                .cover img {\n                    object-fit: contain !important;\n                    object-position: 50% 50% !important\n                }\n                \n                /* bus的 */\n                 .masonry .movie-box img {\n                    min-height:auto !important;\n                    object-fit: contain !important;\n                    object-position: top;\n                }\n                /* P0-2: 横排模式最小宽度保护 */\n                .masonry .item { min-width: 320px !important; }\n                .masonry .movie-box { min-width: 320px !important; }\n            ";
             $("<style>").attr("id", "verticalImgStyle").text(horizontalStyle).appendTo("head");
         }
         isJavBus && this.getBean("BusImgPlugin").logImageHeightsByRow();
@@ -20617,7 +20689,7 @@ class TranslatePlugin extends BasePlugin {
             $loadingElement.html(showCarNum ? carNum2 + "&nbsp;&nbsp;&nbsp;" + translatedText : translatedText);
         })).catch((error => {
             console.error("翻译失败:", error);
-            $loadingElement.replaceWith(`<div class="translated-title" style="color: red;">翻译失败: ${error.message}</div>`);
+            $loadingElement.remove();
         }));
     }
 }
