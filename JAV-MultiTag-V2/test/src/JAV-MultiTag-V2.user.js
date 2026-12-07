@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.5-test.1
+// @version 3.2.5-test.3
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -213,7 +213,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.5-test.1";
+    return "3.2.5-test.3";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -768,6 +768,43 @@ const JV_CODE_SEG = "((?:\\d{1,4})?(?=[A-Za-z])[A-Za-z0-9]{1,12})";
 const JV_CODE_PREFIX_RE = new RegExp("(?:^|[^A-Za-z0-9])" + JV_CODE_SEG + "[\\-](\\d{2,7})(?![A-Za-z0-9])");
 const JV_CODE_LOOSE_RE = new RegExp("(?:^|[^A-Za-z0-9])" + JV_CODE_SEG + "[^A-Za-z0-9_]{0,1}(\\d{3,7})(?![A-Za-z0-9])");
 const JV_CODE_NOISE_RE = /^(?:\d{1,4}[KPp]|[HhXx]26[45]|\d{3,4}X\d{3,4})$/;
+/* V3.2.5-test.2（N-1 三层降噪，189 §3.1 拍板 Q-1(b)）：
+   实测噪声里最多的一类不是「日期/分辨率」，而是硬件型号与软件版本
+   （USB-30 / HDMI-21 / B450-2 / GTX-1080 / office2021 / es2015 …）。
+   它们的共性是「字母段是一个技术词」或「字母段+数字段粘连后是芯片组名」，
+   而它们是负向集合、天然覆盖不全 —— 所以判据顺序必须先正向、后负向：
+     ① 已知厂牌（JV_CODE_KEEP_WORDS ∪ JV_CODE_PREFIX_ROWS 的数字前缀）→ 直接认
+     ② 数字段是分辨率保留值（1080 / 720 / 2160 …）→ 直接认（防误杀真番号）
+     ③ 字母段命中技术词表 → 拒
+     ④ 字母段+数字段粘连命中芯片组/主板表（B-450 → "B450"）→ 拒
+     ⑤ CPU 型号（i5-12400 / r7-5800X）→ 拒
+   三层各自独立，任何一层出问题把对应常量清空即回到旧行为。 */
+const JV_CODE_KEEP_WORDS = "SSIS|SSNI|SONE|IPX|IPZZ|MIDE|MIDV|MIAA|MIFD|JUQ|JUL|PRED|DASS|CAWD|ABP|ABF|STAR|STARS|SDDE|SDMM|EBOD|WANZ|FSDSS|HMN|SNIS|SOE|GVG|RBD|RCT|DVDES|NACR|JUX|JUY|PPPD|SIRO|DLDSS|MADV|SYKH|URE|HAWA|MILK|NPJS|SW|VENX|INST|INSTV|SHN|GANA|MIUM|SCUTE|LUXU|ARA|MAAN|NTK|ORECO|SUKE|HEYZO|TOKYOHOT|GACHI|PACO";
+const JV_CODE_KEEP_WORDS_RE = new RegExp("^(?:" + JV_CODE_KEEP_WORDS + ")$");
+const JV_CODE_TECH_WORDS = "USB|HDMI|PCIE|PCIE4|NVME|SATA|DDR|LPDDR|SOC|ISBN|IOS|IPADOS|IPAD|IPOD|MIUI|EMUI|OFFICE|PYTHON|XBOX|CHROME|FIREFOX|DEBIAN|UBUNTU|LINUX|WINDOWS|WIN|MACOS|ANDROID|INTEL|AMD|NVIDIA|GTX|RTX|UHD|FHD|QHD|AVX|SSE|ARM|CORE|RYZEN|SNAPDRAGON|KIRIN|EXYNOS|DIMENSITY|ADRENO|MALI|IMX|PMW|RTD|CM|RK|PC|CD|WD|SQL|TCP|UDP|HTTP|SHA|MD5|AES|RSA|CRC|UTF|GB|MB|TB|KB|FPS|MHZ|GHZ|ES|NOTE|LUMIA|PIXEL|IPHONE|REDMI|POCO|MATE|NOVA|GALAXY|ONEPLUS|MIX|WATCH|PIKACHU";
+const JV_CODE_TECH_WORDS_RE = new RegExp("^(?:" + JV_CODE_TECH_WORDS + ")$");
+const JV_CODE_CHIPSET_GLUED_RE = /^(?:B450|B550|B650|B760|B660|B365|B360|B560|H610|H510|H410|H310|H110|H570|Z690|Z790|Z590|Z490|Z370|X570|X670|X470|A620|A520|A320|Q470|MX500|M2)$/;
+const JV_CODE_CPU_RE = /^(?:I3|I5|I7|I9|R5|R7|R9)$/;
+const JV_CODE_RES_NUM_RE = /^(?:240|360|480|512|720|1024|1080|1440|2048|2160|4096|8192)$/;
+/* 已知厂牌判定：数字前缀行（JV_CODE_PREFIX_ROWS，定义在本函数之后的抽取区块里）可能尚未初始化，
+   调用时用 try 包住 —— 初始化期若有调用（TDZ）就只按常量判，不抛错。 */
+function jvCodeKeepWord(upper) {
+    const u = String(upper == null ? "" : upper).toUpperCase();
+    if (!u) return false;
+    if (JV_CODE_KEEP_WORDS_RE.test(u)) return true;
+    const al = u.replace(/[^A-Z]/g, "");
+    if (al && al !== u && JV_CODE_KEEP_WORDS_RE.test(al)) return true;
+    try {
+        const rows = JV_CODE_PREFIX_ROWS;
+        if (rows && rows.length) {
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i];
+                if (r && (r[0] === u || r[1] === u)) return true;
+            }
+        }
+    } catch (e) {}
+    return false;
+}
 function jvCodeSegAccept(letters, num) {
     const L = String(letters == null ? "" : letters);
     const N = String(num == null ? "" : num);
@@ -777,7 +814,22 @@ function jvCodeSegAccept(letters, num) {
     if (JV_CODE_NOISE_RE.test(L + N)) return "";
     if (/^\d+$/.test(L)) return "";
     if (/^\d{3,4}$/.test(L) && /^\d{3,4}$/.test(N)) return "";
-    return L.toUpperCase() + "-" + N;
+    const U = L.toUpperCase();
+    /* ① 正向先判：已知厂牌 / 数字前缀直接认，不受下面负向表牵连 */
+    if (jvCodeKeepWord(U)) return U + "-" + N;
+    /* ③ 技术词（接口 / 标准 / 软件版本）
+       注意数字前缀：F-4 允许「1~4 位数字 + 厂牌」形态（91CM-248 / 300MIUM-1410），
+       而硬件名一律不以数字打头 —— 所以带数字前缀的字母段只按原样比对，不剥数字再比，
+       否则 91CM 会被剥成 CM 当技术词拒掉（正式用例 verify_code_prefix.js:64）。 */
+    if (!/^\d/.test(U)) {
+        const A = U.replace(/[^A-Z]/g, "");
+        if (A && JV_CODE_TECH_WORDS_RE.test(A)) return "";
+    }
+    /* ④ 芯片组 / 主板：字母段或「字母段+数字段」粘连 */
+    if (JV_CODE_CHIPSET_GLUED_RE.test(U) || JV_CODE_CHIPSET_GLUED_RE.test(U + N)) return "";
+    /* ⑤ CPU 型号：数字段至少 3 位才判（i5-12 这种短号不误伤） */
+    if (JV_CODE_CPU_RE.test(U) && N.length >= 3) return "";
+    return U + "-" + N;
 }
 function siteExtractCode(rawText) {
     var t = String(rawText == null ? '' : rawText).replace(/\s+/g, ' ').trim();
@@ -797,7 +849,11 @@ function siteExtractCode(rawText) {
    这里补一条独立通道，只认白名单两种形态，并对日期式串加守卫（D-5 拍板：先收这两类）。
    形态白名单：① \d{6}[-_]\d{2,3}　② \d{2,4}[-_]\d{2}[-_]\d{2,3}（且不得是 19xx / 20xx 年份打头、不得是日期）。
    注意：本区块会被 tests/verify_code_prefix.js 的隔离沙箱整体抽走，函数体不得引用区块外任何符号。 */
-const JV_DIGIT_CODE_SRC = "(?<![0-9A-Za-z])(?<![0-9][-_])(\\d{6})[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])|(?<![0-9A-Za-z])(?<![0-9][-_])(\\d{2,4})[-_](\\d{2})[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])";
+const JV_DIGIT_CODE_SRC = "(?<![0-9A-Za-z])(?<![0-9][-_])((?:\\d{6}|\\d{8}))[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])|(?<![0-9A-Za-z])(?<![0-9][-_])(\\d{2,4})[-_](\\d{2})[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])";
+/* V3.2.5-test.2（G-4）：1pondo / x-art / carib 这类欧美站用点分日期（1pondo.22.01.01），
+   现行 JV_DIGIT_CODE_SRC 只认横杠/下划线，点分形态全漏。这条通道单独承接点分形态，
+   返回保留原站名的「1PONDO.22.01.01」，配合 jvTitleCodeRe 把点纳入分隔符即可在标题里定位。 */
+const JV_OU_CODE_SRC = "(?<![0-9A-Za-z])((?:\\d{0,4})[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)\\.(\\d{2})\\.(\\d{2})\\.(\\d{2})(?![0-9])";
 function jvDigitCodeAccept(rawText) {
     try {
         const t = String(rawText == null ? '' : rawText).replace(/\s+/g, ' ').trim();
@@ -806,12 +862,25 @@ function jvDigitCodeAccept(rawText) {
         let m = null;
         while ((m = scan.exec(t))) {
             if (m.index === scan.lastIndex) scan.lastIndex++;
-            if (m[1]) return m[1] + '-' + m[2];
+            if (m[1]) {
+                /* 8 位前缀只在后缀≥3 位时认：amateur 站 20210710-001 是番号，
+                   而 20261127-01 这类「日期 + 两位序号」按日期对待（与门里 NEG 口径一致）。 */
+                if (m[1].length !== 6 && !(m[1].length === 8 && String(m[2]).length >= 3)) continue;
+                return m[1] + '-' + m[2];
+            }
             const y = m[3], p = m[4], q = m[5];
             if (/^(?:19|20)\d{2}$/.test(y)) continue;
             const n1 = +y, n2 = +p, n3 = +q;
             if (n1 <= 31 && n2 <= 31 && n3 <= 31 && (n1 <= 12 || n2 <= 12)) continue;
             return y + '-' + p + '-' + q;
+        }
+        const ou = new RegExp(JV_OU_CODE_SRC, 'i').exec(t);
+        if (ou) {
+            const name = String(ou[1]).toUpperCase();
+            const yy = +ou[2], mm = +ou[3], dd = +ou[4];
+            if (yy >= 1 && yy <= 99 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                return name + "." + ou[2] + "." + ou[3] + "." + ou[4];
+            }
         }
         return '';
     } catch (e) { return ''; }
@@ -4733,7 +4802,9 @@ function jvTitleCodeRe(code, sup) {
         if (_tre && _tcache.size < 500) { try { _tcache.set(s, _tre); } catch (e1) {} }
         return _tre;
     }
-    const parts = s.split(/[\s\-_]+/).filter(Boolean);
+    /* G-4：点分日期番号（1pondo.22.01.01 / x-art.22.01.01）本身以 `.` 为分隔，
+       切段与拼接都必须把 `.` 算进分隔符，否则 parts 只有一段、直接 return null。 */
+    const parts = s.split(/[\s\-_.]+/).filter(Boolean);
     if (parts.length < 2) return null;
     if (!/^[0-9]+$/.test(parts[parts.length - 1])) return null;
     /* A-5②（069 §5 A-5）：同一番号在一屏内会被反复查（标题链接化、胶囊、badge 各查一遍），
@@ -4745,14 +4816,56 @@ function jvTitleCodeRe(code, sup) {
     const ck = s;
     if (cache.has(ck)) return cache.get(ck);
     const esc = function (x) { return String(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
-    const sep = sup ? "[\\s\\-_]*" : "[\\s\\-_]*";
+    /* G-4：点分番号（1PONDO.22.01.01 / X-ART.22.01.01）本身以 `.` 分家，
+       但其它番号一律不该跨 `.` 命中（避免 "ABP" 与后文 "340" 被点号粘成一体），
+       故只在 code 自带 `.` 时把 `.` 放进分隔符。 */
+    const _dot = s.indexOf(".") >= 0;
+    const sep = _dot ? "[\\s\\-_.]*" : "[\\s\\-_]*";
+    const _tailSep = _dot ? "[\\s\\-_.]*" : "[\\s\\-_]*";
     let re = null;
     try { re = new RegExp("(?<![A-Za-z0-9])" + parts.map(esc).join(sep) + "(?![0-9])", "i"); } catch (e) {
-        try { re = new RegExp(esc(parts[0]) + "[\\s\\-_]*" + esc(parts[parts.length - 1]), "i"); } catch (e2) { re = null; }
+        try { re = new RegExp(esc(parts[0]) + _tailSep + esc(parts[parts.length - 1]), "i"); } catch (e2) { re = null; }
     }
     /* 只缓存成功结果，且限制条目上限，避免长会话里无限增长。 */
     if (re && cache.size < 500) { try { cache.set(ck, re); } catch (e3) {} }
     return re;
+}
+/* V3.2.5-test.2（B 方案，用户 m00734 拍板）：FC2 系链接的范围要含前缀。
+    上面的「1-C 数字尾巴」通道为了适配 fc2db 这类「正文只有裸数字」的站，给 FC2 系生成的
+    是**只认数字本体**的正则（5010278），于是正文里明明写着 FC2-PPV-5010278，
+    渲染出来却是 FC2-PPV-<a>5010278</a> —— 前缀被留在链接外面。
+    单番号一直是这个样子，多番号只是跟着一致，所以它不是批次回归；但视觉上确实别扭，
+    用户判定「FC2 的番号也是常见的」，要求链接把前缀一起包进来。
+    这里做**显示层**的匹配扩展：拿尾巴正则拿到的数字段，回头在原文里找它前面紧挨着的
+    FC2 / FC2-PPV 前缀（中间只允许分隔符），命中且右边界对齐，就把匹配的起点左移到前缀开头。
+    只改「链接包住哪几个字」，不改识别口径 —— code 仍然是 FC2-PPV-5010278，六态 / EMBY /
+    右键复制 / 跳转规则全部沿用原样。
+    三道保险，任何一条不满足就原样返回旧匹配（宁可不扩，不可错扩）：
+      ① 只对 FC2 系（^FC2 + 可选 PPV + 6~8 位数字）生效，其它番号一个字节都不动；
+      ② 数字段必须与 code 末段相等、且右边界完全对齐（否则说明扩出去的是另一个号）；
+      ③ 前缀前面不能还挨着字母数字（避免 XXFC2-PPV-… 这种粘连被截一半）。 */
+function jvFc2ExpandMatch(text, m, code) {
+    try {
+        if (!text || !m || !m[0]) return m;
+        const s = String(code == null ? "" : code).trim();
+        const t = /^FC2[\s\-_]*(?:PPV)?[\s\-_]*(\d{6,8})$/i.exec(s);
+        if (!t) return m;
+        /* 条件②：匹配到的必须正好是那串数字本体（若日后再走整 token 正则，这里自然不触发） */
+        if (String(m[0]).replace(/[^0-9]/g, "") !== t[1]) return m;
+        if (String(m[0]).length !== t[1].length) return m;
+        const re = new RegExp("FC2[\\s\\-_]*(?:PPV[\\s\\-_]*)?" + t[1], "i");
+        const mm = re.exec(text);
+        if (!mm) return m;
+        const end = mm.index + mm[0].length;
+        /* 条件②续：扩出来的那一段右边界必须与旧匹配对齐，且起点确实更左 */
+        if (mm.index >= m.index || end !== m.index + String(m[0]).length) return m;
+        /* 条件③：前缀左边的字符不能是字母数字 */
+        if (mm.index > 0 && /[A-Za-z0-9]/.test(text.charAt(mm.index - 1))) return m;
+        const out = [text.slice(mm.index, end)];
+        out.index = mm.index;
+        out.input = text;
+        return out;
+    } catch (e) { return m; }
 }
 /* ===== V2.8.0 层2 2-A：轻量站只读六态快照 =====
    问题：轻量站（javlibrary / jinjier / fc2cmadb / manko / sehuatang / u3c3 / u9a9）不注册 ListPagePlugin，
@@ -4870,7 +4983,9 @@ function jvWrapTitleCode(root, code) {
         });
         const node = walker.nextNode();
         if (!node) return null;
-        const text = node.nodeValue || "", m = re.exec(text);
+        const text = node.nodeValue || "";
+        /* V3.2.5-test.2（B 方案）：与轻量站文本层同口径——FC2 系链接要含前缀。 */
+        const m = (typeof jvFc2ExpandMatch === "function") ? jvFc2ExpandMatch(text, re.exec(text), code) : re.exec(text);
         if (!m) return null;
         const cfg = jvLinkCfg(), codeStr = String(code).trim();
         const emby = window.__jvEmbyItemMap && window.__jvEmbyItemMap.get(codeStr);
@@ -5040,7 +5155,9 @@ function jvLinkifyLightTextNode(node, code) {
         const re = (typeof jvTitleCodeRe === "function") ? jvTitleCodeRe(code) : null;
         if (!re) return false;
         const text = node.nodeValue || "";
-        const m = re.exec(text);
+        /* V3.2.5-test.2（B 方案）：FC2 系把链接起点左移到 FC2-PPV 前缀，
+           否则渲染成 FC2-PPV-<链接>5010278（前缀留在链接外）。非 FC2 原样返回。 */
+        const m = (typeof jvFc2ExpandMatch === "function") ? jvFc2ExpandMatch(text, re.exec(text), code) : re.exec(text);
         if (!m) return false;
         const cfg = jvLinkCfg();
         const codeStr = String(code).trim();
@@ -5112,6 +5229,38 @@ function jvLinkifyLightTextNode(node, code) {
         return true;
     } catch (e) { return false; }
 }
+/* V3.2.5-test.2（G-5）：一个文本节点里有 2 个以上番号时的切分器。
+   做法是「先按位置把原文切成 文本段/番号段 交替的 fragment 一次性替换」，再把每个
+   番号段单独交给 jvLinkifyLightTextNode —— 不复述它那 80 行装饰逻辑（就地升级 <a>、
+   六态牌子、EMBY 图标、R-22 切 span…），因此多番号与单番号走的是同一套渲染规则，
+   不会出现「第二个番号少了图标」这类分叉。分隔符（、 / 空格 / 换行）原样留在文本段里。
+   单番号节点不会进这里（调用点要求 spans.length >= 2），原有行为零变化。 */
+function jvLinkifyLightTextNodeMulti(node, spans) {
+    try {
+        if (!node || !node.parentNode || !spans || spans.length < 2) return 0;
+        const text = node.nodeValue || "";
+        const frag = document.createDocumentFragment();
+        const pending = [];
+        let cursor = 0;
+        for (let i = 0; i < spans.length; i++) {
+            const sp = spans[i];
+            if (!sp || sp.index < cursor || !sp.raw) continue;
+            if (sp.index > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, sp.index)));
+            const codeNode = document.createTextNode(sp.raw);
+            frag.appendChild(codeNode);
+            pending.push({ node: codeNode, code: sp.code });
+            cursor = sp.index + sp.raw.length;
+        }
+        if (!pending.length) return 0;
+        if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
+        node.parentNode.replaceChild(frag, node);
+        let count = 0;
+        for (let j = 0; j < pending.length; j++) {
+            if (jvLinkifyLightTextNode(pending[j].node, pending[j].code)) count++;
+        }
+        return count;
+    } catch (e) { return 0; }
+}
 function jvLinkifyLightRoot(root) {
     try {
         if (!root) return 0;
@@ -5152,6 +5301,16 @@ function jvLinkifyLightRoot(root) {
             /* V2.8.0 层1 1-B（097 §1.1）：字母通道拿不到时，再走一次 1-A 的无码纯数字通道。 */
             if (!code) { try { code = (typeof jvDigitCodeAccept === "function") ? (jvDigitCodeAccept(node.nodeValue) || null) : null; } catch (e2) { code = null; } }
             if (!code) continue;
+            /* V3.2.5-test.2（G-5 批次 2）：单节点多番号。先按位置切出全部番号，
+               命中 ≥2 个才走多番号路径；单番号（绝大多数节点）继续走原来那一行，行为零变化。
+               切分器自己会调回 jvLinkifyLightTextNode，所以装饰规则不分叉。 */
+            try {
+                if (typeof jvExtractCarCodes === "function") {
+                    const multi = jvExtractCarCodes(node.nodeValue);
+                    const spans = (multi && multi.spans) || null;
+                    if (spans && spans.length >= 2) { count += jvLinkifyLightTextNodeMulti(node, spans); continue; }
+                }
+            } catch (e3) {}
             if (jvLinkifyLightTextNode(node, code)) count++;
         }
         return count;
@@ -5339,13 +5498,20 @@ function jvStatusFromCard(el) {
 /* 批次R 渲染门禁：胶囊 / 标题番号 / EMBY 标记默认不自动产出，等用户按连击键（默认 ee）才渲染，
    对齐旧 Jellyfin 番号过滤「首次加载不注入、必须双击才注入」的用户预期。
    需要恢复「页面加载即渲染」时，在设置里打开「加载时自动渲染番号链接」。 */
+/* V3.2.5-test.2（Q-3，用户 m03038「Q3可以默认开启，但必须支持手动关闭！不必弹出提示」）：
+   默认值由「关」翻「开」—— 首装用户进页面即见番号彩链，不必先按 ee；
+   仍在设置项「⚡ 加载时自动渲染番号链接」里保留开关，用户手动取消勾选即回到「按 ee 才渲染」，
+   且不弹任何提示（用户明确要求）。
+   已保存过设置的老用户：只要 settingObj.autoRenderLinks 有值就严格按用户值走，不被新默认值覆盖。 */
 let jvRenderArmed = false;
 function jvAutoRenderCfg() {
     try {
         const sv = (__jvLinkSettingCache && "object" == typeof __jvLinkSettingCache) ? __jvLinkSettingCache : null;
-        if (sv && jvCfgTruthy(sv.autoRenderLinks)) return true;
+        if (sv && sv.autoRenderLinks !== undefined && sv.autoRenderLinks !== null && sv.autoRenderLinks !== "") {
+            return jvCfgTruthy(sv.autoRenderLinks);
+        }
     } catch (e) {}
-    return false;
+    return true;
 }
 function jvRenderGateOpen() { return jvRenderArmed || jvAutoRenderCfg(); }
 /* V2.7.2（用户 m00930/m01225）：卡片定位统一入口。
@@ -6152,6 +6318,103 @@ function jvExtractCarCode(rawText) {
         if (acc) return acc;
     }
     return null;
+}
+/* V3.2.5-test.2（G-5 批次 2，189 §3.3）：一个文本节点里的多个番号。
+   旧实现全程「一个节点只认第一个番号」（jvExtractCarCode 只 return 首个），于是
+   「ABP-123、ABP-124、ABP-125」只链第一个，后两个在用户眼里就是「没链接化」。
+   本函数按「取最左匹配 → 消费掉 → 继续在剩余串里找」迭代，复用既有两条识别通道
+   （jvExtractCarCode 字母通道 / jvDigitCodeAccept 纯数字通道）与既有定位器 jvTitleCodeRe，
+   因此任何一条通道能认出的形态都会同样进入多番号路径，不存在「两套规则不一致」。
+   返回 [{ code, raw, index }]，index 是所有匹配在原文中的绝对位置（用于切 fragment 保留分隔符）。
+   注意：本区块会被 verify_code_prefix.js / verify_v280_layer1.js / verify_tier1_pure.js
+   的隔离沙箱整体抽走，jvTitleCodeRe 不在本区块内，故用 typeof 兜到再调用，取不到就退回单番号。 */
+function jvFindCodeSpans(rawText) {
+    const out = [];
+    const t = String(rawText == null ? "" : rawText);
+    if (!t || t.length > 300) return out;
+    /* 关键：不能用 jvExtractCarCode(rest) 来迭代。它按「模式优先级」返回（fc2-ppv 排第一），
+       不是按位置，遇到「ABP-123、SSIS-456、FC2-PPV-5010278」会在第一步就返回 FC2 那个，
+       前面两个真番号被整段跳过 —— 这是本实现第一版实测出来的真实缺陷（_b2_probe 混合形态用例）。
+       所以这里改成「先收集本轮所有候选，再按原文位置取最左」：每个候选都通过 jvTitleCodeRe
+       在原文里定位出 index，位置最小的胜出，消费掉它再继续。 */
+    let rest = t, base = 0, guard = 0;
+    while (rest && guard++ < 24) {
+        const cands = [];
+        const push = function (code) {
+            if (!code) return;
+            /* FC2 系必须单独定位：jvTitleCodeRe 对 FC2-PPV-5010278 故意只生成「数字尾巴」正则
+               （fc2db 这类站正文只有裸数字 5010278），命中位置落在数字上、raw 也只有 8 位数字。
+               若直接用它，左移选优会选中同一位置的 PPV-5010278（index 更小）并把 FC2 前缀丢掉
+               —— _b2_probe 的「FC2 多段横杠」用例实测出来的。这里改用整段 token 正则定位，
+               让 raw 覆盖 FC2 前缀，位置也回到 token 开头。 */
+            let m = null, raw = "";
+            const isFc2 = /^FC2[\s\-_]*(?:PPV)?[\s\-_]*\d{6,8}$/i.test(String(code));
+            if (isFc2) {
+                const fm = /FC2[\s\-_]*(?:PPV[\s\-_]*)?(\d{6,8})/i.exec(rest);
+                if (!fm) return;
+                /* 只校验「这个数字尾巴确实出现在该 code 里」，不要用「去掉非数字后整串相等」
+                   去比对 —— FC2 前缀自带一个 2，去掉非数字会得到 25010278，永远对不上 5010278。 */
+                if (String(code).indexOf(fm[1]) < 0) return;
+                m = { index: fm.index };
+                raw = fm[0];
+            } else {
+                let re = null;
+                try { re = (typeof jvTitleCodeRe === "function") ? jvTitleCodeRe(code) : null; } catch (e) { re = null; }
+                if (!re) return;
+                const mm = re.exec(rest);
+                if (!mm || !mm[0]) return;
+                m = { index: mm.index };
+                raw = String(mm[0]);
+            }
+            cands.push({ code: String(code).trim(), raw: raw, index: m.index });
+        };
+        /* 通道 1：四条具名模式（fc2-ppv / fc2 / maker / amateur），各取各自最左的一条 */
+        for (let i = 0; i < JV_CODE_PATTERNS.length; i++) {
+            const m = JV_CODE_PATTERNS[i].re.exec(rest);
+            if (!m) continue;
+            if (JV_CODE_PATTERNS[i].name.indexOf("fc2") === 0) {
+                const d = m[2] || m[1];
+                if (d) push("FC2-PPV-" + d);
+            } else if (m[1] && m[2]) {
+                push(String(m[1]).toUpperCase() + "-" + m[2]);
+            }
+        }
+        /* 通道 2：数字前缀兜底 / 宽松兜底（116SHN-789 / T38-076 这类） */
+        try {
+            const loose = JV_CODE_FALLBACK_RE.exec(rest) || JV_CODE_FALLBACK_LOOSE_RE.exec(rest);
+            if (loose && loose[1] && loose[2]) push(jvCodeSegAccept(loose[1], loose[2]));
+        } catch (e2) {}
+        /* 通道 3：1-A 无码纯数字（20210710-001 / 1pondo.22.01.01） */
+        try { if (typeof jvDigitCodeAccept === "function") push(jvDigitCodeAccept(rest)); } catch (e3) {}
+        if (!cands.length) break;
+        let best = cands[0];
+        for (let k = 1; k < cands.length; k++) {
+            const c = cands[k];
+            if (c.index < best.index || (c.index === best.index && c.raw.length > best.raw.length)) best = c;
+        }
+        if (best.index < 0 || !best.raw) break;
+        out.push({ code: best.code, raw: best.raw, index: base + best.index });
+        const adv = best.index + best.raw.length;
+        if (adv <= 0) break;
+        base += adv;
+        rest = rest.slice(adv);
+    }
+    return out;
+}
+/* 复数版取号：只新增外壳，jvExtractCarCode 的签名与首条语义一字不动
+   （方案 189 §3.3 风险条：卡片提取 / 右键菜单 / 全同步都在用原函数，贸然改签名会连带回归）。
+   返回纯字符串数组（对外口径就是「番号列表」）；同时把带位置的明细挂在 `spans` 上，
+   供 jvLinkifyLightRoot 切 fragment 用——调用方不需要位置时只读数组本身即可。 */
+function jvExtractCarCodes(rawText) {
+    const spans = jvFindCodeSpans(rawText);
+    const list = [];
+    for (let i = 0; i < spans.length; i++) list.push(spans[i].code);
+    if (!list.length) {
+        const one = jvExtractCarCode(rawText);
+        if (one) list.push(one);
+    }
+    try { list.spans = spans; } catch (e) {}
+    return list;
 }
 const JV_CODE_PREFIX_ROWS = [
     ["SHN", "116SHN"], ["GANA", "200GANA"], ["MIKR", "217MIKR"], ["SCUTE", "229SCUTE"],
@@ -16637,7 +16900,7 @@ class SettingPlugin extends BasePlugin {
                             <div class="setting-item"><span class="setting-label">🎨 已访问颜色:</span><div class="form-content"><input type="color" id="jvLinkVisitedColor" data-tip="【已访问颜色】点过一次番号之后改用这个颜色。默认 #424F5F（灰蓝）。"></div></div>
                             <div class="setting-item"><span class="setting-label">🎨 存在颜色:</span><div class="form-content"><input type="color" id="jvLinkExistColor" data-tip="【存在颜色】番号在 EMBY 库里已存在、或命中本地番号清单时用这个颜色。默认 #2A7B5F（墨绿）。"></div></div>
                             <div class="setting-item"><span class="setting-label">🧲 磁力链接颜色:</span><div class="form-content"><input type="color" id="jvMagnetColor" data-tip="评论/详情磁力与 ed2k 链接文字颜色，默认 #0369a1；留空则用默认"></div></div><div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">🔗 番号文本可点击 <span data-tip="开启后卡片与详情页标题里的番号文字本身可点，效果对齐 Jellyfin 番号过滤；关闭则只保留旁边的胶囊。">❓</span></span><div class="form-content"><input type="checkbox" id="enableTitleCodeLink" class="mini-switch"></div></div>
-<div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">⚡ 加载时自动渲染番号链接 <span data-tip="默认关闭：打开页面后不自动产出胶囊/番号彩链，等你按连击键（默认 ee）再渲染，与旧 Jellyfin 番号过滤一致。勾选后恢复「页面一加载就渲染」。">❓</span></span><div class="form-content"><input type="checkbox" id="autoRenderLinks" class="mini-switch"></div></div>
+<div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">⚡ 加载时自动渲染番号链接 <span data-tip="默认开启：页面一加载就渲染胶囊/番号彩链，无需先按连击键（默认 ee）。取消勾选即回到「按连击键才渲染」的旧行为，改动即时生效、不弹提示。">❓</span></span><div class="form-content"><input type="checkbox" id="autoRenderLinks" class="mini-switch"></div></div>
 <div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">🔗 显示番号胶囊 <span data-tip="默认关闭（对齐 058 决策 #1 条款2）：番号本体已可直接点击，旁边不再重复显示「🔗 番号 ⚪」胶囊。打开后恢复旧胶囊，六态牌子仍跟在番号后。">❓</span></span><div class="form-content"><input type="checkbox" id="capsuleEnabled" class="mini-switch"></div></div>
 <div class="setting-item"><span class="setting-label">🎬 EMBY 命中颜色:</span><div class="form-content"><input type="color" id="jvLinkEmbyColor" data-tip="EMBY 已入库的番号链接颜色，默认 #05b010；命中后右侧会出现可点的 Emby 播放图标"></div></div><div class="jv-group-title">🔢 重排序与发行日期（javdb 列表重排序 + AVBase 发行日期查询）</div>
                                 <div class="setting-item"><span class="setting-label">🔢 重排序抓取页数:</span><div class="form-content"><input type="number" id="resortMaxPages" min="2" max="20" style="width:80px" data-tip="javdb 排序B键合并后续页数（2-20），默认 9"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序显示条数:</span><div class="form-content"><input type="number" id="resortDisplayCount" min="1" max="500" style="width:80px" data-tip="排序后保留前 N 条，默认 100"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序起始页:</span><div class="form-content"><input type="number" id="resortStartPage" min="1" max="20" style="width:80px" data-tip="并发抓取起始页码，默认 2"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序并发批大小:</span><div class="form-content"><input type="number" id="resortBatchSize" min="1" max="20" style="width:80px" data-tip="每批并发页数，默认 3"></div></div><div class="setting-item"><span class="setting-label">🔢 人数正则:</span><div class="form-content wide"><input type="text" id="resortPeoplePattern" placeholder="由\\s*(\\d+)\\s*人" style="width:100%" data-tip="从评分文本提取人数的正则（留空用默认）"></div></div><div class="setting-item"><span class="setting-label">🔢 页码参数名:</span><div class="form-content"><input type="text" id="resortPageParam" placeholder="page" style="width:100px" data-tip="URL 页码参数名，默认 page"></div></div><div class="setting-item"><span class="setting-label">📅 发行日期查询(AVBase):</span><div class="form-content"><input type="checkbox" id="enableReleaseDateQuery" class="mini-switch" data-tip="【查询总开关】Sukebei 列表按番号去 AVBase 查发行日期，默认关闭。打开后才会真的发起查询并在番号后加「📅 日期 (AVBase)」徽标；关掉则完全不出徽标、也不发请求。"></div></div><div class="setting-item"><span class="setting-label">💾 发行日期缓存:</span><div class="form-content"><input type="checkbox" id="enableReleaseCache" class="mini-switch" data-tip="【缓存开关】只决定查到的日期要不要存起来复用（默认开）：打开时同一番号只查一次，之后直接读本地缓存（键 jv_release_date_cache）；关掉则每次刷新都重新实时查 AVBase，比较费请求。它不影响「要不要查」，那只由上一个「发行日期查询」开关决定。"></div></div><div class="setting-item"><span class="setting-label">📂 番号跳转复用同名标签:</span><div class="form-content"><input type="checkbox" id="openLinkInSameTab" class="mini-switch" data-tip="【默认关，与 Jellyfin 番号过滤一致】关闭时每点一个番号都新开一个标签，之前打开的页面都留着；勾选后同站点的番号会依次复用同一个标签（省标签，但后点的会顶掉前一个）。"></div></div><div class="setting-item"><span class="setting-label">🖱 当前页修饰键:</span><div class="form-content"><select id="selfModKey" data-tip="【当前页修饰键】按住这个键再点番号 = 主站模板 + 新标签在后台打开（与 JEL 脚本一致）。默认 Ctrl（同时兼容 Meta/⌘）。它**不**决定跳哪个站，跳站由「主站/次站模板」决定。"><option value="ctrl">Ctrl（默认，含 Meta）</option><option value="shift">Shift</option><option value="alt">Alt</option><option value="meta">Meta</option></select></div></div><div class="setting-item"><span class="setting-label">🖱 次站修饰键:</span><div class="form-content"><select id="secondaryModKey" data-tip="【次站修饰键】按住这个键再点番号 = 用「次站跳转模板」打开。默认 Shift。例：主站 javdb、次站 javbus，则 Shift+左键去 javbus 查同一番号。"><option value="shift">Shift（默认）</option><option value="ctrl">Ctrl（含 Meta）</option><option value="alt">Alt</option><option value="meta">Meta</option></select></div></div><div class="setting-item"><span class="setting-label">🎌 FC2 番号正则:</span><div class="form-content"><input type="text" id="fc2CodePattern" placeholder="^fc2[-_]?ppv|^fc2-" data-tip="命中该正则的番号走 FC2 站点；留空用默认"></div></div><div class="setting-item"><span class="setting-label">⏱ 连击识别窗口(ms):</span><div class="form-content"><input type="number" id="comboIntervalMs" min="100" max="5000" placeholder="500" data-tip="两次按键的最大间隔毫秒，默认 500"></div></div><div class="jv-group-title">🏠 本地番号清单（原 Jellyfin 的本地番号查重）</div>
@@ -17133,7 +17396,7 @@ class SettingPlugin extends BasePlugin {
         $("#jvMagnetColor").val((settingObj.jvMagnetColor || "#0369a1").slice(0, 7));
         $("#jvLinkEmbyColor").val((settingObj.jvLinkEmbyColor || "#05b010").slice(0, 7));
         $("#enableTitleCodeLink").prop("checked", jvCfgTruthy(settingObj.enableTitleCodeLink === undefined ? YES : settingObj.enableTitleCodeLink));
-        $("#autoRenderLinks").prop("checked", jvCfgTruthy(settingObj.autoRenderLinks));
+        $("#autoRenderLinks").prop("checked", jvCfgTruthy(settingObj.autoRenderLinks === undefined ? YES : settingObj.autoRenderLinks));
         /* 批 1-4：胶囊默认关闭，只有显式开启才勾选。 */
         $("#capsuleEnabled").prop("checked", jvCfgTruthy(settingObj.capsuleEnabled));
         $("#savePath115").val(settingObj.savePath115 || "");
