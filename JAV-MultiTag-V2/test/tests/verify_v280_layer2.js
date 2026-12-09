@@ -29,6 +29,16 @@ function grab(sig) {
   return t.slice(i, j + 2);
 }
 function countOf(s) { return t.split(s).length - 1; }
+/* 3.2.5-test.6 / P-2②（门口径同步变更，理由见 notes/V3.0.0/194-*）：
+   六态建集原来内联在 jvBuildStatusSnapshot 体内，A2-3/A2-4 直接把「快照函数体」当切片。
+   改为「启动链与首轮 doFilter 共用同一份建集实现」后，建集下沉到 jvCarNumSetsBuild，
+   快照只负责调用与发布。若仍只切「jvBuildStatusSnapshot → jvStatusSnapshotGet」，
+   断言检查的就不再是「建表口径」，而是「建集被放在哪个函数里」——那是实现位置，不是本条门的语义。
+   故把 A2-3/A2-4 的切片扩大到「共用建集 + 快照」整块：断言仍要求六个 Status_* 常量与
+   sets[statusKey].add(jvCarCodeKey(item.carNum)); 逐字存在于该块内，一字未放松。 */
+function snapshotRegion() {
+  return sliceBetween("function jvCarNumSetsBuild(list) {", "function jvStatusSnapshotGet(code) {");
+}
 
 /* ============ 一、2-B：无状态不显示 ⚪ ============ */
 console.log("=== 一、2-B 无状态不挂白圈 ===");
@@ -68,9 +78,9 @@ ok("A2-2 快照只读，不走深拷贝 getCarList",
   sliceBetween("function jvBuildStatusSnapshot()", "function jvStatusSnapshotGet(code)").indexOf("getCarList()") < 0);
 ok("A2-3 建表用 Status_* 常量而非字面量字符串",
   ["Status_FILTER", "Status_NO_RES", "Status_FAVORITE", "Status_HAS_DOWN", "Status_HAS_WATCH", "Status_WAIT_DOWN"]
-    .every(function (k) { return sliceBetween("function jvBuildStatusSnapshot()", "function jvStatusSnapshotGet(code)").indexOf("sets[" + k + "] = new Set();") >= 0; }));
+    .every(function (k) { return snapshotRegion().indexOf("sets[" + k + "] = new Set();") >= 0; }));
 ok("A2-4 Set 键与 doFilter 同口径（jvCarCodeKey）",
-  sliceBetween("function jvBuildStatusSnapshot()", "function jvStatusSnapshotGet(code)").indexOf("sets[statusKey].add(jvCarCodeKey(item.carNum));") >= 0);
+  snapshotRegion().indexOf("sets[statusKey].add(jvCarCodeKey(item.carNum));") >= 0);
 ok("A2-5 一次构建整页复用（幂等守卫 + 构建中守卫）",
   /if \(__jvStatusSnapshot \|\| __jvStatusSnapshotBuilding\) return;/.test(t));
 ok("A2-6 查询按 JV_STATUS_MERGE_ORDER 走，不硬写顺序",

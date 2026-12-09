@@ -21,14 +21,28 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
-const SRC_FILES = process.env.JAVMT_DOC_DIR
-  ? fs.readdirSync(process.env.JAVMT_DOC_DIR).filter(f => /\.md$/i.test(f)).map(f => path.join(process.env.JAVMT_DOC_DIR, f))
-  : [
-      path.join(ROOT, "README.md"),
-      path.join(ROOT, "CHANGELOG.md"),
-      path.join(ROOT, "tests", "README.md"),
-      path.join(ROOT, "notes", "文档索引.md"),
-    ].concat(fs.readdirSync(path.join(ROOT, "docs")).filter(f => /\.md$/i.test(f)).map(f => path.join(ROOT, "docs", f)));
+/* 文档根解析（2026-12-07，用户 m01953「也同步消除噪音」）：
+   主 tests/ 下 ROOT 就是项目根；test/tests/ 下 ROOT 是 test/（只放源码副本、没有文档），
+   文档仍在项目根，故向下找不到自身文档时回落上一级，避免「未找到 README.md」的假红。
+   优先级：JAVMT_DOC_DIR → ROOT（自身）→ ROOT 上一级（test 线）。 */
+function pickDocRoot() {
+  const cands = [process.env.JAVMT_DOC_DIR, ROOT, path.join(ROOT, "..")].filter(Boolean);
+  for (const c of cands) {
+    if (fs.existsSync(path.join(c, "README.md")) || fs.existsSync(path.join(c, "docs"))) return c;
+  }
+  return ROOT;
+}
+const DOC_ROOT = pickDocRoot();
+const SRC_FILES = [
+  path.join(DOC_ROOT, "README.md"),
+  path.join(DOC_ROOT, "CHANGELOG.md"),
+  path.join(DOC_ROOT, "tests", "README.md"),
+  path.join(DOC_ROOT, "notes", "文档索引.md"),
+].concat(
+  fs.existsSync(path.join(DOC_ROOT, "docs"))
+    ? fs.readdirSync(path.join(DOC_ROOT, "docs")).filter(f => /\.md$/i.test(f)).map(f => path.join(DOC_ROOT, "docs", f))
+    : []
+);
 
 const CTRL_RE = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 
@@ -56,7 +70,7 @@ console.log("=== D-1 文档控制字符扫描（" + SRC_FILES.length + " 个文�
 for (const f of SRC_FILES) {
   if (!fs.existsSync(f)) { ck(false, "D-1 文件存在 " + path.relative(ROOT, f), "MISSING"); continue; }
   const r = scanDoc(fs.readFileSync(f, "utf8"));
-  const rel = path.relative(process.env.JAVMT_DOC_DIR || ROOT, f);
+  const rel = path.relative(DOC_ROOT, f);
   ck(r.bad.length === 0, "D-1 " + rel + " 无控制字符", r.bad.length ? r.bad.slice(0, 5).map(b => b.line + ":" + b.col + " " + b.hex).join(" ") : "clean");
 }
 

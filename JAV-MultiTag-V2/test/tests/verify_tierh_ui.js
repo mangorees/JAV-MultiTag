@@ -20,7 +20,9 @@ console.log('=== H批次 #6/#11 配置字段（jvLinkCfg 新增，默认零回�
    所以它默认不抢已开标签。V2 之前默认 true → 走 window.open(url, origin) → 具名标签被复用 → 后点的冲掉前一个。 */
 ok('R-38 openLinkInSameTab 默认 false（逐字对齐 JEL 源 L93）', /openLinkInSameTab: pick\("openLinkInSameTab", "openLinkInSameTab", false\)/.test(t));
 ok('R-38 一次性迁移把固化的旧 true 改回 false', /const JV_OPEN_TAB_MIGRATED_FLAG = "jv_open_tab_r38_migrated";/.test(t) && /s\.openLinkInSameTab = NO;/.test(t));
-ok('R-38 迁移在 jvLoadLinkSetting 内先跑后读设置', /try \{ await jvMigrateOpenLinkInSameTab\(\); \} catch \(e\) \{\}[\s\S]{0,120}__jvLinkSettingCache = await storageManager\.getSetting\(\);/.test(t));
+ok('R-38 迁移在 jvLoadLinkSetting 内先跑后读设置（I-4 迁移已并入同处，间隔放宽）', /try \{ await jvMigrateOpenLinkInSameTab\(\); \} catch \(e\) \{\}[\s\S]{0,400}__jvLinkSettingCache = await storageManager\.getSetting\(\);/.test(t));
+/* test.16 / I-4：FC2 模板迁移必须与 R-38 迁移同处、在读设置之前跑完。 */
+ok('I-4 FC2 模板迁移与 R-38 迁移同处且先于读设置', /try \{ await jvMigrateFc2Site\(\); \} catch \(e\) \{}[\s\S]{0,400}__jvLinkSettingCache = await storageManager\.getSetting\(\);/.test(t));
 ok('R-38 迁移幂等（localStorage 标记为 1）', /localStorage\.setItem\(JV_OPEN_TAB_MIGRATED_FLAG, "1"\)/.test(t));
 ok('H-cfg secondaryModKey 默认 shift', /secondaryModKey: pick\("secondaryModKey", "secondaryModKey", "shift"\)/.test(t));
 ok('H-cfg selfModKey 默认 ctrl', /selfModKey: pick\("selfModKey", "selfModKey", "ctrl"\)/.test(t));

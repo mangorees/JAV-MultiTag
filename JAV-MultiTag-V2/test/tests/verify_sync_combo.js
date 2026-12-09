@@ -20,7 +20,12 @@ ck(count(/function jvMapToDelta/g) === 1, "jvMapToDelta 定义", "×" + count(/f
 ck(count(/function jvApplyDeltaToList/g) === 1, "jvApplyDeltaToList 定义", "×" + count(/function jvApplyDeltaToList/g));
 ck(count(/function jvSyncOnWrite/g) === 1, "jvSyncOnWrite 定义");
 ck(count(/async function jvSyncOnRemote/g) === 1, "jvSyncOnRemote 定义");
-ck(count(/async function jvSyncStartup/g) === 1, "jvSyncStartup 定义");
+/* test.17 / I-14：jvSyncStartup 拆成 early（GM 监听 + 镜像播种，启动期立即）/ late（整库读，首轮之后）。
+   原断言锁的是「唯一 async function jvSyncStartup」，拆分后仍只有 1 个 async jvSyncStartup，
+   另加 early/late 两段；此处改为断言三段齐备且 early 仍是 async。 */
+ck(count(/async function jvSyncStartup\(\)/g) === 1, "jvSyncStartup 入口定义（async）");
+ck(count(/async function jvSyncStartupEarly/g) === 1, "I-14 jvSyncStartupEarly 定义（GM 监听 + 镜像播种，不读 carList）");
+ck(count(/async function jvSyncStartupLate/g) === 1, "I-14 jvSyncStartupLate 定义（整库读，延到首轮之后）");
 ck(count(/GM_setValue\(JV_SYNC_DELTA_KEY/g) === 2, "常规增量与导入通知的 GM_setValue 写端", "×" + count(/GM_setValue\(JV_SYNC_DELTA_KEY/g));
 ck(count(/GM_addValueChangeListener\(JV_SYNC_DELTA_KEY/g) === 1, "监听端注册", "×" + count(/GM_addValueChangeListener\(JV_SYNC_DELTA_KEY/g));
 ck(count(/class JvKeysEvent/g) === 1, "JvKeysEvent 类定义");
@@ -211,13 +216,16 @@ ck(/jvWriteMirrorSetting\(settingObj, ver\)/.test(ssBody), "R-21 落库后镜像
 ck(ssBody.indexOf("jvSetItemCore").valueOf() < ssBody.indexOf("jvWriteMirrorSetting").valueOf(), "R-21 顺序：先本地成功再镜像");
 ck(/show\.error\("设置对象为空"\)/.test(ssBody), "R-21 空对象仍报错（语义未变）");
 // 启动播种
-const suStart = s.indexOf("async function jvSyncStartup(){");
-const suEnd = s.indexOf("const __jvOrigSetItemFn = setItem_fn;");
+const suStart = s.indexOf("async function jvSyncStartupEarly(){");
+/* I-14：early 段的终点是 late 段起点（原来是到 setItem_fn，切片会跨进 late 段把 getCarList 捞进来）。 */
+const suEnd = s.indexOf("async function jvSyncStartupLate(){");
 const suBody = s.slice(suStart, suEnd);
-ck(suStart > 0 && suEnd > suStart, "R-21 jvSyncStartup 定位");
+ck(suStart > 0 && suEnd > suStart, "R-21 jvSyncStartupEarly 定位（终点为 late 段起点）");
 ck(/if\(!jvReadMirrorSetting\(\) && typeof GM_setValue === 'function'\)/.test(suBody), "R-21 播种条件：GM 无镜像且有 GM_setValue");
 ck(/jvWriteMirrorSetting\(localSetting\)/.test(suBody), "R-21 用本域设置播种");
-ck(suBody.indexOf("jvWriteMirrorSetting").valueOf() < suBody.indexOf("await storageManager.getCarList()").valueOf(), "R-21 播种早于 car_list 同步（先有设置才能解析态）");
+/* I-14：整库读已从 early 段移到 late 段（首轮之后），early 段内不再有 getCarList。
+   原断言「播种早于 car_list 同步」在 early 段内恒成立（因为该段根本没有 car_list 读）。 */
+ck(suBody.indexOf("jvWriteMirrorSetting") > 0 && suBody.indexOf("await storageManager.getCarList()") < 0, "I-14 播种在 early 段内，且 early 段不再读 car_list");
 // 不破坏既有 car_list 增量协议
 ck(count(/GM_setValue\(JV_SYNC_DELTA_KEY/g) === 2 && /function jvImportNotifyAfterSuccess/.test(s) && /function jvSyncFlushWrite/.test(s), "R-21 常规增量与导入通知共用同一 GM 键，生产写口各一条", "×" + count(/GM_setValue\(JV_SYNC_DELTA_KEY/g));
 ck(/const JV_SYNC_SETTING_TS_KEY = "setting_ts";/.test(s), "R-34 本域镜像时间戳键已定义");

@@ -86,11 +86,15 @@ const FRAMEWORK_HOOKS = Object.freeze({
 //   2.9.16 施工实测（S1/S2 后，node 独立复算与门输出一致）：methods=425 unique=324。
 //   差 11/5 的来源是 139 §三 PowerShell 原型的关键字集/正则与本门 DEF_RE 不完全相同（具体哪 5 个名字见 140 施工记录 §口径差异）。
 //   按 139 R-2「口径写死在门里由门打印」原则，常数取门自己的可复现输出；审查方若要改口径，改 DEF_RE/SCOPE 并同步此处。
-// 3.0.0-test.6 入库（S-1 avbase 修复）：src 新增 4 个方法（_jvNoteEmptyCarNum / _jvFlushEmptyCarNumWarn /
+// 3.0.0-test03（S-1 avbase 修复）：src 新增 4 个方法（_jvNoteEmptyCarNum / _jvFlushEmptyCarNumWarn /
 //   _jvPageCarNumProbe / _jvWarnNonListPage），门实测 methods 425→429、unique 324→328，增量 4/4
-//   与新增方法数一致（无方法被掩盖/重复计入）；按本节既定规则同步口径常数（与 test/tests 副本一致）。
-// 3.2.0 发布（test.7~test.10 并入 src）：test07 新增 1 方法、test08 新增 5 方法 + 5 模块函数，
-//   门实测 methods 429→435、unique 328→334，与 test/tests 副本同一口径；其余批次只增注释/改实现。
+//   与新增方法数一致（无方法被掩盖/重复计入），按本节既定规则同步口径常数。
+// 3.0.0-test07（m01485-B）：新增 1 个方法 _jvRepaintCardStatus（点六态键后本卡定向重绘），
+//   门实测 methods 429→430、unique 328→329，增量 1/1 与新增方法数一致，按本节既定规则同步口径常数。
+// 3.0.0-test08（m02183 / 172 号 A1-A5）：ListPagePlugin 新增 5 个方法（_jvLookupTranslate /
+//   _jvStoreTranslate / _jvPruneTranslateCache / _jvScheduleTranslatePersist / _jvFlushTranslateCache）
+//   + 5 个模块级函数（jvTrTextKey / jvTrTextOf / jvTranslatePump / jvTranslateTextLimited /
+//   jvTrBindFlushHooks）；门实测 methods 430→435、unique 329→334，增量 5/5 与新增数一致。
 const EXPECTED_METHODS = 435, EXPECTED_UNIQUE = 334;
 
 function scanMethods(text) {

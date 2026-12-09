@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.5
+// @version 3.2.6
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -46,12 +46,28 @@
 // @include      https://*seejav*/*
 // @include      https://javtrailers.com/*
 // @include      https://subtitlecat.com/*
-// @exclude      https://*javbus*/forum/*
-// @exclude      https://*javbus*/*actresses
-// @exclude      https://*javsee*/forum/*
-// @exclude      https://*javsee*/*actresses
-// @exclude      https://*seejav*/forum/*
-// @exclude      https://*seejav*/*actresses
+/* G-1（用户 m04390「需要将所有站点域名下的所有子域名包含在内！实现所有站点全域的番号链接化」）：
+   上面每条 @match 只钉住「裸域 + www」，漏掉 avbase 的 m.avbase.net、javlibrary 的
+   www.javlibrary.com/cn 之外的语种子域、sehuatang 的 bbs./www. 等一切其它子域。
+   这里按站点逐个补一条通配 @include，覆盖「任意子域」（`*域名/*` 同时匹配裸域与任意子域）。
+   刻意不再区分 forum / actresses 等路径 —— 原 6 条 @exclude 已按用户口径删除，
+   论坛、女优列表页同样要跑番号链接化（javbus 论坛帖里全是番号，正是用户 m04390 点名要覆盖的场景）。 */
+// @include      https://*javdb.com/*
+// @include      https://*javday.app/*
+// @include      https://*jav321.com/*
+// @include      https://*javranking.cc/*
+// @include      https://*fd2ppv.cc/*
+// @include      https://*fc2db.net/*
+// @include      https://*sukebei.nyaa.si/*
+// @include      https://*avbase.net/*
+// @include      https://*javlibrary.com/*
+// @include      https://*jinjier.art/*
+// @include      https://*fc2cmadb.com/*
+// @include      https://*manko.fun/*
+// @include      https://*sehuatang.net/*
+// @include      https://*u3c3.com/*
+// @include      https://*u9a9.com/*
+// @include      https://*onejav.com/*
 // @require      https://update.greasyfork.org/scripts/515994/1478507/gh_2215_make_GM_xhr_more_parallel_again.js
 // @require      https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js
 // @require      https://cdn.jsdelivr.net/npm/layui-layer@1.0.9/dist/layer.min.js
@@ -118,7 +134,10 @@ function jvProfNewStats() {
         on: false,
         records: [],
         summary: {},
-        boot: { importRecover: 0, migrateDb: 0, processCss: 0, processPlugins: 0, buildSnapshot: 0, loadLinkSetting: 0 },
+        /* I-14（test.17）：syncStartup = jvSyncStartupLate 的延后段耗时（整库读，排在首轮之后）。
+           另记一个迟滞量 syncStartupLag = 从 jvProfArm 起点到延后段真正开跑的等待，
+           用于判断「等首轮」是否等太久（非列表页会等到 10s 超时）。 */
+        boot: { importRecover: 0, migrateDb: 0, processCss: 0, processPlugins: 0, buildSnapshot: 0, loadLinkSetting: 0, syncStartup: 0, syncStartupRuns: 0, syncStartupLag: 0, snapshotRead: 0, snapshotBuild: 0, snapshotRefresh: 0 },
         doFilter: { total: 0, rounds: 0, framework: 0 },
         /* 3.0.0-test.8 / B1：6 个状态 Set 跨轮缓存命中统计（setsHit/setsMiss 与 reduceSets 同轮对账，
            命中时 reduceSets 应为 0ms —— 两者不自洽说明缓存键或失效链有问题）。 */
@@ -213,7 +232,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.5";
+    return "3.2.6";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -224,6 +243,23 @@ function jvProfSegText() {
         b.push("processCss(发起)", boot.processCss); b.push("processPlugins(发起)", boot.processPlugins);
         b.push("buildSnapshot", boot.buildSnapshot); b.push("loadLinkSetting", boot.loadLinkSetting);
         out.push("启动链: " + b.map((x, i) => i % 2 === 0 ? x : "").filter(Boolean).map((k, i) => k + "=" + r2(b[i * 2 + 1]) + "ms").join("  "));
+        /* I-14（test.17）：延后段单独一行 —— 它不属启动链（排在首轮之后），混进上面那行会误导。 */
+        try {
+            if (boot.syncStartupRuns > 0) {
+                out.push("跨站同步延后段(I-14): syncStartup=" + r2(boot.syncStartup) + "ms  等首轮=" + r2(boot.syncStartupLag) + "ms  次数=" + boot.syncStartupRuns);
+            } else {
+                out.push("跨站同步延后段(I-14): 未执行（首轮未结束即超时，或非列表页）");
+            }
+        } catch (e) {}
+        /* I-22（test.18）：buildSnapshot 三段拆分 —— 读 / 建集 / 补挂。
+           建集段 = 43k × jvCarCodeKey（冷启 memo 必空），此前只能靠 :6803 历史注释推断。 */
+        try {
+            if (boot.snapshotBuild > 0 || boot.snapshotRead > 0) {
+                out.push("快照拆分(I-22): 读=" + r2(boot.snapshotRead) + "ms  建集=" + r2(boot.snapshotBuild) + "ms  读+建集+补挂=" + r2(boot.snapshotRefresh) + "ms");
+            } else {
+                out.push("快照拆分(I-22): 未执行（非列表页 / 快照已存在）");
+            }
+        } catch (e) {}
         const df = p.doFilter || {};
         out.push("doFilter: 总=" + r2(df.total) + "ms  轮数=" + (df.rounds || 0) + "  框架段=" + r2(df.framework) + "ms");
         const rd = p.read || {};
@@ -768,6 +804,43 @@ const JV_CODE_SEG = "((?:\\d{1,4})?(?=[A-Za-z])[A-Za-z0-9]{1,12})";
 const JV_CODE_PREFIX_RE = new RegExp("(?:^|[^A-Za-z0-9])" + JV_CODE_SEG + "[\\-](\\d{2,7})(?![A-Za-z0-9])");
 const JV_CODE_LOOSE_RE = new RegExp("(?:^|[^A-Za-z0-9])" + JV_CODE_SEG + "[^A-Za-z0-9_]{0,1}(\\d{3,7})(?![A-Za-z0-9])");
 const JV_CODE_NOISE_RE = /^(?:\d{1,4}[KPp]|[HhXx]26[45]|\d{3,4}X\d{3,4})$/;
+/* V3.2.5-test.2（N-1 三层降噪，189 §3.1 拍板 Q-1(b)）：
+   实测噪声里最多的一类不是「日期/分辨率」，而是硬件型号与软件版本
+   （USB-30 / HDMI-21 / B450-2 / GTX-1080 / office2021 / es2015 …）。
+   它们的共性是「字母段是一个技术词」或「字母段+数字段粘连后是芯片组名」，
+   而它们是负向集合、天然覆盖不全 —— 所以判据顺序必须先正向、后负向：
+     ① 已知厂牌（JV_CODE_KEEP_WORDS ∪ JV_CODE_PREFIX_ROWS 的数字前缀）→ 直接认
+     ② 数字段是分辨率保留值（1080 / 720 / 2160 …）→ 直接认（防误杀真番号）
+     ③ 字母段命中技术词表 → 拒
+     ④ 字母段+数字段粘连命中芯片组/主板表（B-450 → "B450"）→ 拒
+     ⑤ CPU 型号（i5-12400 / r7-5800X）→ 拒
+   三层各自独立，任何一层出问题把对应常量清空即回到旧行为。 */
+const JV_CODE_KEEP_WORDS = "SSIS|SSNI|SONE|IPX|IPZZ|MIDE|MIDV|MIAA|MIFD|JUQ|JUL|PRED|DASS|CAWD|ABP|ABF|STAR|STARS|SDDE|SDMM|EBOD|WANZ|FSDSS|HMN|SNIS|SOE|GVG|RBD|RCT|DVDES|NACR|JUX|JUY|PPPD|SIRO|DLDSS|MADV|SYKH|URE|HAWA|MILK|NPJS|SW|VENX|INST|INSTV|SHN|GANA|MIUM|SCUTE|LUXU|ARA|MAAN|NTK|ORECO|SUKE|HEYZO|TOKYOHOT|GACHI|PACO";
+const JV_CODE_KEEP_WORDS_RE = new RegExp("^(?:" + JV_CODE_KEEP_WORDS + ")$");
+const JV_CODE_TECH_WORDS = "USB|HDMI|PCIE|PCIE4|NVME|SATA|DDR|LPDDR|SOC|ISBN|IOS|IPADOS|IPAD|IPOD|MIUI|EMUI|OFFICE|PYTHON|XBOX|CHROME|FIREFOX|DEBIAN|UBUNTU|LINUX|WINDOWS|WIN|MACOS|ANDROID|INTEL|AMD|NVIDIA|GTX|RTX|UHD|FHD|QHD|AVX|SSE|ARM|CORE|RYZEN|SNAPDRAGON|KIRIN|EXYNOS|DIMENSITY|ADRENO|MALI|IMX|PMW|RTD|CM|RK|PC|CD|WD|SQL|TCP|UDP|HTTP|SHA|MD5|AES|RSA|CRC|UTF|GB|MB|TB|KB|FPS|MHZ|GHZ|ES|NOTE|LUMIA|PIXEL|IPHONE|REDMI|POCO|MATE|NOVA|GALAXY|ONEPLUS|MIX|WATCH|PIKACHU";
+const JV_CODE_TECH_WORDS_RE = new RegExp("^(?:" + JV_CODE_TECH_WORDS + ")$");
+const JV_CODE_CHIPSET_GLUED_RE = /^(?:B450|B550|B650|B760|B660|B365|B360|B560|H610|H510|H410|H310|H110|H570|Z690|Z790|Z590|Z490|Z370|X570|X670|X470|A620|A520|A320|Q470|MX500|M2)$/;
+const JV_CODE_CPU_RE = /^(?:I3|I5|I7|I9|R5|R7|R9)$/;
+const JV_CODE_RES_NUM_RE = /^(?:240|360|480|512|720|1024|1080|1440|2048|2160|4096|8192)$/;
+/* 已知厂牌判定：数字前缀行（JV_CODE_PREFIX_ROWS，定义在本函数之后的抽取区块里）可能尚未初始化，
+   调用时用 try 包住 —— 初始化期若有调用（TDZ）就只按常量判，不抛错。 */
+function jvCodeKeepWord(upper) {
+    const u = String(upper == null ? "" : upper).toUpperCase();
+    if (!u) return false;
+    if (JV_CODE_KEEP_WORDS_RE.test(u)) return true;
+    const al = u.replace(/[^A-Z]/g, "");
+    if (al && al !== u && JV_CODE_KEEP_WORDS_RE.test(al)) return true;
+    try {
+        const rows = JV_CODE_PREFIX_ROWS;
+        if (rows && rows.length) {
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i];
+                if (r && (r[0] === u || r[1] === u)) return true;
+            }
+        }
+    } catch (e) {}
+    return false;
+}
 function jvCodeSegAccept(letters, num) {
     const L = String(letters == null ? "" : letters);
     const N = String(num == null ? "" : num);
@@ -777,7 +850,22 @@ function jvCodeSegAccept(letters, num) {
     if (JV_CODE_NOISE_RE.test(L + N)) return "";
     if (/^\d+$/.test(L)) return "";
     if (/^\d{3,4}$/.test(L) && /^\d{3,4}$/.test(N)) return "";
-    return L.toUpperCase() + "-" + N;
+    const U = L.toUpperCase();
+    /* ① 正向先判：已知厂牌 / 数字前缀直接认，不受下面负向表牵连 */
+    if (jvCodeKeepWord(U)) return U + "-" + N;
+    /* ③ 技术词（接口 / 标准 / 软件版本）
+       注意数字前缀：F-4 允许「1~4 位数字 + 厂牌」形态（91CM-248 / 300MIUM-1410），
+       而硬件名一律不以数字打头 —— 所以带数字前缀的字母段只按原样比对，不剥数字再比，
+       否则 91CM 会被剥成 CM 当技术词拒掉（正式用例 verify_code_prefix.js:64）。 */
+    if (!/^\d/.test(U)) {
+        const A = U.replace(/[^A-Z]/g, "");
+        if (A && JV_CODE_TECH_WORDS_RE.test(A)) return "";
+    }
+    /* ④ 芯片组 / 主板：字母段或「字母段+数字段」粘连 */
+    if (JV_CODE_CHIPSET_GLUED_RE.test(U) || JV_CODE_CHIPSET_GLUED_RE.test(U + N)) return "";
+    /* ⑤ CPU 型号：数字段至少 3 位才判（i5-12 这种短号不误伤） */
+    if (JV_CODE_CPU_RE.test(U) && N.length >= 3) return "";
+    return U + "-" + N;
 }
 function siteExtractCode(rawText) {
     var t = String(rawText == null ? '' : rawText).replace(/\s+/g, ' ').trim();
@@ -797,7 +885,11 @@ function siteExtractCode(rawText) {
    这里补一条独立通道，只认白名单两种形态，并对日期式串加守卫（D-5 拍板：先收这两类）。
    形态白名单：① \d{6}[-_]\d{2,3}　② \d{2,4}[-_]\d{2}[-_]\d{2,3}（且不得是 19xx / 20xx 年份打头、不得是日期）。
    注意：本区块会被 tests/verify_code_prefix.js 的隔离沙箱整体抽走，函数体不得引用区块外任何符号。 */
-const JV_DIGIT_CODE_SRC = "(?<![0-9A-Za-z])(?<![0-9][-_])(\\d{6})[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])|(?<![0-9A-Za-z])(?<![0-9][-_])(\\d{2,4})[-_](\\d{2})[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])";
+const JV_DIGIT_CODE_SRC = "(?<![0-9A-Za-z])(?<![0-9][-_])((?:\\d{6}|\\d{8}))[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])|(?<![0-9A-Za-z])(?<![0-9][-_])(\\d{2,4})[-_](\\d{2})[-_](\\d{2,3})(?![0-9A-Za-z]|[-_][0-9])";
+/* V3.2.5-test.2（G-4）：1pondo / x-art / carib 这类欧美站用点分日期（1pondo.22.01.01），
+   现行 JV_DIGIT_CODE_SRC 只认横杠/下划线，点分形态全漏。这条通道单独承接点分形态，
+   返回保留原站名的「1PONDO.22.01.01」，配合 jvTitleCodeRe 把点纳入分隔符即可在标题里定位。 */
+const JV_OU_CODE_SRC = "(?<![0-9A-Za-z])((?:\\d{0,4})[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)\\.(\\d{2})\\.(\\d{2})\\.(\\d{2})(?![0-9])";
 function jvDigitCodeAccept(rawText) {
     try {
         const t = String(rawText == null ? '' : rawText).replace(/\s+/g, ' ').trim();
@@ -806,12 +898,25 @@ function jvDigitCodeAccept(rawText) {
         let m = null;
         while ((m = scan.exec(t))) {
             if (m.index === scan.lastIndex) scan.lastIndex++;
-            if (m[1]) return m[1] + '-' + m[2];
+            if (m[1]) {
+                /* 8 位前缀只在后缀≥3 位时认：amateur 站 20210710-001 是番号，
+                   而 20261127-01 这类「日期 + 两位序号」按日期对待（与门里 NEG 口径一致）。 */
+                if (m[1].length !== 6 && !(m[1].length === 8 && String(m[2]).length >= 3)) continue;
+                return m[1] + '-' + m[2];
+            }
             const y = m[3], p = m[4], q = m[5];
             if (/^(?:19|20)\d{2}$/.test(y)) continue;
             const n1 = +y, n2 = +p, n3 = +q;
             if (n1 <= 31 && n2 <= 31 && n3 <= 31 && (n1 <= 12 || n2 <= 12)) continue;
             return y + '-' + p + '-' + q;
+        }
+        const ou = new RegExp(JV_OU_CODE_SRC, 'i').exec(t);
+        if (ou) {
+            const name = String(ou[1]).toUpperCase();
+            const yy = +ou[2], mm = +ou[3], dd = +ou[4];
+            if (yy >= 1 && yy <= 99 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                return name + "." + ou[2] + "." + ou[3] + "." + ou[4];
+            }
         }
         return '';
     } catch (e) { return ''; }
@@ -1303,7 +1408,9 @@ isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbas
    ③ 宽度滑块 = width:X%（db/bus 用 min-width，对 flex 子项不生效），max-width 恒 100%。
    ④ 详情页没有这条网格，:has() 不命中；首页网格是 gap-2（不在选择器里），保持站点原样 2 列。
    ⑤ 单一 <style id="jv-avbase-grid"> 反复覆写，滑块 input 即时生效，不会叠出多份打架的规则。 */
-const JV_AVB_CARD_MIN_H = 232, JV_AVB_CARD_MIN_V = 180, JV_AVB_GAP = 16, JV_AVB_MAX_COLS = 8;
+/* P1-6（用户 m04390「列数上限最高12，具体由用户在使用时自行操作」）：列数上限由 8 提到 12，
+   并删掉原来按视口宽度写死 8/10 列的两条 @media 规则——列数一律由设置面板滑块决定。 */
+const JV_AVB_CARD_MIN_H = 232, JV_AVB_CARD_MIN_V = 180, JV_AVB_GAP = 16, JV_AVB_MAX_COLS = 12;
 function jvAvbCardMin() {
     return document.documentElement.hasAttribute('data-jv-avb-vertical') ? JV_AVB_CARD_MIN_V : JV_AVB_CARD_MIN_H;
 }
@@ -1318,10 +1425,11 @@ function jvApplyAvbaseGrid(cols, widthPct) {
     const track = 'max(' + jvAvbCardMin() + 'px,calc((100% + ' + JV_AVB_GAP + 'px)/' + _jvAbCols + ' - ' + (JV_AVB_GAP + 0.5) + 'px))';
     let css = g + '{grid-template-columns:repeat(auto-fill,minmax(' + track + ',1fr)) !important;}' +
         'div.cl-container:has(' + g + '),main:has(' + g + ') section.bg-background > .cl-container{' +
-        'width:' + _jvAbWidthPct + '% !important;max-width:100% !important;}' +
-        /* P1-6: 高分辨率最大列数限制 */
-        '@media(min-width:2400px){' + g + '{grid-template-columns:repeat(8,1fr) !important;}}' +
-        '@media(min-width:3200px){' + g + '{grid-template-columns:repeat(10,1fr) !important;}}';
+        'width:' + _jvAbWidthPct + '% !important;max-width:100% !important;}';
+    /* P1-6（用户 m04390）：删除原先 @media(min-width:2400px) 写死 8 列、
+       @media(min-width:3200px) 写死 10 列的两条规则。理由：这两条会无视滑块设置、
+       在宽屏上强制覆盖用户选择，与「列数交用户按显示器与分辨率自行决定」的口径冲突。
+       现在列数只由 _jvAbCols（滑块 2~12）决定，宽屏要几列就拖到几列。 */
     /* 头部第一行折行（3.0.0-test.19，用户 m05324「修复番号显示和六态标识」）：
        番号行要放「番号 62px + 六态药丸 63px」共约 137px，而该行原来是 nowrap 且与日期(71px)/图标同排，
        1280 视口「列数 5」时卡片只有 233px、文本列 117px → 番号被行盒 overflow:hidden 剪掉 20px
@@ -2002,6 +2110,14 @@ let StorageManager = class _StorageManager {
         __publicField(this, "cacheBlacklistCarList", null);
         __publicField(this, "cacheFavoriteActressList", null);
         __publicField(this, "cacheSettingObj", null);
+        /* 3.2.5-test.6 / B5-3：carList 冷读单飞闸。启动期 jvBuildStatusSnapshot 与首轮
+           filterMovieList 会并发各要一次 car_list，改前是无闸并发 → 同一份 8MB 数组被
+           IndexedDB 反序列化两遍（真机 boot.buildSnapshot 978–1032ms / read.carList 141.8ms）。
+           这里只做「正在读就复用同一个 Promise」，不改任何缓存就绪语义（仍要求非空才算就绪）。 */
+        __publicField(this, "_jvCarListLoadP", null);
+        /* 3.2.5-test.12 / B5-4：blacklist_car_list 冷读单飞闸。与 _jvCarListLoadP 同构：
+           启动期若有两处并发要这张表，只让第一次真读 IDB，后来者复用同一个 Promise。 */
+        __publicField(this, "_jvBlCarListLoadP", null);
         if (_StorageManager.instance) throw new Error("StorageManager已被实例化过了!");
         _StorageManager.instance = this;
     }
@@ -2018,19 +2134,34 @@ let StorageManager = class _StorageManager {
     async _loadCarListCache() {
         const cur = this.cacheCarList;
         if (Array.isArray(cur) && cur.length > 0) return cur;
-        let raw = null;
+        /* 3.2.5-test.6 / B5-3：单飞闸。正在读就直接等到同一个 Promise，绝不另起一笔 IDB 读。
+           读失败也照旧走「回落到 cur / 空数组」的既有语义，只是不再重复发请求。 */
+        const inflight = this._jvCarListLoadP;
+        if (inflight) {
+            try { return await inflight; } catch (e) { /* 落到下面按当前状态重算 */ }
+        }
+        const p = (async () => {
+            let raw = null;
+            try {
+                raw = await this.forage.getItem(this.car_list_key);
+            } catch (e) {
+                raw = null;
+            }
+            if (Array.isArray(raw)) {
+                this.cacheCarList = raw;
+                return raw;
+            }
+            const now = this.cacheCarList;
+            if (Array.isArray(now)) return now;
+            this.cacheCarList = [];
+            return this.cacheCarList;
+        })();
+        this._jvCarListLoadP = p;
         try {
-            raw = await this.forage.getItem(this.car_list_key);
-        } catch (e) {
-            raw = null;
+            return await p;
+        } finally {
+            if (this._jvCarListLoadP === p) this._jvCarListLoadP = null;
         }
-        if (Array.isArray(raw)) {
-            this.cacheCarList = raw;
-            return raw;
-        }
-        if (Array.isArray(cur)) return cur;
-        this.cacheCarList = [];
-        return this.cacheCarList;
     }
     async getCarList() {
         return utils.copyObj(await this._loadCarListCache());
@@ -2436,8 +2567,19 @@ let StorageManager = class _StorageManager {
         blacklist.length !== updatedList.length && await __privateMethod(this, _StorageManager_instances, setItem_fn).call(this, this.blacklist_key, updatedList);
     }
     async getBlacklistCarList() {
-        if (this.cacheBlacklistCarList && this.cacheBlacklistCarList.length > 0) return utils.deepFreeze(this.cacheBlacklistCarList);
-        this.cacheBlacklistCarList = await this.forage.getItem(this.blacklist_car_list_key) || [];
+        if (this.cacheBlacklistCarList && this.cacheBlacklistCarList.length > 0) {
+            return utils.deepFreeze(this.cacheBlacklistCarList);
+        }
+        if (this._jvBlCarListLoadP) {
+            await this._jvBlCarListLoadP;
+            return this.cacheBlacklistCarList;
+        }
+        const _jvBlP = (async () => {
+            this.cacheBlacklistCarList = await this.forage.getItem(this.blacklist_car_list_key) || [];
+            return this.cacheBlacklistCarList;
+        })();
+        this._jvBlCarListLoadP = _jvBlP;
+        try { await _jvBlP; } finally { if (this._jvBlCarListLoadP === _jvBlP) this._jvBlCarListLoadP = null; }
         setTimeout((() => {
             utils.deepFreeze(this.cacheBlacklistCarList);
         }), 0);
@@ -4314,6 +4456,41 @@ async function jvMigrateOpenLinkInSameTab() {
         try { jvWarn("同名标签默认值迁移跳过", e); } catch (e2) {}
     }
 }
+/* 3.2.5-test.16 / I-4（用户「同意施工」，notes 198 §4.2 / 附录 A.6）：
+   R-45 把 FC2 默认模板从 `https://sukebei.nyaa.si/user/offkab?q=${code}` 改成
+   `https://fc2cmadb.com/articles/${code}`，同时把 jvOpen 送进模板的 code 降维成裸数字。
+   但 jvLinkCfg 的 pick（:4584-4588）优先级是 override > **设置面板保存值** > 硬编码默认：
+   老用户只要保存过设置，jvLinkFc2Site 就非空，新默认模板**永远不生效**，
+   而 code 已经不是整串了 —— 于是老用户的 FC2 点击从「sukebei 搜 FC2-PPV-5010278」
+   静默变成「sukebei 搜 5010278」。R-45 的真机验收用的是新装机用户，暴露不了这条。
+   这里照 jvMigrateOpenLinkInSameTab 的先例做一次性迁移：
+     1) 只改「恰好等于旧默认值」的那一份，用户主动自定义过的模板一字不动；
+     2) 打 localStorage 标记保证只跑一次，幂等；
+     3) 迁移后清 __jvLinkSettingCache，让本次会话立刻吃到新值。 */
+const JV_FC2_SITE_MIGRATED_FLAG = "jv_fc2_site_r45_migrated";
+const JV_FC2_SITE_LEGACY_DEFAULT = "https://sukebei.nyaa.si/user/offkab?q=${code}";
+const JV_FC2_SITE_NEW_DEFAULT = "https://fc2cmadb.com/articles/${code}";
+async function jvMigrateFc2Site() {
+    try {
+        let done = false;
+        try { done = localStorage.getItem(JV_FC2_SITE_MIGRATED_FLAG) === "1"; } catch (e) {}
+        if (done) return;
+        const s = await storageManager.getSetting();
+        if (!s || "object" != typeof s) return;
+        const cur = s.jvLinkFc2Site;
+        /* 只认「旧默认值」本身：空值 / 未定义走 pick 的默认分支，本来就是新默认，无需迁移；
+           用户自定义的其它模板一律不动（宁可少迁，不可误改）。 */
+        if (typeof cur === "string" && cur.trim() === JV_FC2_SITE_LEGACY_DEFAULT) {
+            s.jvLinkFc2Site = JV_FC2_SITE_NEW_DEFAULT;
+            await storageManager.saveSetting(s);
+            try { __jvLinkSettingCache = null; } catch (e2) {}
+            try { jvInfo("FC2 跳转模板已更新为 fc2cmadb 作品页（R-45；自定义过模板的用户不受影响）"); } catch (e3) {}
+        }
+        try { localStorage.setItem(JV_FC2_SITE_MIGRATED_FLAG, "1"); } catch (e4) {}
+    } catch (e) {
+        try { jvWarn("FC2 跳转模板迁移跳过", e); } catch (e2) {}
+    }
+}
 /* F-6（063 §二）：存量重复的一次性合并迁移。
    存量库 43144 条里已按归一 key 测出 43 组 / 86 条重复，全部来自三类书写差异：
      `T38-057` vs `T-38057`（14 组）、`021525-001` vs `021525_001`（8 组）、
@@ -4445,6 +4622,7 @@ async function jvMigrateDuplicateCarCodes() {
 async function jvLoadLinkSetting() {
     try { var __jvLls0 = window.__jvProfMark ? window.__jvProfMark() : 0; } catch (e) {}
     try { await jvMigrateOpenLinkInSameTab(); } catch (e) {}
+    try { await jvMigrateFc2Site(); } catch (e) {}
     try { await jvMigrateDuplicateCarCodes(); } catch (e) {}
     try { __jvLinkSettingCache = await storageManager.getSetting(); } catch (e) {}
     try { window.__jvProfAdd && window.__jvProfAdd("boot.loadLinkSetting", window.__jvProfSpan(__jvLls0)); } catch (e) {}
@@ -4467,7 +4645,7 @@ function jvLinkCfg() {
     return {
         openSite: pick("openSite", "jvLinkOpenSite", "https://www.javbus.com/${code}"),
         secondarySite: pick("secondarySite", "jvLinkSecondarySite", "https://javdb.com/search?q=${code}"),
-        fc2Site: pick("fc2Site", "jvLinkFc2Site", "https://sukebei.nyaa.si/user/offkab?q=${code}"),
+        fc2Site: pick("fc2Site", "jvLinkFc2Site", "https://fc2cmadb.com/articles/${code}"),
         color: pick("linkColor", "jvLinkColor", "#236ED0FF"),
         visitedColor: pick("linkVisitedColor", "jvLinkVisitedColor", "#424F5FFF"),
         existColor: pick("linkExistColor", "jvLinkExistColor", "#2A7B5FFF"),
@@ -4733,7 +4911,9 @@ function jvTitleCodeRe(code, sup) {
         if (_tre && _tcache.size < 500) { try { _tcache.set(s, _tre); } catch (e1) {} }
         return _tre;
     }
-    const parts = s.split(/[\s\-_]+/).filter(Boolean);
+    /* G-4：点分日期番号（1pondo.22.01.01 / x-art.22.01.01）本身以 `.` 为分隔，
+       切段与拼接都必须把 `.` 算进分隔符，否则 parts 只有一段、直接 return null。 */
+    const parts = s.split(/[\s\-_.]+/).filter(Boolean);
     if (parts.length < 2) return null;
     if (!/^[0-9]+$/.test(parts[parts.length - 1])) return null;
     /* A-5②（069 §5 A-5）：同一番号在一屏内会被反复查（标题链接化、胶囊、badge 各查一遍），
@@ -4745,14 +4925,56 @@ function jvTitleCodeRe(code, sup) {
     const ck = s;
     if (cache.has(ck)) return cache.get(ck);
     const esc = function (x) { return String(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
-    const sep = sup ? "[\\s\\-_]*" : "[\\s\\-_]*";
+    /* G-4：点分番号（1PONDO.22.01.01 / X-ART.22.01.01）本身以 `.` 分家，
+       但其它番号一律不该跨 `.` 命中（避免 "ABP" 与后文 "340" 被点号粘成一体），
+       故只在 code 自带 `.` 时把 `.` 放进分隔符。 */
+    const _dot = s.indexOf(".") >= 0;
+    const sep = _dot ? "[\\s\\-_.]*" : "[\\s\\-_]*";
+    const _tailSep = _dot ? "[\\s\\-_.]*" : "[\\s\\-_]*";
     let re = null;
     try { re = new RegExp("(?<![A-Za-z0-9])" + parts.map(esc).join(sep) + "(?![0-9])", "i"); } catch (e) {
-        try { re = new RegExp(esc(parts[0]) + "[\\s\\-_]*" + esc(parts[parts.length - 1]), "i"); } catch (e2) { re = null; }
+        try { re = new RegExp(esc(parts[0]) + _tailSep + esc(parts[parts.length - 1]), "i"); } catch (e2) { re = null; }
     }
     /* 只缓存成功结果，且限制条目上限，避免长会话里无限增长。 */
     if (re && cache.size < 500) { try { cache.set(ck, re); } catch (e3) {} }
     return re;
+}
+/* V3.2.5-test.2（B 方案，用户 m00734 拍板）：FC2 系链接的范围要含前缀。
+    上面的「1-C 数字尾巴」通道为了适配 fc2db 这类「正文只有裸数字」的站，给 FC2 系生成的
+    是**只认数字本体**的正则（5010278），于是正文里明明写着 FC2-PPV-5010278，
+    渲染出来却是 FC2-PPV-<a>5010278</a> —— 前缀被留在链接外面。
+    单番号一直是这个样子，多番号只是跟着一致，所以它不是批次回归；但视觉上确实别扭，
+    用户判定「FC2 的番号也是常见的」，要求链接把前缀一起包进来。
+    这里做**显示层**的匹配扩展：拿尾巴正则拿到的数字段，回头在原文里找它前面紧挨着的
+    FC2 / FC2-PPV 前缀（中间只允许分隔符），命中且右边界对齐，就把匹配的起点左移到前缀开头。
+    只改「链接包住哪几个字」，不改识别口径 —— code 仍然是 FC2-PPV-5010278，六态 / EMBY /
+    右键复制 / 跳转规则全部沿用原样。
+    三道保险，任何一条不满足就原样返回旧匹配（宁可不扩，不可错扩）：
+      ① 只对 FC2 系（^FC2 + 可选 PPV + 6~8 位数字）生效，其它番号一个字节都不动；
+      ② 数字段必须与 code 末段相等、且右边界完全对齐（否则说明扩出去的是另一个号）；
+      ③ 前缀前面不能还挨着字母数字（避免 XXFC2-PPV-… 这种粘连被截一半）。 */
+function jvFc2ExpandMatch(text, m, code) {
+    try {
+        if (!text || !m || !m[0]) return m;
+        const s = String(code == null ? "" : code).trim();
+        const t = /^FC2[\s\-_]*(?:PPV)?[\s\-_]*(\d{6,8})$/i.exec(s);
+        if (!t) return m;
+        /* 条件②：匹配到的必须正好是那串数字本体（若日后再走整 token 正则，这里自然不触发） */
+        if (String(m[0]).replace(/[^0-9]/g, "") !== t[1]) return m;
+        if (String(m[0]).length !== t[1].length) return m;
+        const re = new RegExp("FC2[\\s\\-_]*(?:PPV[\\s\\-_]*)?" + t[1], "i");
+        const mm = re.exec(text);
+        if (!mm) return m;
+        const end = mm.index + mm[0].length;
+        /* 条件②续：扩出来的那一段右边界必须与旧匹配对齐，且起点确实更左 */
+        if (mm.index >= m.index || end !== m.index + String(m[0]).length) return m;
+        /* 条件③：前缀左边的字符不能是字母数字 */
+        if (mm.index > 0 && /[A-Za-z0-9]/.test(text.charAt(mm.index - 1))) return m;
+        const out = [text.slice(mm.index, end)];
+        out.index = mm.index;
+        out.input = text;
+        return out;
+    } catch (e) { return m; }
 }
 /* ===== V2.8.0 层2 2-A：轻量站只读六态快照 =====
    问题：轻量站（javlibrary / jinjier / fc2cmadb / manko / sehuatang / u3c3 / u9a9）不注册 ListPagePlugin，
@@ -4764,6 +4986,70 @@ let __jvStatusSnapshot = null;
 let __jvStatusSnapshotBuilding = false;
 let __jvStatusRawRef = null;
 let __jvStatusRawLoaded = false;
+/* 3.2.5-test.6 / B5-2：六态 Set 的**唯一**建集实现 + 唯一缓存口。
+   改前 jvBuildStatusSnapshot（启动链，读车单后建）与 filterMovieList（首轮 doFilter，reduce 整库建）
+   各建一遍同一批 43k 条 6 个 Set；冷启时 jvCarCodeKey 的 memo 还是空的，等于把归一化跑了两遍
+   （真机 boot.buildSnapshot 978–1032ms + filterMovieList.reduceSets 261–297ms，setsHit=0/miss=1 铁证）。
+   现在两处共用本函数与同一份 window.__jvCarNumSetsCache：
+     ① jvBuildStatusSnapshot 首个建好后直接发布，filterMovieList 首轮命中 → reduceSets 归 0；
+     ② 若 doFilter 先跑（轻量站之外仍可能），filterMovieList 建好同样发布，快照侧命中同一份；
+     ③ 两边都按「库代次 __jvListRev + carList 数组引用 + 10 分钟兜底 TTL」判失效，口径与原缓存一致。
+   纪律：本函数只读 carList、不改写任何一条记录（与 getCarListRO 的安全边界一致）。 */
+function jvCarNumSetsLookup(list) {
+    const now = Date.now();
+    try {
+        const hit = window.__jvCarNumSetsCache;
+        if (hit && hit.rev === __jvListRev && hit.ref === list && now - hit.at < 10 * 60 * 1000) return hit.sets;
+    } catch (e) {}
+    return null;
+}
+function jvCarNumSetsBuild(list) {
+    /* 六个键一律用 Status_* 常量（不得退化成字符串字面量），与 doFilter 落徽标同源。 */
+    const sets = {};
+    sets[Status_FILTER] = new Set();
+    sets[Status_NO_RES] = new Set();
+    sets[Status_FAVORITE] = new Set();
+    sets[Status_HAS_DOWN] = new Set();
+    sets[Status_HAS_WATCH] = new Set();
+    sets[Status_WAIT_DOWN] = new Set();
+    (Array.isArray(list) ? list : []).forEach(function (item) {
+        if (!item) return;
+        const statusKey = item.status;
+        sets.hasOwnProperty(statusKey) && sets[statusKey].add(jvCarCodeKey(item.carNum));
+    });
+    return sets;
+}
+function jvCarNumSetsFor(list) {
+    const hit = jvCarNumSetsLookup(list);
+    if (hit) return hit;
+    const sets = jvCarNumSetsBuild(list);
+    try { window.__jvCarNumSetsCache = { rev: __jvListRev, ref: list, at: Date.now(), sets: sets }; } catch (e) {}
+    return sets;
+}
+/* 3.2.5-test.15 / B 线：演员黑名单映射（starId → role → { 番号: 名字 }）独立成纯函数。
+   由 filterMovieList 内联的 reduce 原样搬出，语义一字不动：
+   starId 重复时后者覆盖前者（原为 new Map(二维数组) 的同键覆盖）；
+   同一 carNum 只记第一次出现的名字（原为 targetMap.has(...) || set(...)）。
+   搬出的原因：首轮空表渲染与读完补挂轮必须共用同一份实现，不能两处各写一遍。 */
+function jvActorMapsFrom(blacklistList, blCarList) {
+    const starIdToRoleMap = new Map();
+    (Array.isArray(blacklistList) ? blacklistList : []).forEach(function (item) {
+        if (item) starIdToRoleMap.set(item.starId, item.role);
+    });
+    const out = { actorCarNumToNameMap: new Map(), actressCarNumToNameMap: new Map() };
+    (Array.isArray(blCarList) ? blCarList : []).forEach(function (carItem) {
+        if (!carItem) return;
+        const role = starIdToRoleMap.get(carItem.starId);
+        if (!role) {
+            try { if (typeof clog !== "undefined" && clog && clog.error) clog.error("黑名单数据源丢失演员信息", carItem); } catch (e) {}
+            return;
+        }
+        const targetMap = "actor" === role ? out.actorCarNumToNameMap : out.actressCarNumToNameMap;
+        targetMap.has(carItem.carNum) || targetMap.set(carItem.carNum, carItem.names);
+    });
+    return out;
+}
+
 function jvBuildStatusSnapshot() {
     if (__jvStatusSnapshot || __jvStatusSnapshotBuilding) return;
     try {
@@ -4771,29 +5057,29 @@ function jvBuildStatusSnapshot() {
     } catch (e) { return; }
     __jvStatusSnapshotBuilding = true;
     try { var _jvBs0 = jvProfArm(); } catch (e) {}
+    var _jvBsBuild0 = 0;
     Promise.resolve().then(function () {
         return storageManager.getCarListRO();
     }).then(function (carList) {
+        _jvBsBuild0 = jvProfArm();
+        /* I-22（test.18，用户「授权I-22」）：读段耗时 = 从 arm 起点到 carList 到手。
+           此前 buildSnapshot 只有一个总计时，建集段只能靠 :6803 的历史注释（240–260ms）推断。 */
+        try { jvProfAdd("boot.snapshotRead", jvProfSpan(_jvBs0)); } catch (e) {}
         const raw = Array.isArray(carList) ? carList : [];
         if (__jvStatusRawRef === raw && __jvStatusRawLoaded) return;
         __jvStatusRawRef = raw; __jvStatusRawLoaded = true;
-        const sets = {};
-        sets[Status_FILTER] = new Set();
-        sets[Status_NO_RES] = new Set();
-        sets[Status_FAVORITE] = new Set();
-        sets[Status_HAS_DOWN] = new Set();
-        sets[Status_HAS_WATCH] = new Set();
-        sets[Status_WAIT_DOWN] = new Set();
-        (Array.isArray(carList) ? carList : []).forEach(function (item) {
-            if (!item) return;
-            const statusKey = item.status;
-            if (!sets.hasOwnProperty(statusKey)) return;
-            try { sets[statusKey].add(jvCarCodeKey(item.carNum)); } catch (e) {}
-        });
+        /* 3.2.5-test.6 / B5-2：走共用建集口 jvCarNumSetsFor——命中 doFilter 已建好的那份就不重建，
+           否则建完即发布，供首轮 filterMovieList 直接命中（reduceSets 归 0）。
+           六态建集与 jvCarCodeKey 归一化的实现全部下沉到 jvCarNumSetsBuild，语义一字不动。 */
+        const sets = jvCarNumSetsFor(raw);
+        /* I-22：建集段耗时（43k × jvCarCodeKey，冷启 memo 必空）。 */
+        try { jvProfAdd("boot.snapshotBuild", jvProfSpan(_jvBsBuild0)); } catch (e) {}
         __jvStatusSnapshot = sets;
         try { window.__jvStatusSnapshot = sets; } catch (e) {}
         /* 快照到位后补一轮：轻量站文本链此前只拿到空状态，已挂的链接需要重新着色/补牌子。 */
         try { jvRefreshGlobalStatus(); } catch (e) {}
+        /* I-22：补挂段耗时（扫全页已挂链接）。 */
+        try { jvProfAdd("boot.snapshotRefresh", jvProfSpan(_jvBsBuild0)); } catch (e) {}
         }).catch(function (e) {
         try { jvWarn("六态快照构建跳过", e && e.message ? e.message : e); } catch (e2) {}
     }).then(function () { __jvStatusSnapshotBuilding = false; try { jvProfAdd("boot.buildSnapshot", jvProfSpan(_jvBs0)); } catch (e) {} });
@@ -4870,7 +5156,9 @@ function jvWrapTitleCode(root, code) {
         });
         const node = walker.nextNode();
         if (!node) return null;
-        const text = node.nodeValue || "", m = re.exec(text);
+        const text = node.nodeValue || "";
+        /* V3.2.5-test.2（B 方案）：与轻量站文本层同口径——FC2 系链接要含前缀。 */
+        const m = (typeof jvFc2ExpandMatch === "function") ? jvFc2ExpandMatch(text, re.exec(text), code) : re.exec(text);
         if (!m) return null;
         const cfg = jvLinkCfg(), codeStr = String(code).trim();
         const emby = window.__jvEmbyItemMap && window.__jvEmbyItemMap.get(codeStr);
@@ -5040,7 +5328,9 @@ function jvLinkifyLightTextNode(node, code) {
         const re = (typeof jvTitleCodeRe === "function") ? jvTitleCodeRe(code) : null;
         if (!re) return false;
         const text = node.nodeValue || "";
-        const m = re.exec(text);
+        /* V3.2.5-test.2（B 方案）：FC2 系把链接起点左移到 FC2-PPV 前缀，
+           否则渲染成 FC2-PPV-<链接>5010278（前缀留在链接外）。非 FC2 原样返回。 */
+        const m = (typeof jvFc2ExpandMatch === "function") ? jvFc2ExpandMatch(text, re.exec(text), code) : re.exec(text);
         if (!m) return false;
         const cfg = jvLinkCfg();
         const codeStr = String(code).trim();
@@ -5112,11 +5402,50 @@ function jvLinkifyLightTextNode(node, code) {
         return true;
     } catch (e) { return false; }
 }
+/* V3.2.5-test.2（G-5）：一个文本节点里有 2 个以上番号时的切分器。
+   做法是「先按位置把原文切成 文本段/番号段 交替的 fragment 一次性替换」，再把每个
+   番号段单独交给 jvLinkifyLightTextNode —— 不复述它那 80 行装饰逻辑（就地升级 <a>、
+   六态牌子、EMBY 图标、R-22 切 span…），因此多番号与单番号走的是同一套渲染规则，
+   不会出现「第二个番号少了图标」这类分叉。分隔符（、 / 空格 / 换行）原样留在文本段里。
+   单番号节点不会进这里（调用点要求 spans.length >= 2），原有行为零变化。 */
+function jvLinkifyLightTextNodeMulti(node, spans) {
+    try {
+        if (!node || !node.parentNode || !spans || spans.length < 2) return 0;
+        const text = node.nodeValue || "";
+        const frag = document.createDocumentFragment();
+        const pending = [];
+        let cursor = 0;
+        for (let i = 0; i < spans.length; i++) {
+            const sp = spans[i];
+            if (!sp || sp.index < cursor || !sp.raw) continue;
+            if (sp.index > cursor) frag.appendChild(document.createTextNode(text.slice(cursor, sp.index)));
+            const codeNode = document.createTextNode(sp.raw);
+            frag.appendChild(codeNode);
+            pending.push({ node: codeNode, code: sp.code });
+            cursor = sp.index + sp.raw.length;
+        }
+        if (!pending.length) return 0;
+        if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
+        node.parentNode.replaceChild(frag, node);
+        let count = 0;
+        for (let j = 0; j < pending.length; j++) {
+            if (jvLinkifyLightTextNode(pending[j].node, pending[j].code)) count++;
+        }
+        return count;
+    } catch (e) { return 0; }
+}
 function jvLinkifyLightRoot(root) {
     try {
         if (!root) return 0;
+        /* P-1（193 §7.1）：本页是否存在卡片容器 —— 决定 acceptNode 里那条 [data-jv-injected] closest 要不要跑。
+           卡片一个都没有时，任何文本节点都不可能在卡片内部，判定结果不变而省下一遍全节点祖先链。 */
+        const cardScope = !!(document.querySelector && document.querySelector("[data-jv-injected]"));
+        const __mOn = jvPhaseOn();
+        let __mVisited = 0, __mTag = 0, __mStr = 0, __mReach1 = 0, __mReach2 = 0, __mClosest = 0, __mAcc = 0;
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
             acceptNode: function (node) {
+                const __mT = __mOn ? performance.now() : 0;
+                if (__mOn) __mVisited++;
                 const p = node.parentNode;
                 if (!p || !p.tagName) return NodeFilter.FILTER_REJECT;
                 const tag = p.tagName.toLowerCase();
@@ -5129,7 +5458,9 @@ function jvLinkifyLightRoot(root) {
                 // 已处理过的链接（胶囊或本体）一律跳过：对齐 JEL `parent.tagName === 'a' && parent.hasAttribute('data-jv-code')`，
                 // 这条不依赖 closest 的复合选择器解析，是幂等的第一道闸（第二道才是下面那句 closest）。
                 if (tag === "a" && p.getAttribute && p.getAttribute("data-jv-code")) return NodeFilter.FILTER_REJECT;
-                if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box")) return NodeFilter.FILTER_REJECT;
+                /* P-1（193 §7.1）：纯字符串判据前置。改动前「长度 / 字母」两道闸排在三次 closest 之后，
+                   等于每个文本节点都要先走三遍祖先链才被这两条便宜判据淘汰。它们零 DOM 遍历成本，
+                   前置后**放行集合完全不变**（同一批节点只是判定顺序提前），噪声节点不再进祖先链。 */
                 const v = node.nodeValue || "";
                 if (!v || v.length > 300) return NodeFilter.FILTER_REJECT;
                 /* V2.8.0 层1 1-B（097 §1.1）：原闸是 /[A-Za-z]/，把「纯数字 + 分隔符」的无码番号
@@ -5137,22 +5468,63 @@ function jvLinkifyLightRoot(root) {
                    改为「含字母 **或** 命中 1-A 形态白名单」才放行 —— 只放宽到白名单，不做无差别放行：
                    画质标签、日期、纯数字长串仍然被挡（形态正则本身就不匹配）。 */
                 if (!/[A-Za-z]/.test(v) && !(typeof jvDigitCodeAccept === "function" && jvDigitCodeAccept(v))) return NodeFilter.FILTER_REJECT;
+                /* P-1：原「链接本体 / 入口盒」与「评论 skip 标记」两条 closest 合并为一条复合选择器 ——
+                   两者都是「任一祖先命中即跳过」，合并后语义等价、少走一遍祖先链。 */
+                if (__mT) {
+                    __mReach1++;
+                    const __c0 = performance.now();
+                    const __hit1 = !!(p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box, [data-jv-skip-linkify]"));
+                    __mClosest += performance.now() - __c0;
+                    __mAcc += performance.now() - __mT;
+                    if (__hit1) return NodeFilter.FILTER_REJECT;
+                } else if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box, [data-jv-skip-linkify]")) return NodeFilter.FILTER_REJECT;
+                /* G-2（用户 m04390）：全域文本层落地后，卡片站点也会有这条 TreeWalker 跑。
+                   [data-jv-injected] 卡片内部已由 jvInjectCard 渲染过番号，这里整块跳过，
+                   避免同一段标题被「卡片注入」与「文本层」各染色一次。轻量站没有这个属性，零影响。
+                   P-1：本页一个 [data-jv-injected] 都没有时（非卡片站 / 卡片尚未注入）整条 closest 一律不走 ——
+                   卡片不存在就不可能有「卡片内部文本节点」，判定结果不变，却省下一遍祖先链。 */
+                if (cardScope && p.closest && p.closest("[data-jv-injected]")) return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
             }
         });
         const nodes = [];
+        const __phOn = jvPhaseOn();
+        const __phA = __phOn ? performance.now() : 0;
         let n = null;
         while ((n = walker.nextNode())) nodes.push(n);
+        if (__phA) jvPhaseAdd("linkRoot.walk", performance.now() - __phA);
         let count = 0;
+        const __phB = __phOn ? performance.now() : 0;
+        let __phId = 0;
+        let __phRender = 0;
         for (let i = 0; i < nodes.length; i++) {
             const node = nodes[i];
             if (!node.parentNode) continue;
             let code = null;
+            const __phI = __phOn ? performance.now() : 0;
             try { code = (typeof jvExtractCarCode === "function") ? jvExtractCarCode(node.nodeValue) : null; } catch (e) { code = null; }
             /* V2.8.0 层1 1-B（097 §1.1）：字母通道拿不到时，再走一次 1-A 的无码纯数字通道。 */
             if (!code) { try { code = (typeof jvDigitCodeAccept === "function") ? (jvDigitCodeAccept(node.nodeValue) || null) : null; } catch (e2) { code = null; } }
             if (!code) continue;
+            /* V3.2.5-test.2（G-5 批次 2）：单节点多番号。先按位置切出全部番号，
+               命中 ≥2 个才走多番号路径；单番号（绝大多数节点）继续走原来那一行，行为零变化。
+               切分器自己会调回 jvLinkifyLightTextNode，所以装饰规则不分叉。 */
+            try {
+                if (typeof jvExtractCarCodes === "function") {
+                    const multi = jvExtractCarCodes(node.nodeValue);
+                    const spans = (multi && multi.spans) || null;
+                    if (spans && spans.length >= 2) { count += jvLinkifyLightTextNodeMulti(node, spans); continue; }
+                }
+            } catch (e3) {}
+            if (__phI) { const d = performance.now() - __phI; __phId += d; }
+            const __phR = __phOn ? performance.now() : 0;
             if (jvLinkifyLightTextNode(node, code)) count++;
+            if (__phR) __phRender += (performance.now() - __phR);
+        }
+        if (__phB) {
+            jvPhaseAdd("linkRoot.identify", __phId);
+            jvPhaseAdd("linkRoot.render", __phRender);
+            jvPhaseAdd("linkRoot.total", performance.now() - __phB);
         }
         return count;
     } catch (e) { return 0; }
@@ -5160,6 +5532,17 @@ function jvLinkifyLightRoot(root) {
 function jvLinkifyLightPage(roots) {
     try {
         if (!isLightSite) return 0;
+        return jvLinkifyAnyPage(roots);
+    } catch (e) { return 0; }
+}
+/* G-2（用户 m04390「不要限制容器…实现所有站点全域的番号链接化」）：
+   文本层链接化的通用入口。与 jvLinkifyLightPage 的唯一区别是**不要求 isLightSite**，
+   因此卡片型站点（javdb/javbus/avbase/javlibrary/javranking…）的评论区、论坛帖、副标题、
+   侧栏、简介等所有非卡片文字也能就地变链接。
+   与卡片注入互不冲突的处理：jvLinkifyLightRoot 的 acceptNode 会跳过 [data-jv-injected] 卡片内部，
+   避免同一段标题被「卡片注入」和「文本层」各渲染一次。 */
+function jvLinkifyAnyPage(roots) {
+    try {
         if (!jvRenderGateOpen()) return 0;
         let count = 0;
         const list = Array.isArray(roots) && roots.length ? roots : [document.body];
@@ -5169,6 +5552,24 @@ function jvLinkifyLightPage(roots) {
         }
         return count;
     } catch (e) { return 0; }
+}
+/* G-3（用户 m04390）：把一小段 HTML 字符串里的番号变成链接（评论区走这里）。
+   做法与文本层同源：先塞进临时容器，再用同一支 jvLinkifyLightRoot 处理文本节点，
+   这样磁链 / 115 离线按钮 / 普通外链都不受影响（它们不是番号文本，命中不了番号正则）。 */
+function jvLinkifyHtmlString(html) {
+    try {
+        if (!html || typeof html !== "string") return html;
+        const box = document.createElement("div");
+        box.innerHTML = html;
+        /* m04390 安全边界：评论正文里既有磁链 <a>、普通外链 <a>，文本层若不避开它们，
+           长 URL 里的十六进制串有机会被当成番号切出来，把好好的磁链切成「链接里套链接」。
+           这里给所有 <a> 打临时标记，acceptNode 会整块跳过，处理完立刻摘掉，不污染输出。 */
+        const anchors = box.querySelectorAll("a");
+        for (let i = 0; i < anchors.length; i++) anchors[i].setAttribute("data-jv-skip-linkify", "1");
+        jvLinkifyLightRoot(box);
+        for (let i = 0; i < anchors.length; i++) anchors[i].removeAttribute("data-jv-skip-linkify");
+        return box.innerHTML;
+    } catch (e) { return html; }
 }
 let __jvLocalCodeSet = null;   // 本地番号清单索引（null=未构建或同步缓存未就绪）
 let __jvLocalCodeCfg = null;   // { enable, force }，来自设置面板
@@ -5245,6 +5646,18 @@ function jvIsFc2(code, cfg) {
     let src = (cfg && cfg.fc2CodePattern) ? cfg.fc2CodePattern : "^fc2[-_]?ppv|^fc2-";
     try { return new RegExp(src, "i").test(String(code)); } catch (e) { return /^fc2[-_]?ppv|^fc2-/i.test(String(code)); }
 }
+/* R-45（用户 m00104「对齐」/ m00324「同意施工」）：FC2 跳转的 code 形态对齐上游 JEL。
+   JEL 送进 FC2 模板的 code 天生是裸数字（JEL:174-180 type==='fc2' 返回 match[1]，
+   JEL:1431-1433 createLink(match[0], code, type) 首参只用于显示），所以
+   https://fc2cmadb.com/articles/${code} 在 JEL 侧天然得 /articles/5010278（HTTP 200 实证）。
+   V2 的 code 是整串 FC2-PPV-5010278，直填模板会得 /articles/FC2-PPV-5010278（HTTP 404 实证）。
+   故只在 jvOpen 的 FC2 分支内部降维，显示文本 / data-jv-code / 六态徽标 / EMBY / 本地库
+   一律不动（本地库 key 是 fc2-<数字>，test/src 归一化两处 :6734/:6756 保持不变）。
+   正则逐字复用 jvSearchTerms（:6811）。 */
+function jvFc2DigitCode(code) {
+    const fc = String(code == null ? "" : code).match(/^FC2[\s\-_]*(?:PPV)?[\s\-_]*(\d{4,})$/i);
+    return fc ? fc[1] : "";
+}
 /* R-36：照抄 JEL 原文 openTab（`_参考资料/Jellyfin番号过滤/src/Jellyfin番号过滤.user.js:230-239`）。
    JEL 原文三条件：
        ctrlKey || !openLinkInSameTab || new URL(serverUrl).origin === new URL(url).origin
@@ -5294,6 +5707,8 @@ function jvOpen(code, cfg, mode) {
     else if ("secondary" === mode) tpl = cfg.secondarySite;
     else if ("fc2" === mode) tpl = cfg.fc2Site || cfg.openSite;
     else if ("self" === mode) bg = true;
+    /* R-45：FC2 番号降维成裸数字再填模板（对齐 JEL）。显示与六态口径不受影响。 */
+    if (isFc2) code = jvFc2DigitCode(code) || code;
     jvOpenTab(jvFill(tpl, code), bg);
 }
 // 批次H #11：修饰键判定可配置；ctrl 保留旧的 ctrl||meta 等价行为，默认零回归。
@@ -5339,13 +5754,20 @@ function jvStatusFromCard(el) {
 /* 批次R 渲染门禁：胶囊 / 标题番号 / EMBY 标记默认不自动产出，等用户按连击键（默认 ee）才渲染，
    对齐旧 Jellyfin 番号过滤「首次加载不注入、必须双击才注入」的用户预期。
    需要恢复「页面加载即渲染」时，在设置里打开「加载时自动渲染番号链接」。 */
+/* V3.2.5-test.2（Q-3，用户 m03038「Q3可以默认开启，但必须支持手动关闭！不必弹出提示」）：
+   默认值由「关」翻「开」—— 首装用户进页面即见番号彩链，不必先按 ee；
+   仍在设置项「⚡ 加载时自动渲染番号链接」里保留开关，用户手动取消勾选即回到「按 ee 才渲染」，
+   且不弹任何提示（用户明确要求）。
+   已保存过设置的老用户：只要 settingObj.autoRenderLinks 有值就严格按用户值走，不被新默认值覆盖。 */
 let jvRenderArmed = false;
 function jvAutoRenderCfg() {
     try {
         const sv = (__jvLinkSettingCache && "object" == typeof __jvLinkSettingCache) ? __jvLinkSettingCache : null;
-        if (sv && jvCfgTruthy(sv.autoRenderLinks)) return true;
+        if (sv && sv.autoRenderLinks !== undefined && sv.autoRenderLinks !== null && sv.autoRenderLinks !== "") {
+            return jvCfgTruthy(sv.autoRenderLinks);
+        }
     } catch (e) {}
-    return false;
+    return true;
 }
 function jvRenderGateOpen() { return jvRenderArmed || jvAutoRenderCfg(); }
 /* V2.7.2（用户 m00930/m01225）：卡片定位统一入口。
@@ -5947,13 +6369,42 @@ function jvCollectScanRoots(roots, sel) {
     }
     return out;
 }
+/* P-2 施工期临时相位计时（默认关闭，window.__jvPhaseOn === true 才记录；对正式行为零影响）。
+   用途：把一次 EE 拆成「闸/收集」「识别+渲染」「卡片循环」「文本层」四段，定位 193 §7.3 第 2 条未达标的真实归属。 */
+function jvPhaseOn() {
+    try {
+        if (window.__jvPhaseOn === true) return true;
+        if (typeof unsafeWindow !== "undefined" && unsafeWindow && unsafeWindow.__jvPhaseOn === true) return true;
+    } catch (e) {}
+    return false;
+}
+function jvPhaseSink() {
+    try {
+        if (typeof unsafeWindow !== "undefined" && unsafeWindow) return unsafeWindow;
+    } catch (e) {}
+    return window;
+}
+function jvPhaseAdd(name, ms) {
+    try {
+        if (!jvPhaseOn()) return;
+        const tgt = jvPhaseSink();
+        const s = tgt.__JVP || (tgt.__JVP = {});
+        const k = String(name);
+        const o = s[k] || (s[k] = { n: 0, total: 0, max: 0 });
+        o.n++;
+        o.total += ms;
+        if (ms > o.max) o.max = ms;
+    } catch (e) {}
+}
 function jvRescan(force, roots) {
+    const __phT0 = jvPhaseOn() ? performance.now() : 0;
     if (!force && !jvRenderGateOpen()) return;
     // 批次 3-1（058 §1J.3）：A 组轻量站没有卡片结构、也没有 __jvGetCarInfo，
     // 走不到下面的卡片循环。这里直接做正文文本层就地链接化，其余卡片逻辑一律跳过。
     if (isLightSite) {
         try { if (typeof jvLinkifyLightPage === "function") jvLinkifyLightPage(roots); } catch (e) {}
         try { if (jvRenderGateOpen() && typeof jvEmbyMarkVisibleLinks === "function") setTimeout(jvEmbyMarkVisibleLinks, 60); } catch (e) {}
+        if (__phT0) jvPhaseAdd("rescan.lightSite", performance.now() - __phT0);
         return;
     }
     const sel = isNewSite ? activeAdapter.selectors.itemSelector : isJavBus ? ".masonry .item" : ".movie-list .item";
@@ -5989,8 +6440,17 @@ function jvRescan(force, roots) {
             if (info && info.carNum) jvInjectCard($(el), info.carNum, jvStatusFromCard(el), force);
         } catch (e) {}
     });
+    if (__phT0) jvPhaseAdd("rescan.cardLoop", performance.now() - __phT0);
+    const __phL = __phT0 ? performance.now() : 0;
     // 门禁开启后：详情页补渲染 + 已渲染链接补一次 EMBY 命中标记（列表页由批量查重负责）
     try { if (window.isDetailPage && typeof jvDetailLinkEnsure === "function") jvDetailLinkEnsure(); } catch (e) {}
+    /* G-2（用户 m04390「不要限制容器…所有站点全域的番号链接化」）：卡片循环之后，
+       对本次扫描的根再做一遍文本层就地链接化，覆盖评论区、论坛帖、简介、侧栏、页脚等
+       一切非卡片文字。卡片内部已被 acceptNode 的 [data-jv-injected] 闸挡掉，不会重复渲染。
+       轻量站走上面的早退分支，不会重复执行到这里。 */
+    try { if (typeof jvLinkifyAnyPage === "function") jvLinkifyAnyPage(roots); } catch (e) {}
+    if (__phL) jvPhaseAdd("rescan.textLayer", performance.now() - __phL);
+    if (__phT0) jvPhaseAdd("rescan.total", performance.now() - __phT0);
     /* F-3：原来这里排两个定时器（60ms 补绿菱形、120ms 补描边），两条路径查的是同一批番号。
        现在只排一个调度点，由 jvEmbyVisibleRefresh 顺序跑完两条路径；F-2 缓存 + F-3 in-flight 保证
        同一批番号只真正查一次。 */
@@ -6099,17 +6559,49 @@ function jvStartObserver() {
        只取 addedNodes 里的元素节点；自身写入（jvInjectCard）插进来的节点同样会被幂等标记跳过，
        所以不会因为带上自己而产生额外注入。 */
     let pendRoots = [];
+    /* P-3（193 §7.1）：斩断自激环路。
+       本脚本的文本层写入方式是 node.parentNode.replaceChild(fragment, node)（见 jvLinkifyLightTextNode），
+       写进去的 <a>/<span> 与挂上来的六态牌、EMBY 图标都是**新增节点**，MO 一视同仁地看到它们，
+       于是「写入 → MO → 去抖后 jvRescan → 再走一遍文本层写新节点 → 又触发 MO」自激放大：
+       实测 javday 首波 64 个 walker / 102 个新元素之后，0.5–1.0s 又冒出 102 个 walker 而新增元素为 0。
+       判据：一批变动里只要出现了自有节点、且没有任何「非自有新增」，就认为这批全是自己写的，
+       不排扫描（自己的写入不需要再被自己扫一遍）。自有节点靠 data-jv-* 属性与 jv-* class 识别，
+       与 acceptNode 里的三道闸同一套标记，不新增标记体系。 */
+    const jvOwnClsRe = /(?:^|\s)(?:jv-link|jv-title-link|jv-light-link|jv-state-icon|jv-local-icon|jv-svg|jv-newsite-entry-box)(?:\s|$)/;
+    function jvOwnNode(n) {
+        try {
+            if (!n) return false;
+            if (3 === n.nodeType) return jvOwnNode(n.parentNode);
+            if (1 !== n.nodeType) return true;   /* 注释 / CDATA 之类：与本脚本无关，也不承载番号 */
+            if (n.getAttribute) {
+                if (n.getAttribute("data-jv-code") || n.getAttribute("data-jv-ours-span") ||
+                    n.getAttribute("data-jv-light-link") || n.getAttribute("data-jv-state-icon") ||
+                    n.getAttribute("data-jv-emby") || n.getAttribute("data-jv-injected")) return true;
+            }
+            const cls = (n.className && n.className.baseVal !== undefined) ? n.className.baseVal : n.className;
+            if (cls && jvOwnClsRe.test(String(cls))) return true;
+            const tag = n.tagName ? String(n.tagName).toLowerCase() : "";
+            return "svg" === tag || "path" === tag || "use" === tag;
+        } catch (e) { return true; }   /* 拿不准就当作自有，宁可不扫也不重复扫 */
+    }
     const mo = new MutationObserver(function (records) {
+        let own = 0, other = 0;
         try {
             for (let i = 0; i < records.length; i++) {
                 const added = records[i].addedNodes;
                 if (!added) continue;
                 for (let j = 0; j < added.length; j++) {
                     const n = added[j];
-                    if (n && 1 === n.nodeType) pendRoots.push(n);
+                    if (!n) continue;
+                    if (jvOwnNode(n)) { own++; continue; }
+                    other++;
+                    if (1 === n.nodeType) pendRoots.push(n);
                 }
             }
         } catch (e) {}
+        /* 全是自己写的：不排扫描。至少有一个自有节点才算「自有批次」，
+           避免把「只有删除、没有任何新增」这种页面变动也当成自有（那种情况旧行为要重扫）。 */
+        if (own > 0 && 0 === other) { clearTimeout(timer); return; }
         clearTimeout(timer);
         timer = setTimeout(function () {
             const roots = pendRoots;
@@ -6152,6 +6644,103 @@ function jvExtractCarCode(rawText) {
         if (acc) return acc;
     }
     return null;
+}
+/* V3.2.5-test.2（G-5 批次 2，189 §3.3）：一个文本节点里的多个番号。
+   旧实现全程「一个节点只认第一个番号」（jvExtractCarCode 只 return 首个），于是
+   「ABP-123、ABP-124、ABP-125」只链第一个，后两个在用户眼里就是「没链接化」。
+   本函数按「取最左匹配 → 消费掉 → 继续在剩余串里找」迭代，复用既有两条识别通道
+   （jvExtractCarCode 字母通道 / jvDigitCodeAccept 纯数字通道）与既有定位器 jvTitleCodeRe，
+   因此任何一条通道能认出的形态都会同样进入多番号路径，不存在「两套规则不一致」。
+   返回 [{ code, raw, index }]，index 是所有匹配在原文中的绝对位置（用于切 fragment 保留分隔符）。
+   注意：本区块会被 verify_code_prefix.js / verify_v280_layer1.js / verify_tier1_pure.js
+   的隔离沙箱整体抽走，jvTitleCodeRe 不在本区块内，故用 typeof 兜到再调用，取不到就退回单番号。 */
+function jvFindCodeSpans(rawText) {
+    const out = [];
+    const t = String(rawText == null ? "" : rawText);
+    if (!t || t.length > 300) return out;
+    /* 关键：不能用 jvExtractCarCode(rest) 来迭代。它按「模式优先级」返回（fc2-ppv 排第一），
+       不是按位置，遇到「ABP-123、SSIS-456、FC2-PPV-5010278」会在第一步就返回 FC2 那个，
+       前面两个真番号被整段跳过 —— 这是本实现第一版实测出来的真实缺陷（_b2_probe 混合形态用例）。
+       所以这里改成「先收集本轮所有候选，再按原文位置取最左」：每个候选都通过 jvTitleCodeRe
+       在原文里定位出 index，位置最小的胜出，消费掉它再继续。 */
+    let rest = t, base = 0, guard = 0;
+    while (rest && guard++ < 24) {
+        const cands = [];
+        const push = function (code) {
+            if (!code) return;
+            /* FC2 系必须单独定位：jvTitleCodeRe 对 FC2-PPV-5010278 故意只生成「数字尾巴」正则
+               （fc2db 这类站正文只有裸数字 5010278），命中位置落在数字上、raw 也只有 8 位数字。
+               若直接用它，左移选优会选中同一位置的 PPV-5010278（index 更小）并把 FC2 前缀丢掉
+               —— _b2_probe 的「FC2 多段横杠」用例实测出来的。这里改用整段 token 正则定位，
+               让 raw 覆盖 FC2 前缀，位置也回到 token 开头。 */
+            let m = null, raw = "";
+            const isFc2 = /^FC2[\s\-_]*(?:PPV)?[\s\-_]*\d{6,8}$/i.test(String(code));
+            if (isFc2) {
+                const fm = /FC2[\s\-_]*(?:PPV[\s\-_]*)?(\d{6,8})/i.exec(rest);
+                if (!fm) return;
+                /* 只校验「这个数字尾巴确实出现在该 code 里」，不要用「去掉非数字后整串相等」
+                   去比对 —— FC2 前缀自带一个 2，去掉非数字会得到 25010278，永远对不上 5010278。 */
+                if (String(code).indexOf(fm[1]) < 0) return;
+                m = { index: fm.index };
+                raw = fm[0];
+            } else {
+                let re = null;
+                try { re = (typeof jvTitleCodeRe === "function") ? jvTitleCodeRe(code) : null; } catch (e) { re = null; }
+                if (!re) return;
+                const mm = re.exec(rest);
+                if (!mm || !mm[0]) return;
+                m = { index: mm.index };
+                raw = String(mm[0]);
+            }
+            cands.push({ code: String(code).trim(), raw: raw, index: m.index });
+        };
+        /* 通道 1：四条具名模式（fc2-ppv / fc2 / maker / amateur），各取各自最左的一条 */
+        for (let i = 0; i < JV_CODE_PATTERNS.length; i++) {
+            const m = JV_CODE_PATTERNS[i].re.exec(rest);
+            if (!m) continue;
+            if (JV_CODE_PATTERNS[i].name.indexOf("fc2") === 0) {
+                const d = m[2] || m[1];
+                if (d) push("FC2-PPV-" + d);
+            } else if (m[1] && m[2]) {
+                push(String(m[1]).toUpperCase() + "-" + m[2]);
+            }
+        }
+        /* 通道 2：数字前缀兜底 / 宽松兜底（116SHN-789 / T38-076 这类） */
+        try {
+            const loose = JV_CODE_FALLBACK_RE.exec(rest) || JV_CODE_FALLBACK_LOOSE_RE.exec(rest);
+            if (loose && loose[1] && loose[2]) push(jvCodeSegAccept(loose[1], loose[2]));
+        } catch (e2) {}
+        /* 通道 3：1-A 无码纯数字（20210710-001 / 1pondo.22.01.01） */
+        try { if (typeof jvDigitCodeAccept === "function") push(jvDigitCodeAccept(rest)); } catch (e3) {}
+        if (!cands.length) break;
+        let best = cands[0];
+        for (let k = 1; k < cands.length; k++) {
+            const c = cands[k];
+            if (c.index < best.index || (c.index === best.index && c.raw.length > best.raw.length)) best = c;
+        }
+        if (best.index < 0 || !best.raw) break;
+        out.push({ code: best.code, raw: best.raw, index: base + best.index });
+        const adv = best.index + best.raw.length;
+        if (adv <= 0) break;
+        base += adv;
+        rest = rest.slice(adv);
+    }
+    return out;
+}
+/* 复数版取号：只新增外壳，jvExtractCarCode 的签名与首条语义一字不动
+   （方案 189 §3.3 风险条：卡片提取 / 右键菜单 / 全同步都在用原函数，贸然改签名会连带回归）。
+   返回纯字符串数组（对外口径就是「番号列表」）；同时把带位置的明细挂在 `spans` 上，
+   供 jvLinkifyLightRoot 切 fragment 用——调用方不需要位置时只读数组本身即可。 */
+function jvExtractCarCodes(rawText) {
+    const spans = jvFindCodeSpans(rawText);
+    const list = [];
+    for (let i = 0; i < spans.length; i++) list.push(spans[i].code);
+    if (!list.length) {
+        const one = jvExtractCarCode(rawText);
+        if (one) list.push(one);
+    }
+    try { list.spans = spans; } catch (e) {}
+    return list;
 }
 const JV_CODE_PREFIX_ROWS = [
     ["SHN", "116SHN"], ["GANA", "200GANA"], ["MIKR", "217MIKR"], ["SCUTE", "229SCUTE"],
@@ -6226,7 +6815,40 @@ function jvCarCodeKey(raw) {
     memo.set(original, key);
     return key;
 }
+/* 性能（3.2.5-test.11，修正于 test.12）：jvCarCodeKey 的原始串 memo 冷启必然空 —— 首次整库建集
+   （4.3 万条）要把 4.3 万个原始串逐条跑一遍本函数，其中 jvToHalfWidthCode 的整字转换与后续六次
+   replace/match 是大头（实测 buildSnapshot 里建集段 240–260ms）。冷库里绝大多数 carNum 已经是
+   「纯 ASCII、大写字母 + 可选数字前缀 + 连字符 + 数字」的规整形态，对这类串半角化是恒等变换、
+   分隔符收敛与 FC2 分支都不会命中，可以只跑真正会改变结果的三步：日期裁剪、数字前缀剥离、
+   前缀表归一、收尾去符号。
+   快路径判定必须保守：只认「以数字或大写字母开头、且只由数字/大写字母/连字符组成」的串；
+   含小写、全角、下划线、点、空格一律走原逻辑。verify_code_key.js 的行为断言与 F-7①/F-7②
+   的输入全部落在慢路径上，且快路径保留原型等价的日期裁剪 / 数字前缀 / 前缀表归一。 */
+const JV_CODE_KEY_FAST_RE = /^[0-9A-Z][0-9A-Z\-]*$/;
 function jvCarCodeKeyRaw(original) {
+    if (!JV_CODE_KEY_FAST_RE.test(original)) return jvCarCodeKeyRawSlow(original);
+    let s = original.replace(/[_-]?\d{4}-\d{1,2}-\d{1,2}$/i, "").toUpperCase();
+    /* FC2 分支只在串头就是 FC2 时才有机会命中：先做一次三字符判定，
+       避免 4.3 万条逐条跑一条必然失败的正则。 */
+    if (s.indexOf("FC2") === 0) {
+        const fc = s.match(/^FC2[\s\-_]*(?:PPV)?[\s\-_]*(\d{4,})$/);
+        if (fc) return "fc2-" + fc[1];
+    }
+    const cd = s.match(/^(\d*)([A-Z]+)-(.+)$/);
+    if (cd && cd[1]) s = cd[2] + "-" + cd[3];
+    try {
+        const cd2 = s.match(/^([A-Z]+)-(.+)$/);
+        if (cd2) {
+            const full = JV_CODE_PREFIX_MAP && JV_CODE_PREFIX_MAP[cd2[1]];
+            if (full) {
+                const letters = String(full).replace(/^\d+/, "");
+                if (letters && letters !== cd2[1]) s = letters + "-" + cd2[2];
+            }
+        }
+    } catch (e) {}
+    return s.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
+function jvCarCodeKeyRawSlow(original) {
     let s = jvToHalfWidthCode(original).trim();
     if (/\d{2}\.\d{2}\.\d{2}/.test(s)) return s.toUpperCase();
     s = s.replace(/[_-]?\d{4}-\d{1,2}-\d{1,2}$/i, "");
@@ -7120,6 +7742,34 @@ function jvOnVisibilityChange(){
 document.addEventListener("visibilitychange", jvOnVisibilityChange);
 /* ===== 批次1 项①新增块 END ===== */
 async function jvSyncStartup(){
+  /* 3.2.5-test.17 / I-14（用户「同意施工」）：getCarList() 从启动期挪到首轮列表处理之后。
+     依据（notes 198 附录 K/L/M）：
+     · 启动期有 3 个 carList 读取者争抢同一笔 8MB 值读 —— 快照（:5033）、首轮（:15099）、
+       这里的 jvSyncStartup（:7744）。实测「两次 carList 并发读」稳定翻倍（四站 111.7–231.6ms，
+       基线 55–67ms），而键名枚举（0.7–1.0ms）与小键读（0.4–0.9ms）都不构成竞争。
+     · 故把本函数的整库读延到首轮之后（照 jvCalibrateSettingIdle :1972-1981 的 __jvListRoundN 守卫范式，
+       最多等 10s；非列表页不会跑 doFilter，超时后照常执行）。
+     语义不变：GM 监听与设置镜像播种仍在启动期立即做（它们不读 carList）。 */
+  try {
+    try { var _jvSyArm0 = jvProfArm(); } catch (e) {}
+    /* 立即部分：GM 监听 + 设置镜像播种（零 IDB 大读，不与首轮争抢）。 */
+    jvSyncStartupEarly();
+    /* 延后部分：等首轮列表处理跑完（doFilter finally 置 __jvListRoundN）再整库读。 */
+    var _jvSyncTries = 0;
+    var _jvSyncTick = function () {
+      var done = false;
+      try { done = (window.__jvListRoundN || 0) > 0; } catch (e) {}
+      if (done || ++_jvSyncTries > 40) {
+        try { jvProfAdd("boot.syncStartupLag", jvProfSpan(_jvSyArm0)); } catch (e) {}
+        return jvSyncStartupLate();
+      }
+      setTimeout(_jvSyncTick, 250);
+    };
+    _jvSyncTick();
+  } catch (e) { jvSyncWarn('跨站同步启动失败', e); }
+}
+/* 启动期立即执行：GM 监听（跨站 delta / 缓存失效 ping）与设置镜像播种。全部不读 carList。 */
+async function jvSyncStartupEarly(){
   try{
     /* R-21：设置镜像一次性播种 —— GM 里还没有设置镜像、而本域已有设置时，把本域设置写成跨站基准。
        之后 A 组轻量站首次访问即可从 GM 取到完整设置（EMBY 配置、配色、各开关全部生效）。 */
@@ -7146,6 +7796,12 @@ async function jvSyncStartup(){
         }catch(e){ jvSyncWarn('跨站缓存失效失败', e); }
       });
     }
+  }catch(e){ jvSyncWarn('跨站同步启动失败', e); }
+}
+/* 延后执行：整库读 + 跨站快照引导/发布。首轮列表处理完成后才跑（I-14）。 */
+async function jvSyncStartupLate(){
+  try{
+    try { var _jvSy0 = jvProfArm(); } catch (e) {}
     let list = await storageManager.getCarList();
     jvSyncTombPrune();
     /* D6（175 号）：新 origin 启动全量引导 —— 本地库远小于跨站快照时才采纳（avbase 83 / 新站 0）。
@@ -7160,6 +7816,8 @@ async function jvSyncStartup(){
     }
     /* D6（175 号）：大库站空闲时发布跨站快照；6 小时内已发布过则跳过。 */
     try { jvSyncLibSchedulePublish(list); } catch (ePub) {}
+    /* I-14 打点：量出延后段实际耗时与首轮的重叠量（收益评估依据，notes 198 附录 K.6）。 */
+    try { jvProfAdd("boot.syncStartup", jvProfSpan(_jvSy0)); jvProfInc("boot.syncStartupRuns", 1); } catch (e) {}
   }catch(e){ jvSyncWarn('跨站同步启动失败', e); }
 }
 /* ===== V3.3.0 D6（175 号议案）：跨站库快照 + 增量 journal =====
@@ -8621,7 +9279,9 @@ async function jvFullSyncEmby() {
             await jvApplyFullSyncPlan(plan, carList, stats);
         } catch (e) {
             jvWarn("全库同步写库失败", e && e.message ? e.message : e);
-            show.error("全库同步失败，请查看控制台（快照已保存）");
+            /* I-19：失败时快照确实保留，但**代码里没有回滚入口**（全文 0 处 getItem 读取该键），
+               原提示「快照已保存」会让用户以为能回滚。改为如实说明。 */
+            show.error("全库同步失败，请查看控制台（写库前快照已保留，但当前版本未提供一键回滚入口）");
         }
     });
 }
@@ -8690,6 +9350,17 @@ async function jvApplyFullSyncPlan(plan, carList, stats) {
     await jvSerialWrite(async function(){ await jvReplaceCarListCore(baseList); });
     try { storageManager.cacheCarList = null; } catch (e) {}
     try { if (typeof jvEmbyMarkVisibleLinks === "function") setTimeout(jvEmbyMarkVisibleLinks, 60); } catch (e) {}
+    /* 3.2.5-test.17 / I-19（用户「同意施工」，notes 198 附录 N.5 选项 A）：
+       写库成功后删掉 jv_fullsync_snapshot。
+       该键实测 10.9MB（比 car_list 的 8.1MB 还大 35%），且**全文 0 处 getItem 读取** ——
+       写完从来没人读它，:9219 的「快照已保存」是误导性提示（用户以为能回滚，实际没有回滚入口）。
+       删掉只省空间、不影响任何功能（没有消费方）。
+       失败只告警：快照留着只是占空间，不影响同步结果本身。 */
+    try {
+        await storageManager.forage.removeItem("jv_fullsync_snapshot");
+    } catch (eDel) {
+        jvWarn("全库同步：清理写库前快照失败（不影响同步结果，仅占用空间）", eDel && eDel.message ? eDel.message : eDel);
+    }
     show.ok(`全库同步完成：${changed} 条改为已下载；保留受保护 ${stats ? stats.protectedSkip : 0} 条` + (staleSkipped > 0 ? `；确认期间已消失跳过 ${staleSkipped} 条` : ""));
 }
 function jvBuildHasDownRecords(codes, results, urlOf) {
@@ -12781,7 +13452,7 @@ class ReviewPlugin extends BasePlugin {
                     ${item.username} &nbsp;&nbsp; <span class="score-stars">${starsHtml}</span> 
                     <span class="time">${utils.formatDate(item.created_at)}</span> 
                     &nbsp;&nbsp; 点赞:${item.likes_count}
-                    <p class="review-content" style="margin-top: 5px;"> ${content} </p>
+                    <p class="review-content" style="margin-top: 5px;"> ${(typeof jvLinkifyHtmlString === "function") ? jvLinkifyHtmlString(content) : content} </p>
                 </div>
             `;
                 $container.append(commentHtml);
@@ -14467,13 +15138,41 @@ class ListPagePlugin extends BasePlugin {
            dispatch = Promise.all 整体 resolve 时刻（含 6 路并发调度与唤醒）；
            6 路各自 = 从同一 arm 起点到该路 .then 触发的耗时。
            `.then` 只包一层，不改返回语义，也不改 await 的时序。 */
+        /* 3.2.5-test.15 / B 线（用户 m00324「B 线达到要求则直接启动施工」）：
+           blacklist_car_list 不再进下面这轮 Promise.all 的 await。
+           A 线三站实测（notes 196 §7.4）：bcl 与 dispatch 同刻完成（629.3/629.4、545.1/545.1、643.4/643.5），
+           第二慢的 carList 只到 227.8–423.6ms —— bcl 是首轮唯一的尾巴，摘掉它读取段才可能进 300ms。
+           读取照旧「立刻发起」，不额外增加 IDB 往返，只是首轮不等它：首轮按空演员表渲染，
+           读完由本轮末尾的唤醒重跑把 ♂️/♀️ 徽标补上（复用逐卡逻辑，不复制任何判定代码）。
+           carList 不能同样处理 —— getCarListRO 注释（:2150-2156）明确禁止跨 await 长期持有。 */
+        let _jvBclList = null, _jvBclEarly = null, _jvBclRd0 = 0;
+        try {
+            const _jvBclCache = storageManager.cacheBlacklistCarList;
+            if (Array.isArray(_jvBclCache)) _jvBclList = _jvBclCache;
+        } catch (e) {}
+        /* 3.2.5-test.16 / I-1+I-2（用户「同意施工」）：bcl 改为「首轮不发起、carList 完成后错峰发起」。
+           3.2.5-test.15 的 B 线只把它从 await 摘出，但仍在首轮 Promise.all 之前并发发起
+           （getBlacklistCarList()），于是与 carList 的 8MB 读争抢同一 IDB 连接。
+           复核方真机实测（notes 198 附录 A.1/A.2，2026-12-09）：三站 bcl 完成时刻
+           719.5 / 650.8 / 723.4ms 全部晚于 dispatch 730.6 / 627.1 / 641.7ms 且同量级，
+           而 carList 早已在 389.6 / 347.7 / 353.8ms 完成 —— dispatch 减去 carList 的
+           341.0 / 279.4 / 263.6ms 缺口没有别的解释，就是 bcl 争抢。
+           故改为：首轮完全不发起 bcl（既不 await 也不发起），等 carList 那一路 .then 触发、
+           IDB 连接空出来之后才发起，把争抢窗口挪到首轮之外。
+           语义不变：首轮仍按空演员表渲染，读完由轮末唤醒重跑补上（复用同一套逐卡逻辑）。 */
         const _jvRdTag = function (name, pr) {
             return pr.then(function (v) {
                 try { jvProfAdd("read." + name, jvProfSpan(_jvRd0)); } catch (e) {}
                 return v;
             });
         };
-        const [carList, filterKeywordList, blacklist, blacklistCarList, settingObj, codeRules] = await Promise.all([ _jvRdTag("carList", storageManager.getCarListRO()), _jvRdTag("filterKeyword", storageManager.getTitleFilterKeyword()), _jvRdTag("blacklist", storageManager.getBlacklist()), _jvRdTag("blacklistCarList", storageManager.getBlacklistCarList()), _jvRdTag("setting", storageManager.getSetting()), _jvRdTag("codeRules", storageManager.getCodeFilterRules()) ]), _jvReadDone = (function () {
+        /* I-2 错峰：挂在 carList 那一路之后，首轮 Promise.all 不等它（不 return、不进数组）。 */
+        const _jvBclKick = function () {
+            if (null !== _jvBclList || _jvBclEarly) return;
+            try { _jvBclRd0 = jvProfArm(); } catch (e) {}
+            try { _jvBclEarly = storageManager.getBlacklistCarList(); } catch (e) { _jvBclEarly = null; }
+        };
+        const [carList, filterKeywordList, blacklist, settingObj, codeRules] = await Promise.all([ _jvRdTag("carList", storageManager.getCarListRO()).then(function (v) { _jvBclKick(); return v; }), _jvRdTag("filterKeyword", storageManager.getTitleFilterKeyword()), _jvRdTag("blacklist", storageManager.getBlacklist()), _jvRdTag("setting", storageManager.getSetting()), _jvRdTag("codeRules", storageManager.getCodeFilterRules()) ]), _jvReadDone = (function () {
             /* 建集起点必须落在 reduce 真正开始的那一刻。
                旧写法把 _jvReadDone = jvProfArm() 放在与 await Promise.all(...) 同一个声明链里，
                起点与「读取」终点共用同一次 jvProfArm() 求值时机，reduce 的计时区间会把
@@ -14486,46 +15185,21 @@ class ListPagePlugin extends BasePlugin {
                库没变就直接复用。失效链：任何 car_list 写入都走 jvSetItemCore（:1541）→ jvBumpListRev()
                递增 __jvListRev（:1512）；clean_cacheCarList 置空 cacheCarList 后下次读到新数组实例，引用比对即失配。
                另加 10 分钟兜底 TTL，防止绕过上面两条链的就地改写。 */
-            const now = Date.now();
-            try {
-                const hit = window.__jvCarNumSetsCache;
-                if (hit && hit.rev === __jvListRev && hit.ref === _list && now - hit.at < 10 * 60 * 1000) {
-                    try { jvProfInc("filterMovieList.setsHit", 1); } catch (e) {}
-                    return hit.sets;
-                }
-            } catch (e) {}
+            /* 3.2.5-test.6 / B5-2：命中判定与建集实现上移到 jvCarNumSetsLookup / jvCarNumSetsBuild
+               （与 jvBuildStatusSnapshot 共用同一份实现与同一份缓存）。这里只保留命中率打点。 */
+            if (jvCarNumSetsLookup(_list)) {
+                try { jvProfInc("filterMovieList.setsHit", 1); } catch (e) {}
+                return window.__jvCarNumSetsCache.sets;
+            }
             try { jvProfInc("filterMovieList.setsMiss", 1); } catch (e) {}
-            const sets = _list.reduce(((dataMap, item) => {
-                const statusKey = item.status;
-                dataMap.hasOwnProperty(statusKey) && dataMap[statusKey].add(jvCarCodeKey(item.carNum));
-                return dataMap;
-            }), {
-                [Status_FILTER]: new Set,
-                [Status_NO_RES]: new Set,
-                [Status_FAVORITE]: new Set,
-                [Status_HAS_DOWN]: new Set,
-                [Status_HAS_WATCH]: new Set,
-                [Status_WAIT_DOWN]: new Set
-            });
-            try { window.__jvCarNumSetsCache = { rev: __jvListRev, ref: _list, at: now, sets: sets }; } catch (e) {}
-            return sets;
+            return jvCarNumSetsFor(_list);
         })(carList);
         try { var _jvRdMs = jvProfSpan(_jvRd0); jvProfAdd("filterMovieList.readData", _jvRdMs); jvProfRec("doFilter-读取数据", _jvRdMs); jvProfAdd("filterMovieList.reduceSets", jvProfSpan(_jvReadDone)); jvProfInc("filterMovieList.rounds", 1); } catch (e) {}
         try { var _jvAsm0 = jvProfArm(); } catch (e) {}
         utils.time("组装数据耗时");
-        const starIdToRoleMap = new Map(blacklist.map((item => [ item.starId, item.role ]))), {actorCarNumToNameMap: actorCarNumToNameMap, actressCarNumToNameMap: actressCarNumToNameMap} = blacklistCarList.reduce(((dataMap, carItem) => {
-            const role = starIdToRoleMap.get(carItem.starId);
-            if (!role) {
-                clog.error("黑名单数据源丢失演员信息", carItem);
-                return dataMap;
-            }
-            const targetMap = "actor" === role ? dataMap.actorCarNumToNameMap : dataMap.actressCarNumToNameMap;
-            targetMap.has(carItem.carNum) || targetMap.set(carItem.carNum, carItem.names);
-            return dataMap;
-        }), {
-            actorCarNumToNameMap: new Map,
-            actressCarNumToNameMap: new Map
-        }), t2 = utils.time("组装数据耗时"), settings = {
+        /* 3.2.5-test.15 / B 线：演员映射改由 jvActorMapsFrom 构造（同一份实现，首轮与补挂轮共用）。
+           缓存已就绪（补挂轮、或本次会话早前已读过）就当场建；未就绪先给空表，读完唤醒重跑再建。 */
+        const _jvActorMaps = jvActorMapsFrom(blacklist, _jvBclList || []), actorCarNumToNameMap = _jvActorMaps.actorCarNumToNameMap, actressCarNumToNameMap = _jvActorMaps.actressCarNumToNameMap, t2 = utils.time("组装数据耗时"), settings = {
             showFilterItem: (null == settingObj ? void 0 : settingObj.showFilterItem) ?? NO,
             showFilterActorItem: (null == settingObj ? void 0 : settingObj.showFilterActorItem) ?? NO,
             showFilterKeywordItem: (null == settingObj ? void 0 : settingObj.showFilterKeywordItem) ?? NO,
@@ -14568,6 +15242,11 @@ class ListPagePlugin extends BasePlugin {
         const releasePairs = releaseDateOn ? [] : null;
         if (releaseDateOn && !releasePairs.length) clog.log("发行日期查询已启用, 等待卡片番号收集");
         try { var _jvCardLoop0 = jvProfArm(); } catch (e) {}
+        /* 3.2.5-test.6 / B5-1：翻译开关整轮只读一次。改前 translate() 内部逐卡 await 一次
+           getSetting("translateTitle")，30 张卡就是 30 次串行微任务让出（真机 333.9ms/30）。
+           这里读到的布尔直接传给 translate，语义与改前一致（默认值同为 YES）。 */
+        let jvTranslateOn = false;
+        try { jvTranslateOn = (await storageManager.getSetting("translateTitle", YES)) === YES; } catch (e) { jvTranslateOn = false; }
         await Promise.all(movieList.map((async ele => {
             let $box2 = $(ele);
             if (isJavBus && $box2.find(".avatar-box").length > 0) return;
@@ -14631,7 +15310,9 @@ class ListPagePlugin extends BasePlugin {
             if (embyPairs && carNum2) embyPairs.push({ el: $box2[0], code: carNum2 });
             // §8：收集本卡供循环外批量查发行日期
             if (releasePairs && carNum2) releasePairs.push({ el: $box2[0], code: carNum2 });
-            await this.translate($box2);
+            /* 3.2.5-test.6 / B5-1：传入整轮开关与循环里已算好的 carInfo，
+               translate 内部不再 await，也不再重复调一次 getBoxCarInfo。 */
+            await this.translate($box2, jvTranslateOn, { carNum: carNum2, title: title });
             try { jvProfHit("perCard.translate", _jvTr0); } catch (e) {}
         })));
         try { jvProfAdd("filterMovieList.cardLoop", jvProfSpan(_jvCardLoop0)); } catch (e) {}
@@ -14728,6 +15409,31 @@ class ListPagePlugin extends BasePlugin {
            补画一个。本扫描只增不减，不会删任何东西，因此与逐卡逻辑正交、可反复执行。
            只覆盖六个状态集合（filter/noRes/favorite/hasDown/hasWatch/waitDown）；
            规则屏蔽/关键词/演员这几类需要额外数据源，留给逐卡逻辑，扫描不碰它们。 */
+        /* 3.2.5-test.15 / B 线：首轮没等到 blacklist_car_list。读完唤醒一次重跑，
+           用同一套逐卡逻辑把演员徽标 / 隐藏判定 / 计数全部补齐。
+           doFilter 的单飞闸会把这次唤醒折成「本轮结束后补跑一轮」，天然避开并发写 DOM。 */
+        /* 唤醒次数上限 3：读取持续失败时不能无限重排 doFilter（每轮都会再发起一次延后读）。 */
+        if (_jvBclEarly && !this._jvActorWakePending && (this._jvActorWakeTries || 0) < 3) {
+            const _jvSelf = this;
+            this._jvActorWakePending = true;
+            this._jvActorWakeTries = (this._jvActorWakeTries || 0) + 1;
+            try {
+                _jvBclEarly.then(function () {
+                    try { jvProfAdd("read.blacklistCarList", jvProfSpan(_jvBclRd0)); } catch (e) {}
+                    _jvSelf._jvActorWakePending = false;
+                    /* 3.2.5-test.16 / I-3（用户「同意施工」）：读取成功后把唤醒计数清零。
+                       test.15 的 _jvActorWakeTries 只增不清，3 次之后该页面内永久不再唤醒 ——
+                       之后任何 bcl 变更都不会再补挂演员徽标，必须刷新页面才恢复。
+                       上限 3 的本意是「读取持续失败时不能无限重排 doFilter」，那只该约束失败重试，
+                       不该连成功路径一起计数。故成功即清零，失败才累加（见下分支）。 */
+                    _jvSelf._jvActorWakeTries = 0;
+                    try { _jvSelf.doFilter(); } catch (e) {}
+                }, function (err) {
+                    _jvSelf._jvActorWakePending = false;
+                    try { clog.warn("演员黑名单延后读取失败，本轮按空表渲染：" + (err && err.message ? err.message : err)); } catch (e) {}
+                });
+            } catch (e) { this._jvActorWakePending = false; }
+        }
         let _healed = 0;
         try {
             $(this.getSelector().itemSelector).each((i, ele) => {
@@ -15293,8 +15999,17 @@ class ListPagePlugin extends BasePlugin {
             this._jvTrDirty = true;
         }
     }
-    async translate($box2) {
-        if (await storageManager.getSetting("translateTitle", YES) !== YES) return;
+    /* 3.2.5-test.6 / B5-1：去掉逐卡读开关。
+       改前每张卡都 await 一次 storageManager.getSetting("translateTitle", YES)：getSetting 命中缓存时
+       函数体本身是纯同步的（只做一次 GM 镜像版本探测），但它是 async，30 张卡就是 30 次串行微任务让出。
+       真机 perCard 实测 translate=333.9ms/30 次（11.1ms/卡），同卡另外四段合计仅 13.6ms/30 次（0.45ms/卡），
+       差 25 倍，代价就在这 30 次让出上。现在开关由调用方在循环外读一次后传进来；
+       carInfo 也复用循环里已经算好的那份，省掉 translate 内第二次 getBoxCarInfo。
+       两个新参数都省略时（logImageHeightsByRow 的调用点）行为与改前完全一致。 */
+    async translate($box2, translateOn, carInfo) {
+        if (translateOn === undefined) {
+            if (await storageManager.getSetting("translateTitle", YES) !== YES) return;
+        } else if (!translateOn) return;
         let $title = $box2.find(".video-title");
         if ($title.attr("has-translate")) return;
         const updateTitleDom = ($target, text) => {
@@ -15303,7 +16018,10 @@ class ListPagePlugin extends BasePlugin {
             }));
             $target.attr("title", text);
             $target.attr("has-translate", "yes");
-        }, {carNum: carNum2, title: title} = this.getBoxCarInfo($box2);
+        };
+        const _jvInfo = carInfo || this.getBoxCarInfo($box2);
+        const carNum2 = _jvInfo.carNum;
+        const title = _jvInfo.title;
         if (!title) {
             clog.warn(`数据不全,跳过翻译,番号:${carNum2},标题:${title}`);
             return;
@@ -16632,12 +17350,12 @@ class SettingPlugin extends BasePlugin {
                             <div class="jv-group-title">🔗 番号跳转与配色（跳转模板 / Shift 次站 / 颜色 / 修饰键 / FC2 正则 / 连击窗口）</div>
                                 <div class="setting-item"><span class="setting-label">🔗 主站跳转模板:</span><div class="form-content"><input id="jvLinkOpenSite" data-tip="【主站跳转模板】左键（或 Ctrl+左键）点番号时去哪个站。用 \${code} 代表番号，例如 https://javdb.com/search?q=\${code}。默认 javbus。" placeholder="https://www.javbus.com/\${code}"></div></div>
                             <div class="setting-item"><span class="setting-label">🔗 次站跳转模板(Shift):</span><div class="form-content"><input id="jvLinkSecondarySite" data-tip="【次站跳转模板】Shift+左键点番号时去哪个站。用 \${code} 代表番号，例如 https://www.javbus.com/\${code}。默认 javdb。" placeholder="https://javdb.com/search?q=\${code}"></div></div>
-                            <div class="setting-item"><span class="setting-label">🔗 FC2跳转模板:</span><div class="form-content"><input id="jvLinkFc2Site" data-tip="【FC2 跳转模板】命中「FC2 番号正则」的番号用这个模板打开。用 \${code} 代表番号，例如 https://sukebei.nyaa.si/user/offkab?q=\${code}。" placeholder="https://sukebei.nyaa.si/user/offkab?q=\${code}"></div></div>
+                            <div class="setting-item"><span class="setting-label">🔗 FC2跳转模板:</span><div class="form-content"><input id="jvLinkFc2Site" data-tip="【FC2 跳转模板】命中「FC2 番号正则」的番号用这个模板打开。\${code} 在这里是裸数字（FC2-PPV-5010278 → 5010278，对齐上游 JEL），所以模板写 https://fc2cmadb.com/articles/\${code} 才会落到作品页；写成 ?q=\${code} 会 404。默认 fc2cmadb。" placeholder="https://fc2cmadb.com/articles/\${code}"></div></div>
                             <div class="setting-item"><span class="setting-label">🎨 链接颜色:</span><div class="form-content"><input type="color" id="jvLinkColor" data-tip="【番号链接色】未命中 EMBY、也未访问过的番号用这个颜色。默认 #236ED0（蓝）。"></div></div>
                             <div class="setting-item"><span class="setting-label">🎨 已访问颜色:</span><div class="form-content"><input type="color" id="jvLinkVisitedColor" data-tip="【已访问颜色】点过一次番号之后改用这个颜色。默认 #424F5F（灰蓝）。"></div></div>
                             <div class="setting-item"><span class="setting-label">🎨 存在颜色:</span><div class="form-content"><input type="color" id="jvLinkExistColor" data-tip="【存在颜色】番号在 EMBY 库里已存在、或命中本地番号清单时用这个颜色。默认 #2A7B5F（墨绿）。"></div></div>
                             <div class="setting-item"><span class="setting-label">🧲 磁力链接颜色:</span><div class="form-content"><input type="color" id="jvMagnetColor" data-tip="评论/详情磁力与 ed2k 链接文字颜色，默认 #0369a1；留空则用默认"></div></div><div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">🔗 番号文本可点击 <span data-tip="开启后卡片与详情页标题里的番号文字本身可点，效果对齐 Jellyfin 番号过滤；关闭则只保留旁边的胶囊。">❓</span></span><div class="form-content"><input type="checkbox" id="enableTitleCodeLink" class="mini-switch"></div></div>
-<div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">⚡ 加载时自动渲染番号链接 <span data-tip="默认关闭：打开页面后不自动产出胶囊/番号彩链，等你按连击键（默认 ee）再渲染，与旧 Jellyfin 番号过滤一致。勾选后恢复「页面一加载就渲染」。">❓</span></span><div class="form-content"><input type="checkbox" id="autoRenderLinks" class="mini-switch"></div></div>
+<div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">⚡ 加载时自动渲染番号链接 <span data-tip="默认开启：页面一加载就渲染胶囊/番号彩链，无需先按连击键（默认 ee）。取消勾选即回到「按连击键才渲染」的旧行为，改动即时生效、不弹提示。">❓</span></span><div class="form-content"><input type="checkbox" id="autoRenderLinks" class="mini-switch"></div></div>
 <div class="setting-item"><span class="setting-label" style="display:flex; align-items:center; gap:5px">🔗 显示番号胶囊 <span data-tip="默认关闭（对齐 058 决策 #1 条款2）：番号本体已可直接点击，旁边不再重复显示「🔗 番号 ⚪」胶囊。打开后恢复旧胶囊，六态牌子仍跟在番号后。">❓</span></span><div class="form-content"><input type="checkbox" id="capsuleEnabled" class="mini-switch"></div></div>
 <div class="setting-item"><span class="setting-label">🎬 EMBY 命中颜色:</span><div class="form-content"><input type="color" id="jvLinkEmbyColor" data-tip="EMBY 已入库的番号链接颜色，默认 #05b010；命中后右侧会出现可点的 Emby 播放图标"></div></div><div class="jv-group-title">🔢 重排序与发行日期（javdb 列表重排序 + AVBase 发行日期查询）</div>
                                 <div class="setting-item"><span class="setting-label">🔢 重排序抓取页数:</span><div class="form-content"><input type="number" id="resortMaxPages" min="2" max="20" style="width:80px" data-tip="javdb 排序B键合并后续页数（2-20），默认 9"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序显示条数:</span><div class="form-content"><input type="number" id="resortDisplayCount" min="1" max="500" style="width:80px" data-tip="排序后保留前 N 条，默认 100"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序起始页:</span><div class="form-content"><input type="number" id="resortStartPage" min="1" max="20" style="width:80px" data-tip="并发抓取起始页码，默认 2"></div></div><div class="setting-item"><span class="setting-label">🔢 重排序并发批大小:</span><div class="form-content"><input type="number" id="resortBatchSize" min="1" max="20" style="width:80px" data-tip="每批并发页数，默认 3"></div></div><div class="setting-item"><span class="setting-label">🔢 人数正则:</span><div class="form-content wide"><input type="text" id="resortPeoplePattern" placeholder="由\\s*(\\d+)\\s*人" style="width:100%" data-tip="从评分文本提取人数的正则（留空用默认）"></div></div><div class="setting-item"><span class="setting-label">🔢 页码参数名:</span><div class="form-content"><input type="text" id="resortPageParam" placeholder="page" style="width:100px" data-tip="URL 页码参数名，默认 page"></div></div><div class="setting-item"><span class="setting-label">📅 发行日期查询(AVBase):</span><div class="form-content"><input type="checkbox" id="enableReleaseDateQuery" class="mini-switch" data-tip="【查询总开关】Sukebei 列表按番号去 AVBase 查发行日期，默认关闭。打开后才会真的发起查询并在番号后加「📅 日期 (AVBase)」徽标；关掉则完全不出徽标、也不发请求。"></div></div><div class="setting-item"><span class="setting-label">💾 发行日期缓存:</span><div class="form-content"><input type="checkbox" id="enableReleaseCache" class="mini-switch" data-tip="【缓存开关】只决定查到的日期要不要存起来复用（默认开）：打开时同一番号只查一次，之后直接读本地缓存（键 jv_release_date_cache）；关掉则每次刷新都重新实时查 AVBase，比较费请求。它不影响「要不要查」，那只由上一个「发行日期查询」开关决定。"></div></div><div class="setting-item"><span class="setting-label">📂 番号跳转复用同名标签:</span><div class="form-content"><input type="checkbox" id="openLinkInSameTab" class="mini-switch" data-tip="【默认关，与 Jellyfin 番号过滤一致】关闭时每点一个番号都新开一个标签，之前打开的页面都留着；勾选后同站点的番号会依次复用同一个标签（省标签，但后点的会顶掉前一个）。"></div></div><div class="setting-item"><span class="setting-label">🖱 当前页修饰键:</span><div class="form-content"><select id="selfModKey" data-tip="【当前页修饰键】按住这个键再点番号 = 主站模板 + 新标签在后台打开（与 JEL 脚本一致）。默认 Ctrl（同时兼容 Meta/⌘）。它**不**决定跳哪个站，跳站由「主站/次站模板」决定。"><option value="ctrl">Ctrl（默认，含 Meta）</option><option value="shift">Shift</option><option value="alt">Alt</option><option value="meta">Meta</option></select></div></div><div class="setting-item"><span class="setting-label">🖱 次站修饰键:</span><div class="form-content"><select id="secondaryModKey" data-tip="【次站修饰键】按住这个键再点番号 = 用「次站跳转模板」打开。默认 Shift。例：主站 javdb、次站 javbus，则 Shift+左键去 javbus 查同一番号。"><option value="shift">Shift（默认）</option><option value="ctrl">Ctrl（含 Meta）</option><option value="alt">Alt</option><option value="meta">Meta</option></select></div></div><div class="setting-item"><span class="setting-label">🎌 FC2 番号正则:</span><div class="form-content"><input type="text" id="fc2CodePattern" placeholder="^fc2[-_]?ppv|^fc2-" data-tip="命中该正则的番号走 FC2 站点；留空用默认"></div></div><div class="setting-item"><span class="setting-label">⏱ 连击识别窗口(ms):</span><div class="form-content"><input type="number" id="comboIntervalMs" min="100" max="5000" placeholder="500" data-tip="两次按键的最大间隔毫秒，默认 500"></div></div><div class="jv-group-title">🏠 本地番号清单（原 Jellyfin 的本地番号查重）</div>
@@ -17052,7 +17770,7 @@ class SettingPlugin extends BasePlugin {
                     <div class="setting-item">
                         <span class="setting-label">页面列数: <span id="showContainerColumns"></span></span>
                         <div class="form-content">
-                            <input type="range" id="containerColumns" min="2" max="10" step="1" style="padding:5px 0">
+                            <input type="range" id="containerColumns" min="2" max="12" step="1" style="padding:5px 0">
                         </div>
                     </div>
                     
@@ -17110,7 +17828,7 @@ class SettingPlugin extends BasePlugin {
         // §S：番号跳转 3 模板 + 3 颜色回填（颜色输入只接受 6 位，默认 8 位截前 7）
         $("#jvLinkOpenSite").val(settingObj.jvLinkOpenSite || "https://www.javbus.com/${code}");
         $("#jvLinkSecondarySite").val(settingObj.jvLinkSecondarySite || "https://javdb.com/search?q=${code}");
-        $("#jvLinkFc2Site").val(settingObj.jvLinkFc2Site || "https://sukebei.nyaa.si/user/offkab?q=${code}");
+        $("#jvLinkFc2Site").val(settingObj.jvLinkFc2Site || "https://fc2cmadb.com/articles/${code}");
         $("#jvLinkColor").val((settingObj.jvLinkColor || "#236ED0FF").slice(0, 7));
         $("#jvLinkVisitedColor").val((settingObj.jvLinkVisitedColor || "#424F5FFF").slice(0, 7));
         $("#jvLinkExistColor").val((settingObj.jvLinkExistColor || "#2A7B5FFF").slice(0, 7));
@@ -17133,7 +17851,7 @@ class SettingPlugin extends BasePlugin {
         $("#jvMagnetColor").val((settingObj.jvMagnetColor || "#0369a1").slice(0, 7));
         $("#jvLinkEmbyColor").val((settingObj.jvLinkEmbyColor || "#05b010").slice(0, 7));
         $("#enableTitleCodeLink").prop("checked", jvCfgTruthy(settingObj.enableTitleCodeLink === undefined ? YES : settingObj.enableTitleCodeLink));
-        $("#autoRenderLinks").prop("checked", jvCfgTruthy(settingObj.autoRenderLinks));
+        $("#autoRenderLinks").prop("checked", jvCfgTruthy(settingObj.autoRenderLinks === undefined ? YES : settingObj.autoRenderLinks));
         /* 批 1-4：胶囊默认关闭，只有显式开启才勾选。 */
         $("#capsuleEnabled").prop("checked", jvCfgTruthy(settingObj.capsuleEnabled));
         $("#savePath115").val(settingObj.savePath115 || "");
@@ -17800,7 +18518,7 @@ class SettingPlugin extends BasePlugin {
         // §S：番号跳转 3 模板 + 3 颜色写入
         settingObj.jvLinkOpenSite = $("#jvLinkOpenSite").val() || "https://www.javbus.com/${code}";
         settingObj.jvLinkSecondarySite = $("#jvLinkSecondarySite").val() || "https://javdb.com/search?q=${code}";
-        settingObj.jvLinkFc2Site = $("#jvLinkFc2Site").val() || "https://sukebei.nyaa.si/user/offkab?q=${code}";
+        settingObj.jvLinkFc2Site = $("#jvLinkFc2Site").val() || "https://fc2cmadb.com/articles/${code}";
         settingObj.jvLinkColor = $("#jvLinkColor").val() || "#236ED0FF";
         settingObj.jvLinkVisitedColor = $("#jvLinkVisitedColor").val() || "#424F5FFF";
         settingObj.jvLinkExistColor = $("#jvLinkExistColor").val() || "#2A7B5FFF";
