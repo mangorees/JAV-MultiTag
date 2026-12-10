@@ -60,7 +60,9 @@ console.log('=== H批次 #6 EE语义：6键连击表 + renderLinks 动作 ===');
 ok('H-combo 新增 comboRenderLinksHotKey 默认 ee', /\{ k:'comboRenderLinksHotKey', d:'ee', label:'渲染可点链接\(点击才跳\)', act:'renderLinks' \}/.test(t));
 ok('H-combo openSite 改绑 oo', /\{ k:'comboOpenSiteHotKey', d:'oo', label:'直接打开主站', act:'openSite' \}/.test(t));
 // 批次 3-2（058 §1K.2 #13）：新增第 7 键 comboCopyTripleHotKey（sukebei 三列复制），断言随之由 6 改 7。
-ok('H-combo 数组共 7 键（批次 3-2 增 comboCopyTripleHotKey）', (t.match(/\{ k:'combo[A-Za-z0-9]+HotKey'/g) || []).length === 7, 'count=' + (t.match(/\{ k:'combo[A-Za-z0-9]+HotKey'/g) || []).length);
+// 批 B-2（200 §8 / 用户 m01714 Q2）：新增第 8 键 comboClearStatusHotKey（双击 ll 取消当前标识），断言 7 改 8。
+ok('H-combo 数组共 8 键（批B-2 增 comboClearStatusHotKey）', (t.match(/\{ k:'combo[A-Za-z0-9]+HotKey'/g) || []).length === 8, 'count=' + (t.match(/\{ k:'combo[A-Za-z0-9]+HotKey'/g) || []).length);
+ok('H-combo 第 8 键 clearStatus 默认 ll', /\{ k:'comboClearStatusHotKey', d:'ll', label:'取消当前标识\(仅清当前态\)', act:'clearStatus' \}/.test(t));
 ok('H-combo 第 7 键 copyTriple 默认 zz', /\{ k:'comboCopyTripleHotKey', d:'zz', label:'复制番号\+日期\+磁链\(仅sukebei\)', act:'copyTriple' \}/.test(t));
 ok('H-combo copyTriple 动作存在且转调 jvCopyTripleMagnets', /copyTriple: function\(\)\{ if\(typeof jvCopyTripleMagnets === 'function'\) jvCopyTripleMagnets\(\)/.test(t));
 ok('H-combo renderLinks 动作存在', /renderLinks: function\(\)/.test(t));

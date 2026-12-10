@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.6-test.3
+// @version 3.2.6-test.4
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -232,7 +232,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.6-test.3";
+    return "3.2.6-test.4";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -4689,6 +4689,8 @@ function jvOpenTarget(url, cfg) {
     return "_blank";
 }
 const JV_STATE_ICONS = Object.freeze({ filter: "🚫", noRes: "🔎", hasDown: "📥️", hasWatch: "🎬", favorite: "⭐", waitDown: "⏳" });
+/* 批 B-2：取消标识的提示文案表（与 JV_STATE_ICONS 同序、同六态）。 */
+const JV_STATE_LABELS = Object.freeze({ filter: "屏蔽", noRes: "暂无资源", hasDown: "已下载", hasWatch: "已观看", favorite: "收藏", waitDown: "待下载" });
 /* V2.8.0 层2 2-B（决策 D-1「无状态不显示 ⚪」）：没有状态时返回空串，不再用白圈占位。
    jvMountStateIcon 读到空属性会直接 return（一个 DOM 都不建），于是全站「无状态」处不再有 ⚪；
    状态真正到达时（doFilter 回填 / EMBY 命中 / 六态快照查询）由各挂载点重新写属性并补挂牌子。 */
@@ -8153,7 +8155,10 @@ const JV_COMBO_KEYS = [
   { k:'comboCopyMagnetHotKey', d:'aa', label:'复制磁力',   act:'copyMagnet' },
   { k:'comboCopyEd2kHotKey',   d:'qq', label:'复制Ed2k',   act:'copyEd2k' },
   // 批次 3-2（058 §1K.2 #13 / 059 3-2）：sukebei 专用三列批量复制，触发键同样走这套可自定义连击机制。
-  { k:'comboCopyTripleHotKey', d:'zz', label:'复制番号+日期+磁链(仅sukebei)', act:'copyTriple' }
+  { k:'comboCopyTripleHotKey', d:'zz', label:'复制番号+日期+磁链(仅sukebei)', act:'copyTriple' },
+  /* 批 B-2（200 §8 / 用户 m01714 Q2「双击LL清除已经添加的六态」）：ll = 取消当前显示的那一个六态标识。
+     六态全部可取消；派生屏蔽（关键词/规则/演员）不写库、只提示。 */
+  { k:'comboClearStatusHotKey', d:'ll', label:'取消当前标识(仅清当前态)', act:'clearStatus' }
 ];
 const JV_COMBO_INTERVAL = 500;
 function jvIsTypingTarget(t){ return !!(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)); }
@@ -8243,8 +8248,111 @@ function jvComboActions(){
     openSite: function(){ const c=jvFirstLinkCode(); if(c){ const cfg=jvLinkCfg(); if(typeof jvOpen==='function') jvOpen(c, cfg, 'main'); else window.open(jvFill(cfg.openSite, c),'_blank'); } else show.info('当前页未找到番号链接'); },
     copyMagnet: function(){ const a=document.querySelector('a[href^="magnet:"]'); if(a){ if(typeof GM_setClipboard==='function') GM_setClipboard(a.getAttribute('href'),'text'); show.info('已复制磁力链接'); } else show.info('当前页未找到磁力链接'); },
     copyEd2k: function(){ const a=document.querySelector('a[href^="ed2k://"]'); if(a){ if(typeof GM_setClipboard==='function') GM_setClipboard(a.getAttribute('href'),'text'); show.info('已复制Ed2k链接'); } else show.info('当前页未找到Ed2k链接'); },
-    copyTriple: function(){ if(typeof jvCopyTripleMagnets === 'function') jvCopyTripleMagnets(); else show.info('当前页未找到磁链'); }
+    copyTriple: function(){ if(typeof jvCopyTripleMagnets === 'function') jvCopyTripleMagnets(); else show.info('当前页未找到磁链'); },
+    /* 批 B-2（200 §8 / 用户 m01714 Q2「双击LL清除已经添加的六态」）：
+       ll = 取消「当前显示的那一个」六态标识；六态全部可取消，派生屏蔽不写库只提示。 */
+    clearStatus: function(){ return jvClearCurrentStatus(); }
   };
+}
+/* 批 B-2 目标解析：先详情页、再列表页悬停卡、最后页面里已注入的番号。
+   不碰 jvImageHotkeyOn 那道总开关——取消是对已发生标注的反向动作，与「列表页快捷键」开关无关。 */
+function jvClearTarget() {
+    const empty = { carNum: "", $box: null, source: "" };
+    try {
+        const pm = window.pluginManager;
+        const dpb = (pm && pm.getBean) ? pm.getBean("DetailPageButtonPlugin") : null;
+        if (window.isDetailPage && dpb && "function" == typeof dpb.getPageInfo) {
+            const info = dpb.getPageInfo(), code = (info && info.carNum) ? String(info.carNum).trim() : "";
+            if (code) return { carNum: code, $box: null, source: "detail" };
+        }
+    } catch (e) {}
+    try {
+        const pm = window.pluginManager;
+        const lpp = (pm && pm.getBean) ? pm.getBean("ListPagePlugin") : null;
+        let $box = null;
+        if (lpp && lpp.$currentImage && lpp.$currentImage.length) $box = jvCardOf(lpp.$currentImage);
+        if ((!$box || !$box.length) && window.__jvHoverCard) $box = jvCardOf(window.__jvHoverCard);
+        if ($box && $box.length && lpp && "function" == typeof lpp.getBoxCarInfo) {
+            const bi = lpp.getBoxCarInfo($box), code = (bi && bi.carNum) ? String(bi.carNum).trim() : "";
+            if (code) return { carNum: code, $box: $box, source: "list" };
+        }
+    } catch (e) {}
+    try {
+        const code = ("function" == typeof jvFirstLinkCode) ? String(jvFirstLinkCode() || "").trim() : "";
+        if (code) return { carNum: code, $box: null, source: "page" };
+    } catch (e) {}
+    return empty;
+}
+/* 把指定番号的「六态小图标 + data-jv-status」从全页已注入链接上摘掉（详情页用）。 */
+function jvStripStatusFromLinks(code) {
+    try {
+        const key = String(jvCarCodeKey(code));
+        $('.jv-link[data-jv-code], .jv-title-link[data-jv-code]').each(function () {
+            try {
+                const c = String(this.getAttribute("data-jv-code") || "");
+                if (!c || key !== String(jvCarCodeKey(c))) return;
+                this.setAttribute("data-jv-status", "");
+                this.setAttribute("data-jv-state-icon", "");
+                const ic = this.querySelector ? this.querySelector(".jv-state-icon") : null;
+                if (ic && ic.parentNode) ic.parentNode.removeChild(ic);
+            } catch (e) {}
+        });
+    } catch (e) {}
+}
+/* 批 B-2 主流程：读 → 清 status → 写，整段必须在同一个 jvSerialWrite 槽位里
+   （否则与并发 saveCar/updateCarInfo 后写覆盖先写）；收尾=重绘本卡/复位详情六钮 + 跨标签广播。
+   只清 status，names / url / publishTime / remark 一律保留（用户 m00891 Q3 口径）。 */
+async function jvClearCurrentStatus() {
+    const target = jvClearTarget();
+    if (!target.carNum) {
+        show.info("没有可取消的目标：列表页请先把鼠标悬浮到封面上再按 LL");
+        return 0;
+    }
+    let prev = "";
+    try {
+        const car = await storageManager.getCarFast(target.carNum);
+        prev = (car && car.status) ? String(car.status) : "";
+    } catch (e) {}
+    if (!prev) {
+        const shown = (target.$box && target.$box.length && "function" == typeof jvStatusFromCard) ? jvStatusFromCard(target.$box[0]) : "";
+        show.info("filter" === shown
+            ? "该卡片属于派生屏蔽（关键词/规则/演员），不在库内，无法取消"
+            : ("该影片当前没有六态标识: " + target.carNum));
+        return 0;
+    }
+    let done = false;
+    try {
+        await jvSerialWrite(async function () {
+            const carList = await storageManager._carListForWrite();
+            const carData = jvCarListFindByKey(carList, target.carNum);
+            if (!carData) throw new Error("数据不存在: " + target.carNum);
+            carData.status = "";
+            carData.updateDate = utils.getNowStr();
+            await jvSetItemCore.call(storageManager, storageManager.car_list_key, carList);
+            done = true;
+        });
+    } catch (e) {
+        show.error("取消失败: " + (e && e.message ? e.message : e));
+        return 0;
+    }
+    if (!done) { show.info("该影片当前没有六态标识: " + target.carNum); return 0; }
+    const label = (JV_STATE_LABELS && JV_STATE_LABELS[prev]) || prev;
+    show.ok("已取消「" + label + "」: " + target.carNum);
+    try {
+        const pm = window.pluginManager;
+        if (target.$box && target.$box.length) {
+            const lpp = (pm && pm.getBean) ? pm.getBean("ListPagePlugin") : null;
+            if (lpp && "function" == typeof lpp._jvRepaintCardStatus) lpp._jvRepaintCardStatus(target.$box, target.carNum, "");
+        } else if (window.isDetailPage) {
+            const dpb = (pm && pm.getBean) ? pm.getBean("DetailPageButtonPlugin") : null;
+            if (dpb && "function" == typeof dpb.showStatus) dpb.showStatus(target.carNum);
+            jvStripStatusFromLinks(target.carNum);
+        } else {
+            jvStripStatusFromLinks(target.carNum);
+        }
+    } catch (e) {}
+    try { window.refresh(); } catch (e) {}
+    return 1;
 }
 async function jvComboStart(){
   jvComboBus.clear();
@@ -15781,7 +15889,28 @@ class ListPagePlugin extends BasePlugin {
        此处不碰 display/visibility（避免与轮次竞态互相踩踏）。 */
     _jvRepaintCardStatus($box2, carNum2, status) {
         try {
-            if (!$box2 || !$box2.length || !carNum2 || !status) return 0;
+            if (!$box2 || !$box2.length || !carNum2) return 0;
+            /* 批 B-2（200 §8）：status 为空串＝「取消标识」的反向绘制。旧实现在这里直接 return 0，
+               清了库角标也不会消失，必须补一条显式清空路径；派生屏蔽的角标只有 filter 一种来源，
+               真清空时一并摘掉，未清空时由下一轮轮末自愈重画（_paintStatusTag 里 filter 仍会重绘）。 */
+            if (!status) {
+                try { $box2.find(".status-tag").remove(); } catch (e) {}
+                try {
+                    const key = (function (x) { try { return String(jvCarCodeKey(x)); } catch (e) { return String(x); } })(carNum2);
+                    $box2.find(".jv-link[data-jv-code], .jv-title-link[data-jv-code]").each(function () {
+                        try {
+                            const a = this, c = String(a.getAttribute("data-jv-code") || "");
+                            if (!c || key !== String(jvCarCodeKey(c))) return;
+                            a.setAttribute("data-jv-status", "");
+                            a.setAttribute("data-jv-state-icon", "");
+                            const ic = a.querySelector ? a.querySelector(".jv-state-icon") : null;
+                            if (ic && ic.parentNode) ic.parentNode.removeChild(ic);
+                        } catch (e) {}
+                    });
+                } catch (e) {}
+                try { if (window.__jvStatusMap) window.__jvStatusMap.delete(carNum2); } catch (e) {}
+                return 1;
+            }
             const map = {
                 filter: TAG_STYLES.IS_FILTERED,
                 noRes: TAG_STYLES.IS_NO_RES,
@@ -17590,6 +17719,15 @@ class SettingPlugin extends BasePlugin {
                                 </span>
                                 <div class="form-content">
                                 <input class="jv-combo-input" data-combo-key="comboCopyTripleHotKey" data-default-combo="zz" placeholder="录入连击键,如 ss">
+                                </div>
+                                </div>
+                                
+                                <div class="setting-item jv-combo-item">
+                                <span class="setting-label">
+                                <span data-tip="连击两键,如 ll; 先把鼠标悬浮到封面(详情页直接按)，只清除该影片当前显示的那一个标识；关键词/规则/演员等派生屏蔽不在库内，无法取消">❓ </span> 🧹 取消当前标识(仅清当前态):
+                                </span>
+                                <div class="form-content">
+                                <input class="jv-combo-input" data-combo-key="comboClearStatusHotKey" data-default-combo="ll" placeholder="录入连击键,如 ss">
                                 </div>
                                 </div>
                                 
