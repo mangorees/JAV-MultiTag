@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.6-test.4
+// @version 3.2.6-test.5
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -232,7 +232,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.6-test.4";
+    return "3.2.6-test.5";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1105,7 +1105,37 @@ const SITE_ADAPTERS = [
     tagSel: 'div.tags', toolBoxAnchor: 'div.tags', detailBtnAnchor: 'h5.title', navSelector: 'nav.navbar.is-fixed .navbar-end',
     /* V2.8.0 层2 2-C：番号（FC2PPV5008078）在 h5.title > a 的文本里，div.tags 是更下方的标签胶囊区。 */
     codeAnchor: 'h5.title',
-    extraPlugins: ['CoverButtonPlugin'] }
+    extraPlugins: ['CoverButtonPlugin'] },
+  /* V3.5.0 批C（用户 m04336「A方案」/ 200 号方案 §14.1 L1–L3）：fc2cmadb 由轻量站升为第 9 个样板站。
+     为什么升：本站是 FC2 番号的「终点站」（FC2 跳转模板默认就指向 /articles/${code}），
+     但此前只在 JV_LIGHT_SITE_HOSTS，只有文本链化 + 六态单键 + EMBY 标记，
+     既没有封面角标、也没有详情页六钮组，用户在站内看不到任何六态标识。
+     选择器全部来自实站抓取（_work/fc2c_live_dom.html 323KB / _work/fc2c_detail.html 228KB）：
+     - 主列表容器 div.flex.flex-wrap.bg-base-100.p-2 全文唯一 1 处，内含 30 张卡；
+       card-sm 全文 40 个 = 30 主列 + 10 轮播 swiper-slide，故 itemSelector 用 div.card.card-sm
+       会连轮播一起命中 —— 这里用「主列表容器内」语义靠 boxSelector 承载，itemSelector 保持 div.card.card-sm
+       与站内卡片类名一致（doFilter 以 boxSelector 为根取卡，轮播在容器外）。
+     - 主列表封面是懒加载占位 span.object-contain（静态 HTML 里 <img> 计数 0，只有轮播区有 img），
+       故 coverImgSelector 写 'figure img, figure span.object-contain'，两条都认。
+     - 卡内角标 span.absolute.top-0.left-0 是裸数字（5022244），番号真源是 href 的 /articles/<数字>，
+       统一派生为 FC2-PPV-<数字>（与 fd2ppv :998 同口径，修掉 pickCode 返回 "W-276" 的错号）。
+     - 详情页 /^\/articles\/\d{3,9}\/?$/；/articles/latest、/ranking、/bookmark-ranking、/sale/<区间>
+       都是列表/非作品页，必须显式排除，否则详情六钮会挂到列表页上。
+     - 站内无 magnet: 链接（静态 HTML 0 次），L3 磁力走 MagnetHub 站外三引擎；
+       番号恒为 FC2 形态，故 B12「打开待鉴定」必须注册 Fc2Plugin，否则调 getBean 拿 undefined 会 TypeError。
+     - L4 卡片重建不做（与站点既有 UI 冲突，用户已同意不做）。 */
+  { id: 'fc2cmadb', test: function(h){ return h.indexOf('fc2cmadb') !== -1; },
+    selectors: { boxSelector: 'div.flex.flex-wrap.bg-base-100.p-2', itemSelector: 'div.card.card-sm', coverImgSelector: 'figure img, figure span.object-contain', requestDomItemSelector: 'div.card.card-sm', nextPageSelector: 'div.join a[href*="?page="], a.join-item[href*="?page="]' },
+    isDetail: function(h){ var p = new URL(h, window.location.href).pathname; return /^\/articles\/\d{3,9}\/?$/.test(p); },
+    isList: function(h){ var p = new URL(h, window.location.href).pathname; if (/^\/articles\/\d{3,9}\/?$/.test(p)) return false; return document.querySelectorAll('div.card.card-sm').length > 0; },
+    cardCarNum: function($b, h){ var c = ''; $b.find('a[href*="/articles/"]').each(function(){ if (c) return false; var m = /\/articles\/(\d{3,9})(?:[/?#]|$)/.exec($(this).attr('href') || ''); if (m) c = 'FC2-PPV-' + m[1]; }); if (c) return c; var m2 = /(\d{6,8})/.exec($b.find('span.absolute.top-0.left-0').first().text() || ''); return m2 ? 'FC2-PPV-' + m2[1] : ''; },
+    detailCarNum: function(h){ var m = /\/articles\/(\d{3,9})(?:[/?#]|$)/.exec(new URL(h, window.location.href).pathname); return m ? 'FC2-PPV-' + m[1] : ''; },
+    tagSel: 'h2.card-title', toolBoxAnchor: 'h2.card-title', detailBtnAnchor: 'h1', navSelector: 'header nav, header',
+    otherSiteAnchor: 'h1',
+    /* 番号本体在标题链接文本里（h2.card-title > a），六态徽标按 jvTitleCodeRe 切口插入；
+       标题里没有 FC2-PPV 字样时走 _paintStatusTag 的 insertAfter 兜底，角标仍会出现在标题右侧。 */
+    codeAnchor: 'h2.card-title',
+    extraPlugins: ['MagnetHubPlugin', 'Fc2Plugin'] }
 ];
 const activeAdapter = SITE_ADAPTERS.find(function(a){ return a.test(currentHref); }) || null;
 const isNewSite = !!activeAdapter;
@@ -1115,7 +1145,7 @@ const isNewSite = !!activeAdapter;
    不加 V2 六态单键与 19 个 showXxxHotKey、不加设置入口/鉴定记录入口、不加发行日期。
    fc2 以更名后的 fc2cmadb.com 为准（JEL 里的 fc2ppvdb.com 已废弃）。 */
 const JV_LIGHT_SITE_HOSTS = Object.freeze([
-    "javlibrary.com", "jinjier.art", "fc2cmadb.com", "manko.fun",
+    "javlibrary.com", "jinjier.art", "manko.fun",
     "sehuatang.net", "u3c3.com", "u9a9.com"
 ]);
 const isLightSite = (function () {
@@ -1472,7 +1502,8 @@ const JV_LIGHT_SITE_NAV_SEL = Object.freeze({
     "sehuatang.net": ".nv-nav, .mn > .nv",
     "u3c3.com": ".navbar, .nav",
     "u9a9.com": ".navbar, .nav",
-    "fc2cmadb.com": "",      // SPA 无语义 header，走右上角悬浮
+    /* V3.5.0 批C：fc2cmadb 已升为第 9 个 SITE_ADAPTER，导航锚点改由 adapter.navSelector
+       （'header nav, header'）提供，故这里移除轻量站映射项。 */
     "manko.fun": "",         // 未抓取到导航结构，走右上角悬浮
     "javlibrary.com": ".navbar, .nav"
 });
@@ -1635,10 +1666,13 @@ function jvEnsureNewSiteEntries() {
    所以这里自建一套最小绑定：不做站点选择器表，以「鼠标最后悬停的 <img>」为当前目标，
    番号优先取同卡片已被链接化的 [data-jv-code]，退化再从 alt / 链接文本 / 图片地址里提。
    只对勾选了 L2 的四站绑定（javlibrary / jinjier / fc2cmadb / manko），其余三站维持只做 L3+L4。 */
+/* V3.5.0 批C：fc2cmadb 已升为第 9 个 SITE_ADAPTER（见 SITE_ADAPTERS 末项），
+   不再是轻量站，故这里移除它的登记。六个单键改由 ListPagePlugin.bindListPageHotKey
+   走新站通道绑定（coverImgSelector 与 cardCarNum 都已在 adapter 内声明），
+   与原先 jvBindLightSiteHotKey 的 L2 通道二选一，不会双绑双触发。 */
 const JV_LIGHT_SITE_L2_HOSTS = Object.freeze({
     "javlibrary.com": 1,
     "jinjier.art": 1,
-    "fc2cmadb.com": 1,
     "manko.fun": 1
 });
 function jvLightSiteIsL2() {

@@ -136,10 +136,13 @@ console.log("=== 三、2-C 番号落点扩链 ===");
     const seg = t.slice(i, j);
     ok("C2-" + parts[0] + " 声明 codeAnchor", seg.indexOf("codeAnchor: '" + parts[1] + "'") >= 0, seg.slice(0, 80));
   });
-ok("C2-5 四个 adapter 之外没有第五个 codeAnchor",
-  countOf("codeAnchor: '") === 4);
-ok("C2-6 SITE_ADAPTERS 的 id 仍是 8 个（没增删站点）",
-  (t.match(/\{ id: '[A-Za-z0-9]+', test: function/g) || []).length === 8,
+/* V3.5.0 批C：fc2cmadb 升为第 9 个 adapter，故 codeAnchor 声明数 4→5、id 数 8→9。
+   原契约「没有第五个 codeAnchor」的意图是「2-C 扩链只覆盖已获批的那几个站」，
+   新编号同样只允许已获批站点，adapter 数量变化本身不构成回退。 */
+ok("C2-5 已获批 adapter 的 codeAnchor 声明为 5 个（V3.5.0 批C 增 fc2cmadb）",
+  countOf("codeAnchor: '") === 5);
+ok("C2-6 SITE_ADAPTERS 的 id 是 9 个（V3.5.0 批C 增 fc2cmadb）",
+  (t.match(/\{ id: '[A-Za-z0-9]+', test: function/g) || []).length === 9,
   String((t.match(/\{ id: '[A-Za-z0-9]+', test: function/g) || []).length));
 const inj = sliceBetween("function jvInjectCard(", "function jvDetailLinkEnsure(");
 ok("C2-7 jvInjectCard 先算 codeHost", /const codeHost = \(isNewSite && activeAdapter && activeAdapter\.codeAnchor && el\.querySelector\) \? el\.querySelector\(activeAdapter\.codeAnchor\) : null;/.test(inj));
