@@ -81,8 +81,14 @@ ok("A2-3 建表用 Status_* 常量而非字面量字符串",
     .every(function (k) { return snapshotRegion().indexOf("sets[" + k + "] = new Set();") >= 0; }));
 ok("A2-4 Set 键与 doFilter 同口径（jvCarCodeKey）",
   snapshotRegion().indexOf("sets[statusKey].add(jvCarCodeKey(item.carNum));") >= 0);
-ok("A2-5 一次构建整页复用（幂等守卫 + 构建中守卫）",
-  /if \(__jvStatusSnapshot \|\| __jvStatusSnapshotBuilding\) return;/.test(t));
+ok("A2-5 一次构建整页复用（单飞守卫 + 库代次守卫）",
+  /* 批A/A1（2026-12-10）口径变更：快照不再「建过就一直用」，改为按库代次失效重建。
+     原来的字面量 /if \(__jvStatusSnapshot \|\| __jvStatusSnapshotBuilding\) return;/
+     锁的是旧实现形态；现在要求两条守卫同时存在——
+     ① 构建中守卫（单飞，语义不变）：if (__jvStatusSnapshotBuilding) return;
+     ② 代次守卫（新鲜判定）：快照存在 **且** __jvStatusSnapshotRev === __jvListRev 才早退。 */
+  /if \(__jvStatusSnapshotBuilding\) return;/.test(t) &&
+  /if \(__jvStatusSnapshot && __jvStatusSnapshotRev === __jvListRev\) return;/.test(t));
 ok("A2-6 查询按 JV_STATUS_MERGE_ORDER 走，不硬写顺序",
   sliceBetween("function jvStatusSnapshotGet(code) {", "function jvRefreshGlobalStatus()").indexOf("JV_STATUS_MERGE_ORDER.length") >= 0);
 ok("A2-7 快照在 jvRestoreLinks 里同批清空",

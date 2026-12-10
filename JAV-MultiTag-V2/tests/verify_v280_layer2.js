@@ -82,7 +82,8 @@ ok("A2-3 建表用 Status_* 常量而非字面量字符串",
 ok("A2-4 Set 键与 doFilter 同口径（jvCarCodeKey）",
   snapshotRegion().indexOf("sets[statusKey].add(jvCarCodeKey(item.carNum));") >= 0);
 ok("A2-5 一次构建整页复用（幂等守卫 + 构建中守卫）",
-  /if \(__jvStatusSnapshot \|\| __jvStatusSnapshotBuilding\) return;/.test(t));
+  /if \(__jvStatusSnapshotBuilding\) return;/.test(t) &&
+    /if \(__jvStatusSnapshot && __jvStatusSnapshotRev === __jvListRev\) return;/.test(t));
 ok("A2-6 查询按 JV_STATUS_MERGE_ORDER 走，不硬写顺序",
   sliceBetween("function jvStatusSnapshotGet(code) {", "function jvRefreshGlobalStatus()").indexOf("JV_STATUS_MERGE_ORDER.length") >= 0);
 ok("A2-7 快照在 jvRestoreLinks 里同批清空",

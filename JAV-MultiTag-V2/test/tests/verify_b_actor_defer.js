@@ -157,7 +157,7 @@ console.log("=== 七、版本 ===");
 const ver = (t.match(/\/\/ @version\s+([0-9][^\s]*)/) || [])[1] || "";
 const retVer = (t.match(/return "([0-9][0-9.]*(?:-test\.\d+)?)";/) || [])[1] || "";
 eq("头部 @version 与 jvProfVersion() 返回值一致", retVer, ver);
-ok("版本已递进（正式 3.2.6 / 探索线 test.18+）", ver === "3.2.6" || /^3\.2\.5-test\.(1[89]|[2-9]\d)$/.test(ver), "ver=" + ver);
+ok("版本已递进（正式 3.2.6 / 探索线 3.2.6-test.N）", ver === "3.2.6" || /^3\.2\.6-test\.([1-9]\d*)$/.test(ver) || /^3\.2\.5-test\.(1[89]|[2-9]\d)$/.test(ver), "ver=" + ver);
 
 console.log("");
 console.log("B 线门：pass=" + pass + " fail=" + fail);

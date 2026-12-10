@@ -1790,7 +1790,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **未做·边界**
 - **历史六态在 A 组仍显示 `⚪`**：R-21 只搬 `setting`，不搬 `car_list`（43109 条）。`jv_sync_delta` 是增量协议、需要本地基线，新 origin 无基线故不生效。全量搬运会影响性能与合并语义，**留待用户另行决定**。
-- **A 组 6 域只做到「能出链」**，未做识别率达标考核：`javlibrary.com` 被 Cloudflare 人机验证拦（`Ray ID: a606190c1d4d29a5`）、`v.anxia.com` 域名已不存在（DNS 不存在）、`fc2cmadb.com` 列表无 `FC2-PPV-xxxxxxx` 形态、`sehuatang.net` 首页有 1 处误判 `at 2026` → `AT-2026`（页脚时间戳）。
+- **A 组 6 域只做到「能出链」**，未做识别率达标考核：`javlibrary.com` 被 Cloudflare 人机验证拦（`Ray ID: a606190c1d4d29a5`）、`v.anxia.com` 域名已不存在（DNS 不存在；站点已下线，2026-12 确认）、`fc2cmadb.com` 列表无 `FC2-PPV-xxxxxxx` 形态、`sehuatang.net` 首页有 1 处误判 `at 2026` → `AT-2026`（页脚时间戳）。
 - **WebDAV 全链路未验**：`webDavUrl` 为空且参考资料目录下无凭据文件，无法构造真实备份/清理。
 - **批 4「自动删除云端备份」仍待用户单独确认**：`enableAutoBackup` 出厂 `NO`，代码就位但破坏性行为默认不运行。
 
@@ -1877,7 +1877,7 @@ tests/verify_emby_dup.js                   → PASS 101 → 118
 
 **变更**
 - **#12 A 组 7 域补 JEL 级轻量功能**（058 §1J.2 / §1J.3 / §1J.4）：
-  - 头部 `@match` **13 条 → 28 条**，新增 A 组 15 条：`www.javlibrary.com` / `javlibrary.com`、`jinjier.art` / `www.jinjier.art`、`fc2cmadb.com` / `www.fc2cmadb.com`、`manko.fun` / `www.manko.fun`、`v.anxia.com`、`sehuatang.net` / `www.sehuatang.net`、`u3c3.com` / `www.u3c3.com`、`u9a9.com` / `www.u9a9.com`。fc2 取**更名后的** `fc2cmadb.com`；JEL 配置里写的旧名 `fc2ppvdb.com` 已废弃，未进 `@match`。
+  - 头部 `@match` **13 条 → 28 条**，新增 A 组 15 条：`www.javlibrary.com` / `javlibrary.com`、`jinjier.art` / `www.jinjier.art`、`fc2cmadb.com` / `www.fc2cmadb.com`、`manko.fun` / `www.manko.fun`、`v.anxia.com`（站点已下线，2026-12 确认）、`sehuatang.net` / `www.sehuatang.net`、`u3c3.com` / `www.u3c3.com`、`u9a9.com` / `www.u9a9.com`。fc2 取**更名后的** `fc2cmadb.com`；JEL 配置里写的旧名 `fc2ppvdb.com` 已废弃，未进 `@match`。
   - 新增 `JV_LIGHT_SITE_HOSTS`（8 个域）与 `isLightSite` 判定（同域或子域命中；`isNewSite` / `isJavDb` / `isJavBus` 一律先判 `false`，已有站点不会被误判成轻量站）。
   - **`SITE_ADAPTERS` 保持 6 个不变**（058 §1J.4 条款1：补站 ≠ 给每站写 V2 全功能适配器）。不建 `boxSelector`/`itemSelector`、不做详情页判定、不做卡片描边全套、不加六态单键与 19 个 `showXxxHotKey`、不加设置入口/鉴定记录入口、不加发行日期、不加封面换源/识图/字幕/磁力 hub、不加 #4 悬停预览。
   - 新增轻量文本层三函数：`jvLinkifyLightTextNode`（用 `jvTitleCodeRe` 定位文本节点里的番号，`document.createDocumentFragment()` 三段拼装后 `node.parentNode.replaceChild(frag, node)` 就地替换，照 JEL `handleTextNode`/`replaceCodeWithLink` 形态，产出 `a.jv-title-link.jv-light-link` + `data-jv-light-link="1"` 哨兵）、`jvLinkifyLightRoot`（整页 TreeWalker，跳过 `a/script/style/textarea/input/select/option/title/noscript` 父节点、跳过 `>300` 字符与无 ASCII 字母的文本）、`jvLinkifyLightPage`（受 `jvRenderGateOpen()` 与 `isLightSite` 双重门禁）。
