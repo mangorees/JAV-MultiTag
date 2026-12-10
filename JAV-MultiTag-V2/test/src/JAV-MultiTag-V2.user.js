@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.6-test.2
+// @version 3.2.6-test.3
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -232,7 +232,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.6-test.2";
+    return "3.2.6-test.3";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -4851,6 +4851,16 @@ function jvMountStateIcon(anchor) {
         if (!anchor || !anchor.parentNode) return null;
         const icon = anchor.getAttribute("data-jv-state-icon") || "";
         if (!icon) return null;
+        /* 批2（200 §7，用户 m02396「封面角标与番号后小图标必须一起管」）：
+           屏蔽态开关关闭时不挂小图标；但详情页必须能看见并操作当前态，那里不受此开关约束。
+           判据用 data-jv-status（屏蔽态五兄弟在 jvStatusFromTag 里统一归到 "filter"）。 */
+        if (!window.isDetailPage
+            && "filter" === String(anchor.getAttribute("data-jv-status") || "")
+            && !jvFilteredStateTagEnabled()) {
+            const _stale = (typeof anchor.querySelector === "function") ? anchor.querySelector(".jv-state-icon") : null;
+            if (_stale && _stale.parentNode) _stale.parentNode.removeChild(_stale);
+            return null;
+        }
         /* R-22（m04457，对齐 JEL 的 addIcon）：六态牌子必须挂进番号链接内部。
            以前挂成 anchor 的兄弟节点，磁链站（sukebei / u3c3）标题是一整段长文本时，
            牌子会被排到整段标题末尾甚至挤出可视区；挂进链接内部才永远紧贴番号。 */
@@ -5752,6 +5762,13 @@ function jvModPressed(e, name) {
     if (name === "alt") return !!(e && e.altKey);
     if (name === "meta") return !!(e && e.metaKey);
     return !!(e && (e.ctrlKey || e.metaKey)); // ctrl（默认，含 meta 兼容）
+}
+/* 批2（200 §7，用户 m02396 裁定「封面角标与番号后小图标一起管」）：
+   屏蔽态角标总开关。`sv` 传设置对象（列表循环里手头就有 settings）；不传则读启动期缓存。
+   默认 NO ⇒ 屏蔽态不画角标；该项与 showFilterItem 那一族正交：那一族管整卡显隐，这一项只管画不画角标。 */
+function jvFilteredStateTagEnabled(sv) {
+    const s = (sv && "object" == typeof sv) ? sv : (__jvLinkSettingCache || {});
+    return jvCfgTruthy(s.showFilteredStateTag);
 }
 function jvStatusFromTag(tag) {
     if (!tag) return "";
@@ -15283,6 +15300,9 @@ class ListPagePlugin extends BasePlugin {
             showHasWatchItem: (null == settingObj ? void 0 : settingObj.showHasWatchItem) ?? YES,
             showWaitDownItem: (null == settingObj ? void 0 : settingObj.showWaitDownItem) ?? YES,
             showAllItem: (null == settingObj ? void 0 : settingObj.showAllItem) ?? NO,
+            /* 批2（200 §7，用户 m02396 裁定）：屏蔽态角标独立开关，默认 NO＝屏蔽态一律不画角标。
+               与上面 showXxxItem 那一族语义不同：那一族管「整张卡片显不显示」，这一项只管「角标/小图标画不画」。 */
+            showFilteredStateTag: (null == settingObj ? void 0 : settingObj.showFilteredStateTag) ?? NO,
             tagPosition: (null == settingObj ? void 0 : settingObj.tagPosition) || "rightTop",
             movieShowType: (null == settingObj ? void 0 : settingObj.movieShowType) || "hide"
         };
@@ -15617,6 +15637,13 @@ class ListPagePlugin extends BasePlugin {
            tag.text 为空（该卡在库里没有任何状态）时保持旧行为：把残留徽标摘掉、不重建。
            轮末自愈扫描调用本方法前已先判「库里确实有状态」，不会误删。 */
         if (!tag || !tag.text) {
+            $box2.find(".status-tag").remove();
+            return 0;
+        }
+        /* 批2（200 §7，用户 m02396）：屏蔽态角标独立开关。五个屏蔽态统一由 jvStatusFromTag 归到 "filter"，
+           默认 NO ⇒ 命中屏蔽就不画角标（卡片显隐仍由 showFilterItem 那一族决定，互不影响）。
+           在这里前置判断即可覆盖全部三条绘制路径（逐卡 / 轮末自愈 / 单卡重绘）——它们都只经本方法。 */
+        if (!jvFilteredStateTagEnabled(settings) && "filter" === jvStatusFromTag(tag)) {
             $box2.find(".status-tag").remove();
             return 0;
         }
@@ -17721,6 +17748,7 @@ class SettingPlugin extends BasePlugin {
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">已观看${showHasWatchItemHotKey ? `(${showHasWatchItemHotKey})` : ""}: </span><input type="checkbox" id="showHasWatchItem" class="mini-switch"><br/>
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">暂无资源${showNoResourceItemHotKey ? `(${showNoResourceItemHotKey})` : ""}: </span><input type="checkbox" id="showNoResourceItem" class="mini-switch"><br/>
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">待下载${showWaitDownItemHotKey ? `(${showWaitDownItemHotKey})` : ""}: </span><input type="checkbox" id="showWaitDownItem" class="mini-switch"><br/>
+                            <span data-tip="只管角标/番号后小图标画不画，不影响卡片是否隐藏（卡片显隐看上面各项）" style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">显示屏蔽态角标: </span><input type="checkbox" id="showFilteredStateTag" class="mini-switch"><br/>
                         </div>
                     </div>
                     <div class="setting-item">
@@ -18229,6 +18257,8 @@ class SettingPlugin extends BasePlugin {
         $("#showHasWatchItem").prop("checked", !settingObj.showHasWatchItem || settingObj.showHasWatchItem === YES);
         $("#showNoResourceItem").prop("checked", !settingObj.showNoResourceItem || settingObj.showNoResourceItem === YES);
         $("#showWaitDownItem").prop("checked", !settingObj.showWaitDownItem || settingObj.showWaitDownItem === YES);
+        /* 批2：默认 NO（屏蔽态不画角标），故用「显式等于 YES」口径，不沿用上面 !x || 的半开语义。 */
+        $("#showFilteredStateTag").prop("checked", !!settingObj.showFilteredStateTag && settingObj.showFilteredStateTag === YES);
         $("#showFilterItem").on("change", (async event => {
             let showFilterItem = $("#showFilterItem").is(":checked") ? YES : NO;
             await storageManager.saveSettingItem("showFilterItem", showFilterItem);
@@ -18267,6 +18297,20 @@ class SettingPlugin extends BasePlugin {
         $("#showWaitDownItem").on("change", (async event => {
             let showWaitDownItem = $("#showWaitDownItem").is(":checked") ? YES : NO;
             await storageManager.saveSettingItem("showWaitDownItem", showWaitDownItem);
+            window.refresh();
+        }));
+        /* 批2（200 §7，用户 m02396）：屏蔽态角标开关。与上面几项不同——上面那族改的是「整张卡片显不显示」，
+           本项只决定角标/番号后小图标画不画，卡片显隐不受影响。所以这里不就发 window.refresh() 了事：
+           就地跑一轮 doFilter（settings 在 doFilter 里重新组装，_paintStatusTag 的前置判断即按新值生效），
+           屏蔽态卡片原地补回/抹掉角标，不必等下一轮交互。refresh() 仍然要发，让对端标签页也跟上。
+           详情页不受本开关影响（jvMountStateIcon 对 window.isDetailPage 直接放行），故无非列表站分支。 */
+        $("#showFilteredStateTag").on("change", (async event => {
+            const showFilteredStateTag = $("#showFilteredStateTag").is(":checked") ? YES : NO;
+            await storageManager.saveSettingItem("showFilteredStateTag", showFilteredStateTag);
+            const listPagePlugin = window.pluginManager.getBean("ListPagePlugin");
+            if (listPagePlugin && typeof listPagePlugin.doFilter === "function") {
+                try { await listPagePlugin.doFilter(); } catch (e) {}
+            }
             window.refresh();
         }));
         const $otherCheckboxes = $("#showFilterItem, #showFilterActorItem, #showFilterKeywordItem, #showFavoriteItem, #showHasDownItem, #showHasWatchItem, #showNoResourceItem, #showWaitDownItem"), updateOtherCheckboxesState = () => {
