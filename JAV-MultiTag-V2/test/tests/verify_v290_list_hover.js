@@ -54,8 +54,16 @@ ok("L3-2 想看 / 删除 / 存入清单三项都走 fromList: true 的列表页�
   runBody.indexOf('jvActWantWatch({ videoId: t.videoId, fromList: true })') >= 0 &&
   runBody.indexOf('jvActDelete({ videoId: t.videoId, reviewId: t.reviewId, fromList: true })') >= 0 &&
   runBody.indexOf("jvActOpenSaveListList(t.videoId)") >= 0);
-ok("L3-3 磁链搜索在列表页明确不支持（列表页没有磁链数据源）",
-  runBody.indexOf("磁链搜索只在详情页可用") >= 0);
+/* V3.5.0 改口径：209 §1.2(e) 明确解除「磁链仅详情页」硬拦，列表页用悬停卡番号开同一弹层。 */
+ok("L3-3 磁链在列表页可用：硬拦已解除，走悬停卡番号开弹层（209 §1.2(e)）",
+  runBody.indexOf("磁链搜索只在详情页可用") < 0 &&
+  runBody.indexOf('if (action === "magnet" && __jvMagnetLayer !== null) return jvActMagnetToggle();') >= 0 &&
+  runBody.indexOf("return jvActMagnetToggle(tm.carNum);") >= 0);
+ok("L3-4 列表页磁链不解析 vid、不发搜索请求（弹层只需要番号）",
+  runBody.indexOf('const tm = await jvActTargetFromHover();') >= 0 &&
+  runBody.indexOf("jvActMagnetToggle(tm.carNum)") > runBody.indexOf('if (action === "magnet") {\n        /* 列表页'));
+ok("L3-5 详情页磁链仍从页面取号，二次按键关闭走同一状态位",
+  runBody.indexOf("jvActMagnetToggle(jvActDetailCarNum())") >= 0);
 console.log("=== 四、自建清单浮层的三条关闭路径（Q-2 补齐） ===");
 const saveList = grab("async function jvActOpenSaveListList(videoId) {");
 ok("L4-1 点遮罩关（shadeClose）",

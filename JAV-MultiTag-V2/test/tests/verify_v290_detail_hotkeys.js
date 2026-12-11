@@ -76,7 +76,7 @@ ok("D5-2 磁链弹层补 Esc 关（进 setupEscClose 栈）",
 ok("D5-3 弹层 end 回调清引用（用户点 X 关也不会留脏 index）",
   magnetBody.indexOf("end: () => { __jvMagnetLayer = null; }") >= 0);
 ok("D5-4 再按一次同一快捷键关闭（jvActMagnetToggle 先关旧 layer）",
-  grab("function jvActMagnetToggle() {").indexOf('if (__jvMagnetLayer !== null)') >= 0);
+  grab("function jvActMagnetToggle(carNum) {").indexOf('if (__jvMagnetLayer !== null)') >= 0);
 ok("D5-5 磁力弹窗 layer.open 带 shadeClose（FC2 独立弹窗已于 2.9.14 死码清理删除，改验详情页那份）",
   sliceBetween('__jvMagnetLayer = layer.open({', 'utils.setupEscClose(__jvMagnetLayer)').indexOf("shadeClose: !0") >= 0);
 ok("D5-6 详情页原生按钮回调只透传番号，弹层逻辑单一实现在 jvOpenMagnetLayer（不复制两份）",
@@ -86,8 +86,12 @@ const runBody = grab("async function jvActRun(action) {");
 ok("D6-1 唯一分派器按 want / delete / savelist / magnet 路由",
   runBody.indexOf('action === "want"') >= 0 && runBody.indexOf('action === "delete"') >= 0 &&
   runBody.indexOf('action === "savelist"') >= 0 && runBody.indexOf('action === "magnet"') >= 0);
-ok("D6-2 磁链只在详情页可用，列表页给明确提示",
-  runBody.indexOf('if (!isDetail) { show.info("磁链搜索只在详情页可用");') >= 0);
+/* V3.5.0 改口径（209 §1.2(e)）：磁链不再限定详情页，列表页用悬停卡番号开同一弹层；
+   原「列表页给明确提示」的硬拦已解除，改验「列表页磁链不发搜索请求、无目标时明确报错」。 */
+ok("D6-2 磁链列表页可用：硬拦已解除，无悬停目标时明确报错不空转",
+  runBody.indexOf("磁链搜索只在详情页可用") < 0 &&
+  runBody.indexOf("没有可操作的目标影片（鼠标先悬浮到封面上）") >= 0 &&
+  runBody.indexOf("return jvActMagnetToggle(tm.carNum);") >= 0);
 ok("D6-3 列表页没悬停目标时不发请求，直接报错返回",
   runBody.indexOf("没有可操作的目标影片（鼠标先悬浮到封面上）") >= 0);
 ok("D6-4 悬停记录用 document 级委托，不给每张卡挂 listener",

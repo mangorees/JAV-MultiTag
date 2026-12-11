@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.5.0-test.1
+// @version 3.5.0-test.4
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -232,7 +232,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.5.0-test.1";
+    return "3.5.0-test.4";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1013,6 +1013,14 @@ const SITE_ADAPTERS = [
     extraPlugins: ['OtherSitePlugin', 'MagnetHubPlugin', 'Fc2Plugin'] },
   { id: 'sukebei', test: function(h){ return h.indexOf('sukebei') !== -1; },
     selectors: { boxSelector: '.torrent-list tbody', itemSelector: '.torrent-list tbody tr', coverImgSelector: '.jv-sukebei-no-cover', requestDomItemSelector: '.torrent-list tbody tr', nextPageSelector: 'ul.pagination li.next > a' },
+    /* 3.5.0-test.3（用户 m28833 方案 A，真机 T3 取证）：本站是种子表格，**没有封面图** ——
+       实测 `table tbody tr` = 75、行内 img = 75 但全是站方分类图标（/static/img/icons/sukebei/*.png）。
+       而封面六态键的悬停委托绑在 coverImgSelector 上，故 `.jv-sukebei-no-cover` 命中 0 个、
+       `$currentImage` 恒 null，六态键在本站根本没有触发路径（实测悬停 YMDS-305 标题按 x → 库内无记录）。
+       解法：给适配器加一个**独立的悬停锚点**，只供六态键取卡用，不动 coverImgSelector
+       （后者还供封面换源 replaceHdImg / 大图预览 ImageHoverPreview，本站本就无图可换）。
+       锚点选 `td:nth-child(2) a` —— 与 cardCarNum 同一列同一个 <a>，标题链接唯一且每行都有。 */
+    hotkeyHoverSelector: 'td:nth-child(2) a',
     isDetail: function(h){ return /\/view\/\d+/.test(new URL(h, window.location.href).pathname); },
     isList: function(h){ return document.querySelectorAll('.torrent-list tbody tr').length > 0 && !/\/view\/\d+/.test(new URL(h, window.location.href).pathname); },
     cardCarNum: function($b, h){ return siteExtractCode($b.find('td:nth-child(2) a').first().attr('title') || $b.find('td:nth-child(2)').first().text() || ''); },
@@ -6063,6 +6071,24 @@ function jvActCsrf() {
     } catch (e) { return ""; }
 }
 
+/* ---- 未登录识别（V3.5.0-test.4）----
+   javdb 对写接口【不】返回 401/302，而是回 HTTP 200 + 一句「请弹登录框」的 JS，
+   或整页登录页 HTML。只要按状态码判成功，就会把「没登录」读成「已成功」：
+   真机实证——未登录点「想看」→ 站点弹 openAuthModal，脚本却提示「已标记想看」。
+   判定只读正文特征，不额外发请求（不碰站点，符合 AGENTS.md §9 C-6）。 */
+function jvAuthWallReason(text) {
+    if (typeof text !== "string" || !text) return "";
+    const s = text.trim();
+    if (!s) return "";
+    /* 形态一：极短的「请弹登录框」脚本片段（站方实测 86 字节）。 */
+    if (s.length <= 512 && /openAuthModal|location\.href\s*=\s*["']?\/login/i.test(s)) return "not-logged-in";
+    /* 形态二：整页 HTML 且带登录表单/登录标题（未登录访问受限页时站点直接回登录页）。 */
+    if (/^\s*</.test(s) && /<html|<!doctype/i.test(s) && /(name=["']user-session|id=["']login|action=["']\/login|<title>[^<]*登(入|录))/i.test(s)) return "not-logged-in";
+    return "";
+}
+/* 三处写操作调用点共用同一句提示，避免各自编文案。 */
+function jvActAuthWallMsg() { return "javdb 未登录，请先登录后再操作"; }
+
 /* 页内 fetch：走浏览器自己的出口 IP，不引入任何新代理/新域名（098 §5.5 性能红线同款理由）。 */
 async function jvActFetch(url, method, body, extraHeaders) {
     const headers = Object.assign({
@@ -6085,6 +6111,12 @@ async function jvActFetch(url, method, body, extraHeaders) {
     const text = await resp.text();
     let json = null;
     try { json = JSON.parse(text); } catch (e) { json = null; }
+    /* V3.5.0-test.4：HTTP 2xx 不等于业务成功——javdb 未登录时回 200 + 登录弹框 JS，
+       故在 2xx 之上叠一层「正文是不是登录墙」判定。 */
+    if (resp.ok) {
+        const reason = jvAuthWallReason(text);
+        if (reason) return { ok: false, status: resp.status, text: text, json: json, reason: reason };
+    }
     return { ok: resp.ok, status: resp.status, text: text, json: json };
 }
 
@@ -6196,6 +6228,10 @@ async function jvActFetchCross(path, method, body, extraHeaders) {
         let json = null;
         if (raw && typeof raw === "object") json = raw;
         else { try { json = JSON.parse(text); } catch (e) { json = null; } }
+        /* V3.5.0-test.4：gmHttp 对 2xx 一律 resolve，跨站通道原本无条件 ok:true；
+           未登录时站点回的正是 200 + openAuthModal，必须先摘出来再判成功。 */
+        const wall = jvAuthWallReason(typeof raw === "string" ? raw : text);
+        if (wall) return { ok: false, status: 200, text: text, json: json, raw: raw, cross: true, reason: wall };
         return { ok: true, status: 200, text: text, json: json, raw: raw, cross: true };
     } catch (e) {
         const msg = (e && (e.message || e.error)) ? String(e.message || e.error) : String(e || "");
@@ -6290,6 +6326,11 @@ async function jvActWantWatch(opts) {
             "Accept": "text/vnd.turbo-stream.html, text/html, application/xhtml+xml"
         });
         if (r.ok) { show.ok("已标记想看"); return { ok: true, mode: "list-post" }; }
+        /* V3.5.0-test.4：站点未登录时回 200 + 登录弹框，不能报「已标记想看」。 */
+        if (r.reason === "not-logged-in") {
+            show.error(jvActAuthWallMsg());
+            return { ok: false, mode: "list-post-not-logged-in" };
+        }
         /* 常见失败是「已经标记过」/ 限流：提示用户用删除键切换或稍等，不自动重试。 */
         if (r.error && /cooldown/.test(r.error)) {
             show.error("javdb 刚刚限流过，请等一分钟再试");
@@ -6348,6 +6389,11 @@ async function jvActDelete(opts) {
             "Accept": "text/vnd.turbo-stream.html, text/html, application/xhtml+xml"
         });
         if (r.ok) { show.ok("已取消想看"); return { ok: true, mode: "list-delete" }; }
+        /* V3.5.0-test.4：未登录会回 200 + 登录弹框，旧代码落到下面那句「删除失败（HTTP 200）」自相矛盾。 */
+        if (r.reason === "not-logged-in") {
+            show.error(jvActAuthWallMsg());
+            return { ok: false, mode: "list-delete-not-logged-in" };
+        }
         show.error("删除失败（HTTP " + r.status + "）");
         return { ok: false, mode: "list-delete-fail", status: r.status };
     } catch (e) {
@@ -6395,6 +6441,11 @@ async function jvActOpenSaveListList(videoId) {
                 "Accept": "text/json",
                 "Content-Type": "application/json"
             }).then((r => {
+                /* V3.5.0-test.4：通道已在 2xx 上叠了登录墙判定，这里优先用 reason。 */
+                if (r.reason === "not-logged-in") {
+                    box.innerHTML = '<div style="color:#c62222">读取清单失败：' + jvActAuthWallMsg() + '</div>';
+                    return;
+                }
                 if (!r.ok) { box.innerHTML = '<div style="color:#c62222">读取清单失败（HTTP ' + r.status + '）</div>'; return; }
                 /* 跨站通道拿回来的是已经 JSON.parse 好的对象（gmHttp 对 text/json 直接 parse），
                    页内 fetch 是 { text, json } —— 两条路都按 .lists 取，兼容两种形态。 */
@@ -6414,6 +6465,8 @@ async function jvActOpenSaveListList(videoId) {
                     const listId = el.getAttribute("data-list-id") || el.value;
                     const checked = !!el.checked;
                     act("/users/save_video_to_list", "POST", { video_id: videoId, list_id: listId, checked: checked }).then((rr => {
+                        /* V3.5.0-test.4：未登录时改成明确提示，不再落到含糊的「保存失败」。 */
+                        if (rr.reason === "not-logged-in") { el.checked = !checked; show.error(jvActAuthWallMsg()); return; }
                         const body = (rr.json && typeof rr.json === "object") ? rr.json : (rr.raw && typeof rr.raw === "object" ? rr.raw : null);
                         const ok = !!(body && body.success);
                         if (ok) show.ok((body && body.message) || "已保存");
@@ -6430,7 +6483,7 @@ async function jvActOpenSaveListList(videoId) {
     return true;
 }
 
-/* ---- 动作 4：磁链弹窗（仅详情页）---- */
+/* ---- 动作 4：磁链弹窗（V3.5.0 起详情页与列表页都可用）---- */
 /* 二次按键关闭：记录我们最后一次开的 layer index，按键时先尝试关它。 */
 let __jvMagnetLayer = null;
 /* 从详情页取番号：三站通用——优先 DetailPageButtonPlugin.getPageInfo()，
@@ -6480,13 +6533,15 @@ function jvOpenMagnetLayer(carNum) {
     try { jvProfRec("磁链弹窗", jvProfSpan(_jvMg0), "弹窗打开"); } catch (e) {}
     return { ok: true, mode: "opened" };
 }
-function jvActMagnetToggle() {
+/* V3.5.0：解除「仅详情页」硬拦后，番号来源有两个——详情页从页面取，列表页从悬停卡取，
+    所以 carNum 改成入参；不传时退回详情页取号，保持原位调用方零改动。 */
+function jvActMagnetToggle(carNum) {
     if (__jvMagnetLayer !== null) {
         try { layer.close(__jvMagnetLayer); } catch (e) {}
         __jvMagnetLayer = null;
         return { ok: true, mode: "closed" };
     }
-    return jvOpenMagnetLayer(jvActDetailCarNum());
+    return jvOpenMagnetLayer(String(carNum || "").trim() || jvActDetailCarNum());
 }
 
 /* ---- 悬停卡选择器：javdb 老站 / javbus 砖墙 / 新站适配器，三种 DOM 各有一套容器类名。
@@ -6545,16 +6600,25 @@ async function jvActTargetFromHover() {
 async function jvActRun(action) {
     if (!jvActEnabled(action)) return { ok: false, mode: "site-off" };
     const isDetail = window.isDetailPage === true;
-    if (action === "magnet") {
-        if (!isDetail) { show.info("磁链搜索只在详情页可用"); return { ok: false, mode: "not-detail" }; }
-        return jvActMagnetToggle();
-    }
+    /* V3.5.0：磁链不再限定详情页（209 §1.2(e)）。二次按键关闭是页面级状态，两个分支共用。 */
+    if (action === "magnet" && __jvMagnetLayer !== null) return jvActMagnetToggle();
     if (isDetail) {
         const vid = jvActDetailVideoId();
         if (action === "want") return jvActWantWatch({ videoId: vid });
         if (action === "delete") return jvActDelete({ videoId: vid, reviewId: jvActReviewIdFromDom(document) });
         if (action === "savelist") { jvActOpenSaveListDetail(); return { ok: true, mode: "detail" }; }
+        if (action === "magnet") return jvActMagnetToggle(jvActDetailCarNum());
         return { ok: false, mode: "unknown-action" };
+    }
+    if (action === "magnet") {
+        /* 列表页：番号从悬停卡取（jvActTargetFromHover 已带 data-jv-code / getBoxCarInfo 兜底），
+           零网络——不解析 vid，弹层只需要番号。 */
+        const tm = await jvActTargetFromHover();
+        if (!tm.carNum) {
+            show.error("没有可操作的目标影片（鼠标先悬浮到封面上）");
+            return { ok: false, mode: "no-target" };
+        }
+        return jvActMagnetToggle(tm.carNum);
     }
     /* 列表页：必须靠悬停拿目标，拿不到就什么都不做（不发请求）。 */
     const t = await jvActTargetFromHover();
@@ -16293,12 +16357,17 @@ class ListPagePlugin extends BasePlugin {
     }
     async bindListPageHotKey() {
         this.$currentImage = null;
+        /* 3.5.0-test.3（用户 m28833 方案 A，真机 T3）：悬停锚点改为「适配器声明优先」。
+           旧实现硬绑 coverImgSelector，sukebei 是种子表格、整页无封面图（实测 img 全是站方分类图标），
+           选择器命中 0 个 → 六态键在该站根本没有触发路径。
+           现取 hotkeyHoverSelector || coverImgSelector：未声明的站点行为零变化。 */
+        const hoverSel = (activeAdapter && activeAdapter.hotkeyHoverSelector) || this.getSelector().coverImgSelector;
         $(document).off(".jvListHover");
         /* mouseover/out 冒泡，委托到document；用relatedTarget排除同一封面内部移动。 */
-        $(document).on("mouseover.jvListHover", this.getSelector().coverImgSelector, (e => {
+        $(document).on("mouseover.jvListHover", hoverSel, (e => {
             if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return;
             this.$currentImage = $(e.currentTarget);
-        })).on("mouseout.jvListHover", this.getSelector().coverImgSelector, (e => {
+        })).on("mouseout.jvListHover", hoverSel, (e => {
             if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return;
             this.$currentImage = null;
         }));
@@ -16350,7 +16419,12 @@ class ListPagePlugin extends BasePlugin {
         }
         /* V2.7.4（P0-C）：总开关缺省视为「开」（jvImageHotkeyOn），显式 NO 才早退。 */
         if (!jvImageHotkeyOn(settingObj)) return;
-        const handleAction = async (boxInfo, status) => {
+        /* 3.5.0-test.3（用户 m28833 方案 A，真机 T2 取证）：封面六态键写库成功但本卡角标不刷新。
+           旧实现只有 saveCar + window.refresh() + show.ok()，而 window.refresh() 只往
+           BroadcastChannel 发 {type:"refresh"}，该通道不回自身 → 本页要手动刷新才看到新角标
+           （javdb/javbus 实测：HEZ-945 库内已 hasDown、卡上仍 ⏳ 待下载）。
+           对照「更多工具」菜单那条路径（:20501）补一次「本卡定向重绘」，广播仍保留给其他标签页。 */
+        const handleAction = async (boxInfo, status, $box2) => {
             setTimeout((async () => {
                 let actorName = await this.parseActressName(boxInfo.url);
                 await storageManager.saveCar({
@@ -16360,27 +16434,31 @@ class ListPagePlugin extends BasePlugin {
                     actionType: status,
                     publishTime: boxInfo.publishTime
                 });
+                try {
+                    const _lpp = (window.pluginManager && window.pluginManager.getBean) ? window.pluginManager.getBean("ListPagePlugin") : null;
+                    if (_lpp && "function" == typeof _lpp._jvRepaintCardStatus) _lpp._jvRepaintCardStatus($box2, boxInfo.carNum, status);
+                } catch (e) {}
                 window.refresh();
                 show.ok("操作成功");
             }));
         }, handlers = {};
-        this.filterHotKey && (handlers[this.filterHotKey] = boxInfo => {
-            handleAction(boxInfo, Status_FILTER);
+        this.filterHotKey && (handlers[this.filterHotKey] = (boxInfo, $box2) => {
+            handleAction(boxInfo, Status_FILTER, $box2);
         });
-        this.favoriteHotKey && (handlers[this.favoriteHotKey] = boxInfo => {
-            handleAction(boxInfo, Status_FAVORITE);
+        this.favoriteHotKey && (handlers[this.favoriteHotKey] = (boxInfo, $box2) => {
+            handleAction(boxInfo, Status_FAVORITE, $box2);
         });
-        this.hasDownHotKey && (handlers[this.hasDownHotKey] = boxInfo => {
-            handleAction(boxInfo, Status_HAS_DOWN);
+        this.hasDownHotKey && (handlers[this.hasDownHotKey] = (boxInfo, $box2) => {
+            handleAction(boxInfo, Status_HAS_DOWN, $box2);
         });
-        this.hasWatchHotKey && (handlers[this.hasWatchHotKey] = boxInfo => {
-            handleAction(boxInfo, Status_HAS_WATCH);
+        this.hasWatchHotKey && (handlers[this.hasWatchHotKey] = (boxInfo, $box2) => {
+            handleAction(boxInfo, Status_HAS_WATCH, $box2);
         });
-        this.noResHotKey && (handlers[this.noResHotKey] = boxInfo => {
-            handleAction(boxInfo, Status_NO_RES);
+        this.noResHotKey && (handlers[this.noResHotKey] = (boxInfo, $box2) => {
+            handleAction(boxInfo, Status_NO_RES, $box2);
         });
-        this.waitDownHotKey && (handlers[this.waitDownHotKey] = boxInfo => {
-            handleAction(boxInfo, Status_WAIT_DOWN);
+        this.waitDownHotKey && (handlers[this.waitDownHotKey] = (boxInfo, $box2) => {
+            handleAction(boxInfo, Status_WAIT_DOWN, $box2);
         });
         this.clogHotKey && jvHotkeyRegister("list", this.clogHotKey, (event => {
             clog.toggleExpandCollapsed();
@@ -16394,7 +16472,8 @@ class ListPagePlugin extends BasePlugin {
                 const activeElement = document.activeElement;
                 if (!("INPUT" === activeElement.tagName || "TEXTAREA" === activeElement.tagName || activeElement.isContentEditable) && this.$currentImage) {
                     const $box2 = jvCardOf(this.$currentImage), boxInfo = this.getBoxCarInfo($box2);
-                    handler(boxInfo);
+                    /* 3.5.0-test.3：把 $box2 一并交给 handler —— handleAction 要用它做本卡定向重绘。 */
+                    handler(boxInfo, $box2);
                 }
             }));
         };
@@ -17941,9 +18020,9 @@ class SettingPlugin extends BasePlugin {
                                      </div>
                                  </div>
                                  <div class="setting-item">
-                                     <span class="setting-label">🧲 磁链搜索(仅详情页):</span>
+                                     <span class="setting-label">🧲 磁链搜索(详情页与列表页):</span>
                                      <div class="form-content">
-                                         <input id="jvdbMagnetHotKey" placeholder="录入快捷键" data-tip="【磁链搜索】只在详情页生效；javdb 等价于点我们自己的「磁力搜索」按钮，javbus / sukebei 用本页番号直接开同一个弹层。弹窗点遮罩、按 Esc、或再按一次本键都能关闭。">
+                                         <input id="jvdbMagnetHotKey" placeholder="录入快捷键" data-tip="【磁链搜索】详情页与列表页都生效；详情页等价于点我们自己的「磁力搜索」按钮，列表页先悬停封面再按，用该卡番号开同一个弹层；javbus / sukebei 同理。弹窗点遮罩、按 Esc、或再按一次本键都能关闭。">
                                      </div>
                                  </div>
                              </div>

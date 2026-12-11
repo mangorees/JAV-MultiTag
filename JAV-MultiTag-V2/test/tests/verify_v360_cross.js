@@ -84,9 +84,12 @@ ok("C4-1 弹层只此一份：shadeClose / Esc / end 清引用三件齐",
   magnetBody.indexOf("shadeClose: !0") >= 0 &&
   t.indexOf("utils.setupEscClose(__jvMagnetLayer)") >= 0 &&
   magnetBody.indexOf("end: () => { __jvMagnetLayer = null; }") >= 0);
-const magTogBody = grab("function jvActMagnetToggle() {");
+/* V3.5.0-test.2：磁链解除「仅详情页」后 toggle 收番号入参（详情页传页面番号、列表页传悬停卡番号），
+   但弹层本体仍然只此一份——toggle 内不得再出现 layer.open。 */
+const magTogBody = grab("function jvActMagnetToggle(carNum) {");
 ok("C4-2 详情页原生按钮只透传番号，不再复制一份弹层",
-  magTogBody.indexOf("jvOpenMagnetLayer(jvActDetailCarNum())") >= 0);
+  magTogBody.indexOf("jvOpenMagnetLayer(") >= 0 &&
+  magTogBody.indexOf("layer.open(") < 0);
 ok("C4-3 动作层不再要求页面上有 #magnetSearchBtn（硬拦已解除）",
   magTogBody.indexOf("magnetSearchBtn") < 0);
 
@@ -197,6 +200,39 @@ vm.runInContext(gateCode, sandbox2);
     await sandbox2.jvJavdbEnqueue(function () { return Promise.resolve(1); });
   } catch (e) { cooldownMsg = String((e && e.message) || e); }
   ok("B7-4 冷却期内直接拒绝并给出秒数（不自动重试）", /^cooldown:\d+$/.test(cooldownMsg), "msg=" + cooldownMsg);
+
+  /* ---------- 三、未登录识别（3.5.0-test.4）----------
+     真机故障：javdb 未登录时写接口回 HTTP 200 + 一句弹登录框的 JS（实测 86 字节），
+     旧代码按 2xx 判成功 → 弹「已标记想看」而站点只弹了登录框（假成功）。
+     这里把判定函数原样抽出来跑，输入都是真机抓到的响应体。 */
+  console.log("=== 三、未登录识别（假成功修复） ===");
+  const sandbox3 = { String: String, RegExp: RegExp, Object: Object };
+  vm.createContext(sandbox3);
+  vm.runInContext(grab("function jvAuthWallReason(text) {"), sandbox3);
+
+  /* 真机原样：未登录 POST /v/<vid>/reviews/want_to_watch 的完整响应体 */
+  const REAL_NOT_LOGGED_IN = "window.openAuthModal ? window.openAuthModal('signin') : window.location.href=\"/login\";";
+  ok("B8-1 真机未登录响应体（openAuthModal 86 字节）判为未登录",
+    sandbox3.jvAuthWallReason(REAL_NOT_LOGGED_IN) === "not-logged-in",
+    "got=" + sandbox3.jvAuthWallReason(REAL_NOT_LOGGED_IN));
+
+  /* 未登录访问受限页：整页登录页 HTML */
+  const LOGIN_PAGE_HTML = "<!DOCTYPE html><html><head><title>登入 | JavDB</title></head><body><form action=\"/login\" method=\"post\"><input name=\"user-session\"></form></body></html>";
+  ok("B8-2 整页登录页 HTML 判为未登录",
+    sandbox3.jvAuthWallReason(LOGIN_PAGE_HTML) === "not-logged-in");
+
+  /* 正常成功：turbo-stream 片段 / JSON，都不能被误判成登录墙 */
+  ok("B8-3 turbo-stream 成功片段不误判",
+    sandbox3.jvAuthWallReason('<turbo-stream action="replace" target="x"><template>ok</template></turbo-stream>') === "");
+  ok("B8-4 JSON 成功响应不误判",
+    sandbox3.jvAuthWallReason('{"success":true,"message":"已保存"}') === "");
+  ok("B8-5 空串/非字符串不误判",
+    sandbox3.jvAuthWallReason("") === "" && sandbox3.jvAuthWallReason(null) === "" && sandbox3.jvAuthWallReason(undefined) === "");
+
+  /* 长正文里的 openAuthModal 不算（避免把正常长页面含该词时误杀） */
+  const longBody = "x".repeat(2000) + REAL_NOT_LOGGED_IN;
+  ok("B8-6 超长正文里的 openAuthModal 词不算登录墙（长度闸）",
+    sandbox3.jvAuthWallReason(longBody) === "");
 
   console.log("=== RESULT ===");
   console.log("pass=" + pass + " fail=" + fail);
