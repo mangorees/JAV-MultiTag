@@ -22,14 +22,15 @@ function grab(sig) {
 }
 function countOf(s) { return t.split(s).length - 1; }
 /* V2.9.0 P2 专用门（098 §五 / §9 铁律）：详情页三个站点动作 + 磁链弹层三条关闭路径。 */
-console.log("=== 一、动作层只在 javdb 生效（其余站零回归） ===");
-ok("D1-1 jvActEnabled 以 isJavDb 为唯一开关",
-  grab("function jvActEnabled() {").indexOf("return !!isJavDb;") >= 0);
+console.log("=== 一、动作层按站点能力表生效（V3.5.0 起三站） ===");
+ok("D1-1 jvActEnabled 以 JV_SITE_ACT_CAPS 为唯一开关（零参向后兼容）",
+  grab("function jvActEnabled(action) {").indexOf("JV_SITE_ACT_CAPS[jvActSiteKey()]") >= 0 &&
+  t.indexOf("const JV_SITE_ACT_CAPS = {") >= 0);
 /* 三个调用点：详情页 handle、列表页 handle、jvRebindHotkeys 重绑（函数定义本身不算）。 */
-ok("D1-2 三个调用点都在（详情页 / 列表页 / 重绑），且每一处都带 isJavDb 守卫",
+ok("D1-2 三个调用点都在（详情页 / 列表页 / 重绑），且每一处都带 jvActEnabled() 守卫",
   countOf("jvActBindHotkeys(") === 4 &&
-  grab("async function jvRebindHotkeys() {").indexOf("isJavDb") >= 0 &&
-  sliceBetween("        if (typeof jvActBindHotkeys === \"function\" && isJavDb) {", "}).then();").length > 0);
+  grab("async function jvRebindHotkeys() {").indexOf("jvActEnabled()") >= 0 &&
+  sliceBetween("        if (typeof jvActBindHotkeys === \"function\" && jvActEnabled()) {", "}).then();").length > 0);
 console.log("=== 二、想看（详情页走原生表单） ===");
 const wantBody = grab("async function jvActWantWatch(opts) {");
 ok("D2-1 详情页点站点原生 form.button_to 提交按钮",
@@ -66,17 +67,20 @@ ok("D4-4 勾选只在用户 change 时发 POST，失败回滚 checkbox",
   saveList.indexOf('on("change.jvSaveList"') >= 0 &&
   saveList.indexOf("/users/save_video_to_list") >= 0 &&
   saveList.indexOf("el.checked = !checked;") >= 0);
-console.log("=== 五、磁链弹层三种关闭（R-4） ===");
-ok("D5-1 详情页磁链弹层补 shadeClose（点遮罩关）",
-  sliceBetween('$("#magnetSearchBtn").on("click"', "const highlightMagnetPlugin").indexOf("shadeClose: !0") >= 0);
-ok("D5-2 详情页磁链弹层补 Esc 关（进 setupEscClose 栈）",
+console.log("=== 五、磁链弹层三种关闭（R-4；V3.5.0 起实现搬到 jvOpenMagnetLayer） ===");
+const magnetBody = grab("function jvOpenMagnetLayer(carNum) {");
+ok("D5-1 磁链弹层补 shadeClose（点遮罩关）",
+  magnetBody.indexOf("shadeClose: !0") >= 0);
+ok("D5-2 磁链弹层补 Esc 关（进 setupEscClose 栈）",
   t.indexOf("utils.setupEscClose(__jvMagnetLayer)") >= 0);
 ok("D5-3 弹层 end 回调清引用（用户点 X 关也不会留脏 index）",
-  sliceBetween('$("#magnetSearchBtn").on("click"', "const highlightMagnetPlugin").indexOf("end: () => { __jvMagnetLayer = null; }") >= 0);
+  magnetBody.indexOf("end: () => { __jvMagnetLayer = null; }") >= 0);
 ok("D5-4 再按一次同一快捷键关闭（jvActMagnetToggle 先关旧 layer）",
   grab("function jvActMagnetToggle() {").indexOf('if (__jvMagnetLayer !== null)') >= 0);
 ok("D5-5 磁力弹窗 layer.open 带 shadeClose（FC2 独立弹窗已于 2.9.14 死码清理删除，改验详情页那份）",
   sliceBetween('__jvMagnetLayer = layer.open({', 'utils.setupEscClose(__jvMagnetLayer)').indexOf("shadeClose: !0") >= 0);
+ok("D5-6 详情页原生按钮回调只透传番号，弹层逻辑单一实现在 jvOpenMagnetLayer（不复制两份）",
+  sliceBetween('$("#magnetSearchBtn").on("click"', "const highlightMagnetPlugin").indexOf("jvOpenMagnetLayer(pageInfo.carNum)") >= 0);
 console.log("=== 六、快捷键回调路由 ===");
 const runBody = grab("async function jvActRun(action) {");
 ok("D6-1 唯一分派器按 want / delete / savelist / magnet 路由",

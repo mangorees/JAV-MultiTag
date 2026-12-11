@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.6-test.5
+// @version 3.5.0-test.1
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -232,7 +232,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.6-test.5";
+    return "3.5.0-test.1";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1026,10 +1026,12 @@ const SITE_ADAPTERS = [
        这里只补 B11（第三方站源）与 B12（FC2 弹层）两项「零风险、有明确落点」的：
        - B11：种子站详情页有 .panel-heading .panel-title，otherSiteAnchor 直接指过去；
        - B12：sukebei 上大量 FC2-PPV 标题，「打开待鉴定」不注册 Fc2Plugin 会 TypeError。
-       磁力类（B2/D2）不注册：sukebei 本身就是磁力站，MagnetHub 的 u9a9/u3c3/sukebei 三引擎
-       在它自己身上搜索是同义反复；D8 由 jvRescanReleaseDates 独立驱动，与插件注册无关。 */
+       V3.5.0（209 §1.6）：补 MagnetHubPlugin —— 本站动作层的磁链键（详情页）与
+       卡片三键都要 getBean("MagnetHubPlugin")，不注册则按钮点了没反应。
+       它是站外三引擎搜索（u9a9/u3c3/sukebei），在 sukebei 上搜同一个番号不构成自我循环。
+       D8 由 jvRescanReleaseDates 独立驱动，与插件注册无关。 */
     otherSiteAnchor: '.panel-heading .panel-title',
-    extraPlugins: ['OtherSitePlugin', 'Fc2Plugin'] },
+    extraPlugins: ['OtherSitePlugin', 'MagnetHubPlugin', 'Fc2Plugin'] },
   /* V2.7.0 多站点：AVBase（Next.js 站，此前仅作 D8 发行日期数据源，用户拍板升为样板站）。
      选择器全部来自 _参考资料/网站抓取/avbase 的真机抓取 HTML：
      - header 全站共用，右侧操作组 = div.flex.shrink-0.items-center（含 36px 的検索键），
@@ -4422,7 +4424,7 @@ async function jvRebindHotkeys() {
            这里必须重新登记，否则用户改一次快捷键，想看/删除/存入清单/磁链这四个键就集体失效。
            设置项现取：jvRebindHotkeys 可能在保存流程之外被调用（如连击键改动），不依赖调用方的上下文。 */
         try {
-            if (typeof jvActBindHotkeys === "function" && isJavDb) {
+            if (typeof jvActBindHotkeys === "function" && jvActEnabled()) {
                 const _s = jvApplyHotkeyDefaults(await storageManager.getSetting());
                 await jvActBindHotkeys(_s);
                 n++;
@@ -6030,8 +6032,28 @@ function jvBindMoreToolsViewportClose() {
      · 新增键默认值一律留空，绝不占用现役 a/s/z（src:429 JV_SINGLE_HOTKEY_DEFAULTS）。
    页面分叉只在「发请求的方式」和「弹层来源」，键位与 toast 全部共用一套。 */
 
-/* 只在 javdb 主站生效：新站适配器站点与 javbus 没有这套 review/list 接口。 */
-function jvActEnabled() { return !!isJavDb; }
+/* V3.5.0：三站生效（javdb / javbus / sukebei）。接口都在 javdb 域，非 javdb 站走跨站通道，
+   能力表按站点声明，不再用「只有 javdb」一刀切（见 209 §1.2）。 */
+const JV_SITE_ACT_CAPS = {
+    javdb: { want: 1, delete: 1, savelist: 1, magnet: 1 },
+    javbus: { want: 1, delete: 1, savelist: 1, magnet: 1 },
+    sukebei: { want: 1, delete: 1, savelist: 1, magnet: 1 }
+};
+/* 当前页面归属的站点键；不在表内返回空串（= 该页不启用这套动作）。 */
+function jvActSiteKey() {
+    if (isJavDb) return "javdb";
+    if (isJavBus) return "javbus";
+    if (activeAdapter && activeAdapter.id === "sukebei") return "sukebei";
+    return "";
+}
+/* 零参调用向后兼容：jvActRun(:6279) 与两处热键守卫都是无参判断「本页能否用动作层」。 */
+function jvActEnabled(action) {
+    const caps = JV_SITE_ACT_CAPS[jvActSiteKey()];
+    if (!caps) return false;
+    return action ? !!caps[action] : true;
+}
+/* 非 javdb 站 = 跨站通道（接口仍打 javdb.com，靠 @connect 与登录态 cookie）。 */
+function jvActIsSameOrigin() { return jvActSiteKey() === "javdb"; }
 
 /* 统一取 CSRF。javdb 每页都带 <meta name="csrf-token">（详情页与列表页都有），拿不到就返回空。 */
 function jvActCsrf() {
@@ -6066,6 +6088,139 @@ async function jvActFetch(url, method, body, extraHeaders) {
     return { ok: resp.ok, status: resp.status, text: text, json: json };
 }
 
+/* ===== V3.5.0 §1.4/§1.5/§1.6：跨站通道 + 番号→vid 缓存 + 限流 =====
+   非 javdb 站（javbus / sukebei）页面上用动作层时，接口仍然打 javdb.com：
+   靠 @connect javdb.com + GM_xmlhttpRequest 过去的 cookie，不引入新代理。
+   为不给 javdb 打限流，所有跨站请求串行：并发 1、间隔 ≥400ms、撞到
+   "Please take a rest." 就整批停 45 秒，绝不自动重试。 */
+const JV_JAVDB_ORIGIN = "https://javdb.com";
+const JV_JAVDB_VID_CACHE_KEY = "jv_javdb_vid_cache";
+const JV_JAVDB_VID_TTL = 12 * 3600 * 1000;
+const JV_JAVDB_VID_CACHE_MAX = 2000;
+let __jvJavdbCsrf = "";
+let __jvJavdbCsrfAt = 0;
+let __jvJavdbCooldownUntil = 0;
+let __jvJavdbLastAt = 0;
+let __jvJavdbChain = Promise.resolve();
+
+/* 番号 → 详情页 vid（/v/<vid>）。缓存 12h，超过 2000 条按写入时间淘汰最旧。 */
+function jvJavdbVidCacheGet(code) {
+    try {
+        const key = jvCarCodeKey(code);
+        if (!key) return "";
+        const map = GM_getValue(JV_JAVDB_VID_CACHE_KEY, null) || {}, hit = map[key];
+        if (!hit || !hit.vid) return "";
+        if (Date.now() - (+hit.at || 0) > JV_JAVDB_VID_TTL) return "";
+        return String(hit.vid);
+    } catch (e) { return ""; }
+}
+function jvJavdbVidCacheSet(code, vid) {
+    try {
+        const key = jvCarCodeKey(code);
+        if (!key || !vid) return;
+        const map = GM_getValue(JV_JAVDB_VID_CACHE_KEY, null) || {};
+        map[key] = { vid: String(vid), at: Date.now() };
+        const keys = Object.keys(map);
+        if (keys.length > JV_JAVDB_VID_CACHE_MAX) {
+            keys.map((k => [k, +((map[k] || {}).at || 0)])).sort(((a, b) => a[1] - b[1]))
+                .slice(0, keys.length - JV_JAVDB_VID_CACHE_MAX)
+                .forEach((p => { delete map[p[0]]; }));
+        }
+        GM_setValue(JV_JAVDB_VID_CACHE_KEY, map);
+    } catch (e) {}
+}
+
+/* 串行闸门：拿不到锁就排队，不并发；冷却期内直接拒绝（调用方提示用户等）。 */
+function jvJavdbGate() {
+    return new Promise(((resolve, reject) => {
+        const now = Date.now();
+        if (__jvJavdbCooldownUntil > now) {
+            reject(new Error("cooldown:" + Math.ceil((__jvJavdbCooldownUntil - now) / 1000)));
+            return;
+        }
+        const wait = Math.max(0, 400 - (now - __jvJavdbLastAt));
+        setTimeout((() => { __jvJavdbLastAt = Date.now(); resolve(); }), wait);
+    }));
+}
+/* 重入保护：队列内再调 enqueue 若照样排队会【自等死锁】——
+   内层等待的「链尾」正是外层自己。故队列内执行时不再排队，直接跑。
+   （jvActFetchCross 会在队列内调 jvJavdbEnsureCsrf，正是这条路径。） */
+let __jvJavdbInTask = 0;
+function jvJavdbEnqueue(fn) {
+    if (__jvJavdbInTask > 0) return Promise.resolve().then((() => fn()));
+    const run = __jvJavdbChain.then((() => jvJavdbGate())).then((async () => {
+        __jvJavdbInTask++;
+        try { return await fn(); } finally { __jvJavdbInTask--; }
+    }));
+    __jvJavdbChain = run.then((() => void 0), (() => void 0));
+    return run;
+}
+/* 撞限流：整批停 45 秒。javdb 的限流页正文是 Please take a rest. */
+function jvJavdbNoteBody(body) {
+    try {
+        const s = typeof body === "string" ? body : JSON.stringify(body || "");
+        if (/Please take a rest/i.test(s)) { __jvJavdbCooldownUntil = Date.now() + 45000; return true; }
+    } catch (e) {}
+    return false;
+}
+/* 跨站 CSRF：javdb 每页都带 <meta name="csrf-token">，内存缓存 5 分钟。 */
+async function jvJavdbEnsureCsrf(force) {
+    const now = Date.now();
+    if (!force && __jvJavdbCsrf && (now - __jvJavdbCsrfAt) < 300000) return __jvJavdbCsrf;
+    try {
+        const html = await jvJavdbEnqueue((() => gmHttp.get(JV_JAVDB_ORIGIN + "/", null, {
+            "Accept": "text/html"
+        })));
+        const s = typeof html === "string" ? html : "";
+        const m = /name="csrf-token"\s+content="([^"]+)"/.exec(s);
+        if (m) { __jvJavdbCsrf = m[1]; __jvJavdbCsrfAt = Date.now(); return m[1]; }
+    } catch (e) {}
+    return __jvJavdbCsrf || "";
+}
+/* 跨站兜底 fetch：返回值与 jvActFetch 同形（ok/status/text/json），调用方不用分叉。 */
+async function jvActFetchCross(path, method, body, extraHeaders) {
+    const url = /^https?:\/\//i.test(path) ? path : (JV_JAVDB_ORIGIN + path);
+    const headers = Object.assign({
+        "Accept": "text/html, application/json;q=0.9, */*;q=0.8",
+        "X-Requested-With": "XMLHttpRequest"
+    }, extraHeaders || {});
+    try {
+        const raw = await jvJavdbEnqueue((async () => {
+            const token = await jvJavdbEnsureCsrf(false);
+            if (token) headers["X-CSRF-Token"] = token;
+            if (!method || method === "GET") return await gmHttp.get(url, null, headers);
+            return await gmHttp.postForm(url, body || {}, headers);
+        })());
+        jvJavdbNoteBody(raw);
+        const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+        let json = null;
+        if (raw && typeof raw === "object") json = raw;
+        else { try { json = JSON.parse(text); } catch (e) { json = null; } }
+        return { ok: true, status: 200, text: text, json: json, raw: raw, cross: true };
+    } catch (e) {
+        const msg = (e && (e.message || e.error)) ? String(e.message || e.error) : String(e || "");
+        jvJavdbNoteBody(msg);
+        return { ok: false, status: 0, text: msg, json: null, raw: null, cross: true, error: msg };
+    }
+}
+/* 番号 → vid：先查 12h 本地缓存，未命中才在 javdb 里搜一次并回写。 */
+async function jvJavdbResolveVid(code) {
+    const c = String(code || "").trim();
+    if (!c) return "";
+    const hit = jvJavdbVidCacheGet(c);
+    if (hit) return hit;
+    try {
+        const list = await jvJavdbEnqueue((() => javDbApi.searchMovieId(c)));
+        const key = jvCarCodeKey(c);
+        const found = (list || []).filter((it => it && jvCarCodeKey(it.carNum) === key))[0] || (list || [])[0];
+        if (!found) return "";
+        const m = /\/v\/([A-Za-z0-9]+)/.exec(String(found.url || found.aHref || ""));
+        const vid = found.movieId || (m ? m[1] : "");
+        if (vid) jvJavdbVidCacheSet(c, vid);
+        return vid || "";
+    } catch (e) { return ""; }
+}
+
 /* reviewId 缓存：列表页一页几十张卡，只有命中动作时才去查一次，查到就记住。
    查法用列表页本身就有的「我想看這部影片」浮层链接 / 详情页的删除链接正则，
    不额外发网络请求。 */
@@ -6093,6 +6248,24 @@ function jvActDetailVideoId() {
 /* ---- 动作 1：想看 ---- */
 async function jvActWantWatch(opts) {
     const o = opts || {};
+    /* 非 javdb 站：页面上根本没有 javdb 的原生表单，只能走跨站 POST。
+       详情页先把本页番号解析成 vid，列表页用悬停卡解析好的 vid。 */
+    if (!jvActIsSameOrigin()) {
+        let vid = o.videoId || "";
+        if (!vid) {
+            let code = "";
+            try {
+                const info = (window.pluginManager && window.pluginManager.getBean && window.pluginManager.getBean("DetailPageButtonPlugin") || null);
+                const pi = info && info.getPageInfo ? info.getPageInfo() : (window.__jvPageInfo || null);
+                code = String((pi && pi.carNum) || "").trim();
+            } catch (e) {}
+            if (!code) { try { code = String((window.__jvDetailCarNum || "")).trim(); } catch (e) {} }
+            if (code) vid = await jvJavdbResolveVid(code);
+        }
+        if (!vid) { show.error("没能在 javdb 找到这部（可能未登录 javdb 或番号写法不同）"); return { ok: false, mode: "cross-no-vid" }; }
+        o.videoId = vid;
+        o.fromList = true;
+    }
     if (window.isDetailPage !== false && o.fromList !== true) {
         /* 详情页：走站点原生 form.button_to 提交（保留 Rails UJS 的整链行为）。
            已标记时原生表单不存在，改点删除链接等于"取消"，这里不自动这么做，
@@ -6106,16 +6279,22 @@ async function jvActWantWatch(opts) {
         show.error("页面上没有找到「想看」按钮（可能未登录）");
         return { ok: false, mode: "detail-missing" };
     }
-    /* 列表页：站点没有按钮，只能发请求。 */
+    /* 列表页：站点没有按钮，只能发请求。javdb 站内走页内 fetch，其它站走跨站通道
+       （同一套接口，靠 @connect + javdb 登录态 cookie，见 §1.6）。 */
     const vid = o.videoId || "";
     if (!vid) { show.error("没有可操作的目标影片"); return { ok: false, mode: "no-target" }; }
+    const act = (jvActIsSameOrigin() ? jvActFetch : jvActFetchCross);
     try {
-        const r = await jvActFetch("/v/" + encodeURIComponent(vid) + "/reviews/want_to_watch", "POST", null, {
+        const r = await act("/v/" + encodeURIComponent(vid) + "/reviews/want_to_watch", "POST", null, {
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
             "Accept": "text/vnd.turbo-stream.html, text/html, application/xhtml+xml"
         });
         if (r.ok) { show.ok("已标记想看"); return { ok: true, mode: "list-post" }; }
-        /* 常见失败是「已经标记过」：站点回 4xx。提示用户用删除键切换，不自动重试。 */
+        /* 常见失败是「已经标记过」/ 限流：提示用户用删除键切换或稍等，不自动重试。 */
+        if (r.error && /cooldown/.test(r.error)) {
+            show.error("javdb 刚刚限流过，请等一分钟再试");
+            return { ok: false, mode: "list-post-cooldown" };
+        }
         show.error("标记失败（HTTP " + r.status + "）。若这部已在想看清单里，请按删除键取消");
         return { ok: false, mode: "list-post-fail", status: r.status };
     } catch (e) {
@@ -6143,6 +6322,20 @@ async function jvActDelete(opts) {
        仍然保留站点那种二次确认，绝不静默删除。 */
     const vid = o.videoId || "";
     if (!vid) { show.error("没有可操作的目标影片"); return { ok: false, mode: "no-target" }; }
+    /* 跨站删除：Q-1 铁律「删除只许让站点自己确认」，绝不代发 DELETE。
+       这里只把 javdb 对应详情页开一个前台标签，由用户自己在站点上点删除。
+       必须放在 reviewId 判定【之前】：非 javdb 站本来就拿不到 reviewId，
+       若放在后面会被「回退为想看」的分支吃掉，变成静默改标记。 */
+    if (!jvActIsSameOrigin()) {
+        try {
+            GM_openInTab(JV_JAVDB_ORIGIN + "/v/" + encodeURIComponent(vid), { active: true, insert: true });
+            show.info("已打开 javdb 详情页，请在那边点站点的「删除」完成取消");
+            return { ok: true, mode: "cross-open-tab" };
+        } catch (e) {
+            show.error("打开 javdb 详情页失败");
+            return { ok: false, mode: "cross-open-tab-error" };
+        }
+    }
     const reviewId = o.reviewId || "";
     if (!reviewId) {
         if (!window.confirm("列表页拿不到这部影片的标记 id。\n按「确定」= 切换为已想看（猜它当前未标记）；按「取消」= 什么都不做。")) {
@@ -6197,12 +6390,21 @@ async function jvActOpenSaveListList(videoId) {
         success: () => {
             const box = document.getElementById("jvSaveListBox");
             if (!box) return;
-            jvActFetch("/users/simple_lists?vid=" + encodeURIComponent(videoId), "GET", null, {
+            const act = (jvActIsSameOrigin() ? jvActFetch : jvActFetchCross);
+            act("/users/simple_lists?vid=" + encodeURIComponent(videoId), "GET", null, {
                 "Accept": "text/json",
                 "Content-Type": "application/json"
             }).then((r => {
                 if (!r.ok) { box.innerHTML = '<div style="color:#c62222">读取清单失败（HTTP ' + r.status + '）</div>'; return; }
-                const html = (r.json && r.json.lists) ? r.json.lists : "";
+                /* 跨站通道拿回来的是已经 JSON.parse 好的对象（gmHttp 对 text/json 直接 parse），
+                   页内 fetch 是 { text, json } —— 两条路都按 .lists 取，兼容两种形态。 */
+                const payload = (r.json && typeof r.json === "object") ? r.json : (r.raw && typeof r.raw === "object" ? r.raw : null);
+                const html = (payload && payload.lists) ? payload.lists : "";
+                /* 未登录时 javdb 回的是登录页 HTML（整段 <!DOCTYPE …>），不能当清单渲染。 */
+                if (typeof html === "string" && /^\s*</.test(html) && /<html|<!doctype/i.test(html)) {
+                    box.innerHTML = '<div style="color:#c62222">读取清单失败：javdb 未登录（' + (jvActIsSameOrigin() ? "本页" : "另一个标签页") + "请先登录 javdb.com）</div>";
+                    return;
+                }
                 if (!html) { box.innerHTML = '<div style="color:#666">你还没有任何清单。</div>'; return; }
                 box.innerHTML = html;
                 /* 站点原生条目形如 <input type="checkbox" value="<videoId>" data-list-id="<listId>">。
@@ -6211,10 +6413,11 @@ async function jvActOpenSaveListList(videoId) {
                     const el = ev.currentTarget;
                     const listId = el.getAttribute("data-list-id") || el.value;
                     const checked = !!el.checked;
-                    jvActFetch("/users/save_video_to_list", "POST", { video_id: videoId, list_id: listId, checked: checked }).then((rr => {
-                        const ok = !!(rr.json && rr.json.success);
-                        if (ok) show.ok((rr.json && rr.json.message) || "已保存");
-                        else { el.checked = !checked; show.error((rr.json && rr.json.message) || "保存失败"); }
+                    act("/users/save_video_to_list", "POST", { video_id: videoId, list_id: listId, checked: checked }).then((rr => {
+                        const body = (rr.json && typeof rr.json === "object") ? rr.json : (rr.raw && typeof rr.raw === "object" ? rr.raw : null);
+                        const ok = !!(body && body.success);
+                        if (ok) show.ok((body && body.message) || "已保存");
+                        else { el.checked = !checked; show.error((body && body.message) || "保存失败"); }
                     })).catch((() => { el.checked = !checked; show.error("保存失败：网络或站点拒绝"); }));
                 }));
             })).catch((() => {
@@ -6230,38 +6433,100 @@ async function jvActOpenSaveListList(videoId) {
 /* ---- 动作 4：磁链弹窗（仅详情页）---- */
 /* 二次按键关闭：记录我们最后一次开的 layer index，按键时先尝试关它。 */
 let __jvMagnetLayer = null;
+/* 从详情页取番号：三站通用——优先 DetailPageButtonPlugin.getPageInfo()，
+   再退 activeAdapter.detailCarNum()，最后退标题正则。 */
+function jvActDetailCarNum() {
+    try {
+        const dpb = window.pluginManager && window.pluginManager.getBean && window.pluginManager.getBean("DetailPageButtonPlugin");
+        if (dpb && typeof dpb.getPageInfo === "function") {
+            const pi = dpb.getPageInfo();
+            if (pi && pi.carNum) return String(pi.carNum).trim();
+        }
+    } catch (e) {}
+    try {
+        if (activeAdapter && typeof activeAdapter.detailCarNum === "function") {
+            const c = activeAdapter.detailCarNum(window.location.href);
+            if (c) return String(c).trim();
+        }
+    } catch (e) {}
+    try {
+        const c2 = jvExtractCarCode(document.title || "");
+        if (c2) return c2;
+    } catch (e) {}
+    return "";
+}
+/* 直接开磁链弹层：不依赖页面上有没有 #magnetSearchBtn（非 javdb 站没有那个按钮），
+   只依赖 MagnetHubPlugin 这个 bean。原 :12798 的按钮回调逻辑与关闭能力逐字保留。 */
+function jvOpenMagnetLayer(carNum) {
+    const code = String(carNum || "").trim();
+    if (!code) { show.error("没能在本页取到番号，磁链搜索用不了"); return { ok: false, mode: "no-code" }; }
+    let _jvMg0 = 0;
+    try { _jvMg0 = jvProfArm(); } catch (e) {}
+    let _mh = null;
+    try { _mh = window.pluginManager.getBean("MagnetHubPlugin"); } catch (e) { _mh = null; }
+    if (!_mh) { show.error("磁力插件没注册，磁链搜索用不了"); return { ok: false, mode: "no-bean" }; }
+    const magnetHub = _mh.createMagnetHub(code);
+    __jvMagnetLayer = layer.open({
+        type: 1,
+        title: "磁力搜索 " + code,
+        content: '<div id="magnetHubBox"></div>',
+        area: utils.getResponsiveArea(["60%", "80%"]),
+        scrollbar: !1,
+        shadeClose: !0,
+        success: () => { $("#magnetHubBox").append(magnetHub); },
+        end: () => { __jvMagnetLayer = null; }
+    });
+    utils.setupEscClose(__jvMagnetLayer);
+    try { jvProfRec("磁链弹窗", jvProfSpan(_jvMg0), "弹窗打开"); } catch (e) {}
+    return { ok: true, mode: "opened" };
+}
 function jvActMagnetToggle() {
     if (__jvMagnetLayer !== null) {
         try { layer.close(__jvMagnetLayer); } catch (e) {}
         __jvMagnetLayer = null;
         return { ok: true, mode: "closed" };
     }
-    const btn = document.getElementById("magnetSearchBtn");
-    if (!btn) { show.info("磁链搜索只在详情页可用"); return { ok: false, mode: "no-btn" }; }
-    btn.click();
-    /* layer.open 在点击回调里同步执行，open 后 layui 会生成 .layui-layer，取最后一个当自己的。 */
-    try {
-        const ids = $(".layui-layer").map(((i, el) => el.id)).get().filter((id => /^layui-layer\d+$/.test(id || "")));
-        const last = ids.length ? ids[ids.length - 1] : "";
-        const m = /\d+/.exec(last || "");
-        __jvMagnetLayer = m ? parseInt(m[0], 10) : null;
-        /* 弹层可能被用户手动点 X 关掉，这里挂 end 兜底把引用清空。 */
-        if (__jvMagnetLayer !== null) {
-            const idx = __jvMagnetLayer;
-            setTimeout((() => {
-                if (!$("#layui-layer" + idx).length && __jvMagnetLayer === idx) __jvMagnetLayer = null;
-            }), 800);
-        }
-    } catch (e) { __jvMagnetLayer = null; }
-    return { ok: true, mode: "opened" };
+    return jvOpenMagnetLayer(jvActDetailCarNum());
 }
 
+/* ---- 悬停卡选择器：javdb 老站 / javbus 砖墙 / 新站适配器，三种 DOM 各有一套容器类名。
+   以前写死 ".movie-list .item"，导致 javbus 与 sukebei 悬停永远拿不到卡（R7 的根因之一）。 */
+function jvActHoverSel() {
+    try {
+        if (isNewSite && activeAdapter && activeAdapter.selectors && activeAdapter.selectors.itemSelector) return activeAdapter.selectors.itemSelector;
+        if (isJavBus) return ".masonry .item";
+    } catch (e) {}
+    return ".movie-list .item";
+}
+/* 从悬停元素回溯到卡片：先认我们自己链接化时打的 data-jv-code，再退回容器类名。 */
+function jvActHoverCardOf(el) {
+    try {
+        if (!el || el.nodeType !== 1 || !el.closest) return null;
+        const marked = el.closest("[data-jv-code]");
+        if (marked) return marked;
+        return el.closest(jvActHoverSel());
+    } catch (e) { return null; }
+}
 /* ---- 统一入口：一个注册点，回调内按页面分支（098 §5.3）---- */
-function jvActTargetFromHover() {
+/* 悬停卡 → 目标。javdb 有 /v/<vid>，非 javdb 站没有，只能先用番号查 12h 缓存，
+   缓存未命中才发一次串行搜索（§1.4 / §1.5），绝不并发打 javdb。 */
+async function jvActTargetFromHover() {
     try {
         const card = window.__jvHoverCard;
-        if (!card) return { videoId: "", reviewId: "" };
+        if (!card) return { videoId: "", reviewId: "", carNum: "" };
         const $card = $(card);
+        let code = String(card.getAttribute("data-jv-code") || "").trim();
+        if (!code) code = String($card.find("[data-jv-code]").first().attr("data-jv-code") || "").trim();
+        if (!code) {
+            /* 兜底：借列表页现成的 getBoxCarInfo（三站通用：avbase 用 activeAdapter.cardCarNum，老站读 .video-title strong）。 */
+            try {
+                const lpp = window.pluginManager && window.pluginManager.getBean && window.pluginManager.getBean("ListPagePlugin");
+                if (lpp && typeof lpp.getBoxCarInfo === "function") {
+                    const bi = lpp.getBoxCarInfo($card);
+                    code = String((bi && bi.carNum) || "").trim();
+                }
+            } catch (e) {}
+        }
         let vid = "";
         const $a = $card.find('a[href*="/v/"]').first();
         if ($a.length) {
@@ -6272,11 +6537,13 @@ function jvActTargetFromHover() {
             const m2 = /\/v\/([A-Za-z0-9]+)/.exec(window.location.pathname || "");
             if (m2) vid = m2[1];
         }
-        return { videoId: vid, reviewId: jvActReviewIdFromDom(card) };
-    } catch (e) { return { videoId: "", reviewId: "" }; }
+        /* 非 javdb 站：番号 → vid（走 12h 缓存 + 串行搜索）。javdb 走不到这里。 */
+        if (!vid && code && !isJavDb) vid = await jvJavdbResolveVid(code);
+        return { videoId: vid, reviewId: jvActReviewIdFromDom(card), carNum: code };
+    } catch (e) { return { videoId: "", reviewId: "", carNum: "" }; }
 }
 async function jvActRun(action) {
-    if (!jvActEnabled()) return { ok: false, mode: "site-off" };
+    if (!jvActEnabled(action)) return { ok: false, mode: "site-off" };
     const isDetail = window.isDetailPage === true;
     if (action === "magnet") {
         if (!isDetail) { show.info("磁链搜索只在详情页可用"); return { ok: false, mode: "not-detail" }; }
@@ -6290,8 +6557,12 @@ async function jvActRun(action) {
         return { ok: false, mode: "unknown-action" };
     }
     /* 列表页：必须靠悬停拿目标，拿不到就什么都不做（不发请求）。 */
-    const t = jvActTargetFromHover();
-    if (!t.videoId) { show.error("没有可操作的目标影片（鼠标先悬浮到封面上）"); return { ok: false, mode: "no-target" }; }
+    const t = await jvActTargetFromHover();
+    if (!t.videoId) {
+        show.error(t.carNum ? ("没有在 javdb 找到「" + t.carNum + "」的对应页面，先手动搜索一次再试")
+            : "没有可操作的目标影片（鼠标先悬浮到封面上）");
+        return { ok: false, mode: "no-target", carNum: t.carNum };
+    }
     if (action === "want") return jvActWantWatch({ videoId: t.videoId, fromList: true });
     if (action === "delete") return jvActDelete({ videoId: t.videoId, reviewId: t.reviewId, fromList: true });
     if (action === "savelist") { await jvActOpenSaveListList(t.videoId); return { ok: true, mode: "list" }; }
@@ -6307,7 +6578,7 @@ function jvActBindHover() {
             try {
                 const el = ev.target;
                 if (!el || el.nodeType !== 1) return;
-                const card = el.closest && el.closest(".movie-list .item");
+                const card = jvActHoverCardOf(el);
                 if (card) window.__jvHoverCard = card;
             } catch (e) {}
         }), true);
@@ -6315,10 +6586,10 @@ function jvActBindHover() {
             try {
                 const el = ev.target;
                 if (!el || el.nodeType !== 1) return;
-                const card = el.closest && el.closest(".movie-list .item");
+                const card = jvActHoverCardOf(el);
                 if (card && card === window.__jvHoverCard) {
                     const to = ev.relatedTarget;
-                    if (!to || !to.closest || !to.closest(".movie-list .item")) window.__jvHoverCard = null;
+                    if (!to || !jvActHoverCardOf(to)) window.__jvHoverCard = null;
                 }
             } catch (e) {}
         }), true);
@@ -12567,28 +12838,8 @@ class DetailPageButtonPlugin extends BasePlugin {
         $("#waitDownBtn2").on("click", (async () => this.waitDownOne()));
         $("#noResBtn").on("click", (async () => this.noResOne()));
         $("#magnetSearchBtn").on("click", (() => {
-            try { var _jvMg0 = jvProfArm(); } catch (e) {}
-            let _mh = this.getBean("MagnetHubPlugin");
-            if (!_mh) return;
-            let magnetHub = _mh.createMagnetHub(pageInfo.carNum);
-            /* V2.9.0（098 §五 5.4 / R-4）：用户反馈「弹窗必须手点 X 才能关」。
-               补三件事：点遮罩关（shadeClose）、Esc 关（setupEscClose 入栈）、
-               再按一次同一个快捷键关（把 index 落 __jvMagnetLayer 给 jvActMagnetToggle 用）。
-               只加关闭能力，createMagnetHub 的内容与渲染一行未动。 */
-            __jvMagnetLayer = layer.open({
-                type: 1,
-                title: "磁力搜索 " + pageInfo.carNum,
-                content: '<div id="magnetHubBox"></div>',
-                area: utils.getResponsiveArea([ "60%", "80%" ]),
-                scrollbar: !1,
-                shadeClose: !0,
-                success: () => {
-                    $("#magnetHubBox").append(magnetHub);
-                },
-                end: () => { __jvMagnetLayer = null; }
-            });
-            utils.setupEscClose(__jvMagnetLayer);
-            try { jvProfRec("磁链弹窗", jvProfSpan(_jvMg0), "弹窗打开"); } catch (e) {}
+            /* V3.5.0：弹层实现搬到 jvOpenMagnetLayer，三站共用一份；这里只透传番号。 */
+            jvOpenMagnetLayer(pageInfo.carNum);
         }));
         const highlightMagnetPlugin = isNewSite ? null : this.getBean("HighlightMagnetPlugin"), enableMagnetsFilter = await storageManager.getSetting("enableMagnetsFilter", YES);
         $("#magnets-span").text(enableMagnetsFilter === YES ? "关闭磁力过滤" : "开启磁力过滤");
@@ -15200,7 +15451,7 @@ class ListPagePlugin extends BasePlugin {
         /* V2.9.0 P4（098 §五）：站点动作三键在列表页也要能按。
            不能塞进 bindListPageHotKey() 里 —— 那个方法在「列表页启用快捷键」开关关闭时会
            在 jvImageHotkeyOn() 处早退，而站点动作是独立能力，不该被封面六态键的开关连坐。 */
-        if (typeof jvActBindHotkeys === "function" && isJavDb) {
+        if (typeof jvActBindHotkeys === "function" && jvActEnabled()) {
             jvActBindHotkeys(jvApplyHotkeyDefaults(await storageManager.getSetting())).then();
         }
         this.rememberTagExpand();
@@ -17670,29 +17921,29 @@ class SettingPlugin extends BasePlugin {
                                     </div>
                                 <div class="jv-group-title">🎯 站点动作（详情页 / 列表页共用同一组键，悬停封面后按下）</div>
                              <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 15px;">
-                                 <div style="color:#666;font-size:12px;margin-bottom:6px;">这几个键对应 JavDB 站点自己的「想看 / 刪除 / 存入清單」。<b>默认留空 = 不启用</b>，不与上面六态的 a/s/z 抢键。详情页作用于当前影片；列表页作用于鼠标悬停的那张封面。</div>
+                                 <div style="color:#666;font-size:12px;margin-bottom:6px;">这几个键对应 JavDB 站点自己的「想看 / 刪除 / 存入清單 / 磁链」，<b>javdb / javbus / sukebei 三站都可用</b>（非 javdb 站的请求经 javdb.com 跳转，需在 javdb 保持登录）。<b>默认留空 = 不启用</b>，不与上面六态的 a/s/z 抢键。详情页作用于当前影片；列表页作用于鼠标悬停的那张封面。</div>
                                  <div class="setting-item">
                                      <span class="setting-label">👁 想看:</span>
                                      <div class="form-content">
-                                         <input id="jvdbWantHotKey" placeholder="录入快捷键" data-tip="【想看】详情页 = 点站点原生「想看」表单按钮；列表页 = 对悬停封面那部影片发送 same-origin 请求。已标记时列表页会在失败提示里告诉你先按删除键。">
+                                         <input id="jvdbWantHotKey" placeholder="录入快捷键" data-tip="【想看】javdb 详情页 = 点站点原生「想看」表单按钮；列表页 = 对悬停封面那部影片发送请求。javbus / sukebei 上会先用番号在 javdb 查到对应条目再标记（首次慢、之后 12 小时内走本地缓存）。已标记时会在提示里告诉你先按删除键。">
                                      </div>
                                  </div>
                                  <div class="setting-item">
                                      <span class="setting-label">🗑 删除(想看标记):</span>
                                      <div class="form-content">
-                                         <input id="jvdbDeleteHotKey" placeholder="录入快捷键" data-tip="【删除】删除该影片的「我想看」标记。详情页点站点原生删除链接（站点会自己弹「確定要刪除嗎?」二次确认，本脚本不自建、不绕过）；列表页在无 reviewId 时回退为「想看」，等价切换。">
+                                         <input id="jvdbDeleteHotKey" placeholder="录入快捷键" data-tip="【删除】取消该影片的「我想看」标记。javdb 详情页点站点原生删除链接（站点会自己弹「確定要刪除嗎?」二次确认，本脚本不自建、不绕过）；javbus / sukebei 上不代发删除请求，只打开对应的 javdb 详情页由你确认。">
                                      </div>
                                  </div>
                                  <div class="setting-item">
                                      <span class="setting-label">📋 存入清单(仅打开):</span>
                                      <div class="form-content">
-                                         <input id="jvdbSaveListHotKey" placeholder="录入快捷键" data-tip="【存入清单】只负责打开清单弹层，勾哪个清单仍由你点。同一键再按一次 = 关闭弹层（Esc、点遮罩同样关闭）。">
+                                         <input id="jvdbSaveListHotKey" placeholder="录入快捷键" data-tip="【存入清单】只负责打开清单弹层，勾哪个清单仍由你点。三站都可用（非 javdb 站经 javdb.com 取你的清单，需在 javdb 保持登录）。同一键再按一次 = 关闭弹层（Esc、点遮罩同样关闭）。">
                                      </div>
                                  </div>
                                  <div class="setting-item">
                                      <span class="setting-label">🧲 磁链搜索(仅详情页):</span>
                                      <div class="form-content">
-                                         <input id="jvdbMagnetHotKey" placeholder="录入快捷键" data-tip="【磁链搜索】只在详情页生效，等价于点我们自己的「磁力搜索」按钮；弹窗现在点遮罩、按 Esc、或再按一次本键都能关闭。">
+                                         <input id="jvdbMagnetHotKey" placeholder="录入快捷键" data-tip="【磁链搜索】只在详情页生效；javdb 等价于点我们自己的「磁力搜索」按钮，javbus / sukebei 用本页番号直接开同一个弹层。弹窗点遮罩、按 Esc、或再按一次本键都能关闭。">
                                      </div>
                                  </div>
                              </div>
