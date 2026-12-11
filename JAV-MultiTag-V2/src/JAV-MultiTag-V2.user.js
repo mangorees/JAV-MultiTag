@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.2.6
+// @version 3.5.0
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -232,7 +232,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.2.6";
+    return "3.5.0";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1105,7 +1105,37 @@ const SITE_ADAPTERS = [
     tagSel: 'div.tags', toolBoxAnchor: 'div.tags', detailBtnAnchor: 'h5.title', navSelector: 'nav.navbar.is-fixed .navbar-end',
     /* V2.8.0 层2 2-C：番号（FC2PPV5008078）在 h5.title > a 的文本里，div.tags 是更下方的标签胶囊区。 */
     codeAnchor: 'h5.title',
-    extraPlugins: ['CoverButtonPlugin'] }
+    extraPlugins: ['CoverButtonPlugin'] },
+  /* V3.5.0 批C（用户 m04336「A方案」/ 200 号方案 §14.1 L1–L3）：fc2cmadb 由轻量站升为第 9 个样板站。
+     为什么升：本站是 FC2 番号的「终点站」（FC2 跳转模板默认就指向 /articles/${code}），
+     但此前只在 JV_LIGHT_SITE_HOSTS，只有文本链化 + 六态单键 + EMBY 标记，
+     既没有封面角标、也没有详情页六钮组，用户在站内看不到任何六态标识。
+     选择器全部来自实站抓取（_work/fc2c_live_dom.html 323KB / _work/fc2c_detail.html 228KB）：
+     - 主列表容器 div.flex.flex-wrap.bg-base-100.p-2 全文唯一 1 处，内含 30 张卡；
+       card-sm 全文 40 个 = 30 主列 + 10 轮播 swiper-slide，故 itemSelector 用 div.card.card-sm
+       会连轮播一起命中 —— 这里用「主列表容器内」语义靠 boxSelector 承载，itemSelector 保持 div.card.card-sm
+       与站内卡片类名一致（doFilter 以 boxSelector 为根取卡，轮播在容器外）。
+     - 主列表封面是懒加载占位 span.object-contain（静态 HTML 里 <img> 计数 0，只有轮播区有 img），
+       故 coverImgSelector 写 'figure img, figure span.object-contain'，两条都认。
+     - 卡内角标 span.absolute.top-0.left-0 是裸数字（5022244），番号真源是 href 的 /articles/<数字>，
+       统一派生为 FC2-PPV-<数字>（与 fd2ppv :998 同口径，修掉 pickCode 返回 "W-276" 的错号）。
+     - 详情页 /^\/articles\/\d{3,9}\/?$/；/articles/latest、/ranking、/bookmark-ranking、/sale/<区间>
+       都是列表/非作品页，必须显式排除，否则详情六钮会挂到列表页上。
+     - 站内无 magnet: 链接（静态 HTML 0 次），L3 磁力走 MagnetHub 站外三引擎；
+       番号恒为 FC2 形态，故 B12「打开待鉴定」必须注册 Fc2Plugin，否则调 getBean 拿 undefined 会 TypeError。
+     - L4 卡片重建不做（与站点既有 UI 冲突，用户已同意不做）。 */
+  { id: 'fc2cmadb', test: function(h){ return h.indexOf('fc2cmadb') !== -1; },
+    selectors: { boxSelector: 'div.flex.flex-wrap.bg-base-100.p-2', itemSelector: 'div.card.card-sm', coverImgSelector: 'figure img, figure span.object-contain', requestDomItemSelector: 'div.card.card-sm', nextPageSelector: 'div.join a[href*="?page="], a.join-item[href*="?page="]' },
+    isDetail: function(h){ var p = new URL(h, window.location.href).pathname; return /^\/articles\/\d{3,9}\/?$/.test(p); },
+    isList: function(h){ var p = new URL(h, window.location.href).pathname; if (/^\/articles\/\d{3,9}\/?$/.test(p)) return false; return document.querySelectorAll('div.card.card-sm').length > 0; },
+    cardCarNum: function($b, h){ var c = ''; $b.find('a[href*="/articles/"]').each(function(){ if (c) return false; var m = /\/articles\/(\d{3,9})(?:[/?#]|$)/.exec($(this).attr('href') || ''); if (m) c = 'FC2-PPV-' + m[1]; }); if (c) return c; var m2 = /(\d{6,8})/.exec($b.find('span.absolute.top-0.left-0').first().text() || ''); return m2 ? 'FC2-PPV-' + m2[1] : ''; },
+    detailCarNum: function(h){ var m = /\/articles\/(\d{3,9})(?:[/?#]|$)/.exec(new URL(h, window.location.href).pathname); return m ? 'FC2-PPV-' + m[1] : ''; },
+    tagSel: 'h2.card-title', toolBoxAnchor: 'h2.card-title', detailBtnAnchor: 'h1', navSelector: 'header nav, header',
+    otherSiteAnchor: 'h1',
+    /* 番号本体在标题链接文本里（h2.card-title > a），六态徽标按 jvTitleCodeRe 切口插入；
+       标题里没有 FC2-PPV 字样时走 _paintStatusTag 的 insertAfter 兜底，角标仍会出现在标题右侧。 */
+    codeAnchor: 'h2.card-title',
+    extraPlugins: ['MagnetHubPlugin', 'Fc2Plugin'] }
 ];
 const activeAdapter = SITE_ADAPTERS.find(function(a){ return a.test(currentHref); }) || null;
 const isNewSite = !!activeAdapter;
@@ -1115,7 +1145,7 @@ const isNewSite = !!activeAdapter;
    不加 V2 六态单键与 19 个 showXxxHotKey、不加设置入口/鉴定记录入口、不加发行日期。
    fc2 以更名后的 fc2cmadb.com 为准（JEL 里的 fc2ppvdb.com 已废弃）。 */
 const JV_LIGHT_SITE_HOSTS = Object.freeze([
-    "javlibrary.com", "jinjier.art", "fc2cmadb.com", "manko.fun",
+    "javlibrary.com", "jinjier.art", "manko.fun",
     "sehuatang.net", "u3c3.com", "u9a9.com"
 ]);
 const isLightSite = (function () {
@@ -1472,7 +1502,8 @@ const JV_LIGHT_SITE_NAV_SEL = Object.freeze({
     "sehuatang.net": ".nv-nav, .mn > .nv",
     "u3c3.com": ".navbar, .nav",
     "u9a9.com": ".navbar, .nav",
-    "fc2cmadb.com": "",      // SPA 无语义 header，走右上角悬浮
+    /* V3.5.0 批C：fc2cmadb 已升为第 9 个 SITE_ADAPTER，导航锚点改由 adapter.navSelector
+       （'header nav, header'）提供，故这里移除轻量站映射项。 */
     "manko.fun": "",         // 未抓取到导航结构，走右上角悬浮
     "javlibrary.com": ".navbar, .nav"
 });
@@ -1635,10 +1666,13 @@ function jvEnsureNewSiteEntries() {
    所以这里自建一套最小绑定：不做站点选择器表，以「鼠标最后悬停的 <img>」为当前目标，
    番号优先取同卡片已被链接化的 [data-jv-code]，退化再从 alt / 链接文本 / 图片地址里提。
    只对勾选了 L2 的四站绑定（javlibrary / jinjier / fc2cmadb / manko），其余三站维持只做 L3+L4。 */
+/* V3.5.0 批C：fc2cmadb 已升为第 9 个 SITE_ADAPTER（见 SITE_ADAPTERS 末项），
+   不再是轻量站，故这里移除它的登记。六个单键改由 ListPagePlugin.bindListPageHotKey
+   走新站通道绑定（coverImgSelector 与 cardCarNum 都已在 adapter 内声明），
+   与原先 jvBindLightSiteHotKey 的 L2 通道二选一，不会双绑双触发。 */
 const JV_LIGHT_SITE_L2_HOSTS = Object.freeze({
     "javlibrary.com": 1,
     "jinjier.art": 1,
-    "fc2cmadb.com": 1,
     "manko.fun": 1
 });
 function jvLightSiteIsL2() {
@@ -1808,6 +1842,9 @@ async function jvSetItemCore(key, data, opts) {
        本标签用的是「刚写进去的这份」，不存在读到旧值的可能。 */
     if (key === __self.car_list_key) {
         jvBumpListRev();
+        /* 批A/A1：代次刚变，六态快照已过期。轻量站（无 ListPagePlugin）靠快照查状态，
+           不重建就表现为「标注后不刷新页面看不到六态」。去抖 120ms 合并批量导入。 */
+        try { jvScheduleStatusSnapshotRebuild(); } catch (e) {}
         __self.cacheCarList = data;
         jvPingCacheInvalidate();
         /* V2.9.4 返工（审查方阻断1 的连带面）：car_list 落库后「发跨站 delta」原来只挂在
@@ -2126,7 +2163,7 @@ let StorageManager = class _StorageManager {
          1) 空数组是 truthy —— 只要某次读到过 `[]`（并发 setItem 期间 getItem 短暂返回 undefined，
             或写库路径把空数组回填进缓存），这份空数组就会被永久当成「缓存已就绪」，
             此后每一轮 filterMovieList 都 reduce 出 6 个空 Set，50 张卡全部 miss，
-            于是每个 tag 都落到 IS_WAIT_CHECK（text 为空）→ 徽标被 remove 后不再补回。
+            于是每个 tag 都为空（该卡无六态）→ 徽标被 remove 后不再补回。
             真机实测就是这样：`getCarListRO()` 曾返回 len=0，紧接着整页徽标归零。
          2) 调用方无法区分「库里真的没有数据」与「缓存被污染」。
        这里改成：缓存必须是「非空数组」才算就绪；否则重新从库读一次，读到非空数组才写回缓存。
@@ -4686,6 +4723,8 @@ function jvOpenTarget(url, cfg) {
     return "_blank";
 }
 const JV_STATE_ICONS = Object.freeze({ filter: "🚫", noRes: "🔎", hasDown: "📥️", hasWatch: "🎬", favorite: "⭐", waitDown: "⏳" });
+/* 批 B-2：取消标识的提示文案表（与 JV_STATE_ICONS 同序、同六态）。 */
+const JV_STATE_LABELS = Object.freeze({ filter: "屏蔽", noRes: "暂无资源", hasDown: "已下载", hasWatch: "已观看", favorite: "收藏", waitDown: "待下载" });
 /* V2.8.0 层2 2-B（决策 D-1「无状态不显示 ⚪」）：没有状态时返回空串，不再用白圈占位。
    jvMountStateIcon 读到空属性会直接 return（一个 DOM 都不建），于是全站「无状态」处不再有 ⚪；
    状态真正到达时（doFilter 回填 / EMBY 命中 / 六态快照查询）由各挂载点重新写属性并补挂牌子。 */
@@ -4695,7 +4734,7 @@ function jvStateIcon(status) { return JV_STATE_ICONS[status] || ""; }
    而 javdb 的番号链接本身就落在 `.video-title strong` 里 —— 于是 emoji 一并进了 strong 的文本。
    下游 `getBoxCarInfo` 是从 `strong` 的 textContent 取番号的（`$videoTitle.find("strong").text()`，
    逐字继承自基底 JAV-JHS:2307），取到的是 "EVN-123📥️" 这种脏串：
-     · 用它去比对 car_list（`:10177` 全部小写化）必然全 miss → 徽标回落到 IS_WAIT_CHECK（text 为空）
+     · 用它去比对 car_list（`:10177` 全部小写化）必然全 miss → tag 判为「无六态」（批A/B 起为 null）
        → `if (tag.text)` 不成立 → 不出徽标，而上一行已经把旧徽标 remove 掉了，于是「删了不补」；
      · 用它调 handleAction→saveCar 还会把脏串写进库（真机已实测落进 14 条）。
    所以这里在所有「从历史 DOM 文本里取番号」的入口统一剥掉六态字符，保证取到的是干净番号。
@@ -4789,6 +4828,9 @@ function jvRestoreLinks() {
         try { if (window.__jvEmbyItemMap) window.__jvEmbyItemMap.clear(); } catch (e) {}
         /* V2.8.0 层2 2-A：只读快照与上面三个进程内映射同批清掉，避免 ss 还原后残留旧状态。 */
         try { __jvStatusSnapshot = null; window.__jvStatusSnapshot = null; } catch (e) {}
+        /* 批A/A1：清快照必须连代次一起置回「未发布」，否则代次仍是旧值，
+           下一次 jvBuildStatusSnapshot 会因「代次未变」误判新鲜而不再重建。 */
+        try { __jvStatusSnapshotRev = -1; __jvStatusRawRef = null; __jvStatusRawLoaded = false; } catch (e) {}
     } catch (e) {}
     return n;
 }
@@ -4845,6 +4887,16 @@ function jvMountStateIcon(anchor) {
         if (!anchor || !anchor.parentNode) return null;
         const icon = anchor.getAttribute("data-jv-state-icon") || "";
         if (!icon) return null;
+        /* 批2（200 §7，用户 m02396「封面角标与番号后小图标必须一起管」）：
+           屏蔽态开关关闭时不挂小图标；但详情页必须能看见并操作当前态，那里不受此开关约束。
+           判据用 data-jv-status（屏蔽态五兄弟在 jvStatusFromTag 里统一归到 "filter"）。 */
+        if (!window.isDetailPage
+            && "filter" === String(anchor.getAttribute("data-jv-status") || "")
+            && !jvFilteredStateTagEnabled()) {
+            const _stale = (typeof anchor.querySelector === "function") ? anchor.querySelector(".jv-state-icon") : null;
+            if (_stale && _stale.parentNode) _stale.parentNode.removeChild(_stale);
+            return null;
+        }
         /* R-22（m04457，对齐 JEL 的 addIcon）：六态牌子必须挂进番号链接内部。
            以前挂成 anchor 的兄弟节点，磁链站（sukebei / u3c3）标题是一整段长文本时，
            牌子会被排到整段标题末尾甚至挤出可视区；挂进链接内部才永远紧贴番号。 */
@@ -4986,6 +5038,14 @@ let __jvStatusSnapshot = null;
 let __jvStatusSnapshotBuilding = false;
 let __jvStatusRawRef = null;
 let __jvStatusRawLoaded = false;
+/* 批A/A1（202 号 §4.2 / 200 号 §15.1 第③层）：快照发布时绑定的库代次。
+   改前早退守卫只看「快照是否已存在」，于是本页只要建过一次就再也不重建：
+   用户标注后 __jvListRev 递增、库内容变了，轻量站文本链仍拿旧 Set 查状态 ——
+   新标注的番号不显示六态，必须刷新页面才恢复。现在按代次判失效。
+   -1 表示「从未发布过」，任何真实代次（从 0 起）都会判为失配并触发首建。 */
+let __jvStatusSnapshotRev = -1;
+/* 写库后的重建去抖句柄：一次批量导入会连写多次，合并成一次重建。 */
+let __jvStatusRebuildTimer = 0;
 /* 3.2.5-test.6 / B5-2：六态 Set 的**唯一**建集实现 + 唯一缓存口。
    改前 jvBuildStatusSnapshot（启动链，读车单后建）与 filterMovieList（首轮 doFilter，reduce 整库建）
    各建一遍同一批 43k 条 6 个 Set；冷启时 jvCarCodeKey 的 memo 还是空的，等于把归一化跑了两遍
@@ -5051,7 +5111,10 @@ function jvActorMapsFrom(blacklistList, blCarList) {
 }
 
 function jvBuildStatusSnapshot() {
-    if (__jvStatusSnapshot || __jvStatusSnapshotBuilding) return;
+    /* 批A/A1：守卫从「快照存在就早退」改为「快照存在**且**代次未变才早退」。
+       单飞闸 __jvStatusSnapshotBuilding 原样保留（并发调用仍只建一次）。 */
+    if (__jvStatusSnapshotBuilding) return;
+    if (__jvStatusSnapshot && __jvStatusSnapshotRev === __jvListRev) return;
     try {
         if (typeof storageManager === "undefined" || !storageManager || typeof storageManager.getCarListRO !== "function") return;
     } catch (e) { return; }
@@ -5066,7 +5129,10 @@ function jvBuildStatusSnapshot() {
            此前 buildSnapshot 只有一个总计时，建集段只能靠 :6803 的历史注释（240–260ms）推断。 */
         try { jvProfAdd("boot.snapshotRead", jvProfSpan(_jvBs0)); } catch (e) {}
         const raw = Array.isArray(carList) ? carList : [];
-        if (__jvStatusRawRef === raw && __jvStatusRawLoaded) return;
+        /* 批A/A1：原来只比数组引用就早退。但本页标注走的是「就地改同一条记录 + 写回同一份缓存」，
+           getCarListRO 交回的常常还是**同一个数组实例**，于是引用判据恒命中、状态永不重算。
+           现在引用相同也必须在「代次已变」时放行重建；引用变了同样放行（原语义）。 */
+        if (__jvStatusRawRef === raw && __jvStatusRawLoaded && __jvStatusSnapshotRev === __jvListRev) return;
         __jvStatusRawRef = raw; __jvStatusRawLoaded = true;
         /* 3.2.5-test.6 / B5-2：走共用建集口 jvCarNumSetsFor——命中 doFilter 已建好的那份就不重建，
            否则建完即发布，供首轮 filterMovieList 直接命中（reduceSets 归 0）。
@@ -5075,6 +5141,7 @@ function jvBuildStatusSnapshot() {
         /* I-22：建集段耗时（43k × jvCarCodeKey，冷启 memo 必空）。 */
         try { jvProfAdd("boot.snapshotBuild", jvProfSpan(_jvBsBuild0)); } catch (e) {}
         __jvStatusSnapshot = sets;
+        __jvStatusSnapshotRev = __jvListRev;
         try { window.__jvStatusSnapshot = sets; } catch (e) {}
         /* 快照到位后补一轮：轻量站文本链此前只拿到空状态，已挂的链接需要重新着色/补牌子。 */
         try { jvRefreshGlobalStatus(); } catch (e) {}
@@ -5083,6 +5150,19 @@ function jvBuildStatusSnapshot() {
         }).catch(function (e) {
         try { jvWarn("六态快照构建跳过", e && e.message ? e.message : e); } catch (e2) {}
     }).then(function () { __jvStatusSnapshotBuilding = false; try { jvProfAdd("boot.buildSnapshot", jvProfSpan(_jvBs0)); } catch (e) {} });
+}
+/* 批A/A1：库代次变化后的快照重建入口（去抖合并）。
+   调用点只有写库成功处（jvSetItemCore 的 car_list 分支）与跨标签刷新收尾，
+   一次批量导入连写多次也只重建一轮。重建本体仍走 jvBuildStatusSnapshot（单飞 + 代次守卫），
+   因此本函数本身不判是否需要重建 —— 多调无害，与既有幂等约定一致。 */
+function jvScheduleStatusSnapshotRebuild(delayMs) {
+    try {
+        if (__jvStatusRebuildTimer) clearTimeout(__jvStatusRebuildTimer);
+        __jvStatusRebuildTimer = setTimeout(function () {
+            __jvStatusRebuildTimer = 0;
+            try { jvBuildStatusSnapshot(); } catch (e) {}
+        }, typeof delayMs === "number" ? delayMs : 120);
+    } catch (e) {}
 }
 /* 同步查表：按键优先级与 JV_STATUS_MERGE_ORDER 一致（filter > noRes > hasDown > hasWatch > favorite > waitDown），
    与 doFilter 落徽标的优先级同序，保证同一个番号在列表页与文本链上得到同一个六态。 */
@@ -5718,6 +5798,13 @@ function jvModPressed(e, name) {
     if (name === "alt") return !!(e && e.altKey);
     if (name === "meta") return !!(e && e.metaKey);
     return !!(e && (e.ctrlKey || e.metaKey)); // ctrl（默认，含 meta 兼容）
+}
+/* 批2（200 §7，用户 m02396 裁定「封面角标与番号后小图标一起管」）：
+   屏蔽态角标总开关。`sv` 传设置对象（列表循环里手头就有 settings）；不传则读启动期缓存。
+   默认 NO ⇒ 屏蔽态不画角标；该项与 showFilterItem 那一族正交：那一族管整卡显隐，这一项只管画不画角标。 */
+function jvFilteredStateTagEnabled(sv) {
+    const s = (sv && "object" == typeof sv) ? sv : (__jvLinkSettingCache || {});
+    return jvCfgTruthy(s.showFilteredStateTag);
 }
 function jvStatusFromTag(tag) {
     if (!tag) return "";
@@ -7674,6 +7761,9 @@ async function jvRemoteRefreshFlush() {
         }
     } catch (e) {}
     await listPagePlugin.doFilter();
+    /* 批A/A1：跨标签刷新收尾时库代次可能已经变了（别的标签标注过），
+       轻量站也补一轮快照重建，保证切回来就显示新状态。去抖后与本地写库共用同一入口。 */
+    try { jvScheduleStatusSnapshotRebuild(); } catch (e) {}
     const historyPlugin = window.pluginManager.getBean("HistoryPlugin");
     historyPlugin.tableObj && historyPlugin.tableObj.setData();
     const newVideoPlugin = window.pluginManager.getBean("NewVideoPlugin");
@@ -8099,7 +8189,10 @@ const JV_COMBO_KEYS = [
   { k:'comboCopyMagnetHotKey', d:'aa', label:'复制磁力',   act:'copyMagnet' },
   { k:'comboCopyEd2kHotKey',   d:'qq', label:'复制Ed2k',   act:'copyEd2k' },
   // 批次 3-2（058 §1K.2 #13 / 059 3-2）：sukebei 专用三列批量复制，触发键同样走这套可自定义连击机制。
-  { k:'comboCopyTripleHotKey', d:'zz', label:'复制番号+日期+磁链(仅sukebei)', act:'copyTriple' }
+  { k:'comboCopyTripleHotKey', d:'zz', label:'复制番号+日期+磁链(仅sukebei)', act:'copyTriple' },
+  /* 批 B-2（200 §8 / 用户 m01714 Q2「双击LL清除已经添加的六态」）：ll = 取消当前显示的那一个六态标识。
+     六态全部可取消；派生屏蔽（关键词/规则/演员）不写库、只提示。 */
+  { k:'comboClearStatusHotKey', d:'ll', label:'取消当前标识(仅清当前态)', act:'clearStatus' }
 ];
 const JV_COMBO_INTERVAL = 500;
 function jvIsTypingTarget(t){ return !!(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)); }
@@ -8189,8 +8282,111 @@ function jvComboActions(){
     openSite: function(){ const c=jvFirstLinkCode(); if(c){ const cfg=jvLinkCfg(); if(typeof jvOpen==='function') jvOpen(c, cfg, 'main'); else window.open(jvFill(cfg.openSite, c),'_blank'); } else show.info('当前页未找到番号链接'); },
     copyMagnet: function(){ const a=document.querySelector('a[href^="magnet:"]'); if(a){ if(typeof GM_setClipboard==='function') GM_setClipboard(a.getAttribute('href'),'text'); show.info('已复制磁力链接'); } else show.info('当前页未找到磁力链接'); },
     copyEd2k: function(){ const a=document.querySelector('a[href^="ed2k://"]'); if(a){ if(typeof GM_setClipboard==='function') GM_setClipboard(a.getAttribute('href'),'text'); show.info('已复制Ed2k链接'); } else show.info('当前页未找到Ed2k链接'); },
-    copyTriple: function(){ if(typeof jvCopyTripleMagnets === 'function') jvCopyTripleMagnets(); else show.info('当前页未找到磁链'); }
+    copyTriple: function(){ if(typeof jvCopyTripleMagnets === 'function') jvCopyTripleMagnets(); else show.info('当前页未找到磁链'); },
+    /* 批 B-2（200 §8 / 用户 m01714 Q2「双击LL清除已经添加的六态」）：
+       ll = 取消「当前显示的那一个」六态标识；六态全部可取消，派生屏蔽不写库只提示。 */
+    clearStatus: function(){ return jvClearCurrentStatus(); }
   };
+}
+/* 批 B-2 目标解析：先详情页、再列表页悬停卡、最后页面里已注入的番号。
+   不碰 jvImageHotkeyOn 那道总开关——取消是对已发生标注的反向动作，与「列表页快捷键」开关无关。 */
+function jvClearTarget() {
+    const empty = { carNum: "", $box: null, source: "" };
+    try {
+        const pm = window.pluginManager;
+        const dpb = (pm && pm.getBean) ? pm.getBean("DetailPageButtonPlugin") : null;
+        if (window.isDetailPage && dpb && "function" == typeof dpb.getPageInfo) {
+            const info = dpb.getPageInfo(), code = (info && info.carNum) ? String(info.carNum).trim() : "";
+            if (code) return { carNum: code, $box: null, source: "detail" };
+        }
+    } catch (e) {}
+    try {
+        const pm = window.pluginManager;
+        const lpp = (pm && pm.getBean) ? pm.getBean("ListPagePlugin") : null;
+        let $box = null;
+        if (lpp && lpp.$currentImage && lpp.$currentImage.length) $box = jvCardOf(lpp.$currentImage);
+        if ((!$box || !$box.length) && window.__jvHoverCard) $box = jvCardOf(window.__jvHoverCard);
+        if ($box && $box.length && lpp && "function" == typeof lpp.getBoxCarInfo) {
+            const bi = lpp.getBoxCarInfo($box), code = (bi && bi.carNum) ? String(bi.carNum).trim() : "";
+            if (code) return { carNum: code, $box: $box, source: "list" };
+        }
+    } catch (e) {}
+    try {
+        const code = ("function" == typeof jvFirstLinkCode) ? String(jvFirstLinkCode() || "").trim() : "";
+        if (code) return { carNum: code, $box: null, source: "page" };
+    } catch (e) {}
+    return empty;
+}
+/* 把指定番号的「六态小图标 + data-jv-status」从全页已注入链接上摘掉（详情页用）。 */
+function jvStripStatusFromLinks(code) {
+    try {
+        const key = String(jvCarCodeKey(code));
+        $('.jv-link[data-jv-code], .jv-title-link[data-jv-code]').each(function () {
+            try {
+                const c = String(this.getAttribute("data-jv-code") || "");
+                if (!c || key !== String(jvCarCodeKey(c))) return;
+                this.setAttribute("data-jv-status", "");
+                this.setAttribute("data-jv-state-icon", "");
+                const ic = this.querySelector ? this.querySelector(".jv-state-icon") : null;
+                if (ic && ic.parentNode) ic.parentNode.removeChild(ic);
+            } catch (e) {}
+        });
+    } catch (e) {}
+}
+/* 批 B-2 主流程：读 → 清 status → 写，整段必须在同一个 jvSerialWrite 槽位里
+   （否则与并发 saveCar/updateCarInfo 后写覆盖先写）；收尾=重绘本卡/复位详情六钮 + 跨标签广播。
+   只清 status，names / url / publishTime / remark 一律保留（用户 m00891 Q3 口径）。 */
+async function jvClearCurrentStatus() {
+    const target = jvClearTarget();
+    if (!target.carNum) {
+        show.info("没有可取消的目标：列表页请先把鼠标悬浮到封面上再按 LL");
+        return 0;
+    }
+    let prev = "";
+    try {
+        const car = await storageManager.getCarFast(target.carNum);
+        prev = (car && car.status) ? String(car.status) : "";
+    } catch (e) {}
+    if (!prev) {
+        const shown = (target.$box && target.$box.length && "function" == typeof jvStatusFromCard) ? jvStatusFromCard(target.$box[0]) : "";
+        show.info("filter" === shown
+            ? "该卡片属于派生屏蔽（关键词/规则/演员），不在库内，无法取消"
+            : ("该影片当前没有六态标识: " + target.carNum));
+        return 0;
+    }
+    let done = false;
+    try {
+        await jvSerialWrite(async function () {
+            const carList = await storageManager._carListForWrite();
+            const carData = jvCarListFindByKey(carList, target.carNum);
+            if (!carData) throw new Error("数据不存在: " + target.carNum);
+            carData.status = "";
+            carData.updateDate = utils.getNowStr();
+            await jvSetItemCore.call(storageManager, storageManager.car_list_key, carList);
+            done = true;
+        });
+    } catch (e) {
+        show.error("取消失败: " + (e && e.message ? e.message : e));
+        return 0;
+    }
+    if (!done) { show.info("该影片当前没有六态标识: " + target.carNum); return 0; }
+    const label = (JV_STATE_LABELS && JV_STATE_LABELS[prev]) || prev;
+    show.ok("已取消「" + label + "」: " + target.carNum);
+    try {
+        const pm = window.pluginManager;
+        if (target.$box && target.$box.length) {
+            const lpp = (pm && pm.getBean) ? pm.getBean("ListPagePlugin") : null;
+            if (lpp && "function" == typeof lpp._jvRepaintCardStatus) lpp._jvRepaintCardStatus(target.$box, target.carNum, "");
+        } else if (window.isDetailPage) {
+            const dpb = (pm && pm.getBean) ? pm.getBean("DetailPageButtonPlugin") : null;
+            if (dpb && "function" == typeof dpb.showStatus) dpb.showStatus(target.carNum);
+            jvStripStatusFromLinks(target.carNum);
+        } else {
+            jvStripStatusFromLinks(target.carNum);
+        }
+    } catch (e) {}
+    try { window.refresh(); } catch (e) {}
+    return 1;
 }
 async function jvComboStart(){
   jvComboBus.clear();
@@ -9413,12 +9609,37 @@ async function jvMarkEmbyHitsAsHasDown(codes, items, urlOf) {
 // §8 Sukebei 发行日期查询：照 Sukebei JAV Enhancer 参考实现（avbase 双正则 + 变体回退 + localStorage 缓存）。
 // 查不到返回 null（不写缓存、不影响其它功能）；网络异常静默跳过。
 const JV_RELEASE_DATE_CACHE_KEY = "jv_release_date_cache";
+/* 批A/A2：发行日期缓存容量上限。改前整表直写、无上限无淘汰，
+   长期使用会随「查过的番号数」无限增长（每条 {date, source, code}，约 60–80 字节），
+   上万条后每次写都整表 JSON.stringify + setItem，成为列表页的隐性长尾。
+   取值与标题翻译缓存同量级（JV_TR_MAX = 3000），口径：超出即按 date 升序淘汰最旧的。 */
+const JV_RELEASE_CACHE_MAX = 3000;
 function jvReadReleaseCache() {
     try { const o = JSON.parse(window.localStorage.getItem(JV_RELEASE_DATE_CACHE_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
     catch (e) { return {}; }
 }
 function jvWriteReleaseCache(c) {
-    try { window.localStorage.setItem(JV_RELEASE_DATE_CACHE_KEY, JSON.stringify(c)); } catch (e) {}
+    try {
+        /* 批A/A2：写前按 date 升序淘汰超出部分。date 是 "YYYY-MM-DD"，
+           字典序即时间序，可直接比较；缺 date 的条目一律视为最旧先淘汰。
+           淘汰顺序只用 date、不看 source，避免把「同一日期不同来源」差别对待。 */
+        if (c && typeof c === "object") {
+            const keys = Object.keys(c);
+            if (keys.length > JV_RELEASE_CACHE_MAX) {
+                keys.sort(function (a, b) {
+                    const da = String((c[a] && c[a].date) || ""), db = String((c[b] && c[b].date) || "");
+                    if (da === db) return 0;
+                    return da < db ? -1 : 1;
+                });
+                const over = keys.length - JV_RELEASE_CACHE_MAX;
+                for (let i = 0; i < over; i++) delete c[keys[i]];
+                try {
+                    clog.warn("发行日期缓存整理：按 date 升序淘汰 " + over + " 条，现存 " + Object.keys(c).length + " 条");
+                } catch (e) {}
+            }
+        }
+        window.localStorage.setItem(JV_RELEASE_DATE_CACHE_KEY, JSON.stringify(c));
+    } catch (e) {}
 }
 function jvNormalizeDate(s) { return String(s == null ? "" : s).replace(/\//g, "-"); }
 // 纯函数：从 avbase HTML 解析发行日期，优先 /works/date/YYYY-MM-DD，回落 YYYY/MM/DD。
@@ -9843,6 +10064,11 @@ window.ImageHoverPreview = class {
                 <style>.image-hover-preview{position: fixed;display: none;z-index: ${this.config.zIndex};border-radius: 4px;box-shadow: 0 4px 12px rgba(0,0,0,0.15);overflow: hidden;pointer-events: none;opacity: 0;transition: opacity ${this.config.transition}s ease;background-color: #fff;}.image-hover-preview.active{opacity: 1;}.image-hover-preview img{max-width: ${this.config.maxWidth + "px"};max-height: ${this.config.maxHeight + "px"};display: block;object-fit: contain;}.image-hover-preview::after{content: '';position: absolute;top: 0;left: 0;right: 0;bottom: 0;background: rgba(0,0,0,0.03);pointer-events: none;}.image-hover-preview.loading::before{content: '加载中...';position: absolute;top: 50%;left: 50%;transform: translate(-50%,-50%);color: #666;font-size: 14px;}</style>
             `;
         document.head.insertAdjacentHTML("beforeend", css);
+        /* 批A/D3 附带（真机 V4 实测暴露）：上面这行写完就没人记得它插的是哪个 <style>，
+           destroy() 因此只能删 div、删不掉样式表。真机 3.2.5-test.19 连点 10 次：
+           style 标签与 div 同步从 0 涨到 5。这里把插入的节点留个引用供 destroy 回收。 */
+        this._styleEl = document.head.lastElementChild && document.head.lastElementChild.tagName === "STYLE"
+            ? document.head.lastElementChild : null;
     }
     createPreviewElement() {
         this.preview = document.createElement("div");
@@ -9956,8 +10182,16 @@ window.ImageHoverPreview = class {
             document.removeEventListener("mousemove", this._docMove, true);
             this._docDelegated = false;
         }
-        this.boundElements.clear();
+        /* 批A/D3 附带（真机 V4 实测暴露）：boundElements 是 WeakSet，没有 clear() 方法。
+           旧写法 this.boundElements.clear() 在销毁时必抛 TypeError，导致紧跟其后的
+           removeChild(preview) 永远不执行 —— 表现为「监听删了、预览 div 与 style 每开一次多一份」。
+           真机 3.2.5-test.19 实测：连点 10 次，.image-hover-preview 从 0 涨到 5、style 同步涨到 5，
+           11 个残留 div 全为 display:none。改为整体换新实例（WeakSet 的语义等价写法），
+           并把 removeChild 提到前面，保证即便将来前半段再抛也不会漏拆 div。 */
         this.preview && this.preview.parentNode && this.preview.parentNode.removeChild(this.preview);
+        this._styleEl && this._styleEl.parentNode && this._styleEl.parentNode.removeChild(this._styleEl);
+        this._styleEl = null;
+        this.boundElements = new WeakSet;
         /* 2.9.12（119 审查 N16）：销毁复位尺寸缓存，防止实例复用时残留旧图尺寸。 */
         this._previewSize = { width: 0, height: 0 };
     }
@@ -14771,14 +15005,12 @@ const translateText = async (text, sourceLang = "ja", targetLang = "zh-CN") => {
         reasonType: "",
         isCounted: !0,
         countKey: "currentPageWaitDownCount"
-    },
-    IS_WAIT_CHECK: {
-        text: "",
-        color: "",
-        reasonType: "",
-        isCounted: !0,
-        countKey: "currentPageWaitCheckCount"
     }
+    /* 批A/B（200 号 §5 / 202 号 §4.2 治本）：这里原本还有一个 IS_WAIT_CHECK 键，
+       text 与 color 都是空串，语义是「本卡在库里没有任何六态」。
+       它把「无状态」伪装成一个正常的 tag 对象，导致下游三处按 tag 非空取属性，
+       与「tag 为 null」这条真正的空路径分叉。现在直接摘掉该键，
+       无状态一律用 `tag === null` 表达，计数单独走 currentPageWaitCheckCount。 */
 };
 
 /* === V2 规则屏蔽(#8)：番号前缀规则判定，复用归档 isCodeRuleBlocked 算法（keyOf 用简化归一，不移植 Z14） === */
@@ -15076,7 +15308,7 @@ class ListPagePlugin extends BasePlugin {
              12950 设置保存后直接调
            两轮并行时各自 await 取数（10427）与逐卡 await translate（10548），
            先起的一轮恢复后按**自己早前算出的 tag** 继续走 _paintStatusTag；若它算出
-           IS_WAIT_CHECK（text 为空）就会命中「无条件 remove」把后一轮刚画好的徽标删掉且不补。
+           「无六态」（批A/B 起为 null）就会命中「无条件 remove」把后一轮刚画好的徽标删掉且不补。
            轮末自愈扫描只能事后救、救不回「在本轮扫描之后才被删」的那一批。
            这里改成：已有实例在跑时不并发开新轮，只置 _filterPending；本轮结束后补跑一轮。
            于是任意时刻只有一个 filterMovieList 在写 DOM，「旧快照覆盖新状态」从结构上消失。
@@ -15210,6 +15442,9 @@ class ListPagePlugin extends BasePlugin {
             showHasWatchItem: (null == settingObj ? void 0 : settingObj.showHasWatchItem) ?? YES,
             showWaitDownItem: (null == settingObj ? void 0 : settingObj.showWaitDownItem) ?? YES,
             showAllItem: (null == settingObj ? void 0 : settingObj.showAllItem) ?? NO,
+            /* 批2（200 §7，用户 m02396 裁定）：屏蔽态角标独立开关，默认 NO＝屏蔽态一律不画角标。
+               与上面 showXxxItem 那一族语义不同：那一族管「整张卡片显不显示」，这一项只管「角标/小图标画不画」。 */
+            showFilteredStateTag: (null == settingObj ? void 0 : settingObj.showFilteredStateTag) ?? NO,
             tagPosition: (null == settingObj ? void 0 : settingObj.tagPosition) || "rightTop",
             movieShowType: (null == settingObj ? void 0 : settingObj.movieShowType) || "hide"
         };
@@ -15279,7 +15514,8 @@ class ListPagePlugin extends BasePlugin {
                     $box2.attr("data-movieShowType") !== settings.movieShowType && $box2.attr("data-movieShowType", settings.movieShowType);
                 }
             }
-            let tag = TAG_STYLES.IS_WAIT_CHECK, filterReason = null;
+            /* 批A/B：初值改为 null —— 「库里没有任何六态」不再借用空 text 的 tag 对象表达。 */
+            let tag = null, filterReason = null;
             if (isFiltered) tag = TAG_STYLES.IS_FILTERED; else if (isNoRes) tag = TAG_STYLES.IS_NO_RES; else if (isHasDown) tag = TAG_STYLES.IS_HAS_DOWN; else if (isHasWatch) tag = TAG_STYLES.IS_HAS_WATCH; else if (isFavorite) tag = TAG_STYLES.IS_FAVORITE; else if (isWaitDown) tag = TAG_STYLES.IS_WAIT_DOWN; else if (isCodeRule) {
                 tag = TAG_STYLES.IS_RULE_FILTERED;
                 filterReason = codeRuleHit;
@@ -15293,8 +15529,12 @@ class ListPagePlugin extends BasePlugin {
                 tag = TAG_STYLES.IS_ACTRESS_FILTER;
                 filterReason = actressCarNumToNameMap.get(carNum2) || "";
             }
-            filterReason || (filterReason = tag.reasonType);
-            tag.isCounted && this[tag.countKey]++;
+            /* 批A/B：tag 现在可能为 null（库里无六态）。下面两行改前直接读 tag.xxx，
+               一旦 tag 为空就抛 TypeError，把整轮 doFilter 打断成「徽标不刷新」。 */
+            filterReason || (filterReason = tag ? tag.reasonType : null);
+            /* 计数口径不变：每张卡恰好落进一个计数器。无六态的卡仍计入「待鉴定」，
+               与改前 IS_WAIT_CHECK 的 isCounted/countKey 完全等价。 */
+            tag ? (tag.isCounted && this[tag.countKey]++) : this.currentPageWaitCheckCount++;
             this.currentPageTotalCount++;
             /* 徽标绘制统一走 _paintStatusTag（幂等）：逐卡循环与轮末自愈扫描共用同一份实现，
                避免两处 tagHtml 分叉。该调用内部已包含「三者一致就不动 DOM」的幂等守卫。 */
@@ -15533,9 +15773,19 @@ class ListPagePlugin extends BasePlugin {
            这里按轮次号兜底：落地时若发现本轮已不是当前轮，直接放弃（尤其不能执行下面的
            「空 tag → remove」——那正是把别轮画好的徽标删掉的唯一致死路径）。 */
         if (roundSeq !== undefined && this._roundSeq !== roundSeq) return 0;
-        /* tag.text 为空（该卡在库里没有任何状态）时保持旧行为：把残留徽标摘掉、不重建。
+        /* 批A/B：本分支现在是「无六态」的**唯一**表达路径（tag 为 null，或 tag.text 为空）。
+           下面的字面形状被 verify_b_actor_defer.js:99-100 锁死，故保持不动；
+           改前是「空 text 的假 tag 对象」走到这里，改后是真正的 null 走到这里，行为等价。
+           tag.text 为空（该卡在库里没有任何状态）时保持旧行为：把残留徽标摘掉、不重建。
            轮末自愈扫描调用本方法前已先判「库里确实有状态」，不会误删。 */
         if (!tag || !tag.text) {
+            $box2.find(".status-tag").remove();
+            return 0;
+        }
+        /* 批2（200 §7，用户 m02396）：屏蔽态角标独立开关。五个屏蔽态统一由 jvStatusFromTag 归到 "filter"，
+           默认 NO ⇒ 命中屏蔽就不画角标（卡片显隐仍由 showFilterItem 那一族决定，互不影响）。
+           在这里前置判断即可覆盖全部三条绘制路径（逐卡 / 轮末自愈 / 单卡重绘）——它们都只经本方法。 */
+        if (!jvFilteredStateTagEnabled(settings) && "filter" === jvStatusFromTag(tag)) {
             $box2.find(".status-tag").remove();
             return 0;
         }
@@ -15673,7 +15923,28 @@ class ListPagePlugin extends BasePlugin {
        此处不碰 display/visibility（避免与轮次竞态互相踩踏）。 */
     _jvRepaintCardStatus($box2, carNum2, status) {
         try {
-            if (!$box2 || !$box2.length || !carNum2 || !status) return 0;
+            if (!$box2 || !$box2.length || !carNum2) return 0;
+            /* 批 B-2（200 §8）：status 为空串＝「取消标识」的反向绘制。旧实现在这里直接 return 0，
+               清了库角标也不会消失，必须补一条显式清空路径；派生屏蔽的角标只有 filter 一种来源，
+               真清空时一并摘掉，未清空时由下一轮轮末自愈重画（_paintStatusTag 里 filter 仍会重绘）。 */
+            if (!status) {
+                try { $box2.find(".status-tag").remove(); } catch (e) {}
+                try {
+                    const key = (function (x) { try { return String(jvCarCodeKey(x)); } catch (e) { return String(x); } })(carNum2);
+                    $box2.find(".jv-link[data-jv-code], .jv-title-link[data-jv-code]").each(function () {
+                        try {
+                            const a = this, c = String(a.getAttribute("data-jv-code") || "");
+                            if (!c || key !== String(jvCarCodeKey(c))) return;
+                            a.setAttribute("data-jv-status", "");
+                            a.setAttribute("data-jv-state-icon", "");
+                            const ic = a.querySelector ? a.querySelector(".jv-state-icon") : null;
+                            if (ic && ic.parentNode) ic.parentNode.removeChild(ic);
+                        } catch (e) {}
+                    });
+                } catch (e) {}
+                try { if (window.__jvStatusMap) window.__jvStatusMap.delete(carNum2); } catch (e) {}
+                return 1;
+            }
             const map = {
                 filter: TAG_STYLES.IS_FILTERED,
                 noRes: TAG_STYLES.IS_NO_RES,
@@ -15890,21 +16161,14 @@ class ListPagePlugin extends BasePlugin {
                     if (newSrc !== img.src) {
                         img.src = newSrc;
                         img.dataset.hdReplaced = "true";
-                    }
-                    const itemNode = img.closest(".item");
-                    if (itemNode) {
-                        const {carNum: carNum2} = this.getBoxCarInfo($(itemNode));
-                        if (carNum2) {
-                            const newSrc2 = img.src.replace("thumbs", "covers");
-                            // D7（降级 P3 / 真机未复现）：上方 isJavDb 分支已把 img.src 中的
-                            // "thumbs" 替换为 "covers" 并置 hdReplaced=true，此处 newSrc2 基于
-                            // 已替换的 img.src 再替换一次，条件恒为 false，属不可触发的兼容死分支。
-                            // 保留以维持 JHS 基底结构完整，不移除逻辑（Issue 014 D7）。
-                            if (newSrc2 !== img.src) {
-                                img.src = newSrc2;
-                                img.dataset.hdReplaced = "true";
-                            }
-                        }
+                    } else {
+                        /* 批A/D7（Issue 014 D7）：原死分支整段删除。删除的是「先 getBoxCarInfo
+                           再拿 img.src 重算一次 newSrc2」那段 —— 源码自注「不可触发」，因为上面
+                           两行已经把 thumbs 换成 covers 并置 hdReplaced。它的实际代价是：每张
+                           已经是 covers 的封面，每一轮都要白跑一次 getBoxCarInfo（取标题/正则
+                           解析），纯浪费。这里改成：既然无需换源（newSrc === img.src），
+                           直接把 hdReplaced 置上，下一轮起连这段判断都跳过。 */
+                        img.dataset.hdReplaced = "true";
                     }
                 }
                 if (isJavBus) {
@@ -17492,6 +17756,15 @@ class SettingPlugin extends BasePlugin {
                                 </div>
                                 </div>
                                 
+                                <div class="setting-item jv-combo-item">
+                                <span class="setting-label">
+                                <span data-tip="连击两键,如 ll; 先把鼠标悬浮到封面(详情页直接按)，只清除该影片当前显示的那一个标识；关键词/规则/演员等派生屏蔽不在库内，无法取消">❓ </span> 🧹 取消当前标识(仅清当前态):
+                                </span>
+                                <div class="form-content">
+                                <input class="jv-combo-input" data-combo-key="comboClearStatusHotKey" data-default-combo="ll" placeholder="录入连击键,如 ss">
+                                </div>
+                                </div>
+                                
                                 <div class="setting-item">
                                     <span class="setting-label">
                                         <span data-tip="列表页,鼠标放置图片上时可使用快捷键">❓ </span> 对视频列表页启用快捷键:
@@ -17647,6 +17920,7 @@ class SettingPlugin extends BasePlugin {
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">已观看${showHasWatchItemHotKey ? `(${showHasWatchItemHotKey})` : ""}: </span><input type="checkbox" id="showHasWatchItem" class="mini-switch"><br/>
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">暂无资源${showNoResourceItemHotKey ? `(${showNoResourceItemHotKey})` : ""}: </span><input type="checkbox" id="showNoResourceItem" class="mini-switch"><br/>
                             <span style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">待下载${showWaitDownItemHotKey ? `(${showWaitDownItemHotKey})` : ""}: </span><input type="checkbox" id="showWaitDownItem" class="mini-switch"><br/>
+                            <span data-tip="只管角标/番号后小图标画不画，不影响卡片是否隐藏（卡片显隐看上面各项）" style="display:inline-block; width: 100px; font-size:13px; font-weight:bold; text-align: left">显示屏蔽态角标: </span><input type="checkbox" id="showFilteredStateTag" class="mini-switch"><br/>
                         </div>
                     </div>
                     <div class="setting-item">
@@ -18155,6 +18429,8 @@ class SettingPlugin extends BasePlugin {
         $("#showHasWatchItem").prop("checked", !settingObj.showHasWatchItem || settingObj.showHasWatchItem === YES);
         $("#showNoResourceItem").prop("checked", !settingObj.showNoResourceItem || settingObj.showNoResourceItem === YES);
         $("#showWaitDownItem").prop("checked", !settingObj.showWaitDownItem || settingObj.showWaitDownItem === YES);
+        /* 批2：默认 NO（屏蔽态不画角标），故用「显式等于 YES」口径，不沿用上面 !x || 的半开语义。 */
+        $("#showFilteredStateTag").prop("checked", !!settingObj.showFilteredStateTag && settingObj.showFilteredStateTag === YES);
         $("#showFilterItem").on("change", (async event => {
             let showFilterItem = $("#showFilterItem").is(":checked") ? YES : NO;
             await storageManager.saveSettingItem("showFilterItem", showFilterItem);
@@ -18193,6 +18469,20 @@ class SettingPlugin extends BasePlugin {
         $("#showWaitDownItem").on("change", (async event => {
             let showWaitDownItem = $("#showWaitDownItem").is(":checked") ? YES : NO;
             await storageManager.saveSettingItem("showWaitDownItem", showWaitDownItem);
+            window.refresh();
+        }));
+        /* 批2（200 §7，用户 m02396）：屏蔽态角标开关。与上面几项不同——上面那族改的是「整张卡片显不显示」，
+           本项只决定角标/番号后小图标画不画，卡片显隐不受影响。所以这里不就发 window.refresh() 了事：
+           就地跑一轮 doFilter（settings 在 doFilter 里重新组装，_paintStatusTag 的前置判断即按新值生效），
+           屏蔽态卡片原地补回/抹掉角标，不必等下一轮交互。refresh() 仍然要发，让对端标签页也跟上。
+           详情页不受本开关影响（jvMountStateIcon 对 window.isDetailPage 直接放行），故无非列表站分支。 */
+        $("#showFilteredStateTag").on("change", (async event => {
+            const showFilteredStateTag = $("#showFilteredStateTag").is(":checked") ? YES : NO;
+            await storageManager.saveSettingItem("showFilteredStateTag", showFilteredStateTag);
+            const listPagePlugin = window.pluginManager.getBean("ListPagePlugin");
+            if (listPagePlugin && typeof listPagePlugin.doFilter === "function") {
+                try { await listPagePlugin.doFilter(); } catch (e) {}
+            }
             window.refresh();
         }));
         const $otherCheckboxes = $("#showFilterItem, #showFilterActorItem, #showFilterKeywordItem, #showFavoriteItem, #showHasDownItem, #showHasWatchItem, #showNoResourceItem, #showWaitDownItem"), updateOtherCheckboxesState = () => {
@@ -18238,9 +18528,20 @@ class SettingPlugin extends BasePlugin {
         $("#hoverBigImg").on("change", (async event => {
             const hoverBigImg = $("#hoverBigImg").is(":checked") ? YES : NO;
             await storageManager.saveSettingItem("hoverBigImg", hoverBigImg);
-            hoverBigImg === YES ? window.imageHoverPreviewObj = new ImageHoverPreview({
-                selector: this.getSelector().coverImgSelector
-            }) : window.imageHoverPreviewObj && window.imageHoverPreviewObj.destroy();
+            /* 批A/D3（Issue 014 D3）：这里原来 vv 直接 new 覆盖，不 destroy 旧实例。
+               每勾选一次就多一份 document 捕获监听（mouseover/mouseout/mousemove）
+               与一个常驻预览 div，反复勾选会线性泄漏 —— 对照组是 :16022 的
+               ListPagePlugin 入口，那里写的是「有就 bindEvents、没有才 new」，是正确的复用形态。
+               这里改成：先销毁旧实例并置空，再按需新建。 */
+            if (window.imageHoverPreviewObj) {
+                try { window.imageHoverPreviewObj.destroy(); } catch (e) {}
+                window.imageHoverPreviewObj = null;
+            }
+            if (hoverBigImg === YES) {
+                window.imageHoverPreviewObj = new ImageHoverPreview({
+                    selector: this.getSelector().coverImgSelector
+                });
+            }
         }));
         $("#enableLoadActressInfo").on("change", (async event => {
             const enableLoadActressInfo = $("#enableLoadActressInfo").is(":checked") ? YES : NO;

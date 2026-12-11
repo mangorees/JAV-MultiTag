@@ -128,13 +128,17 @@ const adaptersBlock = sliceBetween("const SITE_ADAPTERS = [", "const activeAdapt
    V2.7.2（用户 m01098 拍板）：onejav 纳入，条目数 7 变 8。
    这里保留原契约的意图（不许为「补站」把轻量站硬塞进适配器），
    改为断言「恰好 8 个，且新增的只有 avbase 与 onejav」。 */
-ok("B3-3 SITE_ADAPTERS 恰为 8 个（V2.7.0 起含 avbase，V2.7.2 起含 onejav）",
-  (adaptersBlock.match(/\bid:\s*['"][^'"]+['"]/g) || []).length === 8,
-  "058 §1J.4 条款1 原为 6；后续用户拍板新增 avbase/onejav，A 组轻量站仍不得进入");
-ok("B3-3b 新增 adapter 只有 avbase 与 onejav",
+/* V3.5.0 批C（用户 m04336「A方案」+ 200 号方案 §14.1 定案 L1–L3）：fc2cmadb 由轻量站升为
+   第 9 个样板站，条目数 8 变 9。本条原契约的**意图**（不许为「补站」把轻量站硬塞进适配器、
+   避免适配器膨胀）不变，只是把 fc2cmadb 从「轻量站」名单里挪到「已获批新站」名单。 */
+ok("B3-3 SITE_ADAPTERS 恰为 9 个（V2.7.0 avbase / V2.7.2 onejav / V3.5.0 fc2cmadb）",
+  (adaptersBlock.match(/\bid:\s*['"][^'"]+['"]/g) || []).length === 9,
+  "058 §1J.4 条款1 原为 6；后续用户拍板新增 avbase/onejav，V3.5.0 批C 新增 fc2cmadb；其余 A 组轻量站仍不得进入");
+ok("B3-3b 新增 adapter 只有 avbase、onejav 与 fc2cmadb",
   /id:\s*'avbase'/.test(adaptersBlock) && /id:\s*'onejav'/.test(adaptersBlock) &&
-  !/id:\s*'(javlibrary|jinjier|fc2cmadb|manko|sehuatang|u3c3|u9a9)'/.test(adaptersBlock),
-  "轻量站一律走轻量层，避免适配器膨胀；v.anxia 已按 m01098 删除");
+  /id:\s*'fc2cmadb'/.test(adaptersBlock) &&
+  !/id:\s*'(javlibrary|jinjier|manko|sehuatang|u3c3|u9a9)'/.test(adaptersBlock),
+  "轻量站一律走轻量层，避免适配器膨胀；v.anxia 已按 m01098 删除；fc2cmadb 按 V3.5.0 批C 升站");
 ok("B3-4 轻量站判定存在", /const JV_LIGHT_SITE_HOSTS = Object\.freeze\(\[/.test(T) && /const isLightSite = /.test(T),
   "A 组走独立轻量文本层，不依赖 window.__jvGetCarInfo");
 ok("B3-5 jvRescan 为轻量站早退", /if \(isLightSite\) \{[\s\S]{0,240}jvLinkifyLightPage\((?:roots)?\)/.test(T),
