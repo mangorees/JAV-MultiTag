@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.5.0-test.4
+// @version 3.5.0-test.5
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -232,7 +232,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.5.0-test.4";
+    return "3.5.0-test.5";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1229,7 +1229,7 @@ let detailPageCss$1 = "";
 window.location.href.includes("hideNav=1") && (detailPageCss$1 = "\n         .navbar-default {\n            display: none !important;\n        }\n        body {\n            padding-top:0px!important;\n        }\n    ");
 
 const javBusStyle = `
-<style>.top-bar{z-index: 12345689 !important;}.overlay-contentscale{z-index: 12345699 !important;}${detailPageCss$1}.masonry{height: 100% !important;width: 100% !important;padding: 0 15px !important;}.masonry{display: grid;column-gap: 10px;/* 列间距*/ row-gap: 10px;/* 行间距 */ grid-template-columns: repeat(auto-fill,minmax(280px,1fr));align-items: start;}.masonry .item{/*position: initial !important;*/ top: initial !important;left: initial !important;float: none !important;background-color:#fff;position: relative !important;}.masonry .item:hover{box-shadow: 0 .5em 1em -.125em rgba(10,10,10,.1),0 0 0 1px #485fc7;}.masonry .movie-box{width: 100% !important;height: 100% !important;margin: 0 !important;overflow: inherit !important;}.masonry .movie-box .photo-frame{/*height: 70% !important;*/ height:auto !important;margin: 0 !important;position:relative;/* 方便预览视频定位*/}.masonry .movie-box img{max-height: 500px;height: 100% !important;object-fit: contain;object-position: top;}.masonry .movie-box img:hover{transform: scale(1.04);transition: transform 0.3s;}.masonry .photo-info{/*height: 30% !important;*/}.masonry .photo-info span{display: inline-block;/* 或者 block */ max-width: 100%;/* 根据父容器限制宽度 */ white-space: nowrap;/* 禁止换行 */ overflow: hidden;/* 隐藏溢出内容 */ text-overflow: ellipsis;/* 显示省略号 */}/* 无码页面的样式 */ .photo-frame .mheyzo,.photo-frame .mcaribbeancom2{margin-left: 0 !important;}.avatar-box{width: 100% !important;display: flex !important;margin:0 !important;}.avatar-box .photo-info{display: flex;justify-content: center;align-items: center;gap: 30px;flex-direction: row;background-color:#fff !important;}footer{display: none!important;}.video-title{white-space: normal !important;height: 75px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box !important;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}</style>
+<style>.top-bar{z-index: 12345689 !important;}.overlay-contentscale{z-index: 12345699 !important;}${detailPageCss$1}.masonry{height: 100% !important;width: 100% !important;padding: 0 15px !important;}.masonry{display: grid;column-gap: 10px;/* 列间距*/ row-gap: 10px;/* 行间距 */ grid-template-columns: repeat(auto-fill,minmax(280px,1fr));align-items: start;}.masonry .item{/*position: initial !important;*/ top: initial !important;left: initial !important;float: none !important;background-color:#fff;position: relative !important;}.masonry .item:hover{box-shadow: 0 .5em 1em -.125em rgba(10,10,10,.1),0 0 0 1px #485fc7;}.masonry .movie-box{width: 100% !important;height: 100% !important;margin: 0 !important;overflow: inherit !important;}.masonry .movie-box .photo-frame{/*height: 70% !important;*/ height:auto !important;margin: 0 !important;position:relative;/* 方便预览视频定位*/}.masonry .movie-box img{max-height: 500px;height: 100% !important;object-fit: contain;object-position: top;}.masonry .movie-box img:hover{transform: scale(1.04);transition: transform 0.3s;}.masonry .photo-info{/*height: 30% !important;*/}.masonry .photo-info span{display: inline-block;/* 或者 block */ max-width: 100%;/* 根据父容器限制宽度 */ white-space: nowrap;/* 禁止换行 */ overflow: hidden;/* 隐藏溢出内容 */ text-overflow: ellipsis;/* 显示省略号 */}/* 无码页面的样式 */ .photo-frame .mheyzo,.photo-frame .mcaribbeancom2{margin-left: 0 !important;}.avatar-box{width: 100% !important;display: flex !important;margin:0 !important;}.avatar-box .photo-info{display: flex;justify-content: center;align-items: center;gap: 30px;flex-direction: row;background-color:#fff !important;}footer{display: none!important;}.video-title{white-space: normal !important;height: 75px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box !important;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}/* V3.6 D-1 站点弹层让路（同 javdb 口径，判据不写死单一 class）：javbus 站点自身的弹层/遮罩打开期间，把本脚本抬到千万级的 .top-bar 与右上浮层交还给站点层级，弹层关闭自动恢复。 */body:has(:is(.modal,[class*='modal'],[role='dialog'],dialog).is-active) .top-bar,body:has(:is(.modal,[class*='modal'],[role='dialog'],dialog).is-active) #top-right-box{z-index:auto !important;}</style>
 `;
 
 let detailPageCss = "";
@@ -1237,7 +1237,7 @@ let detailPageCss = "";
 window.location.href.includes("hideNav=1") && (detailPageCss = "\n        .main-nav,#search-bar-container {\n            display: none !important;\n        }\n        \n        html {\n            padding-top:0px!important;\n        }\n    ");
 
 const javdbStyle = `
-<style>${detailPageCss}.navbar{z-index: 12345679 !important;padding: 0 0;}.navbar-link:not(.is-arrowless){padding-right: 33px;}.sub-header,/*#search-bar-container,!*搜索框*!*/ #footer,/*.search-recent-keywords,!*搜索框底部热搜词条*!*/ .app-desktop-banner,div[data-controller="movie-tab"] .tabs,h3.main-title,div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(3),/* 相关清单*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(2),/* 短评按钮*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(1),/*磁力面板 按钮*/ .top-meta,.float-buttons{display: none !important;}div.tabs.no-bottom,.tabs ul{border-bottom: none !important;}/* 视频列表项 相对相对 方便标签绝对定位*/ .movie-list .item{position: relative !important;}.video-title{white-space: normal !important;height: 80px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}/* 列表页顶部分类自适应 */ .main-tabs,.tabs{overflow-x:hidden;flex-wrap: wrap;justify-content: flex-start;}.main-tabs ul,.tabs ul{flex-wrap: wrap;flex-grow: 0;}/* 二级工具栏 大小封面,可播放,含磁链...*/ .toolbar{display: flex;}/* P2-1: 顶部入口按钮 hover 反馈 */ .nav-btn:hover{opacity:0.85;transform:translateY(-1px);transition:all 0.2s ease;}</style>
+<style>${detailPageCss}.navbar{z-index: 12345679 !important;padding: 0 0;}.navbar-link:not(.is-arrowless){padding-right: 33px;}.sub-header,/*#search-bar-container,!*搜索框*!*/ #footer,/*.search-recent-keywords,!*搜索框底部热搜词条*!*/ .app-desktop-banner,div[data-controller="movie-tab"] .tabs,h3.main-title,div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(3),/* 相关清单*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(2),/* 短评按钮*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(1),/*磁力面板 按钮*/ .top-meta,.float-buttons{display: none !important;}div.tabs.no-bottom,.tabs ul{border-bottom: none !important;}/* 视频列表项 相对相对 方便标签绝对定位*/ .movie-list .item{position: relative !important;}.video-title{white-space: normal !important;height: 80px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}/* 列表页顶部分类自适应 */ .main-tabs,.tabs{overflow-x:hidden;flex-wrap: wrap;justify-content: flex-start;}.main-tabs ul,.tabs ul{flex-wrap: wrap;flex-grow: 0;}/* 二级工具栏 大小封面,可播放,含磁链...*/ .toolbar{display: flex;}/* P2-1: 顶部入口按钮 hover 反馈 */ .nav-btn:hover{opacity:0.85;transform:translateY(-1px);transition:all 0.2s ease;}/* V3.6 D-1 站点弹层让路：javdb 的登录/收藏弹层是 Bulma .modal.is-active（z-index 远低于本脚本抬上去的 navbar），弹层打开期间把 navbar 与右上浮层交还给站点自己的层级，弹层关闭即自动恢复，无需 JS 轮询。 */body:has(:is(.modal,[class*='modal'],[role='dialog'],dialog).is-active) .navbar,body:has(:is(.modal,[class*='modal'],[role='dialog'],dialog).is-active) #top-right-box,body:has(:is(.modal,[class*='modal'],[role='dialog'],dialog).is-active) #jv-newsite-entry-box{z-index:auto !important;}</style>
 `;
 
 const mainCss = `
@@ -1283,6 +1283,35 @@ function insertStyle(css) {
         style.textContent = css;
         document.head.appendChild(style);
     }
+}
+
+/* ===== V3.6 批 D-1：站点弹层让路（用户 m30011「同意施工」）=====
+   缺陷：列表页第 14916 行原写法 `$(".main-tabs, .tabs")` 是多元素集合，jQuery 的 .append()
+   会对**每一个**命中元素各追加一次；javdb 登录弹层自己的「登入 / 註冊」标签条就是一个 .tabs，
+   于是我们的六态按钮被追加进弹层内部；叠加 javdbStyle 里 `.navbar{z-index:12345679}`，
+   整条导航（含按钮）又被抬到弹层之上 —— 两条一起造成「按钮盖住登录框」。
+   修法：统一排除「位于站点弹层/遮罩内部」的候选；无可选时退化为旧行为，不静默丢按钮。 */
+const JV_SITE_OVERLAY_SEL = ".modal,.modal-card,.modal-background,.layui-layer,.layui-layer-shade,.overlay-contentscale,.swal2-container,[class*='modal'],[role='dialog'],dialog";
+function jvInSiteOverlay(el) {
+    try {
+        let p = el;
+        for (let i = 0; p && i < 40; i++) {
+            if (1 === p.nodeType && p.matches && p.matches(JV_SITE_OVERLAY_SEL)) return true;
+            p = p.parentElement || (p.parentNode && p.parentNode.host) || null;
+        }
+    } catch (e) {}
+    return false;
+}
+function jvPageTabAnchor(sel, last) {
+    const $all = $(sel || "");
+    if (!$all.length) return $all;
+    let $ok = $();
+    try {
+        $all.each(function () { if (!jvInSiteOverlay(this)) $ok = $ok.add(this); });
+    } catch (e) { return $all.last(); }
+    /* 全部候选都在弹层里时说明页面结构超出预期：退化为旧行为（末个），让人能看见按钮而不是消失。 */
+    if (!$ok.length) return $all.last();
+    return last ? $ok.last() : $ok.first();
 }
 
 isJavBus && insertStyle(javBusStyle);
@@ -12850,7 +12879,9 @@ class DetailPageButtonPlugin extends BasePlugin {
         try { var _jvDpm0 = jvProfArm(); } catch (e) {}
         /* P0-1 UI 评审：重新设计按钮组 - 胶囊式彩色按钮，圆润现代风格 */
         const pageInfo = this.getPageInfo(), carNum2 = pageInfo.carNum, buttonsHtml = '\n            <div style="margin: 12px auto; display: flex; justify-content: space-between; align-items: center; flex-wrap:wrap;gap: 16px;">\n                <div style="display: flex; gap: 8px; flex-wrap:wrap;">\n                    <a id="filterBtn" class="menu-btn" style="min-width: 70px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(239,68,68,0.3); transition: all 0.2s ease;">\n                        <span>🚫 屏蔽</span>\n                    </a>\n                    <a id="favoriteBtn" class="menu-btn" style="min-width: 70px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(59,130,246,0.3); transition: all 0.2s ease;">\n                        <span>⭐ 收藏</span>\n                    </a>\n                    <a id="hasDownBtn" class="menu-btn" style="min-width: 80px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(16,185,129,0.3); transition: all 0.2s ease;">\n                        <span>📥️ 已下载</span>\n                    </a>\n                    <a id="hasWatchBtn" class="menu-btn" style="min-width: 80px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(245,158,11,0.3); transition: all 0.2s ease;">\n                        <span>🎬 已观看</span>\n                    </a>\n                    <a id="waitDownBtn2" class="menu-btn" style="min-width: 80px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(139,92,246,0.3); transition: all 0.2s ease;">\n                        <span>⏳ 待下载</span>\n                    </a>\n                    <a id="noResBtn" class="menu-btn" style="min-width: 90px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(107,114,128,0.3); transition: all 0.2s ease;">\n                        <span>🔎 暂无资源</span>\n                    </a>\n                </div>\n        \n                <div style="display: flex; gap: 8px; flex-wrap:wrap;">\n                    <a id="enable-magnets-filter" class="menu-btn" style="min-width: 90px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #eab308 0%, #ca8a04 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(234,179,8,0.3); transition: all 0.2s ease;">\n                        <span id="magnets-span">关闭磁力过滤</span>\n                    </a>\n                    <a id="magnetSearchBtn" class="menu-btn" style="min-width: 90px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(249,115,22,0.3); transition: all 0.2s ease;">\n                        <span>磁力搜索</span>\n                    </a>\n                    <a id="xunLeiSubtitleBtn" class="menu-btn" style="min-width: 100px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(6,182,212,0.3); transition: all 0.2s ease;">\n                        <span>字幕 (迅雷)</span>\n                    </a>\n                    <a id="search-subtitle-btn" class="menu-btn" style="min-width: 110px; height: 32px; line-height: 32px; padding: 0 14px; background: linear-gradient(135deg, #84cc16 0%, #65a30d 100%); color: #fff; text-align: center; font-size: 13px; font-weight: 600; border-radius: 16px; box-shadow: 0 2px 8px rgba(132,204,22,0.3); transition: all 0.2s ease;">\n                        <span>字幕 (SubTitleCat)</span>\n                    </a>\n                </div>\n            </div>\n        ';
-        isJavDb && $(".tabs").after(buttonsHtml);
+        /* V3.6 D-1：`.tabs` 在 javdb 详情页也可能是多元素，`.after()` 同样会逐元素插入导致按钮重复；
+           改走 jvPageTabAnchor 取单个、且排除弹层内的候选。 */
+        isJavDb && jvPageTabAnchor(".tabs", false).after(buttonsHtml);
         isJavBus && $("#mag-submit-show").before(buttonsHtml);
         if (isNewSite) {
             var $anchor = (activeAdapter.detailBtnAnchor && $(activeAdapter.detailBtnAnchor).first()) || $();
@@ -14913,9 +14944,10 @@ class ListPageButtonPlugin extends BasePlugin {
         const showWaitCheckBtn = await storageManager.getSetting("showWaitCheckBtn", YES), showWaitDownBtn = await storageManager.getSetting("showWaitDownBtn", YES);
         if (isJavDb) {
             const isStarPage = currentHref.includes("/actors/");
-            let $el = $(".main-tabs, .tabs"), addBlacklistBtnText = "加入黑名单", addBlacklistBtnColor = "#d22020", otherCss = "", blacklistItem = null;
+            /* V3.6 D-1：改走 jvPageTabAnchor，排除位于站点弹层内的 .tabs（javdb 登录框的「登入/註冊」条就是 .tabs）。 */
+            let $el = jvPageTabAnchor(".main-tabs, .tabs", false), addBlacklistBtnText = "加入黑名单", addBlacklistBtnColor = "#d22020", otherCss = "", blacklistItem = null;
             if (isStarPage) {
-                $el = $(".toolbar, .section-addition").filter(":last");
+                $el = jvPageTabAnchor(".toolbar, .section-addition", true);
                 const blacklist = await storageManager.getBlacklist(), actressPageInfo = this.getActressPageInfo();
                 if (blacklist.find((item => item.starId === actressPageInfo.starId))) {
                     addBlacklistBtnText = "已加入黑名单";
@@ -14934,10 +14966,13 @@ class ListPageButtonPlugin extends BasePlugin {
                 }
             }));
             const isFc2Page2 = currentHref.includes("search_advanced");
-            isFc2Page2 ? $el = $("h2.section-title") : otherCss = "flex-grow:1;";
+            isFc2Page2 ? $el = jvPageTabAnchor("h2.section-title", false) : otherCss = "flex-grow:1;";
             const jhs_sortMethod = localStorage.getItem("jhs_sortMethod"), sortText = "当前排序方式: " + ("rateCount" === jhs_sortMethod ? "评价人数" : "date" === jhs_sortMethod ? "时间" : "默认");
+            /* V3.6 D-1：幂等守卫。createMenuBtn 会被站点局部刷新重复调用，旧写法每次都会再插一份按钮。
+               只摘我们自己打标的 .jv-inject-btns，不碰站点原有节点。 */
+            try { $el.children(".jv-inject-btns").remove(); } catch (e) {}
             $el.append(`
-                <div style="display: flex;align-items: center; ${otherCss} ">
+                <div class="jv-inject-btns" style="display: flex;align-items: center; ${otherCss} ">
                     <a id="waitCheckBtn" class="menu-btn main-tab-btn" data-tip="打开未鉴定的列表项, 并自动播放视频" style="background-color:#56c938 !important; ${showWaitCheckBtn === NO ? "display: none" : ""}"><span>打开待鉴定</span></a>
                     <a id="waitDownBtn" class="menu-btn main-tab-btn" style="background-color:#2caac0 !important; ${showWaitDownBtn === NO ? "display: none" : ""}"><span>打开已收藏</span></a>
                     ${isStarPage ? `
@@ -14948,7 +14983,7 @@ class ListPageButtonPlugin extends BasePlugin {
                       <a id="addBlacklistBtn" class="menu-btn main-tab-btn" style="background-color:${addBlacklistBtnColor} !important;" data-tip="将演员加入黑名单, 后续有作品更新也会纳入屏蔽中"><span>${addBlacklistBtnText}</span></a>
                     ` : ""}
                 </div>
-                <div style="display: flex;align-items: center;">
+                <div class="jv-inject-btns" style="display: flex;align-items: center;">
                     <a id="newVideoBtn" class="menu-btn main-tab-btn" style="background-color:#2c6cc0 !important;"><span>新作品检测 (<span id="newVideoCount">0</span>)</span></a>
                     <a id="blacklistBtn" class="menu-btn main-tab-btn" style="background-color:#34393f !important;"><span>演员黑名单</span></a>
                     ${isSearchPage || isFc2Page2 ? "" : `<a id="sort-toggle-btn" class="menu-btn main-tab-btn" style="background-color:#8783ab !important;"> ${sortText} </a><a id="jv-resort-btn" class="menu-btn main-tab-btn" style="background-color:#5b8c00 !important;"> 按人数重排序 </a>`}
@@ -17240,9 +17275,9 @@ class SettingPlugin extends BasePlugin {
         }
         if (isJavBus) {
             utils.loopDetector((() => $("#waitCheckBtn").length), (() => {
-                $("#waitCheckBtn").parent().append('\n                    <div id="top-right-box" style="position: relative; display: flex; flex-grow: 1;justify-content: flex-end;z-index: 12345679 !important;">\n                        <div class="setting-box">\n                            <a id="setting-btn" class="menu-btn main-tab-btn" style="background-color:#6e685e !important;">\n                                <span>设置</span>\n                            </a>\n                            <div class="simple-setting"></div>\n                        </div>\n                    </div>\n               ');
+                $("#waitCheckBtn").parent().append('\n                    <div id="top-right-box" style="position: relative; display: flex; flex-grow: 1;justify-content: flex-end;z-index: 12345679;">\n                        <div class="setting-box">\n                            <a id="setting-btn" class="menu-btn main-tab-btn" style="background-color:#6e685e !important;">\n                                <span>设置</span>\n                            </a>\n                            <div class="simple-setting"></div>\n                        </div>\n                    </div>\n               ');
             }), 1, 1e4, !1);
-            isDetailPage && $("h3").before('\n                    <div class="container-fluid" style="margin-top:20px">\n                        <div id="top-right-box" style="position: relative; display: flex; flex-grow: 1;justify-content: flex-end;z-index: 12345679 !important;">\n                            <div class="setting-box">\n                                <a id="setting-btn" class="menu-btn main-tab-btn" style="background-color:#6e685e !important;">\n                                    <span>设置</span>\n                                </a>\n                                <div class="simple-setting"></div>\n                            </div>\n                        </div>\n                    </div>\n               ');
+            isDetailPage && $("h3").before('\n                    <div class="container-fluid" style="margin-top:20px">\n                        <div id="top-right-box" style="position: relative; display: flex; flex-grow: 1;justify-content: flex-end;z-index: 12345679;">\n                            <div class="setting-box">\n                                <a id="setting-btn" class="menu-btn main-tab-btn" style="background-color:#6e685e !important;">\n                                    <span>设置</span>\n                                </a>\n                                <div class="simple-setting"></div>\n                            </div>\n                        </div>\n                    </div>\n               ');
         }
         $(".main-nav, .container-fluid").on("click", "#setting-btn, #mini-setting-btn", (() => {
             jvClogCall("lowZIndex");
