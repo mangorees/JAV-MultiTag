@@ -56,18 +56,27 @@ ok("G1-3 原 javbus 通配 @include 保留", HEADER.indexOf("// @include      ht
   "javsee / seejav / javbus 三个轮换域名的通配不能借「补子域」之名删掉");
 
 console.log("\n== G-2：文本层不限容器、全域生效（用户 m04390）==");
-ok("G2-1 jvLinkifyAnyPage 存在", /function jvLinkifyAnyPage\(roots\) \{/.test(T),
+ok("G2-1 jvLinkifyAnyPage 存在", /function jvLinkifyAnyPage\(roots(?:, force)?\) \{/.test(T),
   "卡片站点也要走文本层；没有这个不依赖 isLightSite 的入口就做不到全域");
-const anyBody = sliceBetween("function jvLinkifyAnyPage(roots) {", "function jvLinkifyHtmlString(html) {");
+/* 224 批 A-4③：两个入口都多了可选 force 形参（用于「强制全走」的显式刷新路径），
+   锚点因此改成按函数名切片，不再写死形参串。 */
+function sliceFn(sig) {
+  const i = T.indexOf(sig);
+  if (i < 0) throw new Error("anchor not found: " + sig);
+  const nameMatch = /function (\w+)\s*\(/.exec(sig);
+  const next = T.indexOf("\nfunction ", i + sig.length);
+  return T.slice(i, next < 0 ? undefined : next);
+}
+const anyBody = sliceFn("function jvLinkifyAnyPage(roots");
 ok("G2-2 jvLinkifyAnyPage 不判 isLightSite", anyBody.indexOf("isLightSite") === -1,
   "一旦在这里加 isLightSite 判定，就退回「只有轻量站生效」的老形态");
 ok("G2-3 jvLinkifyAnyPage 仍受渲染门禁约束", /if \(!jvRenderGateOpen\(\)\) return 0;/.test(anyBody),
   "全域化不等于绕过渲染门禁：门禁关着时一律不渲染");
-ok("G2-4 jvLinkifyLightPage 委托给 jvLinkifyAnyPage", /return jvLinkifyAnyPage\(roots\);/.test(
-  sliceBetween("function jvLinkifyLightPage(roots) {", "function jvLinkifyAnyPage(roots) {")),
+ok("G2-4 jvLinkifyLightPage 委托给 jvLinkifyAnyPage", /return jvLinkifyAnyPage\(roots, force\);/.test(
+  sliceFn("function jvLinkifyLightPage(roots")),
   "轻量站与卡片站共用同一支实现，避免两条链路各写一套装饰规则");
 const resc = sliceBetween("function jvRescan(force, roots) {", "function jvBindDelegates() {");
-ok("G2-5 jvRescan 卡片循环后调用 jvLinkifyAnyPage", /jvLinkifyAnyPage\(roots\)/.test(resc),
+ok("G2-5 jvRescan 卡片循环后调用 jvLinkifyAnyPage", /jvLinkifyAnyPage\(roots, force\)/.test(resc),
   "评论区/论坛帖/简介/侧栏不在卡片选择器内，必须在卡片循环之后补一遍文本层");
 ok("G2-6 卡片内部按 [data-jv-injected] 整块跳过", /closest\("\[data-jv-injected\]"\)/.test(T),
   "不跳过会让同一段标题被卡片注入与文本层各渲染一次（重复染色 + 双份图标）");

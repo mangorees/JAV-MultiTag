@@ -59,12 +59,33 @@ ok("B4-5 旧的基础类声明仍在（宽度/圆角/字号未被打断）",
 
 /* ============ 4-C jav321 结构合法化 ============ */
 console.log("=== 4-C jav321 结构合法化 ===");
+/* V3.5.0-test.6 N-2-b（217 §4.3.1，用户 m03246/m03360 Q5 + m04714 裁定「改成测新设计」）：
+   本节原断言「jav321 声明 navInsertAfter、插入走 $nav.after(boxHtml)」——那套方案已废弃：
+   .navbar-right 本体是带 hidden-xs 的 .btn-group，把它当锚点后接兄弟节点，窄屏锚点消失时
+   三键仍留在 DOM 里、且紧邻 navbar-form 会被挤。新设计改为 navBar 在 nav.navbar 之后
+   另起一条独立窄条（常显、随文档流、不碰站点导航内部结构）。断言语义随之改为
+   「jav321 采用新设计，且旧字段已彻底退场」——保的是同一件事：jav321 的插入方式不得破坏站点结构。 */
 const j321 = sliceBetween("id: 'jav321'", "extraPlugins: ['OtherSitePlugin', 'MagnetHubPlugin'] },");
-ok("C4-1 jav321 声明 navInsertAfter", j321.indexOf("navInsertAfter: true,") >= 0);
-ok("C4-2 插入逻辑有 after 分支", t.indexOf("if (jvEntryInsertAfter()) $nav.after(boxHtml);") >= 0);
-ok("C4-3 after 分支优先于 prepend/append（结构合法化先生效）",
-  t.indexOf("if (jvEntryInsertAfter()) $nav.after(boxHtml);") < t.indexOf("else jvEntryPrepend() ? $nav.prepend(boxHtml) : $nav.append(boxHtml);"));
-ok("C4-4 只有 jav321 声明该字段（其余站插入方式不变）", countOf("navInsertAfter: true,") === 1);
+ok("C4-1 jav321 改走 navBar 独立窄条（不再拿 .navbar-right 当锚点）",
+  j321.indexOf("navBar: 'display:flex;") >= 0 && j321.indexOf("navSelector: 'nav.navbar'") >= 0 &&
+  j321.indexOf("navSelector: '.navbar-right'") < 0);
+ok("C4-2 插入逻辑有 navBar 分支（在锚点之后另起独立条，而非塞进站点元素内部）",
+  t.indexOf("var $bar = $('<div id=\"jv-newsite-entry-bar\"></div>');") >= 0 &&
+  t.indexOf("if (ad && ad.navBar) {") >= 0);
+ok("C4-3 navBar 分支在通用 insert 分派之前就已 return（不会二次插入），且插入后复测宽度",
+  (function () {
+    const mount = sliceBetween("function jvMountEntryBox", "function jvEnsureNewSiteEntries");
+    const iBar = mount.indexOf("if (ad && ad.navBar) {");
+    const iIns = mount.indexOf('if (mode === "after") $nav.after(html);');
+    return iBar >= 0 && iIns > iBar &&
+      /* V3.5.0-test.8 D-5（219 §4）：自证函数新增锚点容器参数，barEl 的复测改为
+         jvEntryBoxOverflows(barEl, barEl.parentElement)。断言同步放宽为「bar 分支内插入后有复测」，
+         不再锁死调用串的具体参数（历史门测设计，不锁版本/签名细节，218 §4.1）。 */
+      mount.indexOf("jvEntryBoxOverflows(barEl") > iBar &&
+      mount.indexOf("return;", mount.indexOf("jvDetachEntryBoxToFallback(barEl)")) > 0;
+  })());
+ok("C4-4 旧的 navInsertAfter 声明已彻底退场（七个新站无一使用，代码路径仅余兼容读取）",
+  countOf("navInsertAfter: true,") === 0);
 ok("C4-5 老站 javdb/javbus 走不到这条路（isNewSite 前置判定）",
   t.indexOf("return !!(isNewSite && activeAdapter && activeAdapter.navInsertAfter);") >= 0);
 

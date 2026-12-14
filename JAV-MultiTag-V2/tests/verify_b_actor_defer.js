@@ -69,15 +69,18 @@ ok("发起后不再 await 它（无 await getBlacklistCarList）", t.indexOf("aw
 /* ---------- 4. 唤醒重跑补挂 ---------- */
 console.log("=== 四、读完唤醒重跑（复用逐卡逻辑补挂） ===");
 ok("唤醒块存在", /if \(_jvBclEarly && !this\._jvActorWakePending && \(this\._jvActorWakeTries \|\| 0\) < 3\) \{/.test(t));
-ok("唤醒走 doFilter（复用单飞闸，不自己并发写 DOM）", /try \{ _jvSelf\.doFilter\(\); \} catch \(e\) \{\}/.test(t));
+/* 224 批 A-2（test.9）：唤醒属「确实要重画」的路径，调用点改为 doFilter(true)（强制绕过轮级签名短路）。
+   本门锁的语义是「唤醒复用 doFilter 的单飞闸，不自己并发写 DOM」，与是否传 force 无关，
+   故正则放开参数：doFilter() 与 doFilter(true) 都放行。 */
+ok("唤醒走 doFilter（复用单飞闸，不自己并发写 DOM）", /try \{ _jvSelf\.doFilter\((?:true)?\); \} catch \(e\) \{\}/.test(t));
 ok("唤醒块在逐卡循环之后", t.indexOf("_jvBclEarly && !this._jvActorWakePending") > t.indexOf("await Promise.all(movieList.map((async ele =>"));
 ok("自愈扫描骨架完整（let _healed / try / each 三行都在）", /let _healed = 0;\s*\n\s*try \{\s*\n\s*\$\(this\.getSelector\(\)\.itemSelector\)\.each\(\(i, ele\) => \{/.test(t));
 ok("唤醒块在轮末自愈扫描之前", t.indexOf("_jvBclEarly && !this._jvActorWakePending") < t.indexOf("let _healed = 0;") && t.indexOf("let _healed = 0;") > 0);
 ok("失败分支不会卡死闸（先清状态再告警）", /_jvSelf\._jvActorWakePending = false;\s*\n\s*try \{ clog\.warn\("演员黑名单延后读取失败/.test(t));
-ok("成功分支先清状态再 doFilter（失败可重试）", /_jvSelf\._jvActorWakePending = false;\s*\n[\s\S]{0,400}?try \{ _jvSelf\.doFilter\(\); \}/.test(t));
+ok("成功分支先清状态再 doFilter（失败可重试）", /_jvSelf\._jvActorWakePending = false;\s*\n[\s\S]{0,400}?try \{ _jvSelf\.doFilter\((?:true)?\); \}/.test(t));
 /* test.16 / I-3：读取成功后必须把唤醒计数清零，否则 3 次后该页永久不再补挂。 */
 ok("成功分支重置唤醒计数（I-3：否则 3 次后该页永久不再补挂）",
-   /_jvSelf\._jvActorWakeTries = 0;\s*\n\s*try \{ _jvSelf\.doFilter\(\); \}/.test(t));
+   /_jvSelf\._jvActorWakeTries = 0;\s*\n\s*try \{ _jvSelf\.doFilter\((?:true)?\); \}/.test(t));
 ok("唤醒计数仍在失败语义下受限（上限 3 的守卫未被删）",
    /\(this\._jvActorWakeTries \|\| 0\) < 3/.test(t));
 ok("延后读的耗时记进 read.blacklistCarList 桶（不丢指标）", /jvProfAdd\("read\.blacklistCarList"/.test(t));
@@ -157,7 +160,10 @@ console.log("=== 七、版本 ===");
 const ver = (t.match(/\/\/ @version\s+([0-9][^\s]*)/) || [])[1] || "";
 const retVer = (t.match(/return "([0-9][0-9.]*(?:-test\.\d+)?)";/) || [])[1] || "";
 eq("头部 @version 与 jvProfVersion() 返回值一致", retVer, ver);
-ok("版本已递进（正式 ≥3.2.6 且 ≤3.5.0 / 探索线 3.2.6-test.N）", ver === "3.2.6" || ver === "3.5.0" || /^3\.2\.6-test\.([1-9]\d*)$/.test(ver) || /^3\.2\.5-test\.(1[89]|[2-9]\d)$/.test(ver), "ver=" + ver);
+/* V3.5.1 发版（用户 m05715）：正式线递增到 3.5.1，本门原上界锁死 3.5.0 会误判。
+   本门锁的语义是「版本已递进且不倒退」，故把正式线上界放宽到 3.5.x，
+   探索线口径（3.2.6-test.N / 3.5.0-test.N）原样保留。 */
+ok("版本已递进（正式 3.2.6 或 3.5.x / 探索线 3.2.6-test.N 或 3.5.0-test.N）", ver === "3.2.6" || /^3\.5\.\d+$/.test(ver) || /^3\.2\.6-test\.([1-9]\d*)$/.test(ver) || /^3\.2\.5-test\.(1[89]|[2-9]\d)$/.test(ver) || /^3\.5\.0-test\.([1-9]\d*)$/.test(ver), "ver=" + ver);
 
 console.log("");
 console.log("B 线门：pass=" + pass + " fail=" + fail);

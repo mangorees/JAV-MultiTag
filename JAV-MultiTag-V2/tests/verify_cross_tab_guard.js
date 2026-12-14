@@ -107,6 +107,12 @@ function fnRange(t, name) {
   if (bOpen < 0 || bEnd < 0) return null;
   return { start: start, bodyStart: bOpen, bodyEnd: bEnd, end: bEnd + 1, text: t.slice(start, bEnd + 1), body: t.slice(bOpen + 1, bEnd) };
 }
+/* 224 批 A-1（2026-12-13）：jvRescan 在 test.9 拆成「外壳单飞闸 + jvRescanCore 原函数体」，
+   项⑥ 的隐藏期降频逻辑原样搬进 Core。本门只锁语义（全量兜底扫描在 hidden 期放宽间隔），
+   不锁外壳改名，故统一从本函数取「真正的扫描函数体」：优先 Core，找不到再回退旧名。 */
+function scanRange(t) {
+  return fnRange(t, "jvRescanCore") || fnRange(t, "jvRescan");
+}
 /* 紧跟 idx 的「函数表达式 / 箭头函数」函数体（只在紧邻位置找，绝不向后全文搜索，
    否则会误把文件里更靠后的某个 function 当成处理器体） */
 function fnAt(t, idx) {
@@ -511,7 +517,7 @@ function runSuite(t) {
   var fnA = fnRange(t, "jvSyncApplyPending");
   var fnC = fnRange(t, "jvCheckEmbyItem");
   var fnR = fnRange(t, "jvCheckEmbyItemRaw");
-  var fnScan = fnRange(t, "jvRescan");
+  var fnScan = scanRange(t);
   var rx = receiverRange(t);
   var vhs = visibilityHandlers(t);
   var tbl = constTable(t);
@@ -967,7 +973,7 @@ function benchMutations(t) {
   var list = [];
   var fnS = fnRange(t, "jvSyncOnRemote");
   var fnC = fnRange(t, "jvCheckEmbyItem");
-  var fnScan = fnRange(t, "jvRescan");
+  var fnScan = scanRange(t);
   var rx = receiverRange(t);
   var vhs = visibilityHandlers(t);
   var tbl = constTable(t);
@@ -1290,7 +1296,7 @@ benchMutations.requiredIds = function (t) {
   var ids = [];
   var fnS = fnRange(t, "jvSyncOnRemote");
   var fnC = fnRange(t, "jvCheckEmbyItem");
-  var fnScan = fnRange(t, "jvRescan");
+  var fnScan = scanRange(t);
   var rx = receiverRange(t);
   var vhs = visibilityHandlers(t);
   var rB = rx ? rx.body : "";
@@ -1408,7 +1414,7 @@ function mutations(t) {
   var fnS = fnRange(t, "jvSyncOnRemote");
   var fnC = fnRange(t, "jvCheckEmbyItem");
   var fnR = fnRange(t, "jvCheckEmbyItemRaw");
-  var fnScan = fnRange(t, "jvRescan");
+  var fnScan = scanRange(t);
   var rx = receiverRange(t);
 
   function push(id, expect, fn) { list.push({ id: id, expect: expect, run: fn }); }
