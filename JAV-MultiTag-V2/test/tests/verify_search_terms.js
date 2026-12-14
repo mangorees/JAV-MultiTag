@@ -61,6 +61,15 @@ eq("SCUTE-1414 首项补全", api.jvSearchTerms("SCUTE-1414")[0], "229SCUTE-1414
 eq("345SIMM-879 首项", api.jvSearchTerms("345SIMM-879")[0], "345SIMM-879");
 eq("413INSTV-592 首项", api.jvSearchTerms("413INSTV-592")[0], "413INSTV-592");
 
+console.log("=== P-1 漏点：HNHU 必须补成 586HNHU（用户 2026-12-14 12:13 报） ===");
+eq("裸形态 HNHU-123 首项补全为 586HNHU-123", api.jvSearchTerms("HNHU-123")[0], "586HNHU-123");
+ok("裸形态 HNHU-123 候选里同时保留自身", api.jvSearchTerms("HNHU-123").indexOf("HNHU-123") >= 0);
+eq("完整形态 586HNHU-123 首项不变", api.jvSearchTerms("586HNHU-123")[0], "586HNHU-123");
+ok("两种书写落同一个归一 key", api.jvCarCodeKey("586HNHU-123") === api.jvCarCodeKey("HNHU-123"), "key=" + api.jvCarCodeKey("586HNHU-123"));
+eq("586HNHU-123 归一 key 期望值", api.jvCarCodeKey("586HNHU-123"), "HNHU123");
+ok("下划线形态 586HNHU_123 也补全", api.jvSearchTerms("586HNHU_123")[0] === "586HNHU-123");
+eq("相邻厂牌零回归：HNHU 不串到 116SHH", api.jvSearchTerms("SHN-079")[0], "116SHN-079");
+
 console.log("=== FC2：三形态按实测排序 ===");
 eq("FC2PPV-5008653 全序列", api.jvSearchTerms("FC2PPV-5008653"), ["FC2-PPV-5008653", "5008653", "FC2PPV-5008653"]);
 eq("FC2-PPV-5008653 同序列", api.jvSearchTerms("FC2-PPV-5008653"), ["FC2-PPV-5008653", "5008653", "FC2PPV-5008653"]);
