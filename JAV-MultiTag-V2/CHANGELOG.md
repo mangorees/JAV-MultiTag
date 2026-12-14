@@ -1,3 +1,29 @@
+## 2026-12-14 — 3.6.0 r2：更新通道改为本项目自有 GitHub Release（B 方案，仓库转公开）
+
+> 用户 m02394「选择B方案吧，转成公开。同意你施工。」—— 根治「更新目标指向上游 JAV-JHS」：`@downloadURL`/`@updateURL` 不再是空（3.2.2 删除后无更新能力），也不指 greasyfork 558525，而指本项目 Release 固定附件名。
+
+- **`src/` 头部**：`src:117-118` 新增 `// @downloadURL  https://github.com/mangorees/JAV-MultiTag/releases/latest/download/JAV-MultiTag.user.js`、`// @updateURL    …/JAV-MultiTag.meta.js`；`src:119-125` 五段注释替换原「上游更新通道已切断」四行。附件名**不带版本号**，故 Release 换代不需要再改 `src`。`git diff --numstat -- src` = **70 / 181**（含 3.6.0 r1 未提交的 63/177）。
+- **改前 → 改后实测**：`src` **24,237 行 / 1,551,372 字节 / sha256 `D1B51FD2…83ECB93` → 24,240 行 / 1,551,776 字节 / sha256 `1F9D2693711667924CA3D98114325DF879C59A2FEB5C24DF42C399EF54974FC9`**（净 +3 行 / +404 字节）。`node --check` EXIT=0。
+- **门**：`tests/run_gates.ps1` → `gates=46 PASS=2115 FAIL=0 WARN=2 TIMEOUT=0 exit!=0=0`，`SHA_BEFORE=SHA_AFTER=1F9D2693…74FC9`、`SHA_SAME=True`、`GUARD_RESULT=CLEAN` / `CLEAN: 0 roots / 0 dirs`。无门锁这两条元数据（`tests` 内 `downloadURL|updateURL` 零命中）。
+- **发布物**：`dist/JAV-MultiTag-V3.6.0.user.js`（r2，逐字节同 sha）+ **新增 `dist/JAV-MultiTag.meta.js`**（125 行 / 17,229 字节 / sha256 `4926739B5D1A2E162802BC820E02AEE65F1D2FEDAC65B7C1BF325E0670E909BB`，取 `src` 头部到 `// ==/UserScript==`），`dist/SHA256.txt` 末尾追加两条（只追加不改历史行）。
+- **仓库**：`mangorees/JAV-MultiTag` 由 **PRIVATE → PUBLIC**（`gh repo edit --visibility public`；`gh repo view` 复核 `isPrivate:false`、`visibility:PUBLIC`）。转公开前泄密面清点：全历史强凭据扫描仅命中 1 个 Google API key `[REDACTED-UPSTREAM-API-KEY]`（在 `_参考资料/JAV-JHS` 等上游副本里，**不在 `src`/`HEAD` 的 `src` 中**）；邮箱 4 个（`[REDACTED-EMAIL]`、`[REDACTED-EMAIL]`、`[REDACTED-EMAIL]`、第三方库作者 `[REDACTED-EMAIL]`）；`remember_token` / `_cf_clearance` / WebDAV 口令 **零命中**。
+- **记录**：`notes/V3.6/239-V3.6.0-组长-更新通道改指自有仓库记录.md`；`notes/V3.0.0/178` 已加订正段。
+- **未验**：TM 侧「检查更新」能否正常比对版本并拉到新包，**未在 Tampermonkey 实机验证**（只做了 HTTP 层 URL 可达性校验）。
+
+## 2026-12-14 — 3.6.0 正式版：test 线 3.6.0-test.4 并入（232 方案代码精简 C0~C3 全落：5-A / 1-B / 3-① / P-1 / 7-A / 1-A）
+
+> 本条是**正式版发布**（用户 m03164「Q1：发布正式版」）。正式版 `src/` 由探索主线 `test/src`（`3.6.0-test.4`）整份并入，**只改两处版本号**，其余逐字节相同（`git diff --no-index --numstat test/src src` = **2/2**）：`src:4` `// @version 3.6.0`、`src:241` `jvProfVersion()` 兜底 `return "3.6.0";`。版本号出处＝用户 m00013 指定 `3.6.0`（与 232 方案的 3.5.1 口径冲突，留痕见 `notes/V3.6/233`）。施工记录见 `notes/V3.6/233`，u3c3 注入 0 定因与门维修见 `notes/V3.6/235`，本条发布记录见 `notes/V3.6/236`。
+
+- **并入内容（232 施工方案 C0~C3，`test/` 线，已在 `233` 逐批登记）**：C0 门侧前置 `8cc6922` → C1 低风险合批 `82313fa`（5-A `langs:` 四块去缩进 + 1-B `parseSukebei`/`parseU3C3` 合并 + 3-① `cssText` 三处 class 化 + P-1 打点）→ C1-fix `214b103`（正式门 `dead_code` 基线恢复 435/334）→ C2 批 7-A `e8f0e8c`（`acceptNode` 内 7 个只写不读的计数变量整块删死码，**唯一带真实性能收益的一批**）→ C3 批 1-A `865eb77`（六态写库抽窄函数 `jvSaveSixStatus`，`saveCar` 调用点 19→8）。
+- **改前/改后实测数字**：`src` **24,351 行 / 1,555,356 字节 → 24,237 行 / 1,551,372 字节**（净 **−114 行 / −3,984 字节**）；`git diff --numstat -- src` = **63 / 177**。定性＝**技术债治理，非性能优化**（唯一性能收益来自 7-A，不得据此称「优化」）。
+- **发布前维修（本版新增门改动）**：正式门 `tests/verify_b_actor_defer.js` L166→L169 版本白名单 `^3\.5\.\d+$` → `^3\.[56]\.\d+$`，口径仍是「版本已递进且不倒退」（单测：`3.6.0` 接受 / `3.5.1` 接受 / `3.7.0` 与 `3.4.9` 仍拒绝）。此即 `233` §隐患项闭环 —— 未修则本次 bump 必红。改前改后门均 `pass=57 fail=0`。
+- **门（对正式 `src/` 复跑）**：`gates=46 PASS=2115 FAIL=0 WARN=2 TIMEOUT=0 exit!=0=0`，`SHA_BEFORE=SHA_AFTER=D1B51FD279530B59411D05E626880655F27260F24D2918761A6B1644983ECB93`、`SHA_SAME=True`、`GUARD_RESULT=CLEAN`、`CLEAN: 0 roots / 0 dirs`。门只作「没崩」前置条件，不当验收。
+- **验证**：`node --check` EXIT=0；**纯 LF（CR=0）**，LF=24,237。
+- **指纹**：**24,237 行 / 1,551,372 字节 / 纯 LF（CR=0）/ sha256 `D1B51FD279530B59411D05E626880655F27260F24D2918761A6B1644983ECB93`**（上一版 3.5.1 为 24,351 行 / 1,555,356 字节 / sha256 `D7FE3AC1…31BB6`）。
+- **出包**：`dist/JAV-MultiTag-V3.6.0.user.js`（src 逐字节副本，`dst_sha == src_sha` 已核）+ `dist/SHA256.txt` 末尾追加一条（按该文件既有规则**只追加不改历史行**）。
+- **真机**：**正式包 3.6.0 未在 Tampermonkey 实机安装，一律标「未验」**。探索线 `3.6.0-test.4` 的真机部分验记录见 `notes/V3.6/234`（7 项成立 / 5 项未验），u3c3 注入 0 已定因为**设置项 `autoRenderLinks="no"` 致渲染门禁关 + 取证用合成键盘事件走不到监听器**，非代码缺陷（见 `notes/V3.6/235`）。
+- **未做 / 已知**：① Q-2（`autoRenderLinks` 首装强制开）**用户裁定不做**，保持现状；② `test/` 与 `tests/` 仍是两份门副本、各读各源；③ `dist/` 不入库；④ `234` 遗留 8 个标签由用户自行关闭。
+
 ## 2026-12-14 — 3.5.1 正式版：test 线 3.5.0-test.9 并入（224 批全站进站卡顿修复 A/B/C 全落 + 跨站同步补读 delta + WebDAV 备份退避）
 
 > 本条是**正式版发布**（用户 m05715「发布正式版吧。按计划制定版本号。」）。正式版 `src/` 由探索主线 `test/src`（`3.5.0-test.9`）整份并入，**只改两处版本号**，其余逐字节相同（`git diff --no-index --numstat test/src src` = **2/2**）：`src:4` `// @version 3.5.1`、`src:241` `jvProfVersion()` 兜底 `return "3.5.1";`。版本号依据 `notes/V3.6/224` Q-6 裁定「无新功能、纯性能修复，不跳大版本」⇒ 3.5.0 之上递增为 **3.5.1**。施工记录见 `notes/V3.6/225`，发布记录见 `notes/V3.6/228`。

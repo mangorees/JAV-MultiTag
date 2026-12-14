@@ -49,8 +49,8 @@
 | `@description` | 「JAV-MultiTag 收藏、屏蔽、标记已下载…」 | 列表页脚注正确 |
 | `@license` / `@icon` | `MIT` / `https://javdb.com/favicon-32x32.png` | — |
 | `@run-at` | `document-idle` | DOM 就绪后才注入按钮 |
-| `@downloadURL` | `https://update.greasyfork.org/scripts/558525/JAV-MultiTag.user.js` | — |
-| `@updateURL` | `https://update.greasyfork.org/scripts/558525/JAV-MultiTag.meta.js` | — |
+| `@downloadURL` | `https://github.com/mangorees/JAV-MultiTag/releases/latest/download/JAV-MultiTag.user.js` | V3.6.0 起改指本项目 Release（此前误指 greasyfork 558525 上游） |
+| `@updateURL` | `https://github.com/mangorees/JAV-MultiTag/releases/latest/download/JAV-MultiTag.meta.js` | 同上；TM 取 meta 比对 `@version` 后才拉 user.js |
 | **`@match`（13 条，L9–21）** | javdb / javbus / `*.javday.app` / javday / jav321(www) / javranking(www) / fd2ppv(www) / fc2db(www) / **sukebei.nyaa.si** | 逐站打开脚本均注入（见第 3 章） |
 | `@include`（6 条，L22–27） | `javdb*.com` / `*javbus*` / `*javsee*` / `*seejav*` / `javtrailers.com` / `subtitlecat.com` | 镜像/独立模式站点注入 |
 | `@exclude`（6 条，L28–33） | 各站 `/forum/*` 与 `*actresses` | 论坛页/演员列表页不注入 |

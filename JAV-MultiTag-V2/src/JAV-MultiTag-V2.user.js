@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.5.1
+// @version 3.6.0
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -114,11 +114,14 @@
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_addValueChangeListener
+// @downloadURL  https://github.com/mangorees/JAV-MultiTag/releases/latest/download/JAV-MultiTag.user.js
+// @updateURL    https://github.com/mangorees/JAV-MultiTag/releases/latest/download/JAV-MultiTag.meta.js
 // @run-at       document-idle
-// 上游更新通道已切断（原因见下三行）
-// V3.2.2 用户 m04057：本脚本 fork 自 JAV-JHS，原 @downloadURL/@updateURL 仍指向
-// greasyfork 558525，TM 会提示「可更新」并在点击后把本脚本覆盖成 JAV-JHS v3.3.6.031。
-// 本项目无自有发布通道，故删除两条更新元数据：TM 不再提示更新，升级一律手动装包。
+// 更新通道：本项目自有 GitHub Release（V3.6.0 起，用户 m02394 定 B 方案）
+// V3.2.2 用户 m04057：本脚本 fork 自 JAV-JHS，原 @downloadURL/@updateURL 指向 greasyfork 558525，
+// TM 会提示「可更新」并在点击后把本脚本覆盖成 JAV-JHS v3.3.6.031，故当时删除了两条更新元数据。
+// 现改为本项目固定附件名：TM 先取 JAV-MultiTag.meta.js 比对 @version，有新版本才拉
+// JAV-MultiTag.user.js，全程不触碰上游脚本。两个附件名不带版本号，故 Release 换代不用改本文件。
 // ==/UserScript==
 
 /* ===== V2.9.17-PROF-START：开发模式性能记录（只计时，不改任何逻辑分支）
@@ -238,7 +241,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.5.1";
+    return "3.6.0";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -1300,6 +1303,25 @@ const javdbStyle = `
 <style>${detailPageCss}.navbar{z-index: 12345679 !important;padding: 0 0;}.navbar-link:not(.is-arrowless){padding-right: 33px;}.sub-header,/*#search-bar-container,!*搜索框*!*/ #footer,/*.search-recent-keywords,!*搜索框底部热搜词条*!*/ .app-desktop-banner,div[data-controller="movie-tab"] .tabs,h3.main-title,div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(3),/* 相关清单*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(2),/* 短评按钮*/ div.video-detail > div:nth-child(4) > div > div.tabs.no-bottom > ul > li:nth-child(1),/*磁力面板 按钮*/ .top-meta,.float-buttons{display: none !important;}div.tabs.no-bottom,.tabs ul{border-bottom: none !important;}/* 视频列表项 相对相对 方便标签绝对定位*/ .movie-list .item{position: relative !important;}.video-title{white-space: normal !important;height: 80px;/* 固定高度 容器就不会出现高低不一*/  display: -webkit-box;/* 必须设置，使接下来的属性生效 */ -webkit-box-orient: vertical;/* 垂直方向堆叠行 */ -webkit-line-clamp: 3;/* 设置文本最多显示的行数*/}/* 列表页顶部分类自适应 */ .main-tabs,.tabs{overflow-x:hidden;flex-wrap: wrap;justify-content: flex-start;}.main-tabs ul,.tabs ul{flex-wrap: wrap;flex-grow: 0;}/* 二级工具栏 大小封面,可播放,含磁链...*/ .toolbar{display: flex;}/* P2-1: 顶部入口按钮 hover 反馈 */ .nav-btn:hover{opacity:0.85;transform:translateY(-1px);transition:all 0.2s ease;}/* V3.6 D-1 站点弹层让路：javdb 的登录/收藏弹层是 Bulma .modal.is-active（z-index 远低于本脚本抬上去的 navbar），弹层打开期间把 navbar 与右上浮层交还给站点自己的层级，弹层关闭即自动恢复，无需 JS 轮询。 */body:has(:is(.modal,[class*='modal'],[role='dialog'],dialog).is-active) .navbar,body:has(:is(.modal,[class*='modal'],[role='dialog'],dialog).is-active) #top-right-box,body:has(:is(.modal,[class*='modal'],[role='dialog'],dialog).is-active) #jv-newsite-entry-box{z-index:auto !important;}</style>
 `;
 
+/* Tabulator 中文分页文案：四处表格（迅雷字幕 / 历史 / 黑名单 / 文件列表）原本各写一份完全相同的 16 行，
+   抽成模块级常量后只剩一份，改文案只需改这里。 */
+const JV_TABULATOR_LANGS = {
+    "zh-cn": {
+        pagination: {
+            first: "首页",
+            first_title: "首页",
+            last: "尾页",
+            last_title: "尾页",
+            prev: "上一页",
+            prev_title: "上一页",
+            next: "下一页",
+            next_title: "下一页",
+            all: "所有",
+            page_size: "每页行数"
+        }
+    }
+};
+
 const mainCss = `
 <style>/* 全局通用样式 */ .fr-btn{float: right;margin-left: 4px !important;}.menu-box{position: fixed;right: 10px;top: 50%;transform: translateY(-50%);display: flex;flex-direction: column;z-index: 1000;gap: 6px;}.menu-btn{display: inline-block;min-width: 80px;padding: 7px 12px;border-radius: 4px;color: white !important;text-decoration: none;font-weight: bold;font-size: 12px;text-align: center;cursor: pointer;transition: all 0.3s ease;box-shadow: 0 2px 5px rgba(0,0,0,0.1);text-shadow: 0 1px 1px rgba(0,0,0,0.2);border: none;line-height: 1.3;margin: 0;}/* 多按钮组：标签独占一行，按钮横向铺满并允许换行，避免第 5 个按钮被挤成孤行 */ .setting-item.jv-btn-block{flex-direction: column;align-items: flex-start;gap: 8px;}.setting-item.jv-btn-block > .jv-btn-row{display: flex;flex-wrap: wrap;gap: 8px;align-items: center;width: 100%;}.setting-item.jv-btn-block > .jv-btn-row > .menu-btn{margin: 0;}.menu-btn:hover{transform: translateY(-1px);box-shadow: 0 3px 6px rgba(0,0,0,0.15);opacity: 0.9;}.menu-btn:active{transform: translateY(0);box-shadow: 0 1px 2px rgba(0,0,0,0.1);}.do-hide{display: none !important;}.main-tab-btn{border-bottom:none !important;border-radius:3px !important;height: 30px;margin-left: 5px !important;}.jhs-icon{width: 16px;height: 16px;}.tool-box .jhs-icon{width: 1.5rem;height: 1.5rem;}.tabulator{margin: 0 !important;}/*表格内按钮溢出,防止被隐藏*/ .tabulator .tabulator-row .action-cell-dropdown{overflow: visible !important;}/* 去除行内鼠标小手*/ .tabulator .tabulator-row.tabulator-selectable:hover{cursor: default !important;}/* 排序小箭头颜色 */ .tabulator .tabulator-col.tabulator-sortable[aria-sort="ascending"] .tabulator-arrow{border-bottom-color: #337ab7 !important;}.tabulator .tabulator-col.tabulator-sortable[aria-sort="descending"] .tabulator-arrow{border-top-color: #337ab7 !important;}/* 针对折叠行的容器或内容进行样式修改 */ .tabulator-responsive-collapse{border-top: none !important;}.tabulator-responsive-collapse table{margin-left: 50px !important;}.tabulator-cell{height:auto !important;}/* 列允许换行,去除省略号 */ .tabulator .tabulator-cell{white-space: normal !important;text-overflow: clip !important;}.tabulator-tableholder{overflow-x: hidden !important;}${function() {
     const changeScrollbarClassList = [ ".jhs-scrollbar", ".content-panel", ".tabulator-tableholder", ".has-navbar-fixed-top", ".layui-layer-content" ], createSelectorList = (classList, pseudoElement) => classList.map((className => `${className}${pseudoElement}`)).join(","), pseudoElements_track = "::-webkit-scrollbar-track", pseudoElements_thumb = "::-webkit-scrollbar-thumb", pseudoElements_hover = "::-webkit-scrollbar-thumb:hover";
@@ -1309,7 +1331,7 @@ const mainCss = `
     ${createSelectorList(changeScrollbarClassList, pseudoElements_thumb)}{background:#888;border-radius:10px;}
     ${createSelectorList(changeScrollbarClassList, pseudoElements_hover)}{background:#555;}
     `.trim().replace(/\n/g, "");
-}()}</style>
+}()}/* 番号链接的静态外观（颜色逐条计算，仍走内联 style.color） */ .jv-code-link{text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;gap:2px;vertical-align:middle;}</style>
 `;
 
 /* Sukebei 专用克制样式：仅让角标宿主成为定位上下文，避免绝对定位角标飘到页面顶部；
@@ -5911,7 +5933,8 @@ function jvWrapTitleCode(root, code) {
         if (useSpan) a.setAttribute("data-jv-ours-span", "1");
         else a.setAttribute("href", "javascript:void(0);");
         a.textContent = m[0];
-        a.style.cssText = "color:" + color + ";text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;gap:2px;vertical-align:middle;";
+        a.className += " jv-code-link";
+        a.style.color = color;
         a.title = "左键主站 / Shift 次站 / Ctrl 后台新标签 / 右键复制番号 / 点绿色图标进 EMBY";
         const frag = document.createDocumentFragment();
         if (m.index > 0) frag.appendChild(document.createTextNode(text.slice(0, m.index)));
@@ -5993,7 +6016,8 @@ function jvWrapSupCode(root, code) {
         a.setAttribute("data-jv-sup", "1");
         if (a.tagName === "A") a.setAttribute("href", "javascript:void(0);");
         else a.setAttribute("data-jv-ours-span", "1");
-        a.style.cssText = "color:" + color + ";text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;gap:2px;vertical-align:middle;";
+        a.className += " jv-code-link";
+        a.style.color = color;
         a.title = "左键主站 / Shift 次站 / Ctrl 后台新标签 / 右键复制番号 / 点绿色图标进 EMBY";
         /* 关键：首节点是 "[MP4/720p] VENX-"，末节点是 " Some Title" —— 不能整节点搬走，
            否则会把行首画质前缀和标题后缀一起染进链接。按字符偏移把首尾文本节点切开，
@@ -6107,7 +6131,8 @@ function jvLinkifyLightTextNode(node, code) {
         if (!upgrading) {
             if (a.tagName === "A") a.setAttribute("href", "javascript:void(0);");
             a.textContent = m[0];
-            a.style.cssText = "color:" + color + ";text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;gap:2px;vertical-align:middle;";
+            a.className += " jv-code-link";
+            a.style.color = color;
         } else {
             // 只改颜色，不覆盖站点自己写在 <a> 上的其它内联样式。
             a.style.color = color;
@@ -6187,12 +6212,8 @@ function jvLinkifyLightRoot(root) {
             __jvCardScopeAt = _csNow;
         }
         const cardScope = !!__jvCardScopeHit;
-        const __mOn = jvPhaseOn();
-        let __mVisited = 0, __mTag = 0, __mStr = 0, __mReach1 = 0, __mReach2 = 0, __mClosest = 0, __mAcc = 0;
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
             acceptNode: function (node) {
-                const __mT = __mOn ? performance.now() : 0;
-                if (__mOn) __mVisited++;
                 const p = node.parentNode;
                 if (!p || !p.tagName) return NodeFilter.FILTER_REJECT;
                 const tag = p.tagName.toLowerCase();
@@ -6217,14 +6238,10 @@ function jvLinkifyLightRoot(root) {
                 if (!/[A-Za-z]/.test(v) && !(typeof jvDigitCodeAccept === "function" && jvDigitCodeAccept(v))) return NodeFilter.FILTER_REJECT;
                 /* P-1：原「链接本体 / 入口盒」与「评论 skip 标记」两条 closest 合并为一条复合选择器 ——
                    两者都是「任一祖先命中即跳过」，合并后语义等价、少走一遍祖先链。 */
-                if (__mT) {
-                    __mReach1++;
-                    const __c0 = performance.now();
-                    const __hit1 = !!(p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box, [data-jv-skip-linkify]"));
-                    __mClosest += performance.now() - __c0;
-                    __mAcc += performance.now() - __mT;
-                    if (__hit1) return NodeFilter.FILTER_REJECT;
-                } else if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box, [data-jv-skip-linkify]")) return NodeFilter.FILTER_REJECT;
+                /* 232 批 7-A：原 if (__mT) {…打点…if (__hit1) REJECT} else if (closest) REJECT 两分支
+                   判定结果相同，打点变量 __mVisited/__mTag/__mStr/__mReach1/__mReach2/__mClosest/__mAcc
+                   全文只写不读 ⇒ 收敛为这一条裸 closest 判定，放行集合不变（对照见 _7a_acceptnode_probe.js）。 */
+                if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box, [data-jv-skip-linkify]")) return NodeFilter.FILTER_REJECT;
                 /* G-2（用户 m04390）：全域文本层落地后，卡片站点也会有这条 TreeWalker 跑。
                    [data-jv-injected] 卡片内部已由 jvInjectCard 渲染过番号，这里整块跳过，
                    避免同一段标题被「卡片注入」与「文本层」各染色一次。轻量站没有这个属性，零影响。
@@ -8021,6 +8038,7 @@ const JV_CODE_PREFIX_ROWS = [
     ["IDJS", "544IDJS"], ["BEAF", "567BEAF"], ["SHMJ", "581SHMJ"], ["DW", "736DW"],
     ["MAZFX", "738MAZFX"], ["ECH", "789ECH"], ["OERO", "892OERO"], ["FCT", "326FCT"],
     ["KNB", "336KNB"], ["NTR", "348NTR"], ["MLA", "476MLA"], ["JAC", "390JAC"],
+    ["HNHU", "586HNHU"],
     ["DTT", "336DTT"], ["SHH", "116SHH"]
 ];
 const JV_CODE_PREFIX_MAP = (function () {
@@ -12205,6 +12223,20 @@ class BasePlugin {
             publishTime: publishTime
         };
     }
+    /* V3.6.0 C3（232 §4.4 批 1-A）：六态写库收敛。
+       只负责「写库」这一件事：字段由调用方给（A 侧取自 getPageInfo()，B 侧读弹窗 DOM），
+       不含 UI 收尾（showStatus / window.refresh / layer.closeAll / utils.closePage），
+       也不含性能打点——jvProfArm/jvProfRec 一律留在原方法体内，六态性能分段计时区间保持不变。
+       两套门 verify_dead_code.js 的类成员口径因此 +1（探索门另见本批常数注释）。 */
+    async jvSaveSixStatus(carNum2, url, names, publishTime, actionType) {
+        await storageManager.saveCar({
+            carNum: carNum2,
+            url: url,
+            names: names,
+            actionType: actionType,
+            publishTime: publishTime
+        });
+    }
     getActressId() {
         const match = currentHref.match(/\/actors\/([^/?]+)/);
         return match && match.length > 1 ? match[1] : null;
@@ -13920,13 +13952,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async favoriteOne() {
         try { var _jvSt0 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_FAVORITE,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_FAVORITE);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -13935,13 +13961,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async hasDownOne() {
         try { var _jvSt1 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_HAS_DOWN,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_HAS_DOWN);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -13950,13 +13970,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async hasWatchOne() {
         try { var _jvSt2 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_HAS_WATCH,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_HAS_WATCH);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -13965,13 +13979,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async noResOne() {
         try { var _jvSt3 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_NO_RES,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_NO_RES);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -13980,13 +13988,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async waitDownOne() {
         try { var _jvSt4 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_WAIT_DOWN,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_WAIT_DOWN);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -14063,22 +14065,7 @@ class DetailPageButtonPlugin extends BasePlugin {
                             }
                         } ],
                         locale: "zh-cn",
-                        langs: {
-                            "zh-cn": {
-                                pagination: {
-                                    first: "首页",
-                                    first_title: "首页",
-                                    last: "尾页",
-                                    last_title: "尾页",
-                                    prev: "上一页",
-                                    prev_title: "上一页",
-                                    next: "下一页",
-                                    next_title: "下一页",
-                                    all: "所有",
-                                    page_size: "每页行数"
-                                }
-                            }
-                        }
+                        langs: JV_TABULATOR_LANGS
                     });
                     utils.setupEscClose(index);
                 }
@@ -14650,22 +14637,7 @@ class HistoryPlugin extends BasePlugin {
                 dir: "desc"
             } ],
             locale: "zh-cn",
-            langs: {
-                "zh-cn": {
-                    pagination: {
-                        first: "首页",
-                        first_title: "首页",
-                        last: "尾页",
-                        last_title: "尾页",
-                        prev: "上一页",
-                        prev_title: "上一页",
-                        next: "下一页",
-                        next_title: "下一页",
-                        all: "所有",
-                        page_size: "每页行数"
-                    }
-                }
-            }
+            langs: JV_TABULATOR_LANGS
         });
         this.tableObj.on("rowSelectionChanged", ((data, rows, selected, deselected) => {
             const $allSelectBox = $("#allSelectBox"), $filterBox = $("#filterBox");
@@ -15715,22 +15687,7 @@ class BlacklistPlugin extends BasePlugin {
                 dir: "desc"
             } ],
             locale: "zh-cn",
-            langs: {
-                "zh-cn": {
-                    pagination: {
-                        first: "首页",
-                        first_title: "首页",
-                        last: "尾页",
-                        last_title: "尾页",
-                        prev: "上一页",
-                        prev_title: "上一页",
-                        next: "下一页",
-                        next_title: "下一页",
-                        all: "所有",
-                        page_size: "每页行数"
-                    }
-                }
-            }
+            langs: JV_TABULATOR_LANGS
         });
     }
     async filterAllVideo(actorName, $dom) {
@@ -20732,22 +20689,7 @@ class SettingPlugin extends BasePlugin {
                         }
                     } ],
                     locale: "zh-cn",
-                    langs: {
-                        "zh-cn": {
-                            pagination: {
-                                first: "首页",
-                                first_title: "首页",
-                                last: "尾页",
-                                last_title: "尾页",
-                                prev: "上一页",
-                                prev_title: "上一页",
-                                next: "下一页",
-                                next_title: "下一页",
-                                all: "所有",
-                                page_size: "每页行数"
-                            }
-                        }
-                    }
+                    langs: JV_TABULATOR_LANGS
                 });
             }
         });
@@ -21998,26 +21940,14 @@ class Fc2By123AvPlugin extends BasePlugin {
                 $("#magnets-content").append(this.getBean("MagnetHubPlugin").createMagnetHub(keyword));
                 $("#favoriteBtn").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_FAVORITE,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_FAVORITE);
                     window.refresh();
                     layer.closeAll();
                 }));
                 $("#filterBtn").on("click", (event => {
                     utils.q(event, `是否屏蔽${carNum2}?`, (async () => {
                         const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                        await storageManager.saveCar({
-                            carNum: carNum2,
-                            url: href,
-                            names: actress,
-                            actionType: Status_FILTER,
-                            publishTime: publishTime
-                        });
+                        await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_FILTER);
                         window.refresh();
                         layer.closeAll();
                         window.location.href.includes("collection_codes?movieId") && utils.closePage();
@@ -22025,49 +21955,25 @@ class Fc2By123AvPlugin extends BasePlugin {
                 }));
                 $("#hasDownBtn").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_HAS_DOWN,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_HAS_DOWN);
                     window.refresh();
                     layer.closeAll();
                 }));
                 $("#hasWatchBtn").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_HAS_WATCH,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_HAS_WATCH);
                     window.refresh();
                     layer.closeAll();
                 }));
                 $("#waitDownBtn2").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_WAIT_DOWN,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_WAIT_DOWN);
                     window.refresh();
                     layer.closeAll();
                 }));
                 $("#noResBtn").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_NO_RES,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_NO_RES);
                     window.refresh();
                     layer.closeAll();
                 }));
@@ -22240,7 +22146,7 @@ class MagnetHubPlugin extends BasePlugin {
             id: "Sukebei",
             url: "https://sukebei.nyaa.si/?f=0&c=0_0&q={keyword}",
             targetPage: "https://sukebei.nyaa.si/?f=0&c=0_0&q={keyword}",
-            parseHtml: this.parseSukebei
+            parseHtml: this.parseU3C3
         } ]);
     }
     getName() {
@@ -22388,23 +22294,6 @@ class MagnetHubPlugin extends BasePlugin {
         }
     }
     parseU3C3(html, keyword) {
-        const $dom = utils.htmlTo$dom(html), results = [];
-        $dom.find(".torrent-list tbody tr").each(((i, el) => {
-            const $el = $(el);
-            if ($el.text().includes("置顶")) return;
-            const title = $el.find("td:nth-child(2) a").attr("title") || $el.find("td:nth-child(2) a").text().trim();
-            if (!title.toLowerCase().includes(keyword.toLowerCase())) return;
-            const magnet = $el.find("td:nth-child(3) a[href^='magnet:']").attr("href"), size = $el.find("td:nth-child(4)").text().trim(), date = $el.find("td:nth-child(5)").text().trim();
-            magnet && results.push({
-                title: title,
-                magnet: magnet,
-                size: size,
-                date: date
-            });
-        }));
-        return results;
-    }
-    parseSukebei(html, keyword) {
         const $dom = utils.htmlTo$dom(html), results = [];
         $dom.find(".torrent-list tbody tr").each(((i, el) => {
             const $el = $(el);
