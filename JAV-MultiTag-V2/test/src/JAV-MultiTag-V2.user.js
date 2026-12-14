@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.6.0-test.2
+// @version 3.6.0-test.3
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -238,7 +238,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.6.0-test.2";
+    return "3.6.0-test.3";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -6209,12 +6209,8 @@ function jvLinkifyLightRoot(root) {
             __jvCardScopeAt = _csNow;
         }
         const cardScope = !!__jvCardScopeHit;
-        const __mOn = jvPhaseOn();
-        let __mVisited = 0, __mTag = 0, __mStr = 0, __mReach1 = 0, __mReach2 = 0, __mClosest = 0, __mAcc = 0;
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
             acceptNode: function (node) {
-                const __mT = __mOn ? performance.now() : 0;
-                if (__mOn) __mVisited++;
                 const p = node.parentNode;
                 if (!p || !p.tagName) return NodeFilter.FILTER_REJECT;
                 const tag = p.tagName.toLowerCase();
@@ -6239,14 +6235,10 @@ function jvLinkifyLightRoot(root) {
                 if (!/[A-Za-z]/.test(v) && !(typeof jvDigitCodeAccept === "function" && jvDigitCodeAccept(v))) return NodeFilter.FILTER_REJECT;
                 /* P-1：原「链接本体 / 入口盒」与「评论 skip 标记」两条 closest 合并为一条复合选择器 ——
                    两者都是「任一祖先命中即跳过」，合并后语义等价、少走一遍祖先链。 */
-                if (__mT) {
-                    __mReach1++;
-                    const __c0 = performance.now();
-                    const __hit1 = !!(p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box, [data-jv-skip-linkify]"));
-                    __mClosest += performance.now() - __c0;
-                    __mAcc += performance.now() - __mT;
-                    if (__hit1) return NodeFilter.FILTER_REJECT;
-                } else if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box, [data-jv-skip-linkify]")) return NodeFilter.FILTER_REJECT;
+                /* 232 批 7-A：原 if (__mT) {…打点…if (__hit1) REJECT} else if (closest) REJECT 两分支
+                   判定结果相同，打点变量 __mVisited/__mTag/__mStr/__mReach1/__mReach2/__mClosest/__mAcc
+                   全文只写不读 ⇒ 收敛为这一条裸 closest 判定，放行集合不变（对照见 _7a_acceptnode_probe.js）。 */
+                if (p.closest && p.closest(".jv-link, .jv-title-link, #jv-newsite-entry-box, [data-jv-skip-linkify]")) return NodeFilter.FILTER_REJECT;
                 /* G-2（用户 m04390）：全域文本层落地后，卡片站点也会有这条 TreeWalker 跑。
                    [data-jv-injected] 卡片内部已由 jvInjectCard 渲染过番号，这里整块跳过，
                    避免同一段标题被「卡片注入」与「文本层」各染色一次。轻量站没有这个属性，零影响。
