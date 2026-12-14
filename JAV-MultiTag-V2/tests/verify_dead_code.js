@@ -95,9 +95,11 @@ const FRAMEWORK_HOOKS = Object.freeze({
 //   _jvStoreTranslate / _jvPruneTranslateCache / _jvScheduleTranslatePersist / _jvFlushTranslateCache）
 //   + 5 个模块级函数（jvTrTextKey / jvTrTextOf / jvTranslatePump / jvTranslateTextLimited /
 //   jvTrBindFlushHooks）；门实测 methods 430→435、unique 329→334，增量 5/5 与新增数一致。
-// V3.6.0 批 1-B：删 MagnetHubPlugin.parseSukebei（与 parseU3C3 体逐字相同，引擎表改指 parseU3C3）
-//   → methods 435→434、unique 334→333，增量 -1/-1 与删除数一致。
-const EXPECTED_METHODS = 434, EXPECTED_UNIQUE = 333;
+// 232 §3 口径修正（V3.6.0 C1-fix）：本门（正式门）L35 读的是正式 `src/`，探索门 `test/tests/`
+//   读 `test/src/`，两套门各读各源 ⇒ 口径常数本来就该不同，232「两套门同 commit 一起改」假设有误。
+//   批 1-B 的 parseSukebei 删除只落在 `test/src/`，正式 src 仍保留该符号（实测 2 处）
+//   ⇒ 本门常数恢复 435/334，负对照 dead_code=70/70 fail=0 warn=2。
+const EXPECTED_METHODS = 435, EXPECTED_UNIQUE = 334;
 
 function scanMethods(text) {
     const lines = text.split("\n"), perName = Object.create(null), sites = Object.create(null);
@@ -268,7 +270,7 @@ ck(SCAN.unique === EXPECTED_UNIQUE, "S-count-unique", "unique=" + SCAN.unique + 
     ck(hard.filter(h => !(h.split("(")[0] in KNOWN_DEAD)).length === 0, "S-dead-hard", hard.filter(h => !(h.split("(")[0] in KNOWN_DEAD)).length ? "疑似死方法（剥串后零引用）：" + hard.filter(h => !(h.split("(")[0] in KNOWN_DEAD)).join(" ; ") : "剥串后零引用的非钩子方法=0（KNOWN_DEAD 另计 WARN）");
     for (const h of hard.filter(h => h.split("(")[0] in KNOWN_DEAD)) { warn++; console.log("WARN S-known-dead-" + h.split("(")[0] + " | 已识别死码候选·本轮不删：" + h + " | " + KNOWN_DEAD[h.split("(")[0]]); }
     // 137 K-6 样本验收：三个「非调用式活着」必须判活（不进 hard）；removeNewVideoList 实测为 KNOWN_DEAD（见上），不再作 alive 样本
-    const samples = { parseU3C3: "alive", _handleGlobalEscKey: "alive" };
+    const samples = { parseU3C3: "alive", parseSukebei: "alive", _handleGlobalEscKey: "alive" };
     for (const [n, exp] of Object.entries(samples)) ck(!hard.some(h => h.startsWith(n + "(")), "S-sample-" + n, exp + "：" + n + " 不进 hard（剥串后 masked=" + count(MASKED, word(n)) + "）");
     ck(hard.some(h => h.startsWith("removeNewVideoList(")) && "removeNewVideoList" in KNOWN_DEAD, "S-sample-removeNewVideoList", "139 K-6 误判：removeNewVideoList 剥串后 masked=" + count(MASKED, word("removeNewVideoList")) + " 全文件调用点 0 → 转 KNOWN_DEAD 停 WARN（不进 FAIL）");
     const fake = src + "\nclass ZzUrlProbe {\n    zzUrlOnlyProbe(a) { return a; }\n}\nconst zzUrl = \"?zzUrlOnlyProbe=1\";\n";
