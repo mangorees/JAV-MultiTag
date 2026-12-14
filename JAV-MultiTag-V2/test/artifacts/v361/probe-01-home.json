@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "tab_id": 1483825459,
+  "value": {
+    "entryBox": {
+      "h": 28,
+      "parentClass": "path_bar",
+      "parentDisplay": "block",
+      "parentFlexWrap": "nowrap",
+      "parentId": "",
+      "parentOverflow": "visible",
+      "parentPos": "relative",
+      "parentRect": [
+        0,
+        65,
+        1409,
+        110
+      ],
+      "parentTag": "NAV",
+      "rect": [
+        0,
+        110,
+        200,
+        138
+      ],
+      "w": 200
+    },
+    "pathBar": {
+      "childCount": 2,
+      "display": "block",
+      "flexWrap": "nowrap",
+      "h": 45,
+      "overflow": "visible",
+      "position": "relative",
+      "rect": [
+        0,
+        65,
+        1409,
+        110
+      ],
+      "w": 1409
+    },
+    "url": "https://javday.app/"
+  }
+}

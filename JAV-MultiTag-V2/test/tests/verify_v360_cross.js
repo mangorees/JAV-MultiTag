@@ -38,14 +38,20 @@ const capsBody = (function () {
   return t.slice(i, j + 2);
 })();
 ["javdb", "javbus", "sukebei"].forEach(function (host) {
-  ok("C1-" + host + " 能力表登记 " + host + "（want/delete/savelist/magnet 四项齐）",
-    new RegExp(host + ":\\s*\\{\\s*want:\\s*1,\\s*delete:\\s*1,\\s*savelist:\\s*1,\\s*magnet:\\s*1").test(capsBody));
+  /* V3.5.0-test.7 S-1a（219 §2.3）：三站改用 JV_SITE_ACT_FULL_CAPS 常量，
+     旧断言把四项字面量写死在站点键后面，已不成立；改测「指向全能力表」。 */
+  ok("C1-" + host + " 能力表登记 " + host + "（指向 FULL_CAPS＝want/delete/savelist/magnet 四项齐）",
+    new RegExp(host + ":\\s*JV_SITE_ACT_FULL_CAPS").test(capsBody));
 });
-ok("C1-1 能力表只登记三站，不多不少（fc2cmadb 等新站不在动作层）",
-  (capsBody.match(/([a-z0-9]+):\s*\{\s*want:/g) || []).length === 3);
+ok("C1-0 JV_SITE_ACT_FULL_CAPS 四能力齐备（三站语义的真身）",
+  /const JV_SITE_ACT_FULL_CAPS\s*=\s*Object\.freeze\(\{\s*want:\s*1,\s*delete:\s*1,\s*savelist:\s*1,\s*magnet:\s*1\s*\}\)/.test(t));
+ok("C1-1 能力表 = 三站全能力 + 九站/六轻量站弱能力（S-1a 放开，delete 不放宽）",
+  (capsBody.match(/([A-Za-z0-9."_-]+):\s*JV_SITE_ACT_WEAK_CAPS/g) || []).length === 14 &&
+  (capsBody.match(/JV_SITE_ACT_FULL_CAPS/g) || []).length === 3);
 const siteKeyBody = grab("function jvActSiteKey() {");
-ok("C1-2 jvActSiteKey 把 isJavDb / isJavBus / sukebei adapter 映射成三个键",
-  siteKeyBody.indexOf('"javdb"') >= 0 && siteKeyBody.indexOf('"javbus"') >= 0 && siteKeyBody.indexOf('"sukebei"') >= 0);
+ok("C1-2 jvActSiteKey 把 isJavDb / isJavBus 映射成键，其余回落到 adapter.id / 轻量站 hostname",
+  siteKeyBody.indexOf('"javdb"') >= 0 && siteKeyBody.indexOf('"javbus"') >= 0 &&
+  siteKeyBody.indexOf("activeAdapter.id") >= 0 && siteKeyBody.indexOf("JV_LIGHT_SITE_HOSTS") >= 0);
 const enabledBody = grab("function jvActEnabled(action) {");
 ok("C1-3 jvActEnabled 零参向后兼容（action 为空时返回站点是否可用）",
   enabledBody.indexOf("action ?") >= 0 && enabledBody.indexOf("cap") >= 0);

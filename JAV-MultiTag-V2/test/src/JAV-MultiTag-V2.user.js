@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.5.0-test.5
+// @version 3.5.0-test.9
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -138,7 +138,13 @@ function jvProfNewStats() {
            另记一个迟滞量 syncStartupLag = 从 jvProfArm 起点到延后段真正开跑的等待，
            用于判断「等首轮」是否等太久（非列表页会等到 10s 超时）。 */
         boot: { importRecover: 0, migrateDb: 0, processCss: 0, processPlugins: 0, buildSnapshot: 0, loadLinkSetting: 0, syncStartup: 0, syncStartupRuns: 0, syncStartupLag: 0, snapshotRead: 0, snapshotBuild: 0, snapshotRefresh: 0 },
-        doFilter: { total: 0, rounds: 0, framework: 0 },
+        /* 224 批补（真机 2026-12-14 09:2x 发现）：skipSameSig / skipNonList 走 jvProfInc，
+           而 jvProfInc 只在**已存在的数字槽**上累加（:423 jvProfSlot 段名不在就返回 null）。
+           这两个键落在这里之前根本不存在 ⇒ 计数器静默为 0，224 §6 T-1 的「静置 10s skipSameSig ≥ 1」
+           在真机上永远读不到数。补槽即可，判定逻辑一字未改。
+           同理 autoBackup.backoff / autoBackup.fail 此前也无槽，一并补齐。 */
+        doFilter: { total: 0, rounds: 0, framework: 0, skipSameSig: 0, skipNonList: 0 },
+        autoBackup: { backoff: 0, fail: 0 },
         /* 3.0.0-test.8 / B1：6 个状态 Set 跨轮缓存命中统计（setsHit/setsMiss 与 reduceSets 同轮对账，
            命中时 reduceSets 应为 0ms —— 两者不自洽说明缓存键或失效链有问题）。 */
         filterMovieList: { readData: 0, reduceSets: 0, cardLoop: 0, embyCheck: 0, embyN: 0, rounds: 0, setsHit: 0, setsMiss: 0 },
@@ -232,7 +238,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.5.0-test.5";
+    return "3.5.0-test.9";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -925,10 +931,21 @@ const SITE_ADAPTERS = [
   { id: 'fc2dbNet', test: function(h){ return h.indexOf('fc2db.net') !== -1; },
     selectors: { boxSelector: ".grid.gap-4:not([class*='minmax'])", itemSelector: '.bg-card:not(.card-rebuilt)', coverImgSelector: 'img.wp-post-image', requestDomItemSelector: '.bg-card:not(.card-rebuilt)', nextPageSelector: "a[rel='next']" },
     isDetail: function(h){ return /^\/work\/\d+(\/|$)/.test(new URL(h, window.location.href).pathname); },
-    isList: function(h){ return document.querySelectorAll('.grid.gap-4 .bg-card').length > 0; },
+    isList: function(h){ /* V3.5.0-test.6 N-1-c（217 §4.2）：追加正向条件。
+        事故：fc2db 的「販売者一覧」页里，导航下拉菜单本身含 40 个 .bg-card（文本只有「ログアウト」），
+        旧判据只看 .bg-card 数量 ⇒ 把下拉菜单当成作品列表，于是插件对整个菜单进了列表页模式。
+        作品卡的硬特征是卡内存在指向 /work/<数字> 的链接，菜单里为 0，故以它作为正向锚。 */
+        if (!(document.querySelectorAll('.grid.gap-4 .bg-card').length > 0)) return false;
+        return document.querySelectorAll(".grid.gap-4 .bg-card a[href*='/work/'], .bg-card a[href*='/work/']").length > 0; },
     cardCarNum: function($b, h){ var href = $b.find("a[href*='/work/']").first().attr('href') || '', m = /\/work\/(\d+)/.exec(href); return m ? 'FC2-PPV-' + m[1] : ''; },
     detailCarNum: function(h){ var m = /\/work\/(\d+)/.exec(new URL(h, window.location.href).pathname); return m ? 'FC2-PPV-' + m[1] : ''; },
-    tagSel: '.mt-1.font-bold', detailBtnAnchor: 'h1.text-2xl.font-extrabold', navSelector: '#desktop-nav-container',
+    /* V3.5.0-test.6 N-2-b（217 §4.3.1）：导航锚点由 #desktop-nav-container 换到「唯一常显行」。
+       事故（217 §4.3.1 静态取证）：#desktop-nav-container 的祖先是 nav.hidden.md:flex，
+       Tailwind 的 hidden = display:none、md:flex 才在 >=768px 生效 ⇒ 窄视口整块不显示，
+       三键跟着一起消失；且它本身是「登録 / ログイン」所在的 flex 行，append 进去要跟站点按钮抢位。
+       目标行 header > div.max-w-6xl > div.flex.flex-wrap 是 <header> 里唯一不受 hidden 控制的 flex 行
+       （logo + 桌面 nav + 移动块都在这一行），插入后仍由 jvMountEntryBox 复测溢出。 */
+    tagSel: '.mt-1.font-bold', detailBtnAnchor: 'h1.text-2xl.font-extrabold', navSelector: 'header > div.max-w-6xl > div.flex.flex-wrap',
     /* V2.7.3（用户 m02718：本站勾选 A2/B4/B10/B11/B12/C6/C78/D2/D7）：
        - A2 六态封面按钮键：addSvgBtnNewSite 的锚点回落链是 toolBoxAnchor||tagSel，故 tagSel 已够用；
        - B11 第三方站源：注入锚点走 otherSiteAnchor → detailBtnAnchor 二级回落（下表同）；
@@ -943,10 +960,27 @@ const SITE_ADAPTERS = [
   { id: 'javday', test: function(h){ return h.indexOf('javday') !== -1; },
     selectors: { boxSelector: '.videoGroup, .video-wrapper', itemSelector: '.col-style', coverImgSelector: '.videoBox-cover', requestDomItemSelector: '.col-style', nextPageSelector: 'a.layui-laypage-next' },
     isDetail: function(h){ return !!document.querySelector('h1.video-title') && !!document.querySelector('span.jpnum'); },
-    isList: function(h){ return document.querySelectorAll('.videoBox').length > 0; },
+    /* V3.5.0-test.6 J-3-b（217 §2.3，用户 Q3 已裁）：详情页推荐区不得被当成列表。
+        事故（215 §2.3 真机）：javday 详情页 /videos/<id> 上 h1.video-title 与 span.jpnum 都在
+        （isDetail=true），但推荐区还有 12 个 .videoBox ⇒ 旧判据同时 isList=true，
+        于是 CoverButtonPlugin 把六态工具箱灌进 12/12 张推荐卡，而该页 .videoBox-action
+        被站点锁死 height:20px;overflow:hidden ⇒ 工具箱作块级第 3 孩子落到下一行、下沿恒裁 4px。
+        治根：列表判据先看「有没有详情页主标记」，有就一律不算列表页。
+        六态只读徽标不受影响（它走 jvRescan/_paintStatusTag，不经 isListPage）。 */
+    isList: function(h){
+        if (document.querySelector('h1.video-title') && document.querySelector('span.jpnum')) return false;
+        return document.querySelectorAll('.videoBox').length > 0;
+    },
     cardCarNum: function($b, h){ return siteExtractCode($b.find('.videoBox-info span.title').first().text()); },
     detailCarNum: function(h){ var el = document.querySelector('span.jpnum'); return siteExtractCode(el ? el.textContent : ''); },
-    tagSel: '.videoBox-action', detailBtnAnchor: 'h1.video-title', navSelector: '.path_bar',
+    /* V3.5.0-test.6 J-2-Q2（217 §2.2，用户已裁 Q2）：导航锚点由 .path_bar 换到顶部黑条 .header-container。
+        事故（215 §2.2 真机）：.path_bar 是站点 45px 死高的分类条，三键 append 进去被换成第 2 行、
+        掉到条外压住卡片；且该条首项贴视口左缘，实测三键左缘 = 0，「设置」被切掉一半。
+        目标容器 .header-container 里已容纳 logo + 搜索框 + 热门词，右端余量最大，
+        三键插在它末尾即与 logo 同一行（`top < 45` 判据成立）。
+        注意：插入后能否真的留下由 N-2-a 的 jvMountEntryBox 复测决定，挤不下会先试窄变体、
+        再退兜底浮层，不会重现「掉到条外」。 */
+    tagSel: '.videoBox-action', detailBtnAnchor: 'h1.video-title', navSelector: '.header-container',
     /* V2.7.3：A2 靠 tagSel 回落已可用；B11 走 otherSiteAnchor→detailBtnAnchor；D2 注册 MagnetHub。
        本站抓取 HTML 实测 magnet:=0，站内无磁力可过滤（故不注册 HighlightMagnet），
        但 MagnetHub 的三个引擎（u9a9/u3c3/sukebei）是站外搜索，不依赖本站磁力链接。 */
@@ -958,12 +992,14 @@ const SITE_ADAPTERS = [
     isList: function(h){ return document.querySelectorAll("a[href^='/video/']").length > 0 && !document.querySelector('div.col-md-9'); },
     cardCarNum: function($b, h){ var c = siteExtractCode($b.find("a[href^='/video/']").first().text()); if (!c) { var img = $b.find('img.img-responsive').first().attr('src') || '', m = /\/([a-z0-9]+)\//.exec(img); c = m ? siteExtractCode(m[1]) : ''; } return c; },
     detailCarNum: function(h){ var el = document.querySelector('div.panel-heading h3 > small'), t = el ? el.textContent : '', c = siteExtractCode(t.split(/\s+/)[0] || ''); if (c) return c; var body = document.querySelector('div.col-md-9'), m = /品番[:：]?\s*([A-Za-z0-9][A-Za-z0-9_-]{1,20})/.exec(body ? body.textContent : ''); return m ? siteExtractCode(m[1]) : ''; },
-    tagSel: '.panel-body', detailBtnAnchor: 'div.panel-heading h3', navSelector: '.navbar-right',
-    /* V2.8.0 层4 4-C（总账缺陷 ⑤）：本站 .navbar-right 本身就是 Bootstrap 的 .btn-group，
-       里面只该放「Language」这一组按钮。把三键 append 进去 = 往按钮组里塞非 .btn 元素，
-       于是三键与 Language 上沿不齐、还继承了 .btn-group 的字体基线 —— 这就是「三键与
-       Language 不齐平」的结构性根因。改成插到该 .btn-group 之后（同层兄弟），不再进它内部。 */
-    navInsertAfter: true,
+    /* V3.5.0-test.6 N-2-b（217 §4.3.1）：锚点由 .navbar-right 换掉。
+       事故（217 §4.3.1 静态取证，_参考资料 jav321-list-home.html :41-79）：.navbar-right 的本体是
+       Bootstrap .btn-group（只该装「Language」各键）且带 hidden-xs —— 窄屏锚点整块消失而三键仍留在
+       DOM 里；它两侧还有 navbar-header（5 个 brand）+ 两个 .navbar-form 争位，往里 append 或往其后
+       after 都会被挤。ul.nav.navbar-nav 在该站存档里已被注释掉，站内没有可用的菜单列表可挂。
+       治根：不碰站点导航内部结构，改 navBar 在 nav.navbar 之后另起一条窄工具条（常显、不换行）。 */
+    tagSel: '.panel-body', detailBtnAnchor: 'div.panel-heading h3', navSelector: 'nav.navbar',
+    navBar: 'display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;padding:6px 10px;max-width:100%;box-sizing:border-box;',
     /* V2.7.3：本站 <h1> 数为 0，B11 的锚点只能靠 otherSiteAnchor 指到 panel-heading h3；
        B4 封面换源：本站封面是 pics.dmm.co.jp/digital/video/<code>ps.jpg，
        ps→pl 是真实可用的高清升级（dmm 官方大图），故声明 hdCover。 */
@@ -980,7 +1016,13 @@ const SITE_ADAPTERS = [
     isList: function(h){ return document.querySelectorAll('ol.video-grid article[data-video-card]').length > 0 && !document.querySelector('p.video-code'); },
     cardCarNum: function($b, h){ var el = $b.find('span[data-video-card-code]').first(); return (el.text() || '').trim(); },
     detailCarNum: function(h){ var el = document.querySelector('p.video-code'); return siteExtractCode(el ? el.textContent : ''); },
-    tagSel: '.video-card__badges', detailBtnAnchor: 'h1[lang]', navSelector: '.site-header__inner',
+    /* V3.5.0-test.6 N-2-b（217 §4.3.1）：锚点由 .site-header__inner 换成「header 之后的独立条」。
+       事故（217 §4.3.1 静态取证，_参考资料 存档 :37）：.site-header__inner 是 header 唯一主行，
+       里面已有 a.brand + nav.site-nav（9 个主导航 + 6 个「更多榜单」下拉项）+ details.site-menu，
+       估算右端余量已为负（溢出 ≈51 字），再 append 三键必然换行或把菜单挤变形。
+       治根：不往主行里塞，改 navBar 在 header 之后另起一条窄工具条。 */
+    tagSel: '.video-card__badges', detailBtnAnchor: 'h1[lang]', navSelector: 'header.site-header',
+    navBar: 'display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;padding:6px 10px;max-width:100%;box-sizing:border-box;',
     /* V2.7.3：B11 锚点指到 h1[lang]；B4 不声明 hdCover —— 实测本站封面已是
        pics.dmm.co.jp/mono/movie/adult/<code>/<code>pl.jpg（已是 pl 大图）
        与 static.javranking.cc/video/cover/NNNN.webp，无 thumb→cover 升级空间。
@@ -997,7 +1039,13 @@ const SITE_ADAPTERS = [
     isList: function(h){ return document.querySelectorAll("a[href*='/articles/']").length > 0; },
     cardCarNum: function($b, h){ var href = $b.find("a[href*='/articles/']").first().attr('href') || '', m = /\/articles\/(\d{3,9})/.exec(href); return m ? 'FC2-PPV-' + m[1] : ''; },
     detailCarNum: function(h){ var m = /\/articles\/(\d{3,9})/.exec(new URL(h, window.location.href).pathname); return m ? 'FC2-PPV-' + m[1] : ''; },
-    tagSel: '.artist-tags', detailBtnAnchor: 'h1', navSelector: '#mainHeader .tools-top',
+    /* V3.5.0-test.6 N-2-b（217 §4.3.1）：锚点由 #mainHeader .tools-top 换成「header 之后的独立条」。
+       事故（217 §4.3.1 静态取证，_参考资料 fd2ppv-list-home.html :54-79）：.tools-top 本身已是
+       站点的 flex 工具组（View Mode + 语言两个 dropdown 按钮，各带 backdrop），
+       估算右端余量溢出 ≈115 字，是全批风险最高的一处；三键塞进去会把站点自己的圆钮挤出去。
+       治根：不硬塞工具组，改 navBar 在 #mainHeader 之后另起一条窄工具条。 */
+    tagSel: '.artist-tags', detailBtnAnchor: 'h1', navSelector: '#mainHeader',
+    navBar: 'display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;padding:6px 10px;max-width:100%;box-sizing:border-box;',
     /* V2.7.3（用户 m02718：本站勾选 A2/B4/B11/B12/C6/C78/D2/D7）：
        - A2 靠 tagSel 回落即可（addSvgBtnNewSite 的锚点链是 toolBoxAnchor||tagSel）；
        - B11 走 otherSiteAnchor → detailBtnAnchor 二级回落（本站 h1 存在）；
@@ -1112,7 +1160,13 @@ const SITE_ADAPTERS = [
     isList: function(h){ var p = new URL(h, window.location.href).pathname; return !/^\/torrent\/[^\/]+\/?$/.test(p) && document.querySelectorAll('div.card.mb-3').length > 0; },
     cardCarNum: function($b, h){ return siteExtractCode($b.find('h5.title a').first().text() || ''); },
     detailCarNum: function(h){ var el = document.querySelector('h5.title a'); return siteExtractCode(el ? el.textContent : ''); },
-    tagSel: 'div.tags', toolBoxAnchor: 'div.tags', detailBtnAnchor: 'h5.title', navSelector: 'nav.navbar.is-fixed .navbar-end',
+    /* V3.5.0-test.6 N-2-b（217 §4.3.1）：锚点由 nav.navbar.is-fixed .navbar-end 换成「导航之后的独立条」。
+       事故（217 §4.3.1 静态取证，_参考资料 存档 :37-49/:111）：本站是 Bulma 的
+       nav.navbar.is-fixed（固定高 ≈52px），.navbar-end 是它内部最后一列，
+       append 三键进固定高容器只有两种结果：撑破导航高度或把菜单挤成两行。
+       治根：不碰导航内部，改用 navBar 在 nav.navbar 之后另起一条窄工具条（随文档流下移，不遮内容）。 */
+    tagSel: 'div.tags', toolBoxAnchor: 'div.tags', detailBtnAnchor: 'h5.title', navSelector: 'nav.navbar.is-fixed',
+    navBar: 'display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;padding:6px 10px;max-width:100%;box-sizing:border-box;',
     /* V2.8.0 层2 2-C：番号（FC2PPV5008078）在 h5.title > a 的文本里，div.tags 是更下方的标签胶囊区。 */
     codeAnchor: 'h5.title',
     extraPlugins: ['CoverButtonPlugin'] },
@@ -1140,7 +1194,13 @@ const SITE_ADAPTERS = [
     isList: function(h){ var p = new URL(h, window.location.href).pathname; if (/^\/articles\/\d{3,9}\/?$/.test(p)) return false; return document.querySelectorAll('div.card.card-sm').length > 0; },
     cardCarNum: function($b, h){ var c = ''; $b.find('a[href*="/articles/"]').each(function(){ if (c) return false; var m = /\/articles\/(\d{3,9})(?:[/?#]|$)/.exec($(this).attr('href') || ''); if (m) c = 'FC2-PPV-' + m[1]; }); if (c) return c; var m2 = /(\d{6,8})/.exec($b.find('span.absolute.top-0.left-0').first().text() || ''); return m2 ? 'FC2-PPV-' + m2[1] : ''; },
     detailCarNum: function(h){ var m = /\/articles\/(\d{3,9})(?:[/?#]|$)/.exec(new URL(h, window.location.href).pathname); return m ? 'FC2-PPV-' + m[1] : ''; },
-    tagSel: 'h2.card-title', toolBoxAnchor: 'h2.card-title', detailBtnAnchor: 'h1', navSelector: 'header nav, header',
+    /* V3.5.0-test.6 N-2-b（217 §3.2/§4.3.1）：本站 header 结构静态不可判
+       （23 份 _参考资料 存档全是 SPA 壳页，'header nav, header' 零命中，215 §2.5/§2.6 已登记），
+       不猜锚点、不往站点头部硬塞，直接声明 navForceFallback —— jvMountEntryBox 不尝试插入，
+       三键一律落右上角兜底浮层（该浮层已由 N-1-d 做避让 + N-2-a 做夹取）。
+       待真机只读取到可用 header 结构后，再改成具体锚点。 */
+    tagSel: 'h2.card-title', toolBoxAnchor: 'h2.card-title', detailBtnAnchor: 'h1', navSelector: 'header',
+    navForceFallback: true,
     otherSiteAnchor: 'h1',
     /* 番号本体在标题链接文本里（h2.card-title > a），六态徽标按 jvTitleCodeRe 切口插入；
        标题里没有 FC2-PPV 字样时走 _paintStatusTag 的 insertAfter 兜底，角标仍会出现在标题右侧。 */
@@ -1277,6 +1337,53 @@ const sukebeiStyle = `<style>
 .torrent-list tbody tr td:nth-child(2) a[href^="/view/"]{padding-right:60px;box-sizing:border-box;}
 </style>`;
 
+/* === V3.5.0-test.6 J-1-B（217 §2.1）：javday 列表页六态行内布局 ===
+   缺陷（215 §2.1 真机，两半病灶互不相同）：
+     ① 六态药丸 `position:static` 排进 `.videoBox-action` 的同一行、同一位置 ⇒ 与站点 `.views/.likes` 重叠；
+     ② 该行被站点锁死 `height:20px; overflow:hidden`，工具箱作块级第 3 行落到下一行 ⇒ 下沿恒裁。
+   缩小控件只缓解 ①、对 ② 无效（裁切由父级高度决定），故这里两半一起做，且不动行高（C-A）：
+     · 行改 flex：flex 布局天然不重叠，顺带让工具箱回到同一行；
+     · `overflow:visible`：工具箱内的下拉层与 24px 图标不再被父级剪掉；
+     · 图标由全局 `.tool-box .jhs-icon{1.5rem}` 压到 16px（这是行高 24px 塞不进 20px 行的直接原因），
+       选择器优先级 (0,3,0) 高于全局 `.tool-box .jhs-icon` (0,2,0)，无需 !important 也压得住，仍加 !important 防站点覆盖；
+     · 药丸靠右、工具箱紧随其后：`.likes` 拿 `margin-right:auto` 吃掉全部剩余空间，
+       与注入顺序无关（药丸与工具箱谁先插都落在右侧相连位置）；
+     · 全程禁止 `left:\d+px` 一类设备像素常量（C-B / 215 §3.2，`test/artifacts/v361/preview.js` 的 left:104px 不作代码来源）。 */
+const javdayListStyle = `<style>
+    .videoBox-action {
+        display: flex !important; align-items: center !important; justify-content: flex-start !important;
+        flex-wrap: nowrap !important; overflow: visible !important;
+        height: 20px !important; max-height: 20px !important; box-sizing: border-box !important;
+    }
+    /* 2026-12-12 真机追加（1282x632 实测）：站点的 .views/.likes 是 position:absolute
+       （站点规则把 .likes 的 left 写死为 75 像素，views 同为 absolute），
+       绝对定位子项不参与 flex 排布 —— 只把父级改成 flex 并不能把它们从固定像素位里挪出来。
+       实测药丸 x=58..117 仍压在 views x=54..92 上、工具箱 x=120..155 又压住 likes x=129..153，
+       与本条要修的 ① 是同一条病灶。故必须把两枚计数子项拉回文档流（改 static），
+       flex 才真正接管顺序；left/top 一并置 auto，防止站点写死的 left 残留。
+       选择器带 !important，压住站点那条 (0,6,0)。 */
+    .videoBox-action > .views,
+    .videoBox-action > .likes {
+        position: static !important; left: auto !important; right: auto !important;
+        top: auto !important; bottom: auto !important;
+    }
+    .videoBox-action > .likes { margin-right: auto !important; }
+    .videoBox-action:not(:has(> .likes)) > .views { margin-right: auto !important; }
+    .videoBox-action > .status-tag {
+        flex: 0 0 auto !important; position: static !important;
+        margin: 0 0 0 4px !important; align-self: center !important;
+    }
+    .videoBox-action > .jv-newsite-toolbox {
+        flex: 0 0 auto !important; flex-wrap: nowrap !important;
+        min-width: 0 !important; max-width: none !important; align-self: center !important;
+        margin: 0 0 0 4px !important; justify-content: flex-end !important;
+    }
+    .videoBox-action > .jv-newsite-toolbox .jhs-icon {
+        width: 16px !important; height: 16px !important;
+    }
+</style>`;
+isNewSite && activeAdapter && activeAdapter.id === 'javday' && insertStyle(javdayListStyle);
+
 function insertStyle(css) {
     if (css) if (css.includes("<style>")) document.head.insertAdjacentHTML("beforeend", css); else {
         const style = document.createElement("style");
@@ -1332,6 +1439,16 @@ const newSiteEntryStyle = `<style>
         border: 0; border-radius: 4px; cursor: pointer; white-space: nowrap;
     }
     .jv-newsite-entry-btn:hover { filter: brightness(0.92); }
+    /* V3.5.0-test.6 N-2-b（217 §4.3.1）：自建导航条通用约束 ——
+       条子不许撑高站点导航、不许产生横向滚动；三键在条内不换行，放不下由 JS 降级到浮层。 */
+    #jv-newsite-entry-bar { box-sizing: border-box; max-width: 100%; overflow: visible; position: relative; z-index: 20; }
+    #jv-newsite-entry-bar #jv-newsite-entry-box { margin-left: 0; flex-wrap: nowrap; min-width: 0; }
+    /* V3.5.0-test.6 N-2-c（217 §4.3）：三键在窄容器/窄视口里的收缩变体。
+       由 jvMountEntryBox 在「插入后自证」判定超界时加上，不直接回退浮层 ——
+       先争取「压窄后仍留在站点导航里」（三键合计 198px → 约 130px），压不住才落浮层。 */
+    #jv-newsite-entry-box.jv-entry-narrow .jv-newsite-entry-btn {
+        min-width: 0; padding: 0 6px; font-size: 11px;
+    }
     /* V2.8.0 层4 4-B（总账缺陷 ⑤「设置」残留蓝字）：站点自身的 a:link / a:visited 优先级高于
        本类的普通声明，部分站点（jav321、javranking 等）会把入口键的文字刷回站点链接蓝。
        这里把三个伪类一起钉死前景色，并用 !important 压过站点全局 a 规则。
@@ -1352,11 +1469,21 @@ const newSiteEntryStyle = `<style>
     #jv-newsite-entry-box #jv-newsite-imgsearch-btn { background-color: #4b6a88; }
     /* 批次 2-3（058 §1D 条款3）：新站悬停迷你预览容器 —— 与老站 .simple-setting 同款式，
        只是锚在 #jv-newsite-entry-box 上（该容器可能是导航内联，也可能是右上角兜底悬浮）。 */
+    /* V3.5.0-test.6 A-1b（217 §4.1）：面板此前只有 min/max-width，没有高度上限也没有滚动，
+       javday 实测 364×666、底边超出视口 63px —— 这就是「面板无法完整显示」。
+       这里补 max-height + overflow-y，宽取 min(360px, 视口宽-16px)，
+       保证任何视口下都先被裁进可视区、再由 jvPlaceSimpleSetting 精确定位。
+       N-2-d：定位优先用 fixed（贴视口，不受站点滚动容器裁切），退化时由 JS 退回 absolute。 */
     #jv-newsite-entry-box .simple-setting {
         display: none; background: rgba(255,255,255,1); position: absolute;
         top: 32px; right: 0; z-index: 1000; border: 1px solid #ddd; border-radius: 4px;
         box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 0; margin-top: 5px; color: #333;
-        min-width: 260px; max-width: 360px;
+        min-width: min(260px, calc(100vw - 16px)); max-width: min(360px, calc(100vw - 16px));
+        max-height: min(70vh, 560px); overflow-y: auto; overflow-x: hidden; box-sizing: border-box;
+    }
+    /* 固定定位变体：left/top 由 jvPlaceSimpleSetting 按锚点矩形逐次写入。 */
+    #jv-newsite-entry-box .simple-setting.jv-ss-fixed {
+        position: fixed; top: 0; right: auto; bottom: auto; left: 0; margin-top: 0;
     }
 </style>`;
 /* V2.7.0 底线：样式门禁同步放开到轻量站，否则轻量站按钮是无样式的裸链接。 */
@@ -1459,6 +1586,50 @@ const avbasePillSizeStyle = `<style>
 </style>`;
 isNewSite && activeAdapter && activeAdapter.id === 'avbase' && insertStyle(avbasePillSizeStyle);
 
+/* === V3.5.0-test.6 F-1a + F-1d（217 §3.1）：fc2cmadb 卡片「装不下」的两处治根 ===
+   已证实算术（215 §2.4，视口 485px、卡宽 235、h2.card-title 211×48）：
+     注入物 133（番号链）+ 56（徽标）+ 31（工具箱）= 220 > 211，
+     逐项加料后标题可用宽 211 → 139 → 100 → 69 → 0（clientWidth=0、scrollWidth=36）。
+   ⇒ 换锚点救不回来，是空间不足，只能「让行能换行 + 让卡能变宽」。
+   F-1a：把徽标/工具箱宿主的 h2.card-title 从单行不换行改成可换行、可收缩的行，
+         标题（flex:1 1 auto + min-width:0）先拿到它的固有宽度，徽标与工具箱 flex:0 0 auto 不再被压扁；
+         这是 avbase 已验证范式（avbaseListStyle 里的 div[dir="rtl"] flex-wrap）的等价写法。
+   F-1d：栅格容器选择器**静态不可判**（23 份 _参考资料 存档全是 SPA 壳页，215 §2.5/§2.6），
+         故不写死 grid-template-columns、不猜列数，只用「卡片最小宽」表达诉求：
+         容器是 flex-wrap 时它自动降列（宽屏 4→3），容器是 grid 时被 max-width:100% 夹住不横向溢出。
+         min-width 用 min(260px, 100%)，窄视口下不会把卡片顶出屏外（C-B：无设备像素坐标常量）。
+   与 C-A 的关系：本段不改卡片高度声明，折行后高度可能上升，属「让被压成 0 的标题恢复可读」的代价，
+   217 §3.1 已登记；若真机显示错行则退 F-1b（须用户重裁）。 */
+const fc2cmadbCardStyle = `<style>
+    /* F-1a：标题行可换行、可收缩，注入物不再把标题压成 0 */
+    div.card.card-sm h2.card-title {
+        display: flex !important; flex-wrap: wrap !important; align-items: center !important;
+        min-width: 0 !important; gap: 2px 4px !important;
+    }
+    div.card.card-sm h2.card-title > a {
+        flex: 1 1 auto !important; min-width: 0 !important; max-width: 100% !important;
+        white-space: normal !important; overflow-wrap: anywhere !important;
+    }
+    div.card.card-sm h2.card-title .status-tag,
+    div.card.card-sm h2.card-title .jv-title-link,
+    div.card.card-sm h2.card-title .jv-link,
+    div.card.card-sm h2.card-title .jv-state-icon,
+    div.card.card-sm h2.card-title .jv-newsite-toolbox,
+    div.card.card-sm h2.card-title .tool-box {
+        flex: 0 0 auto !important; min-width: 0 !important; max-width: 100% !important;
+    }
+    /* 工具箱本身也不许换行/溢出，宽度超出时由上面的 flex-wrap 把它挤到下一行，而不是横向撑破卡片 */
+    div.card.card-sm h2.card-title .jv-newsite-toolbox {
+        display: flex !important; flex-wrap: nowrap !important; align-items: center !important;
+    }
+    /* F-1d：卡片最小宽（栅格容器不可判，只约束卡片本身） */
+    div.flex.flex-wrap.bg-base-100.p-2 > div.card.card-sm,
+    div.flex.flex-wrap.bg-base-100.p-2 div.card.card-sm {
+        min-width: min(260px, 100%) !important; max-width: 100% !important; box-sizing: border-box !important;
+    }
+</style>`;
+isNewSite && activeAdapter && activeAdapter.id === 'fc2cmadb' && insertStyle(fc2cmadbCardStyle);
+
 /* V3.2.2 → 3.0.0-test.17（用户 m03783「最多八列」/ m03900 / m04833「先做 A1」）：avbase
    列数、宽度接入设置面板已有的两个滑块（三站共用容器设置，avbase 上限 8 列）。
    站点列表网格写死 `grid sm:grid-cols-2 gap-4`，外层 .cl-container 又被 flex 收缩到 768px，
@@ -1539,8 +1710,13 @@ jvApplyAvbaseGrid();
 const JV_LIGHT_SITE_NAV_SEL = Object.freeze({
     "jinjier.art": ".navbar, .nav",
     "sehuatang.net": ".nv-nav, .mn > .nv",
-    "u3c3.com": ".navbar, .nav",
-    "u9a9.com": ".navbar, .nav",
+    /* V3.5.0-test.6 N-2-b（217 §4.3.1）：u3c3 / u9a9 原先写裸 ".navbar, .nav"，
+       $(sel).first() 命中的是整条外层 nav.navbar（导航外壳），三键于是挂到整条导航的末尾、
+       与站点菜单不同层，观感与对齐都错。存档实测结构（_参考资料/u3c3/U3C3.html、
+       u9a9/U9A9.html）为 nav.navbar > div.container > div#navbar.navbar-collapse > ul.nav.navbar-nav，
+       故改取内层 ul，三键随之成为菜单项之一，与站点菜单同一行同一基线。 */
+    "u3c3.com": "#navbar > ul.nav",
+    "u9a9.com": "#navbar > ul.nav",
     /* V3.5.0 批C：fc2cmadb 已升为第 9 个 SITE_ADAPTER，导航锚点改由 adapter.navSelector
        （'header nav, header'）提供，故这里移除轻量站映射项。 */
     "manko.fun": "",         // 未抓取到导航结构，走右上角悬浮
@@ -1576,10 +1752,18 @@ function jvFallbackPosCss() {
             if (host === k || host.slice(-(k.length + 1)) === "." + k) { pos = JV_LIGHT_SITE_FALLBACK_POS[k]; break; }
         }
     } catch (e) { pos = null; }
+    /* V3.5.0-test.7 D-1（219 §3）：旧实现把 `jvFallbackAvoidTop(top)` 的返回值直接拼 `+"px"`，
+       而该函数在「无视口/无选择器」两条早退路径上原样返回入参字符串 "40px" ⇒ 产出 `top:40pxpx`，
+       整条 top 声明被浏览器丢弃，浮层落到 static 位置。这里统一：避让函数只返回数字，单位在此处一次性补。 */
     var top = (pos && pos[0] !== "") ? pos[0] : "40px";
     var right = (pos && pos[1] !== "") ? pos[1] : "8px";
     var bottom = (pos && pos[2] !== "") ? pos[2] : "";
     var left = (pos && pos[3] !== "") ? pos[3] : "";
+    /* V3.5.0-test.6 N-1-d（217 §4.2）：只有「没被站点显式指定位置」时才做避让探测 ——
+       表里填了坐标的站点是看过现场的人工结论，优先于自动探测。 */
+    if (!pos && right !== "" && top !== "") {
+        try { top = jvFallbackAvoidTop(parseFloat(top) || 40) + "px"; } catch (e) {}
+    }
     var css = "position:fixed;z-index:9990;";
     if (top !== "") css += "top:" + top + ";";
     if (right !== "") css += "right:" + right + ";";
@@ -1594,6 +1778,352 @@ function jvEntryInsertAfter() {
 /* 按钮组要不要 prepend（avbase 的 header 右侧是 flex 容器，插到検索键前面才与它同行居中）。 */
 function jvEntryPrepend() {
     return !!(isNewSite && activeAdapter && activeAdapter.navPrepend);
+}
+
+/* === V3.5.0-test.6 N-1-d（217 §4.2）：兜底浮层的「避让探测」 ===
+   事故背景（215 §3.3）：javlibrary 上浮层矩形 [1201,40,200,28] 完全压住站点 .languagemenu
+   [1204,41,200,19] —— 浮层把站点自己的语言菜单盖死了。
+   旧写法只按 hostname 查一张空表取固定坐标，对「站点右上角到底站着谁」一无所知。
+   这里改成：先按站点列出「不可遮挡的目标」，逐个取矩形，浮层与之相交就往下让，让到视口外则夹回。
+   仍不写死任何设备像素坐标（C-B）：所有值都是运行时的 rect 运算结果。 */
+var JV_LIGHT_SITE_AVOID_SEL = Object.freeze({
+    /* 219 §5.4 门 16：每站至少含一个通用选择器（header/nav/.navbar），
+       站点专属选择器改版即失效，通用候选是兜底。 */
+    "javlibrary.com": ".languagemenu, #topbanner1a, #toplogo, header, #header, .navbar, nav",
+    "jinjier.art": ".navbar, .nav, .main-nav, header, #header, nav",
+    "sehuatang.net": ".nv-nav, .mn > .nv, header, #header, .navbar, #nv",
+    "u3c3.com": ".navbar, .nav, header, #header",
+    "u9a9.com": ".navbar, .nav, header, #header",
+    /* V3.5.0-test.7 D-3（219 §4）：旧值 ".navbar, .nav" 在 manko.fun 上 hits=0，
+       避让整段形同虚设（站点用的是自绘 div 头）。补通用候选，并允许命中 0 时退到总表。 */
+    "manko.fun": ".navbar, .nav, header, #header, .header, .topbar, .top-bar, .nv-nav, #nv"
+});
+/* V3.5.0-test.7 D-4（219 §4）：站点选择器命中 0 时不再静默跳过，退到这张通用表再试一次。
+   只取「首屏顶部、有实体尺寸」的元素，判据与站点表完全一致，故误判面不扩大。 */
+var JV_AVOID_GENERIC_SEL = "header, #header, .header, #topbar, .top-bar, .topbar, nav, .navbar, .nav, .nv-nav, .main-nav, #nav, #menu, .menu";
+/* 浮层名义尺寸：仅用于「落到视口外」的预判，实际尺寸仍以插入后实测为准。 */
+var JV_FALLBACK_NOMINAL = Object.freeze({ w: 210, h: 30, gap: 8 });
+/* === V3.5.0-test.8（219 §4 D-6）：避让结果必须可判 ===
+   事故：避让「命中并下移」与「一个目标都没测到、整段空转」在 DOM 上完全同形 ——
+   真机只能靠肉眼猜，T1 巡检无法给出「这站避让有没有生效」的判定。
+   做法：只记录、只打标记，不改位置（位置仍由 jvFallbackAvoidTop 的 rect 运算决定，C-B 不破）。
+   标记取值：nav（未落浮层）/ hit（站点表选择器命中）/ generic（退通用表命中）/ none（零命中，空转）。 */
+var JV_AVOID_STATE = { mark: "unknown", sel: "", hits: 0 };
+/* D-6：把避让判定结果写到元素上。mark 缺省取 JV_AVOID_STATE.mark（由 jvFallbackAvoidTop 产出），
+   显式传 "nav" 表示「根本没落浮层」，此时浮层侧的避让不参与判定。 */
+function jvMarkAvoid(el, mark) {
+    if (!el || !el.setAttribute) return;
+    try {
+        var m = mark || JV_AVOID_STATE.mark || "unknown";
+        el.setAttribute("data-jv-avoid", m);
+        if (m === "hit" || m === "generic") el.setAttribute("data-jv-avoid-hits", String(JV_AVOID_STATE.hits || 0));
+        else el.removeAttribute("data-jv-avoid-hits");
+    } catch (e) {}
+}
+/* 224 批 A-4：避让结论按「同参数 2s 内复用」缓存。
+   jvFallbackAvoidTop 在每轮重绘里都会被调用，内部要 querySelectorAll + 逐节点 getBoundingClientRect
+   （强制布局）。同一批重绘里宿主、视口、基准位移都没变时结论必然相同，2s 内直接吃缓存。
+   任一参数（宿主 / baseTop / 视口宽高）变化或超过 2s 即重算，避让判定逻辑本身不变。 */
+var JV_AVOID_MEMO = { key: "", at: 0, top: 0, state: null };
+function jvFallbackAvoidTop(baseTop) {
+    var vw = 0, vh = 0;
+    try { vw = window.innerWidth || document.documentElement.clientWidth || 0; vh = window.innerHeight || document.documentElement.clientHeight || 0; } catch (e) { return baseTop; }
+    if (!vw || !vh) return baseTop;
+    var top = parseFloat(baseTop) || 0;
+    var host = "";
+    try { host = String(location.hostname || "").toLowerCase().replace(/^www\./, ""); } catch (e) { host = ""; }
+    /* A-4：同参数 2s 内直接返回上一轮结论（含 JV_AVOID_STATE）。 */
+    try {
+        var _mk = host + "|" + top + "|" + vw + "|" + vh;
+        if (JV_AVOID_MEMO.key === _mk && (Date.now() - JV_AVOID_MEMO.at) < 2e3) {
+            try { jvProfInc("avoidTop.memoHit", 1); } catch (e) {}
+            JV_AVOID_STATE = JV_AVOID_MEMO.state;
+            return JV_AVOID_MEMO.top;
+        }
+    } catch (e) {}
+    var sel = "";
+    try {
+        var keys = Object.keys(JV_LIGHT_SITE_AVOID_SEL);
+        for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            if (host === k || host.slice(-(k.length + 1)) === "." + k) { sel = JV_LIGHT_SITE_AVOID_SEL[k]; break; }
+        }
+    } catch (e) { sel = ""; }
+    if (!sel) sel = JV_AVOID_GENERIC_SEL;   /* D-3：站点没登记就先用通用候选，不再直接放弃 */
+    var nom = JV_FALLBACK_NOMINAL;
+    var box = { left: vw - nom.gap - nom.w, right: vw - nom.gap, top: top, bottom: top + nom.h };
+    /* D-6：本轮避让的判定结果，供 jvClampFallbackBox 打到浮层上。 */
+    var avoidState = { mark: "none", sel: sel, hits: 0 };
+    try {
+        var nodes = document.querySelectorAll(sel);
+        /* D-4：站点选择器命中 0（改版）时退到通用表再试一次，仍 0 才真的不避让。 */
+        if (nodes.length === 0 && sel !== JV_AVOID_GENERIC_SEL) {
+            /* 标记来源切换：命中的是通用表而非站点表时记为 generic。 */
+            sel = JV_AVOID_GENERIC_SEL;
+            avoidState.sel = sel;
+            avoidState.mark = "generic";
+            nodes = document.querySelectorAll(sel);
+        } else if (nodes.length > 0) {
+            avoidState.mark = "hit";
+        }
+        /* A-4①：候选节点预算。通用兜底表是 14 个选择器的并集，命中几百个节点时逐个强制布局
+           就是「进站卡一下」的直接来源；只取前 32 个（站点菜单/语言条几乎都在 DOM 前部），
+           超出部分本轮不参与避让 —— 判据与位置算法不变，只是不再无上限地量。 */
+        var JV_AVOID_SCAN_MAX = 32;
+        for (var n = 0; n < nodes.length && n < JV_AVOID_SCAN_MAX; n++) {
+            var r = nodes[n].getBoundingClientRect ? nodes[n].getBoundingClientRect() : null;
+            if (!r || r.width <= 0 || r.height <= 0) continue;
+            /* 只看顶部区域的目标（站点菜单/语言条几乎都在首屏上半部）；
+               中部内容不参与避让，否则浮层会被一路推到页面中央。
+               A-4①：视口外的节点直接跳过，连 rect 都不必读（它不可能压住浮层）。 */
+            if (r.top > 120 || r.bottom > 260) continue;
+            avoidState.hits++;   /* 只统计「参与避让计算」的目标，与位置运算同口径 */
+            var hit = !(r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom);
+            if (hit) { top = Math.max(top, r.bottom + 6); box.top = top; box.bottom = top + nom.h; }
+        }
+    } catch (e) {}
+    JV_AVOID_STATE = avoidState;
+    /* 让到底也不能越出视口下沿。 */
+    if (top + nom.h > vh - nom.gap) top = Math.max(nom.gap, vh - nom.gap - nom.h);
+    /* A-4：写回缓存（键与上面查缓存完全一致）。 */
+    try { JV_AVOID_MEMO.key = host + "|" + (parseFloat(baseTop) || 0) + "|" + vw + "|" + vh; JV_AVOID_MEMO.at = Date.now(); JV_AVOID_MEMO.top = top; JV_AVOID_MEMO.state = avoidState; } catch (e) {}
+    return top;
+}
+/* 兜底浮层插入后再次实测夹取（名义尺寸只做预判，真实宽度可能因三键文字而不同）。 */
+function jvClampFallbackBox(el) {
+    if (!el || !el.getBoundingClientRect) return;
+    try {
+        var vw = window.innerWidth || 0, vh = window.innerHeight || 0;
+        if (!vw || !vh) return;
+        var r = el.getBoundingClientRect(), gap = JV_FALLBACK_NOMINAL.gap;
+        if (r.right > vw - gap) el.style.left = Math.max(gap, vw - gap - r.width) + "px";
+        if (r.right > vw - gap) { el.style.right = "auto"; }
+        if (r.bottom > vh - gap) el.style.top = Math.max(gap, vh - gap - r.height) + "px";
+        /* D-6：把本轮避让判定结果打到浮层上（只标记，不改位置），真机一眼可判「有没有空转」。
+           取 JV_AVOID_STATE.mark：none 表示零命中空转，generic 表示站点表失效已退通用表。 */
+        jvMarkAvoid(el);
+    } catch (e) {}
+}
+
+/* === V3.5.0-test.6 N-2-a（217 §4.3）：入口三键「插入后自证」 ===
+   九站通病：把三键 append 进站点导航后**从不复测结果**，于是「插进去了」被当成「显示正常」。
+   实测反例：javday 三键掉到导航条外、fc2db 锚点在 <768px 整块 display:none、
+   javranking/fd2ppv 主行已含 31 个链接再塞三个必溢出。
+   判据（两条，任一成立即认为没插好）：
+     ①锚点容器高度增幅 > 8px（说明被挤换行了）；
+     ②盒子右缘越出视口（或左缘为负）。
+   处置顺序：先加窄变体（N-2-c，三键 198px → 约 130px）再测一次 → 仍不成立才拆下改挂兜底浮层。 */
+var JV_ENTRY_GROW_LIMIT = 8;
+/* === V3.5.0-test.8 D-5（219 §4）：自证必须比对「锚点容器」 ===
+   事故（真机 T2）：fc2db.net 778 档，入口盒 top=135 而导航条 bottom=102 ——
+   盒子整个掉到导航条外（视觉上悬在内容区上方），但旧判据只比视口边界，
+   视口内没越界 ⇒ 被判「插好了」，既没降级窄变体也没落兜底浮层。
+   补法：传入 anchorEl，盒子矩形必须落在锚点矩形内（容 1px 误差）；
+   锚点自身尺寸为 0 / 不可测时跳过该判据，不误杀。 */
+var JV_ENTRY_ANCHOR_SLACK = 1;
+/* A-4①：同一次挂载 / 同一轮避让内的矩形复用（getBoundingClientRect 是强制同步布局）。
+   调用方每次挂载建一个 cache 对象传进来，命中即复用；不传则退回直读，行为与旧版完全一致。
+   DOM 写完之后必须调 jvRectInvalidate 把该节点丢掉，否则会拿插入前的旧矩形当插入后的量。 */
+function jvRectOf(n, cache) {
+    if (!n || !n.getBoundingClientRect) return null;
+    try { window.__jvRectReads = (window.__jvRectReads || 0) + 1; } catch (e) {}
+    if (!cache) return n.getBoundingClientRect();
+    var m = cache.map || (cache.map = new Map());
+    var hit = m.get(n);
+    if (hit) { try { window.__jvRectHits = (window.__jvRectHits || 0) + 1; } catch (e) {} return hit; }
+    var r = n.getBoundingClientRect();
+    try { m.set(n, r); } catch (e) {}
+    return r;
+}
+function jvRectInvalidate(n, cache) {
+    if (!cache || !cache.map || !n) return;
+    try { cache.map.delete(n); } catch (e) {}
+}
+function jvEntryBoxOverflows(el, anchorEl, rectCache) {
+    if (!el || !el.getBoundingClientRect) return false;
+    try {
+        var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        if (!vw) return false;
+        var r = jvRectOf(el, rectCache);
+        if (!r || r.width <= 0 || r.height <= 0) return true;  /* 插进去但尺寸为 0 ＝ 被折叠，等同失败 */
+        /* V3.5.0-test.7 D-2（219 §4）：旧实现只有横向三条判据，
+           fc2dbNet 的「插进去但纵向被 overflow 裁掉」完全拦不住（真机实测 D-2）。 */
+        var horiz = (r.right > vw + 1) || (r.left < -1) || (r.width > vw);
+        var vert = (r.bottom > (vh || 0) + 1) || (r.top < -1);
+        if (horiz || vert) return true;
+        /* D-5：越出锚点容器同样算插坏（盒子被站点结构挤到条外）。 */
+        if (anchorEl && anchorEl.getBoundingClientRect) {
+            var a = jvRectOf(anchorEl, rectCache);
+            if (a && a.width > 0 && a.height > 0) {
+                var s = JV_ENTRY_ANCHOR_SLACK;
+                /* 只查「掉出容器上下沿」这一条：横向在窄视口下盒子常被右对齐推到容器右缘之外，
+                   但站点容器 overflow:visible，视觉上仍留在条内 —— 那条由视口判据负责。 */
+                if (r.top < a.top - s || r.bottom > a.bottom + s) return true;
+            }
+        }
+        return false;
+    } catch (e) { return false; }
+}
+/* === V3.5.0-test.6 N-2-b（217 §4.3.1）：两种「不给站点添堵」的外壳 ===
+   站点导航主行已满（javranking 31 链接 / fd2ppv 工具组 / onejav Bulma 固定高 / jav321 三组争位）时，
+   继续往主行里 append 必然挤爆；故允许适配器声明：
+     navBar          —— 在锚点之后另起一条窄工具条（常显、随文档流、不遮内容）；
+     navForceFallback—— 结构静态不可判，直接落右上角兜底浮层，连插都不试（fc2cmadb）。
+   两者都不由代码写死坐标，只给出随站点容器自适应的 flex 规则。
+   （217 §4.3.1 对 jav321 原写「自建 flex 包裹挂 nav.navbar 内」，落地时改为 navBar 独立条：
+     该站 navbar 内 .container-fluid 已占满整宽，包裹层只能绝对定位才能不挤站点元素，
+     而绝对定位必然与 Language 按钮同区重叠 —— 那正是本轮要治的病。改动理由记入 218 施工记录。） */
+/* 统一兜底落点：无可用锚点、适配器声明 navForceFallback、或插入后自证失败都走这里。 */
+function jvAppendEntryFallback(boxHtml) {
+    try {
+        var old = document.getElementById("jv-newsite-entry-fallback");
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        $("body").append('<div id="jv-newsite-entry-fallback" style="' + jvFallbackPosCss() + '">' + boxHtml + '</div>');
+        jvClampFallbackBox(document.getElementById("jv-newsite-entry-box"));    } catch (e) { jvWarn("入口三键挂兜底浮层失败", e && e.message ? e.message : e); }
+}
+function jvDetachEntryBoxToFallback(boxEl) {
+    if (!boxEl) return;
+    try {
+        var parent = boxEl.parentNode;
+        var $box = $(boxEl).detach();
+        /* 自证失败时把自建条一并撤掉，避免在站点页面里留下空壳。 */
+        try {
+            if (parent && parent.id === "jv-newsite-entry-bar") {
+                if (!parent.children || parent.children.length === 0) { if (parent.parentNode) parent.parentNode.removeChild(parent); }
+            }
+        } catch (e2) {}
+        var $wrap = $('<div id="jv-newsite-entry-fallback"></div>');
+        $wrap.attr("style", jvFallbackPosCss());
+        $wrap.append($box);
+        $("body").append($wrap);
+        jvClampFallbackBox($box[0]);
+        jvInfo("入口三键插入站点导航后溢出，已改挂兜底浮层");
+    } catch (e) { jvWarn("入口三键回落浮层失败", e && e.message ? e.message : e); }
+}
+/* 统一入口：一张 table 把「怎么插 + 插完自证」收在一处，避免九站各写一份。 */
+function jvMountEntryBox(boxHtml, anchorSel, mode) {
+    var ad = (isNewSite && activeAdapter) || null;
+    /* N-2-b 第三档：适配器明确声明「别往站点导航里塞」（结构静态不可判 / 主行已满且无可用外壳）时，
+       直接落兜底浮层，连插一次都不试 —— 少一次对站点的结构破坏。 */
+    if (ad && ad.navForceFallback) { jvAppendEntryFallback(boxHtml); return; }
+    var $nav = anchorSel ? $(anchorSel).first() : $();
+    if (!$nav.length) { jvAppendEntryFallback(boxHtml); return; }
+    /* navBar：不插进锚点，而是在它之后另起一条独立窄条。
+       注意：锚点若是 position:fixed / sticky（onejav 的 Bulma is-fixed），紧随其后的兄弟条
+       会落在文档顶部被导航盖住，故按「锚点自身实测高度」给条子让位（运行时测量，非设备像素常量）。 */
+    if (ad && ad.navBar) {
+        var $bar = $('<div id="jv-newsite-entry-bar"></div>');
+        $bar.attr("style", ad.navBar);
+        $nav.after($bar);
+        try {
+            var navEl = $nav[0];
+            var posCss = "";
+            try { posCss = (window.getComputedStyle(navEl).position || ""); } catch (e) { posCss = ""; }
+            if (posCss === "fixed" || posCss === "sticky") {
+                var navRect = navEl.getBoundingClientRect ? navEl.getBoundingClientRect() : null;
+                if (navRect && navRect.height > 0) $bar[0].style.marginTop = Math.round(navRect.height + 4) + "px";
+            }
+        } catch (e) {}
+        $bar.append(boxHtml);
+        var barEl = document.getElementById("jv-newsite-entry-box");
+        /* 自建条是文档流元素，不做 fixed 夹取（jvClampFallbackBox 只服务浮动层）；
+           仍然要复测宽度：窄视口下三键加起来仍可能越出右缘，越出就落浮层。 */
+        if (barEl && !jvEntryBoxOverflows(barEl, barEl.parentElement)) { jvMarkAvoid(barEl, "nav"); return; }
+        jvDetachEntryBoxToFallback(barEl);
+        return;
+    }
+    var html = boxHtml;
+    /* A-4①：锚点高度本轮只需一次真读，后两次复用同一矩形（插入/加类后按需失效）。 */
+    var _rc = { map: null };
+    var hBefore = 0;
+    try { hBefore = (jvRectOf($nav[0], _rc) || {}).height || 0; } catch (e) { hBefore = 0; }
+    if (mode === "after") $nav.after(html);
+    else if (mode === "prepend") $nav.prepend(html);
+    else $nav.append(html);
+    var boxEl = document.getElementById("jv-newsite-entry-box");
+    if (!boxEl) { jvDetachEntryBoxToFallback(null); return; }
+    try { jvRectInvalidate($nav[0], _rc); jvRectInvalidate(boxEl, _rc); } catch (e) {}
+    var hAfter = 0;
+    try { hAfter = (jvRectOf($nav[0], _rc) || {}).height || 0; } catch (e) { hAfter = 0; }
+    if ((hAfter - hBefore) <= JV_ENTRY_GROW_LIMIT && !jvEntryBoxOverflows(boxEl, $nav[0], _rc)) { jvMarkAvoid(boxEl, "nav"); return; }
+    /* 第二档：窄变体（N-2-c）。 */
+    try { boxEl.classList.add("jv-entry-narrow"); } catch (e) {}
+    try { jvRectInvalidate(boxEl, _rc); jvRectInvalidate($nav[0], _rc); } catch (e) {}
+    var hNarrow = 0;
+    try { hNarrow = (jvRectOf($nav[0], _rc) || {}).height || 0; } catch (e) { hNarrow = 0; }
+    if ((hNarrow - hBefore) <= JV_ENTRY_GROW_LIMIT && !jvEntryBoxOverflows(boxEl, $nav[0], _rc)) { jvMarkAvoid(boxEl, "nav"); return; }
+    /* 第三档：回退浮层（N-2-a 兜底）。 */
+    jvDetachEntryBoxToFallback(boxEl);
+}
+
+/* === V3.5.0-test.6 A-1c + N-2-d（217 §4.1/§4.3）：设置迷你面板双向夹取 ===
+   现象（215 §2.2）：面板实测 364×666、底边超出视口 63px，右缘也可能越界，看不出还能不能滚。
+   做法：显示后实测一次矩形 —— 优先 fixed 贴视口（不被站点的 overflow 容器裁切），
+   右越界左对齐、下越界翻转向上，仍放不下就夹到视口内并交给 CSS 的 max-height/overflow-y 滚动。
+   R-2 风险：fixed 在带 transform/filter/will-change 的祖先里会退化为相对该祖先定位，
+   故写完坐标立刻回读一次，与实际目标差 > 2px 即退回 absolute 分支。 */
+var JV_SS_MARGIN = 8;
+function jvPlaceSimpleSetting($panel) {
+    var el = $panel && $panel[0];
+    if (!el) return;
+    var vw = 0, vh = 0;
+    try { vw = window.innerWidth || document.documentElement.clientWidth || 0; vh = window.innerHeight || document.documentElement.clientHeight || 0; } catch (e) { return; }
+    if (!vw || !vh) return;
+    var m = JV_SS_MARGIN;
+    var host = document.getElementById("jv-newsite-entry-box");
+    var a = null;
+    try { a = host ? host.getBoundingClientRect() : null; } catch (e) { a = null; }
+    if (!a) { a = { top: m, bottom: m + 28, right: vw - m, left: vw - m - 160 }; }
+    /* 先固定宽度上限再测高，否则测出来的是「按内容撑开」的宽度，夹取会算错。 */
+    el.style.maxWidth = Math.min(360, vw - m * 2) + "px";
+    var pw = 0, ph = 0;
+    try {
+        var r0 = el.getBoundingClientRect();
+        pw = r0.width || Math.min(360, vw - m * 2);
+        ph = r0.height || 320;
+    } catch (e) { pw = Math.min(360, vw - m * 2); ph = 320; }
+    var left = Math.min(Math.max(m, a.right - pw), Math.max(m, vw - m - pw));
+    var top = a.bottom + 6;
+    if (top + ph > vh - m) {
+        var upTop = a.top - 6 - ph;
+        top = (upTop >= m) ? upTop : m;                    /* 下方放不下就翻到上方，上方也放不下则贴顶 */
+    }
+    /* N-2-d：fixed 优先。 */
+    el.classList.add("jv-ss-fixed");
+    el.style.left = Math.round(left) + "px";
+    el.style.top = Math.round(top) + "px";
+    el.style.maxHeight = Math.max(120, Math.min(vh - m * 2, 560)) + "px";
+    var ok = true;
+    try {
+        var r1 = el.getBoundingClientRect();
+        ok = Math.abs(r1.left - left) <= 2 && Math.abs(r1.top - top) <= 2;
+    } catch (e) { ok = false; }
+    if (!ok) {
+        /* 退化分支：祖先带 transform 时 fixed 会错位，改回 absolute（贴锚点、右侧对齐）。 */
+        try {
+            el.classList.remove("jv-ss-fixed");
+            el.style.left = ""; el.style.top = "";
+            el.style.position = "absolute";
+            el.style.right = "0";
+            el.style.maxHeight = Math.max(120, Math.min(vh - a.bottom - m * 2, 560)) + "px";
+        } catch (e) {}
+        return;
+    }
+    /* 最后一次整体夹取：保证既不出右缘也不出下缘（高度不够时交给 overflow-y 滚动）。 */
+    try {
+        var r2 = el.getBoundingClientRect();
+        if (r2.right > vw - m) el.style.left = Math.max(m, vw - m - r2.width) + "px";
+        if (r2.bottom > vh - m) el.style.top = Math.max(m, vh - m - r2.height) + "px";
+    } catch (e) {}
+}
+function jvResetSimpleSetting($panel) {
+    var el = $panel && $panel[0];
+    if (!el) return;
+    try {
+        el.classList.remove("jv-ss-fixed");
+        el.style.left = ""; el.style.top = ""; el.style.position = ""; el.style.maxHeight = "";
+    } catch (e) {}
 }
 
 /* V2.9.0 R-2（098 §三 取向 B）：sukebei 的六键平行条。
@@ -1661,13 +2191,20 @@ function jvEnsureNewSiteEntries() {
                 $slot.append(boxHtml);
                 return;
             }
-            if (jvEntryInsertAfter()) $nav.after(boxHtml);
-            else jvEntryPrepend() ? $nav.prepend(boxHtml) : $nav.append(boxHtml);
+            /* V3.5.0-test.6 N-2-a（217 §4.3）：统一走 jvMountEntryBox ——
+               插进去 ≠ 显示正常。九站实测反例（javday 掉行 / fc2db 窄视口锚点 display:none /
+               javranking、fd2ppv 主行已满）都出在同一处：append 完从不复测。
+               jvMountEntryBox 会在插入后量一次锚点高度增幅与盒子右缘，
+               先试窄变体（N-2-c），仍溢出就拆下改挂兜底浮层。 */
+            jvMountEntryBox(boxHtml, sel, jvEntryInsertAfter() ? "after" : (jvEntryPrepend() ? "prepend" : "append"));
         } else {
             /* V2.8.0 层4 4-D（决策 D-2）：右上角兜底悬浮会压住 manko 等站点的自带控件。
                改成按站点可配置的定位（默认仍右上，但 z-index 从 12345678 降到不遮站点主体的量级），
-               站点需要让位时只在 JV_LIGHT_SITE_FALLBACK_POS 里加一行，不写死坐标。 */
+               站点需要让位时只在 JV_LIGHT_SITE_FALLBACK_POS 里加一行，不写死坐标。
+               V3.5.0-test.6 N-1-d：jvFallbackPosCss 现按站点避让目标实测矩形让位，
+               插入后再由 jvClampFallbackBox 按真实宽度夹进视口。 */
             $("body").append('<div id="jv-newsite-entry-fallback" style="' + jvFallbackPosCss() + '">' + boxHtml + '</div>');
+            jvClampFallbackBox(document.getElementById("jv-newsite-entry-box"));
         }
     }, 50, 3000, true);
     /* V2.7.3：识图入口的点击委托（一次性绑定，点击时才取 bean，避免插件注册早于本函数的时序问题）。
@@ -1843,6 +2380,84 @@ function jvBumpListRev() {
    于是 B 继续拿着启动时读到的非空 cacheCarList 做「读-改-写」，把 A 的新增整表覆盖掉
    （P0-3 的根因）。GM 存储才是跨 origin 共享的，所以每次 car_list 落库后写一条 ping，
    别的 origin 的标签监听到「不是自己写的」就把缓存置空，下一次读写强制回库。 */
+/* 224 批 C（用户 m01445「同步问题认真定位、妥善修改」）：定时自动备份的三态改跨站共享。
+   定位：jhs_time_autoBackup（上次成功）/ jhs_time_autoBackupFail（上次失败）/ jhs_autoBackupFailCount
+   （连败计数）这三态原来全在 window.localStorage，而 localStorage 按 origin 隔离；但备份目标
+   WebDAV 与「备份开关 + 间隔」设置本身都是全局一份（GM 跨站共享）。于是 4 个站会各自长出一条
+   互不相识的备份链：同一份库在一个间隔内被上传 4 次；WebDAV 挂掉时 4 条链各自退避、各自重试，
+   真实请求数 = 站数 × 退避重试，比单站放大器还大 4 倍。
+   修法：三态统一落到 GM（跨 origin 共享）的 jv_autobackup_state_<原键> 上，全站共用一条链：
+   任一站备份成功 ⇒ 其余站读到同一个 lastKey 即跳过；失败退避也全站共用一条。
+   GM 不可用时逐级回退 localStorage，行为与改动前完全一致（纯降级，不新增失败面）。
+   迁移：GM 里还没有该键、localStorage 有值时，把本地的值一次性播种进 GM 再返回，
+   避免升级瞬间 4 个站同时认为「从没备份过」而齐发一次上传。 */
+const JV_BACKUP_STATE_PREFIX = "jv_autobackup_state_";
+function jvBackupStateGet(key) {
+    try {
+        if (typeof GM_getValue === "function") {
+            /* 默认值必须用 undefined 而不是 null —— 否则无法区分「GM 里没有这个键」
+               与「GM 里是空串（已被 Remove 清除）」。若把空串当成未命中而回落 localStorage，
+               Remove 之后残留的旧 localStorage 值会被重新播种回来，退避就永不解除。
+               空串 = 已清除 ⇒ 直接返回 null，绝不读本地。 */
+            const v = GM_getValue(JV_BACKUP_STATE_PREFIX + key, void 0);
+            if (void 0 !== v) return "" === v ? null : v;
+            let seed = null;
+            try {
+                seed = window.localStorage.getItem(key);
+            } catch (e0) {}
+            if (null !== seed && "" !== seed) {
+                try {
+                    if (typeof GM_setValue === "function") GM_setValue(JV_BACKUP_STATE_PREFIX + key, String(seed));
+                } catch (e1) {}
+                return seed;
+            }
+            return null;
+        }
+    } catch (e) {}
+    try {
+        return window.localStorage.getItem(key);
+    } catch (e) {
+        return null;
+    }
+}
+function jvBackupStateSet(key, val) {
+    try {
+        if (typeof GM_setValue === "function") {
+            GM_setValue(JV_BACKUP_STATE_PREFIX + key, String(val));
+            /* 迁移后清掉旧 origin 私有副本：否则同域仍留着一条过期的 localStorage 值，
+               将来若 GM 降级回退就会读到陈旧时间戳（表现为「刚备份完又被判定该备份」）。 */
+            try {
+                window.localStorage.removeItem(key);
+            } catch (e0) {}
+            return true;
+        }
+    } catch (e) {}
+    try {
+        window.localStorage.setItem(key, String(val));
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+function jvBackupStateRemove(key) {
+    try {
+        if (typeof GM_setValue === "function") {
+            /* 本脚本未 @grant GM_deleteValue，用空串表示「已清除」，Get 侧把 "" 视为无值。 */
+            GM_setValue(JV_BACKUP_STATE_PREFIX + key, "");
+            try {
+                window.localStorage.removeItem(key);
+            } catch (e0) {}
+            return true;
+        }
+    } catch (e) {}
+    try {
+        window.localStorage.removeItem(key);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 const JV_SYNC_PING_KEY = "jv_sync_cache_ping";
 function jvPingCacheInvalidate() {
     try {
@@ -5553,12 +6168,25 @@ function jvLinkifyLightTextNodeMulti(node, spans) {
         return count;
     } catch (e) { return 0; }
 }
+/* A-4③：cardScope 探测的时间戳/结论（jvLinkifyLightRoot 每次调用都要先判「本页有没有卡片」，
+   而那是全文档 querySelector —— 同一批 roots 只查一次即可，50ms 内复用）。
+   这两个变量必须声明在 jvLinkifyLightRoot 之前被求值的位置，故放在函数上方。 */
+var __jvCardScopeAt = 0;
+var __jvCardScopeHit = false;
 function jvLinkifyLightRoot(root) {
     try {
         if (!root) return 0;
         /* P-1（193 §7.1）：本页是否存在卡片容器 —— 决定 acceptNode 里那条 [data-jv-injected] closest 要不要跑。
-           卡片一个都没有时，任何文本节点都不可能在卡片内部，判定结果不变而省下一遍全节点祖先链。 */
-        const cardScope = !!(document.querySelector && document.querySelector("[data-jv-injected]"));
+           卡片一个都没有时，任何文本节点都不可能在卡片内部，判定结果不变而省下一遍全节点祖先链。
+           A-4③：这行是全文档 querySelector，而本函数每次重扫对每个 root 都会调一次
+           （roots 可能是几十个子树）⇒ 旧写法一页几十次全文档查询。改成「同一批 roots 只查一次」：
+           时间戳 50ms 内复用，且由 roots 批次内的首次调用写入，语义仍是「本页此刻有没有卡片」。 */
+        const _csNow = Date.now();
+        if (_csNow - (__jvCardScopeAt || 0) > 50) {
+            __jvCardScopeHit = !!(document.querySelector && document.querySelector("[data-jv-injected]"));
+            __jvCardScopeAt = _csNow;
+        }
+        const cardScope = !!__jvCardScopeHit;
         const __mOn = jvPhaseOn();
         let __mVisited = 0, __mTag = 0, __mStr = 0, __mReach1 = 0, __mReach2 = 0, __mClosest = 0, __mAcc = 0;
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -5648,10 +6276,10 @@ function jvLinkifyLightRoot(root) {
         return count;
     } catch (e) { return 0; }
 }
-function jvLinkifyLightPage(roots) {
+function jvLinkifyLightPage(roots, force) {
     try {
         if (!isLightSite) return 0;
-        return jvLinkifyAnyPage(roots);
+        return jvLinkifyAnyPage(roots, force);
     } catch (e) { return 0; }
 }
 /* G-2（用户 m04390「不要限制容器…实现所有站点全域的番号链接化」）：
@@ -5660,11 +6288,32 @@ function jvLinkifyLightPage(roots) {
    侧栏、简介等所有非卡片文字也能就地变链接。
    与卡片注入互不冲突的处理：jvLinkifyLightRoot 的 acceptNode 会跳过 [data-jv-injected] 卡片内部，
    避免同一段标题被「卡片注入」和「文本层」各渲染一次。 */
-function jvLinkifyAnyPage(roots) {
+/* A-4③（225 §二）：全文档文本层重走要收口。
+   旧行为：jvRescanCore 每轮都调本函数，而 roots 为空时 list=[document.body] ⇒
+   每次重扫都把**整页所有文本节点**重新 TreeWalker 一遍（sukebei 一页近十万节点）。
+   这是「越用越卡」里剩下最大的那一份固定开销，其致命程度与矩形读取同级。
+   新行为：①有 roots（观察器给的增量子树）→ 只走这些子树，与旧行为等价且更省；
+          ②无 roots（全量兜底轮）→ 同一页 5s 内只走一次整页，期间新增内容由观察器 roots 覆盖；
+          ③force（手动刷新 / 显式重绘）→ 不受 5s 限制，立刻全走。
+   acceptNode 那套判据一个字未改，改的只是「什么时候重走整页」。 */
+var __jvLinkifyBodyAt = 0;
+var JV_LINKIFY_BODY_MIN_MS = 5000;
+function jvLinkifyAnyPage(roots, force) {
     try {
         if (!jvRenderGateOpen()) return 0;
         let count = 0;
-        const list = Array.isArray(roots) && roots.length ? roots : [document.body];
+        const useRoots = Array.isArray(roots) && roots.length > 0;
+        if (!useRoots && !force) {
+            const now = Date.now();
+            if (now - __jvLinkifyBodyAt < JV_LINKIFY_BODY_MIN_MS) {
+                try { jvProfInc("linkify.bodySkip", 1); } catch (e) {}
+                return 0;
+            }
+            __jvLinkifyBodyAt = now;
+        } else if (!useRoots) {
+            __jvLinkifyBodyAt = Date.now();
+        }
+        const list = useRoots ? roots : [document.body];
         for (let i = 0; i < list.length; i++) {
             const root = list[i];
             if (root && root.nodeType === 1) count += jvLinkifyLightRoot(root);
@@ -6069,18 +6718,47 @@ function jvBindMoreToolsViewportClose() {
      · 新增键默认值一律留空，绝不占用现役 a/s/z（src:429 JV_SINGLE_HOTKEY_DEFAULTS）。
    页面分叉只在「发请求的方式」和「弹层来源」，键位与 toast 全部共用一套。 */
 
-/* V3.5.0：三站生效（javdb / javbus / sukebei）。接口都在 javdb 域，非 javdb 站走跨站通道，
-   能力表按站点声明，不再用「只有 javdb」一刀切（见 209 §1.2）。 */
+/* V3.5.0-test.7（219 §2.3 S-1a）：能力表从「手写三站」改成两段式——
+   三站全能力（want/delete/savelist/magnet），九站 + 六轻量站只给 want/savelist/magnet。
+   delete 不放宽：跨站没有可点的原生删除控件，放开必然自建 confirm，违反 098 §九第 6 条。 */
+const JV_SITE_ACT_FULL_CAPS = Object.freeze({ want: 1, delete: 1, savelist: 1, magnet: 1 });
+const JV_SITE_ACT_WEAK_CAPS = Object.freeze({ want: 1, savelist: 1, magnet: 1 });
 const JV_SITE_ACT_CAPS = {
-    javdb: { want: 1, delete: 1, savelist: 1, magnet: 1 },
-    javbus: { want: 1, delete: 1, savelist: 1, magnet: 1 },
-    sukebei: { want: 1, delete: 1, savelist: 1, magnet: 1 }
+    javdb: JV_SITE_ACT_FULL_CAPS,
+    javbus: JV_SITE_ACT_FULL_CAPS,
+    sukebei: JV_SITE_ACT_FULL_CAPS,
+    /* 九站（SITE_ADAPTERS 内、非三站者） */
+    fc2dbNet: JV_SITE_ACT_WEAK_CAPS,
+    javday: JV_SITE_ACT_WEAK_CAPS,
+    jav321: JV_SITE_ACT_WEAK_CAPS,
+    javranking: JV_SITE_ACT_WEAK_CAPS,
+    fd2ppv: JV_SITE_ACT_WEAK_CAPS,
+    avbase: JV_SITE_ACT_WEAK_CAPS,
+    onejav: JV_SITE_ACT_WEAK_CAPS,
+    fc2cmadb: JV_SITE_ACT_WEAK_CAPS,
+    /* 六轻量站（JV_LIGHT_SITE_HOSTS，键即 hostname） */
+    "javlibrary.com": JV_SITE_ACT_WEAK_CAPS,
+    "jinjier.art": JV_SITE_ACT_WEAK_CAPS,
+    "manko.fun": JV_SITE_ACT_WEAK_CAPS,
+    "sehuatang.net": JV_SITE_ACT_WEAK_CAPS,
+    "u3c3.com": JV_SITE_ACT_WEAK_CAPS,
+    "u9a9.com": JV_SITE_ACT_WEAK_CAPS
 };
-/* 当前页面归属的站点键；不在表内返回空串（= 该页不启用这套动作）。 */
+/* 当前页面归属的站点键；不在表内返回空串（= 该页不启用这套动作）。
+   S-1a：新站返回 activeAdapter.id，轻量站返回命中的 hostname（与能力表键同名）。 */
 function jvActSiteKey() {
     if (isJavDb) return "javdb";
     if (isJavBus) return "javbus";
-    if (activeAdapter && activeAdapter.id === "sukebei") return "sukebei";
+    if (activeAdapter && activeAdapter.id) return String(activeAdapter.id);
+    try {
+        const host = String(window.location.hostname || "").toLowerCase().replace(/^www\./, "");
+        if (host) {
+            for (let i = 0; i < JV_LIGHT_SITE_HOSTS.length; i++) {
+                const d = JV_LIGHT_SITE_HOSTS[i];
+                if (host === d || host.slice(-(d.length + 1)) === "." + d) return d;
+            }
+        }
+    } catch (e) {}
     return "";
 }
 /* 零参调用向后兼容：jvActRun(:6279) 与两处热键守卫都是无参判断「本页能否用动作层」。 */
@@ -6245,12 +6923,24 @@ async function jvActFetchCross(path, method, body, extraHeaders) {
         "Accept": "text/html, application/json;q=0.9, */*;q=0.8",
         "X-Requested-With": "XMLHttpRequest"
     }, extraHeaders || {});
+    const isWrite = !!(method && method !== "GET");
     try {
+        /* S-1c（219 §2.3）：取 CSRF 也是打 javdb 的一次请求，必须在队列【外】先过闸门。
+           旧实现在 jvJavdbEnqueue 内部调 jvJavdbEnsureCsrf，命中重入保护后直接跑，
+           jvJavdbGate 不参与 ⇒ 两条请求背靠背，违反 C-6。
+           拿不到 token 就明确失败（reason: no-csrf），不再让站点用登录墙兜。 */
+        let token = "";
+        try { token = await jvJavdbEnsureCsrf(false); } catch (e) { token = ""; }
+        if (!token && isWrite) {
+            return { ok: false, status: 0, text: "", json: null, raw: null, cross: true, reason: "no-csrf",
+                error: "javdb 会话读取失败（未取到 CSRF）" };
+        }
+        if (token) headers["X-CSRF-Token"] = token;
         const raw = await jvJavdbEnqueue((async () => {
-            const token = await jvJavdbEnsureCsrf(false);
-            if (token) headers["X-CSRF-Token"] = token;
+            /* Q-4：写操作单次，不自动重试（避免 212 事故式重试放大）。读操作沿用调用方未指定时的默认值。 */
+            const opt = isWrite ? { retry: 0 } : null;
             if (!method || method === "GET") return await gmHttp.get(url, null, headers);
-            return await gmHttp.postForm(url, body || {}, headers);
+            return await gmHttp.postForm(url, body || {}, headers, opt);
         })());
         jvJavdbNoteBody(raw);
         const text = typeof raw === "string" ? raw : JSON.stringify(raw);
@@ -6265,7 +6955,14 @@ async function jvActFetchCross(path, method, body, extraHeaders) {
     } catch (e) {
         const msg = (e && (e.message || e.error)) ? String(e.message || e.error) : String(e || "");
         jvJavdbNoteBody(msg);
-        return { ok: false, status: 0, text: msg, json: null, raw: null, cross: true, error: msg };
+        /* S-1d（219 §2.3）：透传真实状态码，只有真的没拿到才写 0，并标明 reason。
+           旧实现恒写 status: 0，调用方只能拼出「HTTP 0」，四类失败完全不可区分。 */
+        const st = (e && typeof e.status === "number") ? e.status : (/(\d{3})/.exec(msg) ? parseInt(RegExp.$1, 10) : 0);
+        let reason = "network";
+        if (st === 429 || /Please take a rest/i.test(msg)) reason = "rate-limited";
+        else if (st === 403 || st === 401) reason = "forbidden";
+        else if (e && e.timeout) reason = "timeout";
+        return { ok: false, status: st, text: msg, json: null, raw: null, cross: true, reason: reason, error: msg };
     }
 }
 /* 番号 → vid：先查 12h 本地缓存，未命中才在 javdb 里搜一次并回写。 */
@@ -6439,6 +7136,52 @@ function jvActOpenSaveListDetail() {
     btn.click();
     return true;
 }
+/* V3.5.0-test.7（219 §2.2 S-1b）：详情页按站点分叉。
+   javdb 原生按钮存在 → 点它；九站/六轻量站详情页没有这个按钮，
+   必须先由本页番号解析出 vid 再开自建弹层，否则永远走不到弹层。 */
+async function jvActOpenSaveList() {
+    if (jvActIsSameOrigin()) {
+        const btn = document.getElementById("save-list-button");
+        if (btn) { btn.click(); return { ok: true, mode: "detail-native" }; }
+        /* 同源但按钮缺失（详情页结构变了）：退回 vid 路径，别直接报错。 */
+        const vid0 = jvActDetailVideoId();
+        if (vid0) { const r0 = await jvActOpenSaveListList(vid0); return { ok: !!r0, mode: "detail-fallback" }; }
+        show.error("页面上没有找到「存入清單」按钮（可能未登录）");
+        return { ok: false, mode: "no-savelist-btn" };
+    }
+    const carNum = jvActDetailCarNum();
+    let vid = jvActDetailVideoId();
+    if (!vid && carNum) vid = await jvJavdbResolveVid(carNum);
+    if (!vid) {
+        show.error(carNum ? ("没有在 javdb 找到「" + carNum + "」的对应页面，先手动搜索一次再试")
+            : "没有可操作的目标影片");
+        return { ok: false, mode: "no-target", carNum: carNum };
+    }
+    const opened = await jvActOpenSaveListList(vid);
+    return { ok: !!opened, mode: "detail-list", videoId: vid };
+}
+/* V3.5.0-test.7（219 §2.3 S-1d/S-1f）：失败态不再是死胡同。
+   四类失败各自一句话，并给「重试」/「打开 javdb」入口；不再出现裸 HTTP 0。 */
+function jvActSaveListErrText(r) {
+    const st = (r && typeof r.status === "number") ? r.status : 0;
+    const reason = String((r && r.reason) || "");
+    if (reason === "rate-limited") return "javdb 限流中（HTTP " + st + "），请等一会儿再点重试";
+    if (reason === "forbidden") return "javdb 拒绝访问（HTTP " + st + "），可能未登录";
+    if (reason === "not-logged-in") return jvActAuthWallMsg();
+    if (reason === "no-csrf") return "javdb 会话读取失败：请先在 javdb.com 打开一次页面再回来";
+    if (reason === "timeout") return "请求超时（已按单次发送，未自动重试）";
+    if (reason === "network") return "网络异常" + (st ? "（HTTP " + st + "）" : "（未拿到状态码）");
+    return "读取失败" + (st ? "（HTTP " + st + "）" : "（未拿到状态码）");
+}
+function jvActSaveListErrHtml(r, videoId) {
+    const esc = String(jvActSaveListErrText(r)).replace(/</g, "&lt;");
+    const vid = String(videoId || "").replace(/"/g, "");
+    return '<div style="color:#c62222;line-height:1.7">读取清单失败：' + esc + "</div>"
+        + '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'
+        + '<button type="button" class="jv-sl-retry" data-vid="' + vid + '" style="cursor:pointer;padding:4px 12px;border:1px solid #c62222;background:#fff;color:#c62222;border-radius:4px">重试</button>'
+        + '<button type="button" class="jv-sl-login" style="cursor:pointer;padding:4px 12px;border:1px solid #666;background:#fff;color:#333;border-radius:4px">打开 javdb 登录页</button>'
+        + "</div>";
+}
 /* 列表页：站点没有弹层，自建一个。内容用站点自己的 /users/simple_lists 返回值（已渲染 HTML），
    勾选动作绑在我们自己的 change 上，只在用户点击 checkbox 时才发 POST（098 §九第 7 条）。 */
 let __jvSaveListLayer = null;
@@ -6466,45 +7209,60 @@ async function jvActOpenSaveListList(videoId) {
             const box = document.getElementById("jvSaveListBox");
             if (!box) return;
             const act = (jvActIsSameOrigin() ? jvActFetch : jvActFetchCross);
-            act("/users/simple_lists?vid=" + encodeURIComponent(videoId), "GET", null, {
-                "Accept": "text/json",
-                "Content-Type": "application/json"
-            }).then((r => {
-                /* V3.5.0-test.4：通道已在 2xx 上叠了登录墙判定，这里优先用 reason。 */
-                if (r.reason === "not-logged-in") {
-                    box.innerHTML = '<div style="color:#c62222">读取清单失败：' + jvActAuthWallMsg() + '</div>';
-                    return;
-                }
-                if (!r.ok) { box.innerHTML = '<div style="color:#c62222">读取清单失败（HTTP ' + r.status + '）</div>'; return; }
-                /* 跨站通道拿回来的是已经 JSON.parse 好的对象（gmHttp 对 text/json 直接 parse），
-                   页内 fetch 是 { text, json } —— 两条路都按 .lists 取，兼容两种形态。 */
-                const payload = (r.json && typeof r.json === "object") ? r.json : (r.raw && typeof r.raw === "object" ? r.raw : null);
-                const html = (payload && payload.lists) ? payload.lists : "";
-                /* 未登录时 javdb 回的是登录页 HTML（整段 <!DOCTYPE …>），不能当清单渲染。 */
-                if (typeof html === "string" && /^\s*</.test(html) && /<html|<!doctype/i.test(html)) {
-                    box.innerHTML = '<div style="color:#c62222">读取清单失败：javdb 未登录（' + (jvActIsSameOrigin() ? "本页" : "另一个标签页") + "请先登录 javdb.com）</div>";
-                    return;
-                }
-                if (!html) { box.innerHTML = '<div style="color:#666">你还没有任何清单。</div>'; return; }
-                box.innerHTML = html;
-                /* 站点原生条目形如 <input type="checkbox" value="<videoId>" data-list-id="<listId>">。
-                   我们只接管 change：用户点了才发请求，失败回滚 checkbox（与站点 listCheckboxChanged 同语义）。 */
-                $(box).off("change.jvSaveList").on("change.jvSaveList", 'input[type="checkbox"]', (function (ev) {
-                    const el = ev.currentTarget;
-                    const listId = el.getAttribute("data-list-id") || el.value;
-                    const checked = !!el.checked;
-                    act("/users/save_video_to_list", "POST", { video_id: videoId, list_id: listId, checked: checked }).then((rr => {
-                        /* V3.5.0-test.4：未登录时改成明确提示，不再落到含糊的「保存失败」。 */
-                        if (rr.reason === "not-logged-in") { el.checked = !checked; show.error(jvActAuthWallMsg()); return; }
-                        const body = (rr.json && typeof rr.json === "object") ? rr.json : (rr.raw && typeof rr.raw === "object" ? rr.raw : null);
-                        const ok = !!(body && body.success);
-                        if (ok) show.ok((body && body.message) || "已保存");
-                        else { el.checked = !checked; show.error((body && body.message) || "保存失败"); }
-                    })).catch((() => { el.checked = !checked; show.error("保存失败：网络或站点拒绝"); }));
-                }));
-            })).catch((() => {
-                if (box) box.innerHTML = '<div style="color:#c62222">读取清单失败</div>';
+            const fail = (r) => { box.innerHTML = jvActSaveListErrHtml(r || { reason: "network" }, videoId); };
+            /* S-1e：GET 只要 Accept，不带 Content-Type（旧实现给 GET 塞了 application/json）。 */
+            const load = () => {
+                box.innerHTML = "正在读取清单…";
+                return act("/users/simple_lists?vid=" + encodeURIComponent(videoId), "GET", null, {
+                    "Accept": "text/json"
+                }).then((r => {
+                    /* V3.5.0-test.4：通道已在 2xx 上叠了登录墙判定，这里优先用 reason。 */
+                    if (r.reason === "not-logged-in") { fail(r); return; }
+                    if (!r.ok) { fail(r); return; }
+                    /* 跨站通道拿回来的是已经 JSON.parse 好的对象（gmHttp 对 text/json 直接 parse），
+                       页内 fetch 是 { text, json } —— 两条路都按 .lists 取，兼容两种形态。 */
+                    const payload = (r.json && typeof r.json === "object") ? r.json : (r.raw && typeof r.raw === "object" ? r.raw : null);
+                    const html = (payload && payload.lists) ? payload.lists : "";
+                    /* 未登录时 javdb 回的是登录页 HTML（整段 <!DOCTYPE …>），不能当清单渲染。 */
+                    if (typeof html === "string" && /^\s*</.test(html) && /<html|<!doctype/i.test(html)) {
+                        fail({ status: r.status, reason: "not-logged-in" });
+                        return;
+                    }
+                    if (!html) { box.innerHTML = '<div style="color:#666">你还没有任何清单。</div>'; return; }
+                    box.innerHTML = html;
+                    /* S-1f：成功后校验 checkbox 数量——0 个说明站点改版把 lists 结构换掉了，
+                       不能再与「你还没有任何清单」混为一谈。 */
+                    const nCb = $(box).find('input[type="checkbox"]').length;
+                    if (nCb < 1) {
+                        box.innerHTML = '<div style="color:#c62222">读取到清单内容但没有任何可勾选项（站点结构可能已改版）</div>'
+                            + jvActSaveListErrHtml({ status: r.status, reason: "" }, videoId);
+                        return;
+                    }
+                    /* 站点原生条目形如 <input type="checkbox" value="<videoId>" data-list-id="<listId>">。
+                       我们只接管 change：用户点了才发请求，失败回滚 checkbox（与站点 listCheckboxChanged 同语义）。 */
+                    $(box).off("change.jvSaveList").on("change.jvSaveList", 'input[type="checkbox"]', (function (ev) {
+                        const el = ev.currentTarget;
+                        const listId = el.getAttribute("data-list-id") || el.value;
+                        const checked = !!el.checked;
+                        act("/users/save_video_to_list", "POST", { video_id: videoId, list_id: listId, checked: checked }).then((rr => {
+                            /* V3.5.0-test.4：未登录时改成明确提示，不再落到含糊的「保存失败」。 */
+                            if (rr.reason === "not-logged-in") { el.checked = !checked; show.error(jvActAuthWallMsg()); return; }
+                            if (!rr.ok) { el.checked = !checked; show.error(jvActSaveListErrText(rr)); return; }
+                            const body = (rr.json && typeof rr.json === "object") ? rr.json : (rr.raw && typeof rr.raw === "object" ? rr.raw : null);
+                            const ok = !!(body && body.success);
+                            if (ok) show.ok((body && body.message) || "已保存");
+                            else { el.checked = !checked; show.error((body && body.message) || "保存失败"); }
+                        })).catch((() => { el.checked = !checked; show.error("保存失败：网络或站点拒绝"); }));
+                    }));
+                })).catch((() => { fail({ reason: "network" }); }));
+            };
+            /* S-1d/S-1f：重试与登录入口统一在 box 上委托一次。 */
+            $(box).off("click.jvSaveList").on("click.jvSaveList", ".jv-sl-retry", (function () {
+                load();
+            })).on("click.jvSaveList", ".jv-sl-login", (function () {
+                try { window.open(JV_JAVDB_ORIGIN + "/", "_blank"); } catch (e) {}
             }));
+            load();
         },
         end: () => { __jvSaveListLayer = null; }
     });
@@ -6627,7 +7385,11 @@ async function jvActTargetFromHover() {
     } catch (e) { return { videoId: "", reviewId: "", carNum: "" }; }
 }
 async function jvActRun(action) {
-    if (!jvActEnabled(action)) return { ok: false, mode: "site-off" };
+    if (!jvActEnabled(action)) {
+        /* 219 §5.4 门 3：本站不支持的静默 0 反应被点名 —— 必须给一句可判提示。 */
+        show.error("本站不支持「" + ({ want: "想看", delete: "删除", savelist: "存入清单", magnet: "磁链" }[action] || action) + "」（请到 javdb 操作）");
+        return { ok: false, mode: "site-off" };
+    }
     const isDetail = window.isDetailPage === true;
     /* V3.5.0：磁链不再限定详情页（209 §1.2(e)）。二次按键关闭是页面级状态，两个分支共用。 */
     if (action === "magnet" && __jvMagnetLayer !== null) return jvActMagnetToggle();
@@ -6635,7 +7397,9 @@ async function jvActRun(action) {
         const vid = jvActDetailVideoId();
         if (action === "want") return jvActWantWatch({ videoId: vid });
         if (action === "delete") return jvActDelete({ videoId: vid, reviewId: jvActReviewIdFromDom(document) });
-        if (action === "savelist") { jvActOpenSaveListDetail(); return { ok: true, mode: "detail" }; }
+        /* S-1b（219 §2.2）：详情页改走 jvActOpenSaveList ——
+           同源点原生按钮、九站先解析 vid 再开自建弹层；返回值即真实结果，不再无脑 ok:true。 */
+        if (action === "savelist") return jvActOpenSaveList();
         if (action === "magnet") return jvActMagnetToggle(jvActDetailCarNum());
         return { ok: false, mode: "unknown-action" };
     }
@@ -6658,7 +7422,11 @@ async function jvActRun(action) {
     }
     if (action === "want") return jvActWantWatch({ videoId: t.videoId, fromList: true });
     if (action === "delete") return jvActDelete({ videoId: t.videoId, reviewId: t.reviewId, fromList: true });
-    if (action === "savelist") { await jvActOpenSaveListList(t.videoId); return { ok: true, mode: "list" }; }
+    if (action === "savelist") {
+        /* S-1b：列表页弹层是自建的，打开即代表成功；失败分支已在弹层内部可见。 */
+        const opened = await jvActOpenSaveListList(t.videoId);
+        return { ok: !!opened, mode: "list", videoId: t.videoId };
+    }
     return { ok: false, mode: "unknown-action" };
 }
 
@@ -6847,13 +7615,26 @@ function jvPhaseAdd(name, ms) {
         if (ms > o.max) o.max = ms;
     } catch (e) {}
 }
+/* 224 批 A-1：重入兜底闸。
+   jvRescan → jvInjectCard / jvLinkifyAnyPage 会写出新节点，MO 立刻看到又排一轮扫描，
+   即使批 C 的标记判定哪天再漏一个 class，也不会把重扫喂回自己。
+   置位期间 mo 回调把本批 addedNodes 全部按自有计，不排扫描。 */
 function jvRescan(force, roots) {
+    if (window.__jvRescanBusy) return;
+    window.__jvRescanBusy = true;
+    try {
+        return jvRescanCore(force, roots);
+    } finally {
+        window.__jvRescanBusy = false;
+    }
+}
+function jvRescanCore(force, roots) {
     const __phT0 = jvPhaseOn() ? performance.now() : 0;
     if (!force && !jvRenderGateOpen()) return;
     // 批次 3-1（058 §1J.3）：A 组轻量站没有卡片结构、也没有 __jvGetCarInfo，
     // 走不到下面的卡片循环。这里直接做正文文本层就地链接化，其余卡片逻辑一律跳过。
     if (isLightSite) {
-        try { if (typeof jvLinkifyLightPage === "function") jvLinkifyLightPage(roots); } catch (e) {}
+        try { if (typeof jvLinkifyLightPage === "function") jvLinkifyLightPage(roots, force); } catch (e) {}
         try { if (jvRenderGateOpen() && typeof jvEmbyMarkVisibleLinks === "function") setTimeout(jvEmbyMarkVisibleLinks, 60); } catch (e) {}
         if (__phT0) jvPhaseAdd("rescan.lightSite", performance.now() - __phT0);
         return;
@@ -6899,7 +7680,7 @@ function jvRescan(force, roots) {
        对本次扫描的根再做一遍文本层就地链接化，覆盖评论区、论坛帖、简介、侧栏、页脚等
        一切非卡片文字。卡片内部已被 acceptNode 的 [data-jv-injected] 闸挡掉，不会重复渲染。
        轻量站走上面的早退分支，不会重复执行到这里。 */
-    try { if (typeof jvLinkifyAnyPage === "function") jvLinkifyAnyPage(roots); } catch (e) {}
+    try { if (typeof jvLinkifyAnyPage === "function") jvLinkifyAnyPage(roots, force); } catch (e) {}
     if (__phL) jvPhaseAdd("rescan.textLayer", performance.now() - __phL);
     if (__phT0) jvPhaseAdd("rescan.total", performance.now() - __phT0);
     /* F-3：原来这里排两个定时器（60ms 补绿菱形、120ms 补描边），两条路径查的是同一批番号。
@@ -7018,19 +7799,51 @@ function jvStartObserver() {
        判据：一批变动里只要出现了自有节点、且没有任何「非自有新增」，就认为这批全是自己写的，
        不排扫描（自己的写入不需要再被自己扫一遍）。自有节点靠 data-jv-* 属性与 jv-* class 识别，
        与 acceptNode 里的三道闸同一套标记，不新增标记体系。 */
-    const jvOwnClsRe = /(?:^|\s)(?:jv-link|jv-title-link|jv-light-link|jv-state-icon|jv-local-icon|jv-svg|jv-newsite-entry-box)(?:\s|$)/;
+    /* 224 批 C-2：补齐脚本自建、但此前漏登记的 class。
+       jv-newsite-toolbox / jv-inject-btns / tool-box / status-tag 都是「每次注入的最外层容器」，
+       漏了它们就等于每注入一批卡就把整页重扫喂回自己 —— 这是 DB / BUS / avbase / sukebei 共因。 */
+    const jvOwnClsRe = /(?:^|\s)(?:jv-link|jv-title-link|jv-light-link|jv-state-icon|jv-local-icon|jv-svg|jv-newsite-entry-box|jv-newsite-entry-bar|jv-newsite-entry-fallback|jv-newsite-toolbox|jv-entry-narrow|jv-inject-btns)(?:\s|$)/;
+    /* 224 批 C-2 / Q-2：tool-box 与 status-tag 名字不像脚本专属（站点原生也可能同名），
+       只在「父链 3 层内命中 [data-jv-injected] 或 jv- 前缀 id」时才按自有计，避免误判站点真实变动。 */
+    const jvOwnAmbClsRe = /(?:^|\s)(?:tool-box|status-tag)(?:\s|$)/;
+    /* 224 批 C-3：盒内补写兜底。父链 3 层内命中 [data-jv-injected] 或 jv- 前缀 id ⇒ 认定为自有。
+       覆盖「脚本往已注入卡片里补节点、而补的节点自己没带标记」这类情形；
+       这些节点即便漏判也不会被 jvRescan 处理（:7495 对 data-jv-injected 卡片直接跳过），故不会漏扫。 */
+    function jvOwnAncestor(n) {
+        try {
+            let p = n && n.parentNode, hop = 0;
+            while (p && hop < 3) {
+                if (1 === p.nodeType) {
+                    if (p.id && 0 === String(p.id).indexOf("jv-")) return true;
+                    if (p.getAttribute && "1" === p.getAttribute("data-jv-injected")) return true;
+                }
+                p = p.parentNode; hop++;
+            }
+        } catch (e) {}
+        return false;
+    }
+    /* 224 批 C-1：自有属性由「枚举 6 个键」改为「data-jv- 前缀扫描」，
+       一次覆盖 data-jv-avoid / data-jv-tag-inline / data-jv-avb-pill / data-jv-sup 等全部现有与将来标记。 */
+    function jvHasOwnAttr(n) {
+        try {
+            if (!n.getAttributeNames) return false;
+            const attrs = n.getAttributeNames();
+            for (let i = 0; i < attrs.length; i++) if (0 === String(attrs[i]).indexOf("data-jv-")) return true;
+        } catch (e) {}
+        return false;
+    }
     function jvOwnNode(n) {
         try {
             if (!n) return false;
             if (3 === n.nodeType) return jvOwnNode(n.parentNode);
             if (1 !== n.nodeType) return true;   /* 注释 / CDATA 之类：与本脚本无关，也不承载番号 */
-            if (n.getAttribute) {
-                if (n.getAttribute("data-jv-code") || n.getAttribute("data-jv-ours-span") ||
-                    n.getAttribute("data-jv-light-link") || n.getAttribute("data-jv-state-icon") ||
-                    n.getAttribute("data-jv-emby") || n.getAttribute("data-jv-injected")) return true;
-            }
+            if (jvHasOwnAttr(n)) return true;
             const cls = (n.className && n.className.baseVal !== undefined) ? n.className.baseVal : n.className;
-            if (cls && jvOwnClsRe.test(String(cls))) return true;
+            if (cls) {
+                const s = String(cls);
+                if (jvOwnClsRe.test(s)) return true;
+                if (jvOwnAmbClsRe.test(s) && jvOwnAncestor(n)) return true;
+            }
             const tag = n.tagName ? String(n.tagName).toLowerCase() : "";
             return "svg" === tag || "path" === tag || "use" === tag;
         } catch (e) { return true; }   /* 拿不准就当作自有，宁可不扫也不重复扫 */
@@ -7612,12 +8425,14 @@ unsafeWindow.gmHttp = window.gmHttp = new class {
         let jsonData = JSON.stringify(data);
         return this.gmRequest("POST", url, jsonData, null, headers);
     }
-    postForm(url, data = {}, headers = {}) {
+    postForm(url, data = {}, headers = {}, opts = null) {
         headers || (headers = {});
         headers["Content-Type"] || (headers["Content-Type"] = "application/x-www-form-urlencoded");
         let body = "";
-        data && Object.keys(data).length > 0 && (body = Object.entries(data).map((([key, value]) => `${key}=${value}`)).join("&"));
-        return this.gmRequest("POST", url, body, null, headers);
+        /* V3.5.0-test.7（219 §2.3 S-1e）：两侧都做 encodeURIComponent。
+           旧实现直拼 `${key}=${value}`，video_id / list_id 里出现 & = + 等字符会把表单切碎。 */
+        data && Object.keys(data).length > 0 && (body = Object.entries(data).map((([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value))).join("&"));
+        return this.gmRequest("POST", url, body, null, headers, void 0, opts);
     }
     postFileFormData(url, data = {}, headers = {}) {
         headers || (headers = {});
@@ -7632,12 +8447,17 @@ ${value}\r
         body += `--${boundary}--`;
         return this.gmRequest("POST", url, body, null, headers);
     }
-    async gmRequest(method, url, data = {}, params = {}, headers = {}, noRedirect = !1) {
+    async gmRequest(method, url, data = {}, params = {}, headers = {}, noRedirect = !1, opts = null) {
         if (params && Object.keys(params).length) {
             const queryString = new URLSearchParams(params).toString();
             url += (url.includes("?") ? "&" : "?") + queryString;
         }
-        const httpTimeout = await storageManager.getSetting("httpTimeout", 5e3), httpRetryCount = await storageManager.getSetting("httpRetryCount", 3);
+        /* V3.5.0-test.7（219 §2.3 S-1d / Q-4）：允许调用方指定重试次数。
+           默认仍取设置里的 httpRetryCount；跨站写操作显式传 0 —— 一次点击只发一次，
+           {V3.5.0-test.3 前} 的「一次点击 = 1×(1+retry) 次真实请求」不再适用于写动作。 */
+        const httpTimeout = await storageManager.getSetting("httpTimeout", 5e3);
+        const httpRetryCount = (opts && typeof opts.retry === "number") ? opts.retry
+            : await storageManager.getSetting("httpRetryCount", 3);
         data || (data = void 0);
         return await utils.retry((() => new Promise(((resolve, reject) => {
             GM_xmlhttpRequest({
@@ -7655,12 +8475,21 @@ ${value}\r
                             resolve(response.responseText);
                         } else resolve(response.responseText || response); else {
                             clog.error("请求失败,状态码:", response.status, url);
+                            /* S-1d：状态码挂到 error 上，供 jvActFetchCross 透传（旧实现在此丢掉状态码，
+                               调用方只能拿到一句文本，最终渲染成「HTTP 0」）。 */
                             if (response.responseText) try {
                                 const errorData = JSON.parse(response.responseText);
+                                if (errorData && typeof errorData === "object" && errorData.status === undefined) errorData.status = response.status;
                                 reject(errorData);
                             } catch {
-                                reject(new Error(response.responseText || `请求发生错误 ${response.status}`));
-                            } else reject(new Error(`请求发生错误 ${response.status}`));
+                                const er = new Error(response.responseText || `请求发生错误 ${response.status}`);
+                                er.status = response.status;
+                                reject(er);
+                            } else {
+                                const er2 = new Error(`请求发生错误 ${response.status}`);
+                                er2.status = response.status;
+                                reject(er2);
+                            }
                         }
                     } catch (e) {
                         reject(e);
@@ -7668,10 +8497,16 @@ ${value}\r
                 },
                 onerror: error => {
                     clog.error("网络错误:", url);
-                    reject(new Error(error.error || "网络错误"));
+                    const er = new Error((error && error.error) || "网络错误");
+                    er.status = 0;
+                    er.network = true;
+                    reject(er);
                 },
                 ontimeout: () => {
-                    reject(new Error("请求超时: " + url));
+                    const er = new Error("请求超时: " + url);
+                    er.status = 0;
+                    er.timeout = true;
+                    reject(er);
                 }
             });
         }))), httpRetryCount);
@@ -8124,7 +8959,7 @@ async function jvRemoteRefreshFlush() {
             }
         }
     } catch (e) {}
-    await listPagePlugin.doFilter();
+    await listPagePlugin.doFilter(true);
     /* 批A/A1：跨标签刷新收尾时库代次可能已经变了（别的标签标注过），
        轻量站也补一轮快照重建，保证切回来就显示新状态。去抖后与本地写库共用同一入口。 */
     try { jvScheduleStatusSnapshotRebuild(); } catch (e) {}
@@ -8179,12 +9014,70 @@ async function jvSyncApplyPending(){
   }
 }
 
+/* 224 批 C-2（用户 m01445「同步问题认真定位、妥善修改」）：切回时用 journal 环补漏。
+   定位：JV_SYNC_DELTA_KEY 是单槽、后写覆盖先写；GM_addValueChangeListener 只在本标签存活期
+   送达。__jvPendingRemoteDelta 只能接住「本标签还活着、且监听器已挂上」期间到的 delta。
+   真正的漏洞有三条，全部不经过暂存：
+     ① 页面被浏览器冻结/弃置（bfcache、内存回收）期间写入的 delta —— 监听器没在跑；
+     ② 用户在隐藏期直接关掉标签页，本标签的暂存一起消失；
+     ③ 脚本尚未加载完成（document-idle 之前）对方写入的那一两笔。
+   而跨站 journal 环（JV_LIB_JOURNAL_KEY，每次 delta 发布都追加，环形 120 条 / 400KB）
+   本来就是这些 delta 的完整历史，此前只被「新 origin 采纳快照」用过，日常路径完全没有重放。
+   这里补上：切回可见时把 seq 大于本标签游标的 journal 条目按序重放。
+   幂等性：jvApplyDeltaToList 走 jvMergeStatus 幂等合并，重放旧条目不会覆盖新数据；
+   自身实例写入的条目直接跳过。游标只在重放成功后推进，失败下次重试，绝不丢。 */
+let __jvJournalSeq = 0;
+/* 启动期登记游标：此刻 jvSyncStartupLate 已经补读过 delta 单槽，把游标推到当前环头，
+   之后只重放「从此刻起新出现的」条目，避免每次切回都把 120 条老账重跑一遍。 */
+function jvSyncJournalMark() {
+    try {
+        if (!JV_LIB_SNAPSHOT_ENABLE || !jvLibGmOk()) return;
+        const j = jvLibReadJournal();
+        __jvJournalSeq = Math.max(__jvJournalSeq, Number(j.head) || 0);
+    } catch (e) {}
+}
+async function jvSyncJournalCatchUp() {
+    try {
+        if (!JV_LIB_SNAPSHOT_ENABLE || !jvLibGmOk()) return 0;
+        if (document.hidden) return 0;
+        const j = jvLibReadJournal();
+        const entries = (j.entries || []).filter(function (en) {
+            return en && en.changes && Number(en.seq) > __jvJournalSeq && en.from !== jvInstanceId;
+        }).sort(function (a, b) { return Number(a.seq) - Number(b.seq); });
+        if (!entries.length) {
+            __jvJournalSeq = Math.max(__jvJournalSeq, Number(j.head) || 0);
+            return 0;
+        }
+        let applied = 0;
+        for (let i = 0; i < entries.length; i++) {
+            const en = entries[i];
+            try {
+                await jvSyncOnRemote({ from: en.from, changes: en.changes });
+                __jvJournalSeq = Math.max(__jvJournalSeq, Number(en.seq) || 0);
+                applied++;
+            } catch (eEn) {
+                jvSyncWarn('journal 补跑单条失败', eEn);
+                break;
+            }
+        }
+        if (applied) {
+            try { jvProfInc('sync.journalCatchUp', applied); } catch (eP) {}
+            jvInfo('跨站 journal 补跑 ' + applied + ' 笔（隐藏期漏收的增量）');
+        }
+        return applied;
+    } catch (e) {
+        jvSyncWarn('journal 补跑失败', e);
+        return 0;
+    }
+}
 /* 项①②共用的切回处理器：先补跑同步，再补跑一次筛选（收敛隐藏期所有 refresh 广播）。 */
 function jvOnVisibilityChange(){
   if (document.hidden) return;
   try{
     if (__jvSyncDirtyWhileHidden || __jvPendingRemoteDelta) jvSyncApplyPending();
   }catch(e){ jvSyncWarn('切回补跑同步失败', e); }
+  /* 224 批 C-2：冻结/弃置/关闭期间漏收的增量，用 journal 环补（见 jvSyncJournalCatchUp 注释）。 */
+  try{ jvSyncJournalCatchUp(); }catch(eJ){ jvSyncWarn('切回 journal 补跑失败', eJ); }
   try{
     if (window.__jvRefreshWhileHidden) {
       window.__jvRefreshWhileHidden = false;
@@ -8247,6 +9140,20 @@ async function jvSyncStartupEarly(){
           if(!newV || newV.from === jvInstanceId) return;
           storageManager.cacheCarList = null;
           window.clean_cacheCarList && window.clean_cacheCarList();
+          /* 224 批补（用户 m01445「同步问题认真定位、妥善修改」）：ping 只清了缓存，
+             没有把对方那次写库的**内容**取过来。delta 键是「后写覆盖先写」的单槽，
+             而 GM_addValueChangeListener 只在本标签存活期间送达；本标签若是隐藏的，
+             jvSyncOnRemote 只塞暂存、等可见才应用 —— 中间要是又来了第二条 delta，
+             或是页面在隐藏期里一直没被切回来，中间那几笔就永久丢了。
+             ping 是本标签收到的「对方刚写完」的确定性信号，此刻把 delta 槽里的最新一笔
+             补读一次即可把漏掉的窗口收窄到一个 ping 周期内；jvSyncOnRemote 自带
+             from === jvInstanceId 过滤与幂等合并，重复补读无副作用。 */
+          try{
+            if(typeof GM_getValue === 'function'){
+              const d = GM_getValue(JV_SYNC_DELTA_KEY, null);
+              if(d) jvSyncOnRemote(d);
+            }
+          }catch(eD){ jvSyncWarn('跨站缓存失效后补读 delta 失败', eD); }
         }catch(e){ jvSyncWarn('跨站缓存失效失败', e); }
       });
     }
@@ -8270,6 +9177,8 @@ async function jvSyncStartupLate(){
     }
     /* D6（175 号）：大库站空闲时发布跨站快照；6 小时内已发布过则跳过。 */
     try { jvSyncLibSchedulePublish(list); } catch (ePub) {}
+    /* 224 批 C-2：此刻 delta 单槽已补读完，把 journal 游标推到环头，之后切回只重放新的。 */
+    try { jvSyncJournalMark(); } catch (eJm) {}
     /* I-14 打点：量出延后段实际耗时与首轮的重叠量（收益评估依据，notes 198 附录 K.6）。 */
     try { jvProfAdd("boot.syncStartup", jvProfSpan(_jvSy0)); jvProfInc("boot.syncStartupRuns", 1); } catch (e) {}
   }catch(e){ jvSyncWarn('跨站同步启动失败', e); }
@@ -15649,7 +16558,13 @@ class ListPagePlugin extends BasePlugin {
             }
         }));
     }
-    async doFilter() {
+    /* 224 批 A-2：轮级结果签名（DB/BUS 主要成本）。
+       观察器每 600ms 就能再来一整轮，而 filterMovieList 会对全部卡片重取数、重 translate、
+       重画徽标 —— 即使状态一个字都没变。这里在进 filterMovieList 之前先算一份便宜的签名：
+       卡片数 + 库代次 + 逐卡徽标文本。三者全同 ⇒ 本轮结果与上轮完全一致，直接跳过重绘。
+       `force` 由调用方显式控制：设置变更 / 跨标签刷新 / bcl 补挂 等「确实要重画」的路径传 true；
+       只有 checkDom 观察器那条自激路径允许跳过。 */
+    async doFilter(force) {
         if (!window.isListPage) return;
         /* 072②：单飞 + 末位重跑（徽标并发摘除的根因修复）。
            原实现没有任何互斥，三个入口都能并发进 filterMovieList：
@@ -15690,7 +16605,24 @@ class ListPagePlugin extends BasePlugin {
                         try { jvProfInc("doFilter.skipNonList", 1); } catch (e) {}
                         return;
                     }
+                    /* 224 A-2：便宜签名 = 卡片数 + 库代次 + 逐卡 status-tag 文本。
+                        签名字段只用于「完全相同才跳过」，任一维度变了都照常重绘，不改变任何判定逻辑。 */
+                    if (!force) {
+                        let _sig = movieList.length + "@" + __jvListRev;
+                        try {
+                            for (let _si = 0; _si < movieList.length; _si++) {
+                                const _t = movieList[_si].querySelector(".status-tag");
+                                _sig += "|" + (_t ? String(_t.textContent || "").trim() : "-");
+                            }
+                        } catch (e) { _sig = ""; }
+                        if (_sig && _sig === this._lastSig) {
+                            try { jvProfInc("doFilter.skipSameSig", 1); } catch (e) {}
+                            return;
+                        }
+                        this._lastSigPending = _sig;
+                    } else this._lastSigPending = "";
                     await this.filterMovieList(movieList);
+                    this._lastSig = this._lastSigPending;
                     const _wpMatch = this.getBean("WangPan115MatchPlugin");
                     if (_wpMatch) await _wpMatch.matchMovieList(movieList);
                     isJavBus && await this.getBean("BusImgPlugin").logImageHeightsByRow();
@@ -16017,7 +16949,7 @@ class ListPagePlugin extends BasePlugin {
                        上限 3 的本意是「读取持续失败时不能无限重排 doFilter」，那只该约束失败重试，
                        不该连成功路径一起计数。故成功即清零，失败才累加（见下分支）。 */
                     _jvSelf._jvActorWakeTries = 0;
-                    try { _jvSelf.doFilter(); } catch (e) {}
+                    try { _jvSelf.doFilter(true); } catch (e) {}
                 }, function (err) {
                     _jvSelf._jvActorWakePending = false;
                     try { clog.warn("演员黑名单延后读取失败，本轮按空表渲染：" + (err && err.message ? err.message : err)); } catch (e) {}
@@ -17315,9 +18247,16 @@ class SettingPlugin extends BasePlugin {
             if (!isNewSite && !isLightSite) return;
             $("#jv-newsite-entry-box .simple-setting").html(await this.simpleSetting()).show();
             this.initSimpleSettingForm().then();
+            /* V3.5.0-test.6 A-1c + N-2-d（217 §4.1/§4.3）：显示后立刻量一次并夹进视口。
+               215 §2.2 实测面板 364×666、底边超视口 63px、右缘也可能越界 —— 用户原话
+               「设置面板无法完整显示」就是这里。jvPlaceSimpleSetting 负责右越界左对齐、
+               下越界翻转向上、实在放不下就夹到视口内并交给 CSS max-height 滚动。 */
+            try { jvPlaceSimpleSetting($("#jv-newsite-entry-box .simple-setting")); } catch (e) {}
             jvClogCall("lowZIndex");
         })).on("mouseleave", "#jv-newsite-entry-box", (() => {
-            $("#jv-newsite-entry-box .simple-setting").html("").hide();
+            const $ss = $("#jv-newsite-entry-box .simple-setting");
+            jvResetSimpleSetting($ss);
+            $ss.html("").hide();
         }));
         // 批 4-2（058 §1H 条款2）：启动定时自动备份调度（内部自判开关与间隔，未启用时每分钟空转一次开销可忽略）。
         try {
@@ -18846,7 +19785,7 @@ class SettingPlugin extends BasePlugin {
             await storageManager.saveSettingItem("showFilteredStateTag", showFilteredStateTag);
             const listPagePlugin = window.pluginManager.getBean("ListPagePlugin");
             if (listPagePlugin && typeof listPagePlugin.doFilter === "function") {
-                try { await listPagePlugin.doFilter(); } catch (e) {}
+                try { await listPagePlugin.doFilter(true); } catch (e) {}
             }
             window.refresh();
         }));
@@ -18882,7 +19821,7 @@ class SettingPlugin extends BasePlugin {
             const translateTitle = $("#translateTitle").is(":checked") ? YES : NO;
             await storageManager.saveSettingItem("translateTitle", translateTitle);
             if (translateTitle === YES) {
-                await this.getBean("ListPagePlugin").doFilter();
+                await this.getBean("ListPagePlugin").doFilter(true);
                 isDetailPage && await this.getBean("TranslatePlugin").translate();
             } else {
                 await this.getBean("ListPagePlugin").revertTranslation();
@@ -19507,9 +20446,13 @@ class SettingPlugin extends BasePlugin {
             return;
         }
         // 批 4-2（058 §1H 条款2）：自动备份文件名带前缀，便于 4-3 的 prune 只认自家文件
-        const fileName = (isAuto ? JV_AUTO_BACKUP_PREFIX : "") + utils.getNowStr("_", "_") + ".json", uploadContent = JSON.stringify(await storageManager.exportDataSafe()), loadObj = isAuto ? null : loading();
+        const fileName = (isAuto ? JV_AUTO_BACKUP_PREFIX : "") + utils.getNowStr("_", "_") + ".json", loadObj = isAuto ? null : loading();
         try {
             const webDavApi = new WebDavApi(webDavUrl, webDavUsername, webDavPassword), folder = "JHS-数据备份";
+            /* 224 批 B-2：全库序列化从「与 fileName 同一行」后移到真正要上传之前。
+               语义等价（两者无相互依赖），收益是上面每一条早退路径都省掉一次全库 JSON.stringify
+               —— 整库 4 万条时这一次是几十毫秒的纯主线程阻塞，而自动备份每分钟都会走一遍。 */
+            const uploadContent = JSON.stringify(await storageManager.exportDataSafe());
             await webDavApi.backup(folder, fileName, uploadContent);
             if (isAuto) { try { clog.log(`定时自动备份完成: ${fileName}`); } catch (e0) { console.log("定时自动备份完成: " + fileName); } } else show.ok("备份完成");
             // 批 4-3（058 §1H 条款3）：刚写成功才清理（先备份再删，绝不先删后备份）
@@ -19607,16 +20550,54 @@ class SettingPlugin extends BasePlugin {
             if (!settingObj || settingObj.enableAutoBackup !== YES) return;
             if (!settingObj.webDavUrl || !settingObj.webDavUsername || !settingObj.webDavPassword) return;
             const intervalH = Math.max(1, parseInt(settingObj.autoBackupInterval, 10) || 24), lastKey = "jhs_time_autoBackup";
+            /* 224 批 B（P0）：失败退避。
+               旧行为：备份失败不写 lastKey ⇒ 每 60s 的定时器就在下一分钟整装重来一次，
+               4 个站各开一个标签页就是 4 条失败链，WebDAV 挂掉时等于持续打对方服务器（真实放大器）。
+               新行为：失败写 jhs_time_autoBackupFail + 连败计数；退避期内直接返回，不再发起请求。
+               退避时长 = min(24h, 1h × 2^(连败-1))：第 1 次失败等 1h，之后翻倍，封顶 24h（Q-7 裁定）。
+               成功即清空失败记录，退避自然解除。 */
+            /* 224 批补（用户 m01445「同步问题认真定位、妥善修改」）：
+               定时自动备份的「上次成功时刻 / 失败时刻 / 连败计数」原来三种状态全在 localStorage，
+               而 localStorage 与 navigator.locks 都按 origin 隔离 —— 设置本身是 GM 跨站共享的，
+               于是 4 个站会各开一条独立的备份链：同一份 WebDAV 在一小时内被传 4 次；
+               WebDAV 挂掉时 4 条链各自退避、各自重试（真实放大器，且状态互相看不见）。
+               现在这三个键统一走 GM（跨 origin 共享）：任一 origin 备份成功后，其余 origin
+               读到同一个 lastKey 即可跳过；失败退避也由全站共用一条，回到「一份库一次备份」。
+               GM 不可用时逐级回退 localStorage，行为与改动前完全一致（纯降级，不引入新失败面）。 */
+            const failKey = "jhs_time_autoBackupFail", failCntKey = "jhs_autoBackupFailCount";
+            let failAt = 0, failCnt = 0;
+            try {
+                failAt = Number(jvBackupStateGet(failKey) || 0) || 0;
+                failCnt = Number(jvBackupStateGet(failCntKey) || 0) || 0;
+            } catch (e) {}
+            if (failAt > 0 && failCnt > 0) {
+                const backoffMs = Math.min(24 * 36e5, 36e5 * Math.pow(2, Math.max(0, failCnt - 1)));
+                if (Date.now() - failAt < backoffMs) {
+                    try { jvProfInc("autoBackup.backoff", 1); } catch (e) {}
+                    return;
+                }
+            }
             let last = 0;
             try {
-                last = Number(window.localStorage.getItem(lastKey) || 0) || 0;
+                last = Number(jvBackupStateGet(lastKey) || 0) || 0;
             } catch (e) {}
             const now = Date.now();
             if (last && now - last < intervalH * 36e5) return;
             const runBackup = async () => {
                 const fileName = await this.backupDataByWebDav(null, !0);
-                if (fileName) try {
-                    window.localStorage.setItem(lastKey, String(now));
+                if (fileName) {
+                    try {
+                        jvBackupStateSet(lastKey, String(now));
+                        jvBackupStateRemove(failKey);
+                        jvBackupStateRemove(failCntKey);
+                    } catch (e) {}
+                    return;
+                }
+                /* 走到这里＝备份失败：记时间与连败次数，进入退避。 */
+                try {
+                    jvBackupStateSet(failKey, String(Date.now()));
+                    jvBackupStateSet(failCntKey, String(failCnt + 1));
+                    jvProfInc("autoBackup.fail", 1);
                 } catch (e) {}
             };
             if (navigator.locks && navigator.locks.request) {
@@ -20318,6 +21299,13 @@ class CoverButtonPlugin extends BasePlugin {
         `;
     }
     handle() {
+        /* V3.5.0-test.6 J-3-a（217 §2.3）：详情页不注入封面工具条。
+            事故（215 §2.3 真机）：javday 详情页同时 isDetail & isList，工具箱被灌进推荐区 12/12 张卡，
+            而该页 .videoBox-action 被站点锁死 height:20px;overflow:hidden ⇒ 下沿恒裁 4px。
+            isList 判据已同步收紧（J-3-b），这里再加一道守卫：只要此刻是详情页就整段不注入。
+            兼容性：javdb/javbus 详情页原本也不走这个分支（它们靠 .movie-list/.masonry 判列表），
+            故本守卫只对「详情页误判成列表页」的新站生效。 */
+        if (window.isDetailPage) return;
         if (window.isListPage) {
             this.addSvgBtn();
             this.bindClick().then();
@@ -20355,13 +21343,89 @@ class CoverButtonPlugin extends BasePlugin {
                     </div>
                 </div>
             </div>`;
-        $(this.getSelector().itemSelector).toArray().forEach((ele => {
+        /* V3.5.0-test.6 N-1-a（217 §4.1，用户裁定「不注入」而非「贴卡根」）：
+            插入后自证——把工具箱 append 进卡内锚点后，回读它和卡片的矩形：
+            · 工具箱宽度为 0 或落在卡片水平范围之外 ⇒ 被父级挤扁/溢出（fc2cmadb 实测标题可用宽 0）；
+            · 工具箱下沿超出卡片下沿 +1px ⇒ 被站点 height+overflow:hidden 裁掉（javday 真机恒裁 4px）。
+            两种都判定「这站塞不下」，本卡撤销注入，不再硬塞。撤销是逐卡的，同站其它卡若能塞下仍照常注入。 */
+        const jvCardFitOk = (boxEl, cardEl) => {
+            const r = boxEl.getBoundingClientRect();
+            const c = cardEl.getBoundingClientRect();
+            if (!(r.width > 0) || !(r.height > 0)) return false;
+            if (r.left < c.left - 1 || r.right > c.right + 1) return false;
+            if (r.bottom > c.bottom + 1) return false;
+            return true;
+        };
+        let jvCardSkipped = 0;
+        /* 224 批 A-3：布局测量不要每轮重做。
+           观察器每 600ms 就可能再来一轮，而本方法对每张卡都是「append → 量 rect → 塞不下就撤」，
+           撤掉的卡下一轮又被 append 一次再量 —— 这是 DB/BUS 卡顿里最贵的一类强制布局。
+           改法两条：
+             ①已判「塞不下」的卡片节点记进 WeakSet，同一节点不再重复注入/测量（布局不变则结论不变）；
+             ②若本轮参与测量的卡片全部塞不下 ⇒ 站点级封存 30s，期间整段方法直接返回（连查询都省）。
+           判据本身（jvCardFitOk）一个字没改：能塞下的卡照常注入，逐卡判定语义保留。
+          224 批补（用户 m01445「第一点尽快修改」）：封存必须能解除。
+          A-3 落地时只做了「置封存」没做「解封存」——站点级 30s 封存到期后，被判死的卡片节点
+          仍留在 WeakSet 里，而 WeakSet 全文无任何清除路径 ⇒ 一旦在窄窗口下被判「全站塞不下」，
+          把窗口拉宽工具条也永久不再出现。塞得下与否只取决于布局，而布局的唯一外因是视口宽度，
+          故给封存挂一个视口签名：签名一变（拉宽/拉窄/缩放/换分辨率）整体作废，重新试探。 */
+        const _jvFitSig = String(window.innerWidth) + "x" + String(document.documentElement ? document.documentElement.clientWidth : 0);
+        if (this._jvFitSig !== _jvFitSig) {
+            this._jvFitSig = _jvFitSig;
+            this._jvFitSealed = null;
+            if (this._jvFitSealUntil) { try { jvProfInc("addSvgBtn.sealCleared", 1); } catch (e0) {} }
+            this._jvFitSealUntil = 0;
+        }
+        const _jvFitSealed = this._jvFitSealed || (this._jvFitSealed = new WeakSet());
+        if ((this._jvFitSealUntil || 0) > Date.now()) {
+            try { jvProfInc("addSvgBtn.sealed", 1); } catch (e) {}
+            return;
+        }
+        let _jvFitTried = 0;
+        const _jvFitCards = $(this.getSelector().itemSelector).toArray();
+        /* === A-4①(b)：写入/测量/撤销三段分离 ===
+           旧写法每张卡一轮「append → getBoundingClientRect ×2 → 可能 remove」，
+           而 getBoundingClientRect 是强制同步布局：DB/BUS 一页 60 张卡就是 60 次整页重排，
+           这正是「进站先卡一下」的主因之一（223 §2 定位的第一主因，本批必须全量修掉）。
+           新写法：①先把所有卡的盒子插进去（只有写，不读）→ ②再一次性把盒子与卡片矩形读出来
+           （循环内零写，浏览器只布局一次）→ ③最后把塞不下的盒子撤掉（只有写，不读）。
+           判据 jvCardFitOk 一个字未改，改的只是「读这些矩形的时机」；
+           能塞下的卡仍然注入，塞不下的仍然撤销并记 WeakSet。 */
+        const _jvFitPending = [];
+        for (let _i = 0; _i < _jvFitCards.length; _i++) {
+            const ele = _jvFitCards[_i];
+            if (_jvFitSealed.has(ele)) continue;
             const $box2 = $(ele);
-            if ($box2.find(".jv-newsite-toolbox").length > 0) return;
+            if ($box2.find(".jv-newsite-toolbox").length > 0) continue;
             const $anchor = $box2.find(anchorSel).first();
-            if (!$anchor.length) return;
+            if (!$anchor.length) continue;
+            _jvFitPending.push(ele);
             $anchor.append(boxHtml);
-        }));
+        }
+        const _jvFitMeasured = [];
+        for (let _i = 0; _i < _jvFitPending.length; _i++) {
+            const cardEl = _jvFitPending[_i];
+            const boxEl = cardEl.querySelector(".jv-newsite-toolbox");
+            if (!boxEl) continue;
+            _jvFitTried++;
+            /* 这里连续两次读矩形、中间没有写 ⇒ 合计只触发一次同步布局。 */
+            _jvFitMeasured.push({ cardEl: cardEl, boxEl: boxEl, fits: jvCardFitOk(boxEl, cardEl) });
+        }
+        for (let _i = 0; _i < _jvFitMeasured.length; _i++) {
+            const _m = _jvFitMeasured[_i];
+            if (_m.fits) continue;
+            _m.boxEl.parentNode && _m.boxEl.parentNode.removeChild(_m.boxEl);
+            try { _jvFitSealed.add(_m.cardEl); } catch (e) {}
+            jvCardSkipped++;
+        }
+        if (jvCardSkipped > 0) {
+            jvInfo("[六态工具条] " + jvCardSkipped + " 张卡片塞不下工具条（溢出或下沿被裁），已按 N-1-a 撤销注入");
+            /* 全站皆塞不下 ⇒ 该站结构上就没有可用高度，30s 内不再试探（布局变了最多晚 30s 恢复）。 */
+            if (_jvFitTried > 0 && jvCardSkipped >= _jvFitTried) {
+                this._jvFitSealUntil = Date.now() + 3e4;
+                try { jvProfInc("addSvgBtn.siteSealed", 1); } catch (e) {}
+            }
+        }
         this.enableSvgBtn();
     }
     async addSvgBtn() {

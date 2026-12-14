@@ -1,0 +1,210 @@
+{
+  "ok": true,
+  "tab_id": 1483825459,
+  "value": {
+    "act": {
+      "display": "block",
+      "flexWrap": "nowrap",
+      "height": "20px",
+      "kids": [
+        {
+          "cls": "views",
+          "rect": [
+            125,
+            502,
+            45,
+            15
+          ],
+          "txt": "2223"
+        },
+        {
+          "cls": "likes",
+          "rect": [
+            200,
+            501,
+            24,
+            14
+          ],
+          "txt": "3"
+        },
+        {
+          "cls": "tag is-success status-tag",
+          "rect": [
+            133,
+            500,
+            59,
+            15
+          ],
+          "txt": "📥️ 已下载"
+        },
+        {
+          "cls": "tool-box jv-newsite-toolbox",
+          "rect": [
+            125,
+            515,
+            283,
+            24
+          ],
+          "txt": "🎬 已观看\n "
+        }
+      ],
+      "overflow": "hidden",
+      "padding": "0px",
+      "position": "relative",
+      "rect": [
+        125,
+        501,
+        283,
+        20
+      ]
+    },
+    "badge": {
+      "display": "inline",
+      "fontSize": "10px",
+      "marginLeft": "8px",
+      "position": "static",
+      "rect": [
+        133,
+        500,
+        59,
+        15
+      ],
+      "txt": "📥️ 已下载",
+      "whiteSpace": "normal"
+    },
+    "card": {
+      "ov": {
+        "overflow": "visible",
+        "position": "static"
+      },
+      "rect": [
+        125,
+        274,
+        283,
+        247
+      ]
+    },
+    "entryBox": {
+      "display": "inline-flex",
+      "parent": "NAV.path_bar",
+      "position": "relative",
+      "rect": [
+        0,
+        110,
+        200,
+        28
+      ]
+    },
+    "entryBtns": [
+      {
+        "rect": [
+          0,
+          110,
+          62,
+          28
+        ],
+        "txt": "设置"
+      },
+      {
+        "rect": [
+          68,
+          110,
+          64,
+          28
+        ],
+        "txt": "鉴定记录"
+      },
+      {
+        "rect": [
+          138,
+          110,
+          62,
+          28
+        ],
+        "txt": "识图"
+      }
+    ],
+    "flags": {},
+    "header": {
+      "height": "110px",
+      "overflow": "visible",
+      "position": "fixed",
+      "rect": [
+        0,
+        0,
+        1409,
+        110
+      ]
+    },
+    "listBtns": {
+      "parent": "sectionContent",
+      "rect": [
+        120,
+        160,
+        1170,
+        30
+      ]
+    },
+    "pathBar": {
+      "display": "block",
+      "height": "45px",
+      "overflow": "visible",
+      "position": "relative",
+      "rect": [
+        0,
+        65,
+        1409,
+        45
+      ]
+    },
+    "tb": {
+      "display": "flex",
+      "flexWrap": "nowrap",
+      "gap": "3px",
+      "position": "static",
+      "rect": [
+        125,
+        515,
+        283,
+        24
+      ],
+      "width": "282.5px",
+      "zIndex": "auto"
+    },
+    "tbKids": [
+      {
+        "cls": "more-tools-container handleSvg",
+        "rect": [
+          356,
+          515,
+          24,
+          24
+        ]
+      },
+      {
+        "cls": "more-tools-container copySvg",
+        "rect": [
+          383,
+          515,
+          24,
+          24
+        ]
+      }
+    ],
+    "url": "https://javday.app/",
+    "vh": 715,
+    "vw": 1424,
+    "wrap": {
+      "ov": {
+        "overflow": "hidden",
+        "position": "relative"
+      },
+      "rect": [
+        125,
+        274,
+        283,
+        159
+      ]
+    }
+  }
+}

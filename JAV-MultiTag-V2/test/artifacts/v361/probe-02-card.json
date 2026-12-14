@@ -1,0 +1,46 @@
+{
+  "ok": true,
+  "tab_id": 1483825459,
+  "value": {
+    "action": {
+      "display": "block",
+      "flexWrap": "nowrap",
+      "h": 20,
+      "overflow": "hidden",
+      "rect": [
+        125,
+        501,
+        283,
+        20
+      ]
+    },
+    "actionHTML": "<span class=\"views\"><i class=\"fa fa-play-circle\"></i><span class=\"number\">2223</span></span> <span class=\"likes\"><i class=\"fa fa-heart\"></i><span class=\"number\">3</span></span>\n            <span class=\"tag is-success status-tag\" data-jv-tag-inline=\"1\" data-tip=\"\" title=\"\" style=\"margin-right: 0; margin-left: 8px; border-radius:6px; position:static; vertical-align: middle; color:#fff !important; text-decoration:none; padding:2px 6px; font-size:10px; line-height:14px; background-color: #7bc73b !important;\">\n                📥️ 已下载\n            </span><div class=\"tool-box jv-newsite-toolbox\" style",
+    "badgeClasses": [
+      "tool-box jv-newsite-toolbox|515"
+    ],
+    "cardRect": [
+      125,
+      274,
+      283,
+      247
+    ],
+    "toolbox": {
+      "cls": "tool-box jv-newsite-toolbox",
+      "display": "flex",
+      "flexWrap": "nowrap",
+      "minWidth": "0px",
+      "overflow": "visible",
+      "position": "static",
+      "rect": [
+        125,
+        515,
+        283,
+        24
+      ],
+      "width": "282.5px"
+    },
+    "toolboxChildCount": 2,
+    "toolboxClientW": 283,
+    "toolboxScrollW": 286
+  }
+}

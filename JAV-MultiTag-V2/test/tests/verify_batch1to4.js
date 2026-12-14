@@ -141,7 +141,7 @@ ok("B3-3b 新增 adapter 只有 avbase、onejav 与 fc2cmadb",
   "轻量站一律走轻量层，避免适配器膨胀；v.anxia 已按 m01098 删除；fc2cmadb 按 V3.5.0 批C 升站");
 ok("B3-4 轻量站判定存在", /const JV_LIGHT_SITE_HOSTS = Object\.freeze\(\[/.test(T) && /const isLightSite = /.test(T),
   "A 组走独立轻量文本层，不依赖 window.__jvGetCarInfo");
-ok("B3-5 jvRescan 为轻量站早退", /if \(isLightSite\) \{[\s\S]{0,240}jvLinkifyLightPage\((?:roots)?\)/.test(T),
+ok("B3-5 jvRescan 为轻量站早退", /if \(isLightSite\) \{[\s\S]{0,240}jvLinkifyLightPage\((?:roots(?:, force)?)?\)/.test(T),
   "A 组无 getter，不进这个分支的话整个 forEach 空转，页面上一个番号都不会变链");
 before("B3-6 轻量分支在选择器遍历之前", "if (isLightSite) {", "const sel = isNewSite ? activeAdapter.selectors.itemSelector",
   "早退必须在 forEach 之前，否则等于没退");
@@ -201,7 +201,7 @@ ok("B4-14 自动备份默认关", /settingObj\.enableAutoBackup === YES\)/.test(
 ok("B4-15 调度器单例", /if \(window\.__jvAutoBackupTimer\) return/.test(T), "避免重复注册 interval");
 ok("B4-16 抢锁锁名与 TaskPlugin 不同", has('navigator.locks.request("jvAutoBackup"'),
   "复用 TaskPlugin 的锁会让三个定时任务与备份互相饿死");
-before("B4-17 时间戳只在成功后写", "if (fileName)", "localStorage.setItem(lastKey",
+before("B4-17 时间戳只在成功后写", "if (fileName)", "jvBackupStateSet(lastKey",
   "失败也写时间戳的话，一次网络抖动要等一整个间隔（默认 24h）才重试");
 // 4-3 留 3 删最早
 need("B4-18", "pruneAutoBackups", 3, "定义 + 调用点 + 探针/门引用");

@@ -1,0 +1,71 @@
+{
+  "ok": true,
+  "tab_id": 1483825459,
+  "value": {
+    "header": {
+      "rect": [
+        0,
+        0,
+        1409,
+        110
+      ],
+      "sel": "HEADER#header."
+    },
+    "headerContainer": {
+      "rect": [
+        120,
+        0,
+        1170,
+        65
+      ],
+      "sel": "DIV.header-container"
+    },
+    "menu": {
+      "just": "normal",
+      "rect": [
+        135,
+        65,
+        892,
+        45
+      ],
+      "w": "892.25px"
+    },
+    "pathBarChildren": [
+      {
+        "cls": "word_wrapper",
+        "disp": "block",
+        "rect": [
+          120,
+          65,
+          1170,
+          45
+        ],
+        "tag": "DIV"
+      },
+      {
+        "cls": "",
+        "disp": "inline-flex",
+        "rect": [
+          0,
+          110,
+          200,
+          28
+        ],
+        "tag": "DIV"
+      }
+    ],
+    "vw": 1424,
+    "wordWrapper": {
+      "cls": "word_wrapper",
+      "disp": "block",
+      "margin": "0px 119.5px",
+      "maxW": "1170px",
+      "rect": [
+        120,
+        65,
+        1170,
+        45
+      ]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+.videoBox-action > .views,
+    .videoBox-action > .likes {
+        position: static !important; left: auto !important; right: auto !important;
+        top: auto !important; bottom: auto !important;
+    }

@@ -1,0 +1,102 @@
+{
+  "ok": true,
+  "tab_id": 1483825459,
+  "value": {
+    "action": [
+      125,
+      501,
+      283,
+      20
+    ],
+    "actionCS": {
+      "h": "20px",
+      "lh": "normal",
+      "ta": "start",
+      "ws": "normal"
+    },
+    "kids": [
+      {
+        "cls": "views",
+        "disp": "block",
+        "float": "none",
+        "of": "visible",
+        "pos": "absolute",
+        "rect": [
+          125,
+          502,
+          45,
+          15
+        ],
+        "tag": "SPAN",
+        "ws": "normal"
+      },
+      {
+        "cls": "likes",
+        "disp": "block",
+        "float": "none",
+        "of": "visible",
+        "pos": "absolute",
+        "rect": [
+          200,
+          501,
+          24,
+          14
+        ],
+        "tag": "SPAN",
+        "ws": "normal"
+      },
+      {
+        "cls": "tag is-success status-tag",
+        "disp": "inline",
+        "float": "none",
+        "of": "visible",
+        "pos": "static",
+        "rect": [
+          133,
+          500,
+          59,
+          15
+        ],
+        "tag": "SPAN",
+        "ws": "normal"
+      },
+      {
+        "cls": "tool-box jv-newsite-toolbox",
+        "disp": "flex",
+        "float": "none",
+        "of": "visible",
+        "pos": "static",
+        "rect": [
+          125,
+          515,
+          283,
+          24
+        ],
+        "tag": "DIV",
+        "ws": "normal"
+      }
+    ],
+    "likesText": "3",
+    "toolboxInline": "display:flex;align-items:center;justify-content:flex-end;gap:3px;pointer-events:auto;",
+    "viewsIcon": {
+      "float": "none",
+      "pos": "static",
+      "rect": [
+        125,
+        502,
+        13,
+        15
+      ]
+    },
+    "viewsNumber": {
+      "pos": "static",
+      "rect": [
+        142,
+        502,
+        27,
+        14
+      ]
+    },
+    "viewsText": "2223"
+  }
+}
