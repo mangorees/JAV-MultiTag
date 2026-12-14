@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.6.0-test.3
+// @version 3.6.0-test.4
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -238,7 +238,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.6.0-test.3";
+    return "3.6.0-test.4";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -12220,6 +12220,20 @@ class BasePlugin {
             publishTime: publishTime
         };
     }
+    /* V3.6.0 C3（232 §4.4 批 1-A）：六态写库收敛。
+       只负责「写库」这一件事：字段由调用方给（A 侧取自 getPageInfo()，B 侧读弹窗 DOM），
+       不含 UI 收尾（showStatus / window.refresh / layer.closeAll / utils.closePage），
+       也不含性能打点——jvProfArm/jvProfRec 一律留在原方法体内，六态性能分段计时区间保持不变。
+       两套门 verify_dead_code.js 的类成员口径因此 +1（探索门另见本批常数注释）。 */
+    async jvSaveSixStatus(carNum2, url, names, publishTime, actionType) {
+        await storageManager.saveCar({
+            carNum: carNum2,
+            url: url,
+            names: names,
+            actionType: actionType,
+            publishTime: publishTime
+        });
+    }
     getActressId() {
         const match = currentHref.match(/\/actors\/([^/?]+)/);
         return match && match.length > 1 ? match[1] : null;
@@ -13935,13 +13949,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async favoriteOne() {
         try { var _jvSt0 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_FAVORITE,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_FAVORITE);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -13950,13 +13958,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async hasDownOne() {
         try { var _jvSt1 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_HAS_DOWN,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_HAS_DOWN);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -13965,13 +13967,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async hasWatchOne() {
         try { var _jvSt2 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_HAS_WATCH,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_HAS_WATCH);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -13980,13 +13976,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async noResOne() {
         try { var _jvSt3 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_NO_RES,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_NO_RES);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -13995,13 +13985,7 @@ class DetailPageButtonPlugin extends BasePlugin {
     async waitDownOne() {
         try { var _jvSt4 = jvProfArm(); } catch (e) {}
         let pageInfo = this.getPageInfo();
-        await storageManager.saveCar({
-            carNum: pageInfo.carNum,
-            url: pageInfo.url,
-            names: pageInfo.actress,
-            actionType: Status_WAIT_DOWN,
-            publishTime: pageInfo.publishTime
-        });
+        await this.jvSaveSixStatus(pageInfo.carNum, pageInfo.url, pageInfo.actress, pageInfo.publishTime, Status_WAIT_DOWN);
         this.showStatus(pageInfo.carNum).then();
         window.refresh();
         utils.closePage();
@@ -21953,26 +21937,14 @@ class Fc2By123AvPlugin extends BasePlugin {
                 $("#magnets-content").append(this.getBean("MagnetHubPlugin").createMagnetHub(keyword));
                 $("#favoriteBtn").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_FAVORITE,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_FAVORITE);
                     window.refresh();
                     layer.closeAll();
                 }));
                 $("#filterBtn").on("click", (event => {
                     utils.q(event, `是否屏蔽${carNum2}?`, (async () => {
                         const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                        await storageManager.saveCar({
-                            carNum: carNum2,
-                            url: href,
-                            names: actress,
-                            actionType: Status_FILTER,
-                            publishTime: publishTime
-                        });
+                        await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_FILTER);
                         window.refresh();
                         layer.closeAll();
                         window.location.href.includes("collection_codes?movieId") && utils.closePage();
@@ -21980,49 +21952,25 @@ class Fc2By123AvPlugin extends BasePlugin {
                 }));
                 $("#hasDownBtn").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_HAS_DOWN,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_HAS_DOWN);
                     window.refresh();
                     layer.closeAll();
                 }));
                 $("#hasWatchBtn").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_HAS_WATCH,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_HAS_WATCH);
                     window.refresh();
                     layer.closeAll();
                 }));
                 $("#waitDownBtn2").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_WAIT_DOWN,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_WAIT_DOWN);
                     window.refresh();
                     layer.closeAll();
                 }));
                 $("#noResBtn").on("click", (async event => {
                     const actress = $("#data-actress").text(), publishTime = $("#data-publishTime").text();
-                    await storageManager.saveCar({
-                        carNum: carNum2,
-                        url: href,
-                        names: actress,
-                        actionType: Status_NO_RES,
-                        publishTime: publishTime
-                    });
+                    await this.jvSaveSixStatus(carNum2, href, actress, publishTime, Status_NO_RES);
                     window.refresh();
                     layer.closeAll();
                 }));

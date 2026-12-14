@@ -97,7 +97,12 @@ const FRAMEWORK_HOOKS = Object.freeze({
 //   jvTrBindFlushHooks）；门实测 methods 430→435、unique 329→334，增量 5/5 与新增数一致。
 // V3.6.0 批 1-B：删 MagnetHubPlugin.parseSukebei（与 parseU3C3 体逐字相同，引擎表改指 parseU3C3）
 //   → methods 435→434、unique 334→333，增量 -1/-1 与删除数一致。
-const EXPECTED_METHODS = 434, EXPECTED_UNIQUE = 333;
+// V3.6.0 批 1-A（C3）：六态写库抽窄函数 BasePlugin.jvSaveSixStatus
+//   → 门实测 methods 434→435、unique 333→334，增量 +1/+1 与新增方法数一致。
+//   注意：本门读 test/src，正式门 tests/verify_dead_code.js 读 src/（未施工，仍 435/334）。
+//   两门数值此刻同为 435/334，但成因不同：正式门含 parseSukebei、不含 jvSaveSixStatus；
+//   本门不含 parseSukebei、含 jvSaveSixStatus。互不影响，不可据此把两门常数视为同一口径。
+const EXPECTED_METHODS = 435, EXPECTED_UNIQUE = 334;
 
 function scanMethods(text) {
     const lines = text.split("\n"), perName = Object.create(null), sites = Object.create(null);
