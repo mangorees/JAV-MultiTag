@@ -137,6 +137,7 @@ ok("A-20 反向自证：把 A-15 的节流条件删掉后本门必须判红",
 /* ================= 批 B：自动备份失败退避 ================= */
 console.log("=== 三、批 B：WebDAV 自动备份失败退避（失败不再每 60s 重装重试） ===");
 const cbBlock = sliceBetween("async checkAutoBackup()", "async openFileListDialog(");
+ok("232 序 0 切片非空：checkAutoBackup 块必须真的取到内容", cbBlock.length > 0 && cbBlock.indexOf("async checkAutoBackup()") === 0, "len=" + cbBlock.length);
 ok("B-1 新增失败时间与连败计数两个键",
   /jhs_time_autoBackupFail/.test(cbBlock) && /jhs_autoBackupFailCount/.test(cbBlock));
 ok("B-1b 三态已改跨站共享（224 批 C）：备份状态不再走 per-origin localStorage",
@@ -219,6 +220,7 @@ ok("B-6c 行为：跨站读到同一时间戳 / 清除后不复活 / 升级瞬�
   !!(caseB && caseB.ok), caseB ? JSON.stringify(caseB.detail) : "helper 块未取到");
 /* 批 B-2：全库序列化后置到真正上传之前（早退路径不再白付一次 JSON.stringify）。 */
 const bkBlock = sliceBetween("async backupDataByWebDav(event, isAuto)", "async openFileListDialog(");
+ok("232 序 0 切片非空：backupDataByWebDav 块必须真的取到内容", bkBlock.length > 0 && bkBlock.indexOf("async backupDataByWebDav(event, isAuto)") === 0, "len=" + bkBlock.length);
 ok("B-8 批 B-2 全库序列化已从 fileName 同行后移，且位置在 backup() 之前",
   !/, uploadContent = JSON\.stringify\(await storageManager\.exportDataSafe\(\)\)/.test(bkBlock) &&
   /const uploadContent = JSON\.stringify\(await storageManager\.exportDataSafe\(\)\);[\s\S]{0,200}?await webDavApi\.backup\(folder, fileName, uploadContent\);/.test(bkBlock));
