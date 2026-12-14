@@ -10,6 +10,18 @@
 - **记录**：`notes/V3.6/239-V3.6.0-组长-更新通道改指自有仓库记录.md`；`notes/V3.0.0/178` 已加订正段。
 - **未验**：TM 侧「检查更新」能否正常比对版本并拉到新包，**未在 Tampermonkey 实机验证**（只做了 HTTP 层 URL 可达性校验）。
 
+## 2026-12-14 — 历史清洗（用户 m02660 授权；版本号维持 3.6.0 不变）
+
+> 用户 m02660「同意你进行清理。同时将修改后的脚本提交git自以及push。版本号维持不变。」—— 清理对象＝r2 转公开时清点出的历史敏感串（1 个上游 Google API key + 4 个邮箱），**不动版本号**、不动 `src` 功能代码。
+
+- **前置备份**：`git bundle create _work/_backup_before_scrub.bundle --all` → 43,807,042 字节，`git bundle verify` → `is okay`。重写前侦察 `stars=0 forks=0 watchers=0`、远端仅 1 分支 + tag `v3.6.0`，判断无他人 fork 依赖。
+- **手段**：`python -m pip install git-filter-repo`（`--version a40bce548d2c`）→ `git filter-repo --replace-text` 两步：① 完整上游 key + 4 个邮箱 → `[REDACTED-UPSTREAM-API-KEY]` / `[REDACTED-EMAIL]`；② 我先前写的 key 缩写 `<上游key已移除>` 漏网，补第二遍。
+- **验证（可复现）**：`KEY_HITS=0`（`git grep -l <全key> $(git rev-list --all)`）、`ABBREV_HITS=0`、`EMAIL_HITS=0`（4 个邮箱全无）、`git grep -c REDACTED HEAD` 命中 10 文件。
+- **`src` 零污染**：清洗后仍是 **24,240 行 / 1,551,776 字节 / sha256 `1F9D2693…74FC9`**，与清洗前逐字节相同。`node --check` EXIT=0。
+- **代价**：全部 commit SHA 变更（HEAD `075bd15` → `e5241f4`），tag `v3.6.0` 由 `98959a6` 改指 `84d0834`；`origin` 由 filter-repo 移除后手动加回。提交身份本就是 `mangorees@users.noreply.github.com`，未改 author；commit message 内敏感串 `MSG_SECRETS=0`。
+- **门（清洗后复跑）**：`gates=46 PASS=2115 FAIL=0 WARN=2 TIMEOUT=0 exit!=0=0`、`SHA_SAME=True`、`GUARD_RESULT=CLEAN` / `CLEAN: 0 roots / 0 dirs`。调用须用 `pwsh` 7.7.1，`powershell` 5.1 会误判脚本首行 UTF-8 注释为语法错误。
+- **有意未清**：`_参考资料/` 609 个抓站 HTML 仍在仓库内（文件名即作品标题），属内容非凭据，移出需另一次授权。
+
 ## 2026-12-14 — 3.6.0 正式版：test 线 3.6.0-test.4 并入（232 方案代码精简 C0~C3 全落：5-A / 1-B / 3-① / P-1 / 7-A / 1-A）
 
 > 本条是**正式版发布**（用户 m03164「Q1：发布正式版」）。正式版 `src/` 由探索主线 `test/src`（`3.6.0-test.4`）整份并入，**只改两处版本号**，其余逐字节相同（`git diff --no-index --numstat test/src src` = **2/2**）：`src:4` `// @version 3.6.0`、`src:241` `jvProfVersion()` 兜底 `return "3.6.0";`。版本号出处＝用户 m00013 指定 `3.6.0`（与 232 方案的 3.5.1 口径冲突，留痕见 `notes/V3.6/233`）。施工记录见 `notes/V3.6/233`，u3c3 注入 0 定因与门维修见 `notes/V3.6/235`，本条发布记录见 `notes/V3.6/236`。
