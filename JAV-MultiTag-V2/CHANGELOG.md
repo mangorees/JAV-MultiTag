@@ -21,6 +21,8 @@
 - **代价**：全部 commit SHA 变更（HEAD `075bd15` → `e5241f4`），tag `v3.6.0` 由 `98959a6` 改指 `84d0834`；`origin` 由 filter-repo 移除后手动加回。提交身份本就是 `mangorees@users.noreply.github.com`，未改 author；commit message 内敏感串 `MSG_SECRETS=0`。
 - **门（清洗后复跑）**：`gates=46 PASS=2115 FAIL=0 WARN=2 TIMEOUT=0 exit!=0=0`、`SHA_SAME=True`、`GUARD_RESULT=CLEAN` / `CLEAN: 0 roots / 0 dirs`。调用须用 `pwsh` 7.7.1，`powershell` 5.1 会误判脚本首行 UTF-8 注释为语法错误。
 - **有意未清**：`_参考资料/` 609 个抓站 HTML 仍在仓库内（文件名即作品标题），属内容非凭据，移出需另一次授权。
+- **推送**：`git push --force origin main` → `+ 075bd15...9c0f2a1`；`git push --force origin refs/tags/v3.6.0` → `+ 98959a6...84d0834`。`git ls-remote origin "refs/*"` 只剩 `main`=`9c0f2a1`、`v3.6.0`=`84d0834`。Release 附件未受影响：`meta.js` HTTP 200 / 17,229 / sha `4926739B…`，`user.js` HTTP 200 / 1,551,776 / sha `1F9D2693…`。
+- **残留（如实登记，未宣称彻底清除）**：GitHub 在 force-push 后不立即回收旧对象，`gh api repos/.../commits/075bd15…` 与 `contents/CHANGELOG.md?ref=075bd15…` 仍返回含明文的旧版；`git clone`/网页导航已不可达（refs 全重指），彻底回收需 GitHub 支持工单 GC 或删库重建，二者均需另给授权。
 
 ## 2026-12-14 — 3.6.0 正式版：test 线 3.6.0-test.4 并入（232 方案代码精简 C0~C3 全落：5-A / 1-B / 3-① / P-1 / 7-A / 1-A）
 
