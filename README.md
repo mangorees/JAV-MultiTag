@@ -56,9 +56,9 @@
 
 | 项目 | 作者 / 出处 | 本项目借鉴了什么 |
 | --- | --- | --- |
-| **JAV-JHS** | · [Greasy Fork 558525](https://greasyfork.org/scripts/558525)<br>· 更上游维护仓库：[Teamper/JHS](https://github.com/Teamper/JHS) | **整个基地骨骼**。`src/` 为其原文的逐字节副本；四态标记、收藏/屏蔽/已下载、屏蔽标签与演员、同步收藏演员、新作检测、云盘备份、字幕搜索、免 VIP 查看热播/Top250/评论等能力均继承自它。 |
+| **JAV-JHS** | [Greasy Fork 558525](https://greasyfork.org/scripts/558525)<br>更上游维护仓库：[Teamper/JHS](https://github.com/Teamper/JHS) | **整个基地骨骼**。`src/` 为其原文的逐字节副本；四态标记、收藏/屏蔽/已下载、屏蔽标签与演员、同步收藏演员、新作检测、云盘备份、字幕搜索、免 VIP 查看热播/Top250/评论等能力均继承自它。 |
 | **Jellyfin番号过滤** | Squirtle · [Greasy Fork 496476](https://greasyfork.org/scripts/496476) | 番号链接化与三色胶囊形态、绿菱形 EMBY 图标、双击 EE 的显示效果、115 目录查重思路、Emby/Jellyfin 查重接口用法。 |
-| **javdb 重排序** | · [Greasy Fork 453085](https://greasyfork.org/scripts/453085) | 列表页「抓取后续页 → 按评分人数降序 → 回填首屏 100 条」的重排范式（本项目把原硬编码的 6 个参数全部做成了设置项）。 |
+| **javdb 重排序** | [Greasy Fork 453085](https://greasyfork.org/scripts/453085) | 列表页「抓取后续页 → 按评分人数降序 → 回填首屏 100 条」的重排范式（本项目把原硬编码的 6 个参数全部做成了设置项）。 |
 | **Sukebei JAV Enhancer** | Grok + [rees](https://github.com/reesgogo) | Sukebei 站点的完整番号识别、发行日期查询与缓存、三列复制。 |
 | **FC2PPVDB Enhanced Edition** | Icarusle · [Greasy Fork 581352](https://greasyfork.org/zh-CN/scripts/581352) | 封面防盗链换源与 Referer 绕过、磁力多级回退、`fd2ppv.cc` / `fc2db.net` 的站点适配器与选择器、双 WebDAV 备份形态。 |
 
