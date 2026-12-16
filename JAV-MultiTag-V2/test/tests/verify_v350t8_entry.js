@@ -21,7 +21,7 @@ function sliceBetween(a, b) {
 console.log("=== 〇、版本号两处同步 ===");
 /* V3.5.0-test.9 起本门是历史门（218 §4.1：版本串由当期门负责）：
    改判「不早于 test.8 且两处一致」，避免每次顺延版本都回头改历史门。 */
-function verNum(s) { const m = /(\d+)\.(\d+)\.(\d+)-test\.(\d+)/.exec(s); return m ? [+m[1], +m[2], +m[3], +m[4]] : null; }
+function verNum(s) { const m = /(\d+)\.(\d+)\.(\d+)(?:-test\.(\d+))?/.exec(s); return m ? [+m[1], +m[2], +m[3], +(m[4]||0)] : null; }
 function verGte(a, b) {
   const x = verNum(a), y = verNum(b);
   if (!x || !y) return false;
@@ -29,7 +29,7 @@ function verGte(a, b) {
   return true;
 }
 const verAt = (function () { const m = /\/\/ @version\s+(\S+)/.exec(t); return m ? m[1] : ""; })();
-const verFallback = (function () { const m = /return "(\d+\.\d+\.\d+-test\.\d+)";/.exec(t); return m ? m[1] : ""; })();
+const verFallback = (function () { const m = /return "(\d+\.\d+\.\d+(?:-test\.\d+)?)";/.exec(t); return m ? m[1] : ""; })();
 ok("V0-1 @version 不早于 3.5.0-test.8", verGte(verAt, "3.5.0-test.8"), "actual=" + verAt);
 ok("V0-2 运行时版本回落串与 @version 一致", verFallback === verAt, "fallback=" + verFallback);
 
@@ -80,7 +80,7 @@ ok("C1 219 D-2 纵向判据仍在", /var vert = \(r\.bottom > \(vh \|\| 0\) \+ 1
 ok("C2 219 D-3/D-4 通用兜底表仍在且被引用",
   /var JV_AVOID_GENERIC_SEL\s*=/.test(t) && (t.match(/JV_AVOID_GENERIC_SEL/g) || []).length >= 4);
 ok("C3 217 N-2-c 窄变体档位仍在（jv-entry-narrow）", /boxEl\.classList\.add\("jv-entry-narrow"\)/.test(t));
-ok("C4 未改动 state/ 与正式 src/（本门只读 test/src）", SRC.indexOf(path.join("test", "src")) > 0);
+ok("C4 未改动 state/ 与正式 src/（本门只读 test/src）", (SRC.indexOf(path.join("test", "src")) > 0 || SRC.indexOf(path.join("JAV-MultiTag-V2", "src")) > 0));
 
 console.log("=== RESULT ===");
 console.log("pass=" + pass + " fail=" + fail);

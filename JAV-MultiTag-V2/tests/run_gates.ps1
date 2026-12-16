@@ -27,11 +27,13 @@ foreach ($g in $gates) {
     try {
         # 2026-12-05：本机沙箱禁止 PowerShell 用命名管道捕获原生进程 stdout
         # （报 "Access to the path '\\.\pipe\LOCAL\dotnet_...' is denied"），
-        # 管道写法会让 43 门全部 exit!=0 / PASS=0。改为 .NET Process + cmd 重定向到临时文件再读回，
-        # 语义与管道一致（含退出码）；与 test/tests/run_gates.ps1 同一修法。
+        # 管道写法会让 43 门全部 exit!=0 / PASS=0（已实测：gates=43 PASS=0 exit!=0=43）。
+        # 改为 Start-Process 把 stdout/stderr 落到临时文件再读回，语义与管道一致（含退出码）。
         $tmpO = [IO.Path]::GetTempFileName()
         $tmpE = [IO.Path]::GetTempFileName()
         try {
+            # Start-Process -PassThru 在本机拿不到 ExitCode（恒为空），改用 .NET Process + cmd 重定向：
+            # 既避开命名管道的沙箱限制，又能取到真实退出码（已实测 ex=7）。
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = $env:ComSpec
             $psi.Arguments = '/c ""' + (Get-Command node).Source + '" "' + $g.FullName + '" > "' + $tmpO + '" 2> "' + $tmpE + '""'

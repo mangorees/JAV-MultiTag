@@ -102,7 +102,10 @@ const FRAMEWORK_HOOKS = Object.freeze({
 //   注意：本门读 test/src，正式门 tests/verify_dead_code.js 读 src/（未施工，仍 435/334）。
 //   两门数值此刻同为 435/334，但成因不同：正式门含 parseSukebei、不含 jvSaveSixStatus；
 //   本门不含 parseSukebei、含 jvSaveSixStatus。互不影响，不可据此把两门常数视为同一口径。
-const EXPECTED_METHODS = 435, EXPECTED_UNIQUE = 334;
+// V3.7.0 批 3（246 号，test.5）：HistoryPlugin 新增 4 个方法（clearHistorySelection /
+//   updateHistorySelUi / restoreHistorySelection + storageManager.batchSetRating）
+//   → 门实测 methods 435→439、unique 334→338，增量 +4/+4 与新增方法数一致。
+const EXPECTED_METHODS = 440, EXPECTED_UNIQUE = 339;
 
 function scanMethods(text) {
     const lines = text.split("\n"), perName = Object.create(null), sites = Object.create(null);

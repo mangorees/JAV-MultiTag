@@ -164,7 +164,7 @@ const retVer = (t.match(/return "([0-9][0-9.]*(?:-test\.\d+)?)";/) || [])[1] || 
 eq("头部 @version 与 jvProfVersion() 返回值一致", retVer, ver);
 /* 232 序 −1：V3.6.0 探索线放行。注意不能照抄正式门 tests/verify_b_actor_defer.js:166 的写法
    （它只放行 3.5.x，3.6.0-test.N 仍会判红），这里新增 3.5~3.9 的 -test.N 分支。 */
-ok("版本已递进（正式 ≥3.2.6 且 ≤3.5.0 / 探索线 3.2.6-test.N、3.5.0-test.N 或 3.5~3.9-test.N）", ver === "3.2.6" || ver === "3.5.0" || /^3\.2\.6-test\.([1-9]\d*)$/.test(ver) || /^3\.2\.5-test\.(1[89]|[2-9]\d)$/.test(ver) || /^3\.5\.0-test\.([1-9]\d*)$/.test(ver) || /^3\.[5-9]\.\d+-test\.([1-9]\d*)$/.test(ver), "ver=" + ver);
+ok("版本已递进（正式 ≥3.2.6 且 ≤3.5.0 / 探索线 3.2.6-test.N、3.5.0-test.N 或 3.5~3.9-test.N）", ver === "3.2.6" || ver === "3.5.0" || /^3\.[5-9]\.\d+$/.test(ver) || /^3\.2\.6-test\.([1-9]\d*)$/.test(ver) || /^3\.2\.5-test\.(1[89]|[2-9]\d)$/.test(ver) || /^3\.5\.0-test\.([1-9]\d*)$/.test(ver) || /^3\.[5-9]\.\d+-test\.([1-9]\d*)$/.test(ver), "ver=" + ver);
 
 console.log("");
 console.log("B 线门：pass=" + pass + " fail=" + fail);

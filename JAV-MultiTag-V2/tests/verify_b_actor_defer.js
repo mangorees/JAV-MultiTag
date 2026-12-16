@@ -15,7 +15,8 @@ const t = fs.readFileSync(src, "utf8");
 let pass = 0, fail = 0;
 function ok(name, cond, extra) { if (cond) pass++; else { fail++; console.log("  FAIL  " + name + (extra ? "  " + extra : "")); } }
 function eq(name, got, want) { const g = JSON.stringify(got), w = JSON.stringify(want); ok(name, g === w, g === w ? "" : "got=" + g + " want=" + w); }
-function sliceBetween(a, b) { const i = t.indexOf(a); if (i < 0) return ""; const j = t.indexOf(b, i + a.length); return j < 0 ? t.slice(i) : t.slice(i, j); }
+/* 232 序 0：起始锚点取不到时原先静默返回 ""，会让后续正则全部假绿。改为直接抛错（与其它 18 道门一致）。 */
+function sliceBetween(a, b) { const i = t.indexOf(a); if (i < 0) throw new Error("slice start not found: " + a); const j = t.indexOf(b, i + a.length); return j < 0 ? t.slice(i) : t.slice(i, j); }
 
 /* ---------- 1. 纯函数 jvActorMapsFrom 已定义且位置正确 ---------- */
 console.log("=== 一、演员映射纯函数 ===");
@@ -25,6 +26,7 @@ ok("定义在 jvBuildStatusSnapshot 之前（模块级、与建集同区）",
 ok("filterMovieList 内已无内联的 blacklistCarList.reduce 构造",
    t.indexOf("blacklistCarList.reduce") < 0);
 const fmBody = sliceBetween("async filterMovieList(movieList) {", "async doFilter() {") || sliceBetween("async filterMovieList(movieList) {", "_paintStatusTag($box2");
+ok("232 序 0 切片非空：filterMovieList 块必须真的取到内容", fmBody.length > 0 && fmBody.indexOf("async filterMovieList(movieList) {") === 0, "len=" + fmBody.length);
 ok("filterMovieList 内改调 jvActorMapsFrom", /const _jvActorMaps = jvActorMapsFrom\(blacklist, _jvBclList \|\| \[\]\)/.test(fmBody));
 
 /* ---------- 2. 首轮 Promise.all 只剩 5 路 ---------- */
@@ -160,13 +162,9 @@ console.log("=== 七、版本 ===");
 const ver = (t.match(/\/\/ @version\s+([0-9][^\s]*)/) || [])[1] || "";
 const retVer = (t.match(/return "([0-9][0-9.]*(?:-test\.\d+)?)";/) || [])[1] || "";
 eq("头部 @version 与 jvProfVersion() 返回值一致", retVer, ver);
-/* V3.5.1 发版（用户 m05715）：正式线递增到 3.5.1，本门原上界锁死 3.5.0 会误判。
-   本门锁的语义是「版本已递进且不倒退」，故把正式线上界放宽到 3.5.x，
-   探索线口径（3.2.6-test.N / 3.5.0-test.N）原样保留。 */
-/* V3.6.0（用户 m02945「同意施工」授权全面维修）：正式线即将递增到 3.6.0，本门原上界只到 3.5.x
-   会把「版本已递进」误判成红。口径仍是「不倒退」，故把正式线上界从 3.5.x 放宽到 3.5.x~3.6.x，
-   探索线口径原样保留。放宽后本门对当前 src（3.5.1）仍为绿，改动只在 bump 之后才生效。 */
-ok("版本已递进（正式 3.2.6 或 3.5.x~3.6.x / 探索线 3.2.6-test.N 或 3.5.0-test.N）", ver === "3.2.6" || /^3\.[56]\.\d+$/.test(ver) || /^3\.2\.6-test\.([1-9]\d*)$/.test(ver) || /^3\.2\.5-test\.(1[89]|[2-9]\d)$/.test(ver) || /^3\.5\.0-test\.([1-9]\d*)$/.test(ver), "ver=" + ver);
+/* 232 序 −1：V3.6.0 探索线放行。注意不能照抄正式门 tests/verify_b_actor_defer.js:166 的写法
+   （它只放行 3.5.x，3.6.0-test.N 仍会判红），这里新增 3.5~3.9 的 -test.N 分支。 */
+ok("版本已递进（正式 ≥3.2.6 且 ≤3.5.0 / 探索线 3.2.6-test.N、3.5.0-test.N 或 3.5~3.9-test.N）", ver === "3.2.6" || ver === "3.5.0" || /^3\.[5-9]\.\d+$/.test(ver) || /^3\.2\.6-test\.([1-9]\d*)$/.test(ver) || /^3\.2\.5-test\.(1[89]|[2-9]\d)$/.test(ver) || /^3\.5\.0-test\.([1-9]\d*)$/.test(ver) || /^3\.[5-9]\.\d+-test\.([1-9]\d*)$/.test(ver), "ver=" + ver);
 
 console.log("");
 console.log("B 线门：pass=" + pass + " fail=" + fail);

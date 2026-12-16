@@ -35,7 +35,7 @@ function hasDeviceCoord(css) {
    V3.5.0-test.7（219）起：版本号两处断言改为「不早于 test.6」，具体版本由当期门负责，
    否则每次顺延版本都要改历史门（218 §4.1 已定：历史门只测自己那批的设计，不锁全局版本串）。 */
 console.log("=== 〇、版本号两处同步（217 §5.1） ===");
-function verNum(s) { const m = /(\d+)\.(\d+)\.(\d+)-test\.(\d+)/.exec(s); return m ? [+m[1], +m[2], +m[3], +m[4]] : null; }
+function verNum(s) { const m = /(\d+)\.(\d+)\.(\d+)(?:-test\.(\d+))?/.exec(s); return m ? [+m[1], +m[2], +m[3], +(m[4]||0)] : null; }
 function verGte(a, b) {
   const x = verNum(a), y = verNum(b);
   if (!x || !y) return false;
@@ -43,7 +43,7 @@ function verGte(a, b) {
   return true;
 }
 const verAt = (function () { const m = /\/\/ @version\s+(\S+)/.exec(t); return m ? m[1] : ""; })();
-const verFallback = (function () { const m = /return "(\d+\.\d+\.\d+-test\.\d+)";/.exec(t); return m ? m[1] : ""; })();
+const verFallback = (function () { const m = /return "(\d+\.\d+\.\d+(?:-test\.\d+)?)";/.exec(t); return m ? m[1] : ""; })();
 ok("V0-1 @version 不早于 3.5.0-test.6（本门交付时的版本）",
   verGte(verAt, "3.5.0-test.6"), "actual=" + verAt);
 ok("V0-2 运行时 getVersion 回落串与 @version 一致（防两处不一致）",

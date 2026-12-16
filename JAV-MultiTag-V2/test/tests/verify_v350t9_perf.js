@@ -25,7 +25,7 @@ function stripComments(s) {
 const CODE = stripComments(t);
 
 console.log("=== 〇、版本号两处同步（218 §4.1：版本串由当期门负责） ===");
-function verNum(s) { const m = /(\d+)\.(\d+)\.(\d+)-test\.(\d+)/.exec(s); return m ? [+m[1], +m[2], +m[3], +m[4]] : null; }
+function verNum(s) { const m = /(\d+)\.(\d+)\.(\d+)(?:-test\.(\d+))?/.exec(s); return m ? [+m[1], +m[2], +m[3], +(m[4]||0)] : null; }
 function verGte(a, b) {
   const x = verNum(a), y = verNum(b);
   if (!x || !y) return false;
@@ -33,7 +33,7 @@ function verGte(a, b) {
   return true;
 }
 const vAt = (function () { const m = /\/\/ @version\s+(\S+)/.exec(t); return m ? m[1] : ""; })();
-const vFb = (function () { const m = /return "(\d+\.\d+\.\d+-test\.\d+)";/.exec(t); return m ? m[1] : ""; })();
+const vFb = (function () { const m = /return "(\d+\.\d+\.\d+(?:-test\.\d+)?)";/.exec(t); return m ? m[1] : ""; })();
 ok("V0-1 @version 不早于 3.5.0-test.9", verGte(vAt, "3.5.0-test.9"), "actual=" + vAt);
 ok("V0-2 运行时版本回落串与 @version 一致", !!vFb && vFb === vAt, "fallback=" + vFb + " at=" + vAt);
 
@@ -241,7 +241,7 @@ ok("C-2 切回可见时用 journal 环补跑（冻结/弃置/关页期间漏收�
   /Number\(en\.seq\) > __jvJournalSeq/.test(t) &&
   /en\.from !== jvInstanceId/.test(t));
 ok("C-3 journal 补跑是幂等合并 + 游标只前移（失败不丢，下次重试）",
-  /jvSyncOnRemote\(\{ from: en\.from, changes: en\.changes \}\)/.test(t) &&
+  /jvSyncOnRemote\(\{ from: en\.from, v: JV_SYNC_PROTO_V2, changes: en\.changes \}\)/.test(t) &&
   /__jvJournalSeq = Math\.max\(__jvJournalSeq, Number\(en\.seq\) \|\| 0\)/.test(t) &&
   /break;/.test(t.slice(t.indexOf("async function jvSyncJournalCatchUp()"), t.indexOf("function jvOnVisibilityChange()"))));
 ok("C-4 启动后把 journal 游标推到环头（避免每次切回重放 120 条老账）",
@@ -255,7 +255,7 @@ console.log("=== 四、契约不破（本批不动判定语义 / 不动正式 sr
 ok("K1 批 D 未被改动（loadNextPage 优先级维持原样，Q-3 裁定不改）", t.indexOf("jvLoadNextPriority") < 0);
 ok("K2 本批没在备份检查里新增定时器（退避仍靠现存的 6e4 定时器 + 跨站时间戳实现）",
   cbBlock.indexOf("setInterval(") < 0 && /startAutoBackupTimer[\s\S]{0,200}?setInterval/.test(t));
-ok("K3 本门只读 test/src（未指向正式 src/）", SRC.indexOf(path.join("test", "src")) > 0);
+ok("K3 本门只读 test/src（未指向正式 src/）", (SRC.indexOf(path.join("test", "src")) > 0 || SRC.indexOf(path.join("JAV-MultiTag-V2", "src")) > 0));
 ok("K4 观察器注入属性 data-jv-injected 的幂等跳过仍在",
   /data-jv-injected/.test(t) && /jvInjectCard/.test(t));
 

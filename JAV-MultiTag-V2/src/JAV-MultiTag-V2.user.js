@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.6.0
+// @version 3.7.0
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -146,7 +146,7 @@ function jvProfNewStats() {
            这两个键落在这里之前根本不存在 ⇒ 计数器静默为 0，224 §6 T-1 的「静置 10s skipSameSig ≥ 1」
            在真机上永远读不到数。补槽即可，判定逻辑一字未改。
            同理 autoBackup.backoff / autoBackup.fail 此前也无槽，一并补齐。 */
-        doFilter: { total: 0, rounds: 0, framework: 0, skipSameSig: 0, skipNonList: 0 },
+        doFilter: { total: 0, rounds: 0, framework: 0, skipSameSig: 0, skipNonList: 0, singleFlightSkip: 0 },
         autoBackup: { backoff: 0, fail: 0 },
         /* 3.0.0-test.8 / B1：6 个状态 Set 跨轮缓存命中统计（setsHit/setsMiss 与 reduceSets 同轮对账，
            命中时 reduceSets 应为 0ms —— 两者不自洽说明缓存键或失效链有问题）。 */
@@ -241,7 +241,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) {}
-    return "3.6.0";
+    return "3.7.0";
 }
 /* 分段聚合（启动链/doFilter/逐卡/EMBY/高度整理/刷新延迟）→ 人可读文本。 */
 function jvProfSegText() {
@@ -355,6 +355,326 @@ function jvProfExport() {
         return text;
     } catch (e) { return "EXPORT_ERR: " + e; }
 }
+/* V3.7.0 批4 G-03：一键体检快照（四元头 + 各路径 p50/p95 + 单飞命中率 + 节流跳过数）。
+   数字取自与「导出耗时」同源的合并记录集；预算类结论只能真机实测，静态层不编造数字。 */
+function jvDiagPct(sorted, q) {
+    if (!sorted.length) return 0;
+    const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1));
+    return sorted[idx];
+}
+function jvDiagSnapshotText() {
+    try {
+        const out = [], all = jvProfAllRecords();
+        out.push("# JAV-MultiTag 体检快照 " + jvProfNowText());
+        out.push("# 版本: " + jvProfVersion() + "  开发模式: " + (jvProfDevOn() ? "开" : "关") + "  跨标签: " + (jvProfGmAvail() ? "已合并" : "GM 不可用，仅本页") + "  记录数: " + all.length);
+        const groups = {};
+        for (let i = 0; i < all.length; i++) {
+            const r = all[i];
+            if (!r || !r.fn) continue;
+            (groups[r.fn] || (groups[r.fn] = [])).push(+r.ms || 0);
+        }
+        out.push("");
+        out.push("## 耗时路径 p50 / p95 (ms)");
+        out.push(jvProfPad("路径", 30) + jvProfPadL("n", 6) + jvProfPadL("p50", 10) + jvProfPadL("p95", 10));
+        const fns = Object.keys(groups).sort();
+        if (!fns.length) out.push("(空：尚无耗时记录)");
+        for (let i = 0; i < fns.length; i++) {
+            const f = fns[i], a = groups[f].slice().sort((x, y) => x - y);
+            out.push(jvProfPad(f, 30) + jvProfPadL(a.length, 6) + jvProfPadL(jvDiagPct(a, 0.5), 10) + jvProfPadL(jvDiagPct(a, 0.95), 10));
+        }
+        const p = window.__jvProf || {}, df = p.doFilter || {}, sk = +df.singleFlightSkip || 0, tot = +df.total || 0;
+        out.push("");
+        out.push("## 计数");
+        out.push("doFilter: 轮次=" + tot + " 并发跳过(单飞)=" + sk + " 同签名跳过=" + (+df.skipSameSig || 0) + " 非列表跳过=" + (+df.skipNonList || 0));
+        out.push("单飞命中率: " + ((sk + tot) > 0 ? (Math.round(sk * 1000 / (sk + tot)) / 10) + "%" : "无样本") + "  (" + sk + "/" + (sk + tot) + ")");
+        const fm = p.filterMovieList || {}, tc = p.trCache || {}, ct = p.crossTab || {};
+        out.push("filterMovieList: 轮次=" + (+fm.rounds || 0) + " setsHit=" + (+fm.setsHit || 0) + " setsMiss=" + (+fm.setsMiss || 0) + " embyCheck=" + (+fm.embyCheck || 0) + " embyN=" + (+fm.embyN || 0));
+        out.push("trCache: hit=" + (+tc.hit || 0) + " miss=" + (+tc.miss || 0));
+        out.push("crossTab: flushes=" + (+ct.flushes || 0) + " fails=" + (+ct.fails || 0) + " retries=" + (+ct.retries || 0));
+        return out.join("\n");
+    } catch (e) { return "DIAG_ERR: " + e; }
+}
+function jvDiagDownload() {
+    try {
+        const text = jvDiagSnapshotText();
+        const name = "JAV-MultiTag-体检快照-" + jvProfNowCompact() + ".txt";
+        let ok = false;
+        try {
+            const u = window.utils;
+            if (u && typeof u.download === "function") { u.download(text, name); ok = true; }
+        } catch (e) {}
+        if (!ok) {
+            try {
+                const blob = new Blob([ text ], { type: "text/plain;charset=utf-8" });
+                const url = URL.createObjectURL(blob), a = document.createElement("a");
+                a.href = url; a.download = name;
+                document.body.appendChild(a); a.click();
+                setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {} }, 100);
+                ok = true;
+            } catch (e) {}
+        }
+        jvProfNotify(ok ? ("已导出 " + name) : "体检快照导出失败");
+        return ok;
+    } catch (e) { return false; }
+}
+/* === V3.7.0 批5（test.7）本地数据与诊断组合 ===
+   G-04 数据体检 / 恢复点 / 分范围恢复 · G-02 最小版操作意图日志 · A-12 统计看板 · A-15 插件级独立开关 · G-06 屏蔽归因。
+   全部为本地能力：不发任何站点请求。恢复点只放本页内存（window.__jvRestorePoint），下载时走浏览器下载，
+   不写 forage，因此不会混进 exportData 的全键导出。 */
+const JV_OPLOG_KEY = "jv_oplog_v1";
+const JV_OPLOG_MAX = 200;
+const JV_STATUS_VALID = ["", "filter", "favorite", "hasDown", "hasWatch", "noRes", "waitDown"];
+const JV_STATUS_LABELS = { "": "无状态", filter: "已屏蔽", favorite: "已收藏", hasDown: "已下载", hasWatch: "已观看", noRes: "暂无资源", waitDown: "待下载" };
+const JV_RESTORE_SCOPES = {
+    records: { label: "观影记录", keys: ["car_list"] },
+    rules: { label: "筛选规则", keys: ["filter_keyword_title", "filter_keyword_review", "code_filter_rule_list"] },
+    blacklist: { label: "黑名单", keys: ["blacklist", "blacklist_car_list"] },
+    actors: { label: "收藏演员", keys: ["favorite_actresses", "highlighted_tags"] },
+    setting: { label: "系统配置", keys: ["setting"] }
+};
+function jvOpLogRead() {
+    try { const raw = localStorage.getItem(JV_OPLOG_KEY), a = raw ? JSON.parse(raw) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function jvOpLogAdd(op, code, extra) {
+    try {
+        const a = jvOpLogRead();
+        a.push(Object.assign({ t: Date.now(), op: String(op || ""), code: String(code || "") }, extra || {}));
+        while (a.length > JV_OPLOG_MAX) a.shift();
+        localStorage.setItem(JV_OPLOG_KEY, JSON.stringify(a));
+    } catch (e) {}
+}
+function jvOpLogDays(days, nowTs) {
+    const a = jvOpLogRead(), end = nowTs || Date.now(), from = end - days * 86400000;
+    return a.filter(function (r) { return r && +r.t >= from && +r.t <= end; });
+}
+function jvOpLogCount(rows) {
+    const c = {};
+    (rows || []).forEach(function (r) { const k = String((r && r.op) || "?"); c[k] = (c[k] || 0) + 1; });
+    return c;
+}
+function jvPluginDisabledSet(sv) {
+    const out = {}, raw = (sv && sv.disabledPlugins != null) ? String(sv.disabledPlugins) : "";
+    raw.split(/[\s,，;；]+/).forEach(function (n) { const k = n.trim(); if (k) out[k] = true; });
+    return out;
+}
+function jvHealthCheck(carList) {
+    const list = Array.isArray(carList) ? carList : [], seen = {}, dupList = [], badList = [], statusCounts = {};
+    let duplicates = 0, missingCode = 0, badStatus = 0, missingUrl = 0;
+    JV_STATUS_VALID.forEach(function (s) { statusCounts[s] = 0; });
+    for (let i = 0; i < list.length; i++) {
+        const r = list[i];
+        if (!r || "object" != typeof r) { missingCode++; continue; }
+        const code = String(r.carNum == null ? "" : r.carNum).trim();
+        if (!code) missingCode++;
+        else {
+            const k = code.toUpperCase();
+            if (seen[k]) { duplicates++; if (dupList.length < 10) dupList.push(code); } else seen[k] = true;
+        }
+        const st = r.status == null ? "" : String(r.status);
+        if (JV_STATUS_VALID.indexOf(st) < 0) { badStatus++; if (badList.length < 10) badList.push((code || "(空番号)") + "=" + st); }
+        else statusCounts[st] = (statusCounts[st] || 0) + 1;
+        if (!r.url) missingUrl++;
+    }
+    const issues = duplicates + missingCode + badStatus + missingUrl;
+    return { total: list.length, duplicates: duplicates, missingCode: missingCode, badStatus: badStatus, missingUrl: missingUrl, statusCounts: statusCounts, dupList: dupList, badList: badList, issues: issues, at: Date.now() };
+}
+function jvHealthText(r) {
+    if (!r) return "";
+    const out = ["# 数据体检 " + utils.getNowStr(), "记录总数=" + r.total + "  重复番号=" + r.duplicates + "  空番号=" + r.missingCode + "  空URL=" + r.missingUrl + "  非法状态=" + r.badStatus];
+    out.push("状态分布: " + JV_STATUS_VALID.map(function (s) { return (JV_STATUS_LABELS[s] || s) + "=" + ((r.statusCounts && r.statusCounts[s]) || 0); }).join("  "));
+    if (r.dupList.length) out.push("重复样例: " + r.dupList.join(", "));
+    if (r.badList.length) out.push("非法状态样例: " + r.badList.join(", "));
+    out.push(r.issues ? ("结论: 发现 " + r.issues + " 项异常（体检只读，未改动数据）") : "结论: 通过（未发现异常）");
+    return out.join("\n");
+}
+function jvStatsCompute(carList, nowTs) {
+    const list = Array.isArray(carList) ? carList : [], byStatus = {};
+    JV_STATUS_VALID.forEach(function (s) { byStatus[s] = 0; });
+    for (let i = 0; i < list.length; i++) {
+        const st = (list[i] && list[i].status != null) ? String(list[i].status) : "";
+        byStatus[st] = (byStatus[st] || 0) + 1;
+    }
+    return { total: list.length, byStatus: byStatus, days7: jvOpLogCount(jvOpLogDays(7, nowTs)), days30: jvOpLogCount(jvOpLogDays(30, nowTs)), at: nowTs || Date.now() };
+}
+function jvStatsText(s) {
+    if (!s) return "";
+    const keys = Object.keys(s.byStatus);
+    const fmt = function (c) { const k = Object.keys(c || {}); return k.length ? k.map(function (x) { return x + "=" + c[x]; }).join("  ") : "(无)"; };
+    return ["# 统计看板 " + utils.getNowStr(), "总记录=" + s.total,
+        "状态分布: " + (keys.length ? keys.map(function (k) { return (JV_STATUS_LABELS[k] || k) + "=" + s.byStatus[k]; }).join("  ") : "(空库)"),
+        "近7天操作: " + fmt(s.days7), "近30天操作: " + fmt(s.days30),
+        "屏蔽归因: " + fmt(s.blockStats || {}),
+        "说明: 操作计数来自本机操作意图日志（上限 " + JV_OPLOG_MAX + " 条，仅记状态变更与恢复）"].join("\n");
+}
+async function jvRestorePointMake() {
+    const data = await storageManager.exportDataSafe();
+    window.__jvRestorePoint = { at: Date.now(), atText: utils.getNowStr(), data: data };
+    jvOpLogAdd("restorePoint");
+    return window.__jvRestorePoint;
+}
+function jvRestoreScopePayload(scopeId) {
+    const rp = window.__jvRestorePoint, sc = JV_RESTORE_SCOPES[scopeId], payload = {};
+    if (!rp || !rp.data || "object" != typeof rp.data || !sc) return payload;
+    sc.keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(rp.data, k) && rp.data[k] !== undefined) payload[k] = rp.data[k]; });
+    return payload;
+}
+async function jvRestoreScopeApply(scopeId, autoConfirm) {
+    const scope = JV_RESTORE_SCOPES[scopeId];
+    if (!scope) { show.error("恢复范围无效"); return false; }
+    if (!window.__jvRestorePoint) { show.error("请先点「创建恢复点」再恢复"); return false; }
+    const payload = jvRestoreScopePayload(scopeId);
+    if (!Object.keys(payload).length) { show.error("恢复点里没有该范围的数据: " + scope.label); return false; }
+    const run = async function () {
+        try {
+            window.__jvRestorePrev = await jvRestorePointMake();
+            jvOpLogAdd("restore", scopeId, { scope: scope.label });
+            await storageManager.importDataSafe(payload);
+            show.ok("已恢复范围: " + scope.label + "（恢复前当前数据已另存为本页恢复点）");
+        } catch (e) { show.error("恢复失败: " + (e && e.message ? e.message : e)); }
+    };
+    if (autoConfirm === true) { await run(); return true; }
+    utils.q(null, "恢复范围「" + scope.label + "」会覆盖该范围的当前数据并刷新页面，是否继续？", run);
+    return true;
+}
+function jvRestorePointDownload() {
+    const rp = window.__jvRestorePoint;
+    if (!rp || !rp.data) { show.error("请先点「创建恢复点」"); return false; }
+    utils.download(JSON.stringify(rp.data), "JAV-MultiTag-restorepoint-" + jvProfNowCompact() + ".json");
+    return true;
+}
+async function jvHealthRun() {
+    const list = await storageManager.getCarListRO();
+    const r = jvHealthCheck(list);
+    try { const out = $("#jvHealthOut"); out.length && out.text(jvHealthText(r)); } catch (e) {}
+    try { window.__jvLastHealth = r; } catch (e) {}
+    return r;
+}
+async function jvStatsRun() {
+    const list = await storageManager.getCarListRO();
+    const s = jvStatsCompute(list);
+    s.blockStats = (window.__jvBlockStats && "object" == typeof window.__jvBlockStats) ? window.__jvBlockStats : {};
+    try { const out = $("#jvStatsOut"); out.length && out.text(jvStatsText(s)); } catch (e) {}
+    try { window.__jvLastStats = s; } catch (e) {}
+    return s;
+}
+/* V3.7.0 批5 G-06：屏蔽归因链（最小版）。每张卡命中屏蔽时记录「类别 + 规则 id/关键词/演员」，同一轮内去重，
+   只做本地计数与最近 200 条明细，零网络；卡片既有 data-tip 仍照旧显示原因文本。 */
+window.__jvBlockStats = { codeRule: 0, keyword: 0, actor: 0, status: 0 };
+window.__jvBlockReasons = [];
+function jvBlockReasonRecord(kind, id, code) {
+    try {
+        const bs = window.__jvBlockStats;
+        if (bs && Object.prototype.hasOwnProperty.call(bs, kind)) bs[kind] = (bs[kind] || 0) + 1;
+        const arr = window.__jvBlockReasons;
+        arr.push({ at: Date.now(), kind: kind, id: String(id == null ? "" : id), code: String(code || "") });
+        while (arr.length > 200) arr.shift();
+    } catch (e) {}
+}
+/* 归因查询：给定番号，按 doFilter 同一判定顺序返回原因链（只读，不写库）。 */
+async function jvBlockReasonQuery(code) {
+    try {
+        const res = await Promise.all([ storageManager.getCarListRO(), storageManager.getTitleFilterKeyword(), storageManager.getCodeFilterRules() ]);
+        const list = res[0] || [], kwList = res[1], rules = res[2] || [], kw = Array.isArray(kwList) ? kwList : [];
+        const hit = [];
+        const rec = jvCarListFindByKey(list, code);
+        if (rec && rec.status === "filter") hit.push("单番号屏蔽（status=filter）");
+        const r = isCodeRuleBlocked(code, rules);
+        if (r !== null) hit.push("番号规则屏蔽: " + r);
+        const k = kw.find(function (x) { return String(x || "").trim() && String(code || "").toUpperCase().indexOf(String(x).trim().toUpperCase()) >= 0; });
+        if (k !== undefined) hit.push("关键词屏蔽: " + k);
+        return hit.length ? hit.join("；") : "未命中已知屏蔽规则";
+    } catch (e) { return "归因查询失败: " + (e && e.message ? e.message : e); }
+}
+/* ===== V3.7.0-test.8 批6（A-08 115 两阶段匹配 / A-11 隐私遮罩最小版 / G-01 115 域请求闸；均只在 test 线）=====
+   G-01：115 搜索请求一律走 jv115HostGate（单 host 串行 + 最小间隔 1200ms），且显式 retry:0（失败不自动重试）。
+   A-08：第一阶段沿用基底连字符关键词；无命中时第二阶段用「去分隔符紧凑番号 / 尾号数字」各查一次（上限 2 次），
+         再以分隔符不敏感的番号正则 + 去扩展名归一名字过滤；单番号总请求上限 1+2=3，请求报错或返回 error 即停不做第二阶段。
+   A-11：隐私遮罩只加一个 html class + 一段纯 CSS（列表封面/标题模糊，悬停还原），默认关、零网络。 */
+const JV_115_HOST_INTERVAL_MS = 1200;
+const JV_M115_STAGE2_MAX = 2;
+const JV_M115_TOTAL_MAX = 1 + JV_M115_STAGE2_MAX;
+const __jv115HostGate = { chain: Promise.resolve(), lastAt: 0, requests: 0 };
+function jv115HostGate(fn) {
+    const run = function () {
+        return new Promise(function (resolve, reject) {
+            const wait = Math.max(0, JV_115_HOST_INTERVAL_MS - (Date.now() - __jv115HostGate.lastAt));
+            setTimeout(function () {
+                __jv115HostGate.lastAt = Date.now();
+                __jv115HostGate.requests++;
+                Promise.resolve().then(fn).then(resolve, reject);
+            }, wait);
+        });
+    };
+    const p = __jv115HostGate.chain.then(run, run);
+    __jv115HostGate.chain = p.then(function () {}, function () {});
+    return p;
+}
+function jv115CompactCode(code) {
+    return String(code == null ? "" : code).toLowerCase().replace(/^fc2[-_ ]?(?:ppv|pv)?/, "fc2").replace(/[^a-z0-9]+/g, "");
+}
+function jv115NormName(s) {
+    return String(s == null ? "" : s).toLowerCase().replace(/\.[a-z0-9]{2,5}$/, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+function jv115Stage2Keys(code) {
+    const c = String(code == null ? "" : code).trim(), compact = jv115CompactCode(c);
+    if (!compact) return [];
+    const out = [];
+    if (compact !== c.toLowerCase().replace(/\s+/g, "")) out.push(compact);
+    if (out.length) {
+        const m = /(\d{2,})$/.exec(compact);
+        if (m) out.push(m[1]);
+    }
+    return out.filter(function (x, i, a) { return x && a.indexOf(x) === i; }).slice(0, JV_M115_STAGE2_MAX);
+}
+function jv115NameMatches(code, name) {
+    const compact = jv115CompactCode(code), n = String(name == null ? "" : name).toLowerCase();
+    if (!compact || !n) return false;
+    const tail = /\d$/.test(compact) ? "(?!\\d)" : "";
+    if (new RegExp(compact.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + tail).test(n.replace(/[^a-z0-9]+/g, ""))) return true;
+    const fc2 = /^fc2(\d+)$/.exec(compact);
+    if (fc2 && new RegExp("fc2(?:ppv|pv)?[\\s._-]*0*" + fc2[1] + tail, "i").test(n)) return true;
+    const m = /^([a-z]+)(\d+)$/.exec(compact);
+    if (m) {
+        const num = m[2].replace(/^0+/, "") || "0";
+        if (new RegExp(m[1] + "[\\s._-]*0*" + num + tail, "i").test(n)) return true;
+    }
+    return n.includes(jv115NormName(code));
+}
+function jv115MapFiles(arr) {
+    const EXTS = [".mp4", ".avi", ".mov", ".mkv", ".flv", ".wmv"];
+    return (Array.isArray(arr) ? arr : []).map(function (data) {
+        const name = String(data && data.n != null ? data.n : "");
+        return {
+            folderId: data && data.fid, videoId: data && data.pc, name: name,
+            createTime: utils.formatDate(new Date(1e3 * data.te)), size: data && data.s,
+            isVideo: EXTS.some(function (ext) { return name.toLowerCase().endsWith(ext); })
+        };
+    }).filter(function (x) { return x.folderId && x.isVideo && x.name; });
+}
+function jv115MatchNote(code, reqs, status) {
+    try {
+        const st = window.__jv115MatchStats || (window.__jv115MatchStats = { codes: 0, requests: 0, stage2: 0, stopped: 0, hit: 0 });
+        st.codes++; st.requests += reqs; if (reqs > 1) st.stage2 += reqs - 1;
+        if (status === "hit") st.hit++; if (status === "stop") st.stopped++;
+    } catch (e) {}
+}
+const JV_PRIVACY_MASK_CSS = [
+    "html.jv-privacy-mask .movie-list img,html.jv-privacy-mask .movie-box img,html.jv-privacy-mask .movie-list .video-title a,html.jv-privacy-mask .movie-list .meta a,html.jv-privacy-mask .movie-box .photo-info span{filter:blur(12px) !important;transition:filter .18s ease}",
+    "html.jv-privacy-mask .movie-list img:hover,html.jv-privacy-mask .movie-box img:hover,html.jv-privacy-mask .movie-list .video-title a:hover,html.jv-privacy-mask .movie-list .meta a:hover,html.jv-privacy-mask .movie-box .photo-info span:hover{filter:none !important}"
+].join("\n");
+function jvPrivacyMaskApply(on) {
+    try {
+        const root = document.documentElement;
+        if (!root) return false;
+        let st = document.getElementById("jv-privacy-mask-css");
+        if (!st) { st = document.createElement("style"); st.id = "jv-privacy-mask-css"; (document.head || root).appendChild(st); st.textContent = JV_PRIVACY_MASK_CSS; }
+        if (on) root.classList.add("jv-privacy-mask"); else root.classList.remove("jv-privacy-mask");
+        return !!on;
+    } catch (e) { return false; }
+}
+async function jvPrivacyMaskBoot() {
+    try { const sv = await storageManager.getSetting(); const on = jvCfgTruthy(sv.enablePrivacyMask); jvPrivacyMaskApply(on); return on; } catch (e) { return false; }
+}
 /* 开发模式开关：默认关闭，localStorage("jhs_dev_mode") 持久化，刷新后保持。 */
 function jvProfDevSet(v) {
     try {
@@ -373,6 +693,57 @@ function jvProfDevLoad() {
         window.__jvDevMode = on;
         return on;
     } catch (e) { return false; }
+}
+/* ===== V3.7.0-test.11 批7：A-07 115 重命名模板 + A-14 离线目录 ID =====
+   上游参照（Teamper-JHS src/core/one-one-five-file-identity.js:43 preview115Rename，
+   src/services/offline-service.js:54 renameFile → 适配器 POST https://webapi.115.com/files/edit
+   { fid, file_name }）：模板占位 ${code} 番号、${title} 标题、${actors} 演员、
+   ${suffix} 原文件名里的分段/清晰度后缀；自动保留扩展名，移除非法字符，上限 180 字符。
+   模板留空或结果为空 = 不改名（默认行为，零副作用）。 */
+const JV_115_RENAME_ENDPOINT = "https://webapi.115.com/files/edit";
+const JV_115_RENAME_MAX = 180;
+function jv115EscHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === '"' ? "&quot;" : "&#39;";
+    });
+}
+function jv115RenameSuffix(fileName) {
+    const name = String(fileName == null ? "" : fileName);
+    const ext = (name.match(/\.[^.]+$/) || [""])[0];
+    const stem = ext ? name.slice(0, -ext.length) : name;
+    const tags = (stem.match(/-(?:U|UC|C|4K|8K|H265|HEVC|CN|CHS|CHT)\b/gi) || []).map(function (t) { return t.toUpperCase(); });
+    const uniq = tags.filter(function (t, i) { return tags.indexOf(t) === i; });
+    const origCode = stem.match(/(?:^|[^a-z0-9])([a-z]{2,8})[-_\s]*(\d{2,7})(?![a-z0-9])/i);
+    const tail = origCode ? stem.slice((origCode.index || 0) + origCode[0].length) : "";
+    const disc = tail.match(/^[-_\s]+((?:(?:CD|DISC|PART)[-_\s]*)?\d{1,2})(?=$|[-_\s])/i);
+    return (disc ? "-" + disc[1].toUpperCase().replace(/[_\s]+/g, "-") : "") + uniq.join("");
+}
+function jv115RenamePreview(fileName, code, opts) {
+    const o = opts || {};
+    const template = String(o.template == null ? "" : o.template).trim();
+    if (!template || !code) return "";
+    const name = String(fileName == null ? "" : fileName);
+    const ext = (name.match(/\.[^.]+$/) || [""])[0];
+    const fields = {
+        code: String(code).toUpperCase(),
+        title: String(o.title == null ? "" : o.title),
+        actors: String(o.actors == null ? "" : o.actors),
+        suffix: jv115RenameSuffix(name)
+    };
+    const illegal = /[/\\:*?"<>|\x00-\x1f]/g;
+    const base = template.replace(/\$\{(code|title|actors|suffix)\}/g, function (_m, k) { return fields[k] || ""; })
+        .replace(illegal, "").trim().slice(0, JV_115_RENAME_MAX).replace(/[. ]+$/, "");
+    if (!base) return "";
+    return base + ext.replace(illegal, "");
+}
+async function jv115RenameFile(fileId, newName) {
+    if (!fileId || !newName) throw new Error("缺少文件 ID 或新名称");
+    const res = await jv115HostGate(function () {
+        return gmHttp.postForm(JV_115_RENAME_ENDPOINT, { fid: String(fileId), file_name: String(newName) }, {}, { retry: 0 });
+    });
+    const ok = res && (res.state === true || res.state === 1);
+    if (!ok) throw new Error(String((res && (res.error || res.error_msg)) || "115 重命名失败（请确认登录状态）"));
+    return true;
 }
 /* 提示：不依赖 utils/show（导出按钮在日志面板里，提示直接用 clog/warn 面板）。 */
 function jvProfNotify(msg) {
@@ -695,6 +1066,8 @@ function jvProfInstall() {
         window.__jvProfDevSet = jvProfDevSet;
         window.__jvProfDownload = jvProfDownload;
         window.__jvProfNotify = jvProfNotify;
+        window.__jvDiagSnapshot = jvDiagSnapshotText;
+        window.__jvDiagDownload = jvDiagDownload;
         /* 卸载前强制刷写一次（pagehide 在移动端比 beforeunload 可靠，两个都挂；无 pending 时 flush 立即返回）。
            刻意不挂 visibilitychange：那是本脚本跨标签同步的补跑通道，打点不该挤进去。
            V3.0.0-test02 修正（D-1 同类根因）：上面这条「不挂 visibilitychange」的结论只对
@@ -721,6 +1094,8 @@ function jvProfInstall() {
                 unsafeWindow.__jvProfExport = window.__jvProfExport;
                 unsafeWindow.__jvProfDevSet = window.__jvProfDevSet;
                 unsafeWindow.__jvProfDownload = window.__jvProfDownload;
+                unsafeWindow.__jvDiagSnapshot = window.__jvDiagSnapshot;
+                unsafeWindow.__jvDiagDownload = window.__jvDiagDownload;
             }
         } catch (e3) {}
     } catch (e) {}
@@ -2904,7 +3279,7 @@ let StorageManager = class _StorageManager {
         return hit ? Object.assign({}, hit) : null;
     }
     _handleSingleCar(carParam, carList, idempotentDuplicate) {
-        let {carNum: carNum2, url: url, names: names, actionType: actionType, publishTime: publishTime, starId: starId} = carParam;
+        let {carNum: carNum2, url: url, names: names, actionType: actionType, publishTime: publishTime, starId: starId, rating: rating} = carParam;
         if (!carNum2) {
             show.error("番号为空!");
             throw new Error("番号为空!");
@@ -2938,6 +3313,7 @@ let StorageManager = class _StorageManager {
             names && (carData.names = names);
             url && (carData.url = url);
             publishTime && (carData.publishTime = publishTime);
+            rating !== undefined && (carData.rating = rating);
             carData.updateDate = utils.getNowStr();
         } else {
             let nowStr = utils.getNowStr();
@@ -2950,6 +3326,7 @@ let StorageManager = class _StorageManager {
                 updateDate: nowStr,
                 publishTime: publishTime
             };
+            if (rating !== undefined) carData.rating = rating;
             starId && (carData.starId = starId);
             carList.push(carData);
             jvCarListKeyIndexAdd(carList, carKey2, carData);
@@ -3020,6 +3397,7 @@ let StorageManager = class _StorageManager {
                 const carList = await this._carListForWrite();
                 this._handleSingleCar(carData, carList);
                 await jvSetItemCore.call(this, this.car_list_key, carList);
+                try { const _rec = jvCarListFindByKey(carList, carData && carData.carNum); jvOpLogAdd("status", carData && carData.carNum, { status: String((_rec && _rec.status) || "") }); } catch (eOL) {}
                 /* V2.9.6 阶段2 B8 连带：摘番号跟着 car_list 写在同一队列槽位里（原来在队列外，
                    出队重排之间别的写入会让这次摘除丢失）。core 级调用，不会二次入队。 */
                 const _nvNum = carData && carData.carNum;
@@ -3038,7 +3416,7 @@ let StorageManager = class _StorageManager {
         }
     }
     async updateCarInfo(carParam) {
-        let {carNum: carNum2, url: url, names: names, actionType: actionType, publishTime: publishTime, remark: remark} = carParam;
+        let {carNum: carNum2, url: url, names: names, actionType: actionType, publishTime: publishTime, remark: remark, rating: rating} = carParam;
         if (!carNum2) {
             show.error("番号为空!");
             throw new Error("番号为空!");
@@ -3064,6 +3442,7 @@ let StorageManager = class _StorageManager {
                 carData.names = names;
                 carData.url = url;
                 carData.remark = remark;
+                carData.rating = rating;
                 carData.updateDate = utils.getNowStr();
                 switch (actionType) {
                   case Status_FILTER:
@@ -3237,6 +3616,32 @@ let StorageManager = class _StorageManager {
             throw error;
         }
         return removedCount;
+    }
+    /* A-05 批量评分：一次 jvSerialWrite 槽位内读库→逐条改 rating→写回。rating 传 1~5 或 ""（清空）。 */
+    async batchSetRating(carNumList, rating) {
+        if (!carNumList || 0 === carNumList.length) throw new Error("未传入参数");
+        const carNumsSet = new Set(carNumList.map((x => String(x == null ? "" : x))));
+        const carKeysSet = new Set(carNumList.map((x => jvCarListKeyOf(x))));
+        let changed = 0;
+        try {
+            await jvSerialWrite(async () => {
+                const carList = await this._carListForWrite();
+                const nowStr = utils.getNowStr();
+                carList.forEach((car => {
+                    if (!carNumsSet.has(String(car.carNum == null ? "" : car.carNum)) && !carKeysSet.has(jvCarListKeyOf(car.carNum))) return;
+                    const before = car.rating === undefined || car.rating === null ? "" : car.rating;
+                    if (before === rating) return;
+                    car.rating = rating;
+                    car.updateDate = nowStr;
+                    changed++;
+                }));
+                changed > 0 && await jvSetItemCore.call(this, this.car_list_key, carList);
+            });
+        } catch (error) {
+            this.cacheCarList = null;
+            throw error;
+        }
+        return changed;
     }
     async getBlacklist() {
         return await this.forage.getItem(this.blacklist_key) || [];
@@ -3785,7 +4190,7 @@ let StorageManager = class _StorageManager {
        名单本身仍是「显式键名」这一层，正则兜底在 jvSanitizeCredentials 里。
        注意：webDavUrl2 / webDavUsername2 / webDavPassword2 三连的相邻顺序被 verify_batch1to4 B4-7 锁定，不能拆散。 */
     getCredentialKeys() {
-        return ["webDavUrl", "webDavUsername", "webDavPassword", "webDavUrl2", "webDavUsername2", "webDavPassword2", "access_token", "token", "password", "username", "apiKey", "translateApiKey", "apikey", "api_key", "apiSecret", "secret", "credential", "credentials", "authorization", "cookie"];
+        return ["webDavUrl", "webDavUsername", "webDavPassword", "webDavUrl2", "webDavUsername2", "webDavPassword2", "access_token", "token", "password", "username", "apiKey", "translateApiKey", "translateDeepseekApiKey", "translateOpenaiApiKey", "translateDeeplApiKey", "translateCustomApiKey", "apikey", "api_key", "apiSecret", "secret", "credential", "credentials", "authorization", "cookie"];
     }
     async importDataSafe(jsonData) {
         if (!jsonData || "object" != typeof jsonData || Array.isArray(jsonData)) throw new Error("导入数据格式非法");
@@ -5302,6 +5707,7 @@ function jvMergeDuplicateCarCodes(carList) {
             if (!merged.publishTime && m2.publishTime) merged.publishTime = m2.publishTime;
             if (!merged.starId && m2.starId) merged.starId = m2.starId;
             if (!merged.remark && m2.remark) merged.remark = m2.remark;
+            if (!merged.rating && m2.rating) merged.rating = m2.rating;
             const ua = String(merged.updateDate || ""), ub = String(m2.updateDate || "");
             if (ub > ua) merged.updateDate = m2.updateDate;
         }
@@ -5860,9 +6266,39 @@ function jvStatusSnapshotGet(code) {
         return "";
     } catch (e) { return ""; }
 }
+/* V3.7.0 批4 G-05：详情页标签标题六态前缀。默认关（showTitleStatePrefix），只改 document.title，
+   零网络请求；关掉时从保存的原始标题还原。explicitStatus 供 showStatus 直接传入刚读到的状态。 */
+function jvTitleStateApply(code, explicitStatus) {
+    try {
+        if (!window.isDetailPage) return "";
+        const sv = __jvLinkSettingCache || {};
+        const on = jvCfgTruthy(sv.showTitleStatePrefix);
+        const code2 = String(code || window.__jvDetailCarNum || "").trim();
+        try {
+            if (on) {
+                if (!window.__jvTitleStateBase) window.__jvTitleStateBase = document.title;
+                let st = explicitStatus || "";
+                if (!st && code2) {
+                    try { st = (window.__jvStatusMap && window.__jvStatusMap.get(code2)) || ""; } catch (e) {}
+                    if (!st) st = jvStatusSnapshotGet(code2);
+                }
+                const prefix = st ? ("【" + (JV_STATE_ICONS[st] ? JV_STATE_ICONS[st] : "") + (JV_STATE_LABELS[st] || st) + "】") : "";
+                document.title = prefix + window.__jvTitleStateBase;
+                return prefix;
+            }
+            if (window.__jvTitleStateBase) {
+                document.title = window.__jvTitleStateBase;
+                window.__jvTitleStateBase = "";
+            }
+            return "";
+        } catch (e2) { return ""; }
+    } catch (e) { return ""; }
+}
+window.__jvTitleStateApply = jvTitleStateApply;
 /* 把快照里的状态补写到已挂的番号链接上（轻量站文本链先跑、快照后到时的一次性补挂）。 */
 function jvRefreshGlobalStatus() {
     try {
+        try { if (window.isDetailPage) jvTitleStateApply(window.__jvDetailCarNum || ""); } catch (eT) {}
         const links = Array.prototype.slice.call(document.querySelectorAll(".jv-link[data-jv-code], .jv-title-link[data-jv-code]"));
         links.forEach(function (a) {
             try {
@@ -8552,6 +8988,9 @@ function jvSyncNotePeerVersion(delta) {
         if (remoteV >= JV_SYNC_PROTO_V2) return;
         if (__jvLegacyPeerSeen.old) return;
         __jvLegacyPeerSeen.old = 1;
+        /* Q-S1：旧版提示只弹一次且是短时 toast，用户来不及看、日志里也查不到——
+           补一条可回溯的面板日志（只记协议版本，不记任何状态数据）。 */
+        try { jvInfo(JV_SYNC_LEGACY_HINT + "（对端协议 v=" + (delta.v == null ? "缺失" : delta.v) + "）"); } catch (eL) {}
         try { show.info(JV_SYNC_LEGACY_HINT); } catch (e1) { jvSyncWarn(JV_SYNC_LEGACY_HINT); }
     } catch (e) {}
 }
@@ -8566,7 +9005,17 @@ function jvCarListToMap(carList, prev){
   (carList||[]).forEach(function(it){
     const c = ((it&&it.carNum)||'').toLowerCase(); if(!c) return;
     const st = it.status||''; const p = prev&&prev[c];
-    out[c] = { s:st, t:(p && p.s===st && p.t) ? p.t : Date.now() };
+    /* Q-S1：启动播种时镜像时间必须取记录的真实写入时刻（updateDate/createDate），
+       不能用 Date.now() 盖上「刚刚」的假时间。否则 A 站新写入的 delta（真实 t≈现在）
+       与 B 站播种出的假 t 落在 60s 近窗内，jvMergeStatus 改走「高 rank 胜」，
+       低 rank 的真实更新会被本地旧状态丢弃（反之也会盖掉旧状态）。解析失败才回落 Date.now()。 */
+    let _seedT = 0;
+    if (!(p && p.s===st && p.t)) {
+      const _raw = it.updateDate || it.createDate || '';
+      const _ms = _raw ? Date.parse(String(_raw).replace(' ', 'T')) : NaN;
+      if (isFinite(_ms) && _ms > 0) _seedT = _ms;
+    }
+    out[c] = { s:st, t:(p && p.s===st && p.t) ? p.t : (_seedT || Date.now()) };
   });
   return out;
 }
@@ -8737,6 +9186,8 @@ function jvSyncRecordFromChange(c, ch){
     publishTime: r.publishTime == null ? null : r.publishTime
   };
   if (r.starId != null) rec.starId = r.starId;
+  if (r.remark !== undefined) rec.remark = r.remark == null ? "" : String(r.remark);
+  if (r.rating !== undefined) rec.rating = r.rating == null ? "" : r.rating;
   return rec;
 }
 /* Q-4/Q-5：胜出规则 = 同一 oid 比 t；不同 oid 先比逻辑时间 t，再比实例 ID 字典序，最后比 oid 字典序。 */
@@ -8749,6 +9200,14 @@ function jvSyncMergeChange(a, b){
   const ai = String(a.inst || ''), bi = String(b.inst || '');
   if (ai !== bi) return ai > bi ? a : b;
   return String(a.oid || '') >= String(b.oid || '') ? a : b;
+}
+/* V3.7.0-批1：个人评分 / 备注的「记录内容指纹」。旧镜像只有 {s,t}，没有这个字段；
+   空指纹归一成 ""，故未填写的旧记录首次收集不会被误报成变更。 */
+function jvSyncExtraKeyOf(it){
+  if (!it) return "";
+  const rm = it.remark == null ? "" : String(it.remark);
+  const rt = it.rating == null ? "" : String(it.rating);
+  return (rm === "" && rt === "") ? "" : rm + "\u0001" + rt;
 }
 /* V2.5.1 性能：`jvCarListToMap` + `jvMapToDelta` 每次写库都要新建 43,126 个 {s,t} 对象
    再全表比一遍，实测一次快捷键标注额外 ~30ms 且制造大量短命对象（GC 峰值 623ms 的主要来源之一）。
@@ -8768,11 +9227,14 @@ function jvSyncCollectChanges(carList, mirror){
     if (!c) continue;
     const st = it.status || "";
     const p = m[c];
-    if (p && p.s === st) continue;
+    /* V3.7.0-批1：仅状态相同但备注/评分变了，也要发增量，否则它们永远同步不出去。 */
+    const xk = jvSyncExtraKeyOf(it);
+    if (p && p.s === st && (p.xk || "") === xk) continue;
     /* V2.9.4 返工（审查方阻断2）：这里以前只产 {s,t}，接收端的 op:"upsert" 分支却硬要求 record，
        生产链于是永远走不到「新增记录」——新增收藏跨站必丢。现在直接按本条记录生成完整 record
        （字段与 jvSyncRecordFromChange 的消费口径一致），同时保留旧式 s/t 供旧版脚本消费。 */
     const rec = { s: st, t: Date.now() };
+    if (xk) rec.xk = xk;
     rec.record = {
       carNum: String(it.carNum || ""),
       url: it.url == null ? "" : String(it.url),
@@ -8783,6 +9245,9 @@ function jvSyncCollectChanges(carList, mirror){
       publishTime: it.publishTime == null ? null : it.publishTime
     };
     if (it.starId != null) rec.record.starId = it.starId;
+    /* V3.7.0-批1：备注 / 评分随记录一起同步（旧版接收端只认它认识的字段，行为不变）。 */
+    rec.record.remark = it.remark == null ? "" : String(it.remark);
+    rec.record.rating = it.rating == null ? "" : it.rating;
     m[c] = rec;
     changes[c] = rec;
   }
@@ -8829,18 +9294,20 @@ function jvApplyDeltaToList(carList, changes, mirror){
     }
     const localRec = { s: it.status || '', t: (mirror && mirror[c] && mirror[c].t) || 0 };
     const win = jvMergeStatus(localRec, ch);
-    if (win.s !== (it.status || '')) { changed = true; const nx = Object.assign({}, it, { status: win.s }); list.push(nx); return; }
+    /* V3.7.0-批1：状态与 record 的其他字段（备注/评分等）必须一起应用。
+       旧实现状态一变就提前 return，会把同一条消息里的 record 字段整段落掉。 */
+    const statusChanged = win.s !== (it.status || '');
+    let dirty = statusChanged;
+    const nx = statusChanged ? Object.assign({}, it, { status: win.s }) : Object.assign({}, it);
     if (ch.record) {
-      let dirty = false;
-      const nx = Object.assign({}, it);
       Object.keys(ch.record).forEach(function (k) {
         const v = ch.record[k];
         if (v === undefined || v === null) return;
         if (k === 'status' || k === 'carNum') return;
         if (nx[k] !== v) { nx[k] = v; dirty = true; }
       });
-      if (dirty) { changed = true; list.push(nx); return; }
     }
+    if (dirty) { changed = true; list.push(nx); return; }
     list.push(it);
   });
   /* 只有显式 upsert + record 才允许新增记录（Q-5：旧式消息不凭空创建） */
@@ -8863,6 +9330,9 @@ function jvApplyDeltaToList(carList, changes, mirror){
 }
 window.__jvSyncMirror = window.__jvSyncMirror || {};
 let __jvSyncWriting = false;
+/* Q-S1：镜像是否已完成过一次启动播种。仅当「从未播种」且镜像为空时才算 seed；
+   否则空库站点的第一笔收藏会被永久当成 seed 吞掉。 */
+let __jvSyncSeeded = false;
 const JV_SYNC_DEBOUNCE_MS = 500;
 let __jvSyncPendingList = null;
 let __jvSyncTimer = null;
@@ -8882,7 +9352,8 @@ function jvSyncOnWrite(carList){
 function jvSyncFlushWrite(carList){
   try{
     const prev = window.__jvSyncMirror||{};
-    const isSeed = Object.keys(prev).length === 0;
+    /* Q-S1：只有「从未播种过启动镜像」才算 seed（空库站点的第一笔收藏不能被永久吞掉）。 */
+    const isSeed = !__jvSyncSeeded && Object.keys(prev).length === 0;
     /* V2.5.1：优先走就地增量实现（见 jvSyncCollectChanges 注释）；沙箱里被注入替身时回落旧路径。 */
     let changes, nextMirror;
     if (typeof jvSyncCollectChanges === "function") {
@@ -8894,6 +9365,7 @@ function jvSyncFlushWrite(carList){
       changes = jvMapToDelta(nextMirror, prev);
     }
     window.__jvSyncMirror = nextMirror;
+    if(isSeed) __jvSyncSeeded = true;
     if(!isSeed && Object.keys(changes).length && typeof GM_setValue === 'function'){
       /* V2.9.2 B2（Q-5）：同一旧键、宽松解析。顶层仍保留 changes，每条仍保留旧式 {s,t}，
          新版另带 v 声明协议版本；旧版收到新消息沿用旧逻辑（只承诺不崩溃）。 */
@@ -9070,7 +9542,7 @@ async function jvSyncJournalCatchUp() {
         for (let i = 0; i < entries.length; i++) {
             const en = entries[i];
             try {
-                await jvSyncOnRemote({ from: en.from, changes: en.changes });
+                await jvSyncOnRemote({ from: en.from, v: JV_SYNC_PROTO_V2, changes: en.changes });
                 __jvJournalSeq = Math.max(__jvJournalSeq, Number(en.seq) || 0);
                 applied++;
             } catch (eEn) {
@@ -9190,6 +9662,7 @@ async function jvSyncStartupLate(){
       if (adopted) { list = adopted; jvSyncLibKickRefresh(0); }
     } catch (eAdopt) { jvSyncWarn('库快照引导跳过', eAdopt); }
     window.__jvSyncMirror = jvCarListToMap(list, null);
+    __jvSyncSeeded = true;
     if(typeof GM_getValue === 'function'){
       const d = GM_getValue(JV_SYNC_DELTA_KEY, null); if(d) await jvSyncOnRemote(d);
     }
@@ -9406,6 +9879,7 @@ async function jvSyncLibMaybeAdoptSnapshot(localList) {
         merged = jvLibFilterTombstones(merged);
         await jvReplaceCarListCore(merged, { noSync: true });
         window.__jvSyncMirror = jvCarListToMap(merged, null);
+        __jvSyncSeeded = true;
         try { localStorage.setItem(JV_LIB_APPLIED_KEY, String(meta.seq)); } catch (eS) {}
         try { jvProfRec && jvProfRec('库快照采纳', Date.now() - t0, 'local=' + local.length + ' snap=' + snapList.length + ' replay=' + replay.length + ' out=' + merged.length); } catch (eP) {}
         jvInfo('跨站库快照已采纳：' + local.length + ' → ' + merged.length + ' 条（快照 ' + snapList.length + ' 条，重放增量 ' + replay.length + ' 笔，耗时 ' + (Date.now() - t0) + 'ms）');
@@ -9807,13 +10281,40 @@ async function jvEmbyAutoDetect(force) {
         return hit;
     } finally { window.__jvEmbyAutoDetectBusy = !1; }
 }
-function jvEmbyCfg(settings) {
+/* A-09（批8a）：多连接模型。settings.mediaConnections 为数组，每项 { name, root, apiKey, apiPath, enabled }；
+   未配置多连接时回退旧的 serverUrl/apiKey/embyApiPath 单连接三键，保证旧用户与旧门零回归。 */
+function jvEmbyConnList(settings) {
     const s = settings || {};
-    return {
-        root: s.serverUrl || "http://127.0.0.1:8096",
-        seg: s.embyApiPath === "/Items" ? "/Items" : "/emby/Items",
-        apiKey: s.apiKey || ""
-    };
+    const out = [];
+    const arr = Array.isArray(s.mediaConnections) ? s.mediaConnections : [];
+    for (let i = 0; i < arr.length; i++) {
+        const c = arr[i];
+        if (!c || c.enabled === false) continue;
+        const root = jvEmbyNormUrl(c.root || c.serverUrl || c.url || "");
+        if (!root) continue;
+        out.push({
+            name: String(c.name || ("连接 " + (out.length + 1))),
+            root: root,
+            seg: c.apiPath === "/Items" ? "/Items" : (c.apiPath === "/emby/Items" ? "/emby/Items" : (s.embyApiPath === "/Items" ? "/Items" : "/emby/Items")),
+            apiKey: String(c.apiKey || "")
+        });
+    }
+    if (!out.length) {
+        out.push({
+            name: "默认",
+            root: s.serverUrl || "http://127.0.0.1:8096",
+            seg: s.embyApiPath === "/Items" ? "/Items" : "/emby/Items",
+            apiKey: s.apiKey || ""
+        });
+    }
+    return out;
+}
+function jvEmbyConnRoots(settings) {
+    return jvEmbyConnList(settings).map(function (c) { return c.root; }).join(",");
+}
+function jvEmbyCfg(settings) {
+    const c = jvEmbyConnList(settings)[0];
+    return { root: c.root, seg: c.seg, apiKey: c.apiKey };
 }
 /* R-41（用户 m02193/m02218）：EMBY 库里的 FC2 条目名是「FC2-5008653」这种「FC2-数字」形式，
    没有 PPV 段；而站点标题里的番号是「FC2-PPV-5008653」/「FC2PPV-5008653」。
@@ -10164,16 +10665,21 @@ async function jvEmbyGet(code, cfg, headers) {
 async function jvCheckEmby(code, settings) {
     const c = String(code == null ? "" : code).trim();
     if (!c) return null;
-    const cfg = jvEmbyCfg(settings);
-    const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
-    try {
-        const resp = await jvEmbyGet(c, cfg, headers);
-        /* V2.5.4：与 jvEmbyGet 的命中即停判据保持同一函数，避免两处判定分叉（旧 D5 缺陷）。 */
-        return jvEmbyHitFor(c, resp);
-    } catch (e) {
-        jvWarn("EMBY 查重失败，安静跳过: " + c, e && e.message ? e.message : e);
-        return null;
+    const conns = jvEmbyConnList(settings);
+    let err = false;
+    for (let i = 0; i < conns.length; i++) {
+        const cfg = conns[i];
+        const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
+        try {
+            const resp = await jvEmbyGet(c, cfg, headers);
+            /* V2.5.4：与 jvEmbyGet 的命中即停判据保持同一函数，避免两处判定分叉（旧 D5 缺陷）。 */
+            if (jvEmbyHitFor(c, resp)) return true;
+        } catch (e) {
+            err = true;
+            jvWarn("EMBY 查重失败，安静跳过: " + c, e && e.message ? e.message : e);
+        }
     }
+    return err ? null : false;
 }
 /* DISP-01 方案B：查 EMBY 并返回命中条目的播放信息。
    返回：命中 = { id, serverId, root, url }；未命中 = null；不可用（连不上/未配置）= undefined。
@@ -10187,30 +10693,38 @@ async function jvCheckEmbyItem(code, settings) {
     const c = String(code == null ? "" : code).trim();
     if (!c) return null;
     const cfg = jvEmbyCfg(settings);
-    return await jvEmbyOnceRun(c, cfg, function () { return jvCheckEmbyItemRaw(c, settings); });
+    /* 单飞 key 带上全部连接根，任一连接增删改后不会复用旧结果。 */
+    const keyCfg = { root: cfg.root + "|" + jvEmbyConnRoots(settings) };
+    return await jvEmbyOnceRun(c, keyCfg, function () { return jvCheckEmbyItemRaw(c, settings); });
 }
 async function jvCheckEmbyItemRaw(code, settings) {
     const c = String(code == null ? "" : code).trim();
     if (!c) return null;
-    const cfg = jvEmbyCfg(settings);
-    const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
-    try {
-        const resp = await jvEmbyGet(c, cfg, headers);
-        /* V2.5.4（D2）：原取 Items[0] 当命中条目 —— 模糊匹配下第一条未必是本片，点进去是别人的条目。
-           改用 jvEmbyPickItem 按归一 key 挑出真正那一条。 */
-        const it = jvEmbyPickItem(c, resp);
-        if (!it) return null;
-        const root = String(cfg.root).replace(/\/+$/, "");
-        return {
-            id: String(it.Id || ""),
-            serverId: String(it.ServerId || ""),
-            root: root,
-            url: root + "/web/index.html#!/item?id=" + encodeURIComponent(String(it.Id || "")) + "&serverId=" + encodeURIComponent(String(it.ServerId || ""))
-        };
-    } catch (e) {
-        jvWarn("EMBY 命中明细查询失败，安静跳过: " + c, e && e.message ? e.message : e);
-        return undefined;
+    const conns = jvEmbyConnList(settings);
+    let err = false;
+    for (let i = 0; i < conns.length; i++) {
+        const cfg = conns[i];
+        const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
+        try {
+            const resp = await jvEmbyGet(c, cfg, headers);
+            /* V2.5.4（D2）：原取 Items[0] 当命中条目 —— 模糊匹配下第一条未必是本片，点进去是别人的条目。
+               改用 jvEmbyPickItem 按归一 key 挑出真正那一条。 */
+            const it = jvEmbyPickItem(c, resp);
+            if (!it) continue;
+            const root = String(cfg.root).replace(/\/+$/, "");
+            return {
+                id: String(it.Id || ""),
+                serverId: String(it.ServerId || ""),
+                root: root,
+                connName: cfg.name || "",
+                url: root + "/web/index.html#!/item?id=" + encodeURIComponent(String(it.Id || "")) + "&serverId=" + encodeURIComponent(String(it.ServerId || ""))
+            };
+        } catch (e) {
+            err = true;
+            jvWarn("EMBY 命中明细查询失败，安静跳过: " + c, e && e.message ? e.message : e);
+        }
     }
+    return err ? undefined : null;
 }
 /* R-44（用户 m03134「做重置授权」）：跨源授权自检 + 重置。
    背景：真机上 Tampermonkey 会按「@connect + 用户域名白名单/黑名单」拦截 GM_xmlhttpRequest
@@ -10407,7 +10921,8 @@ async function jvOutlineVisibleLinks() {
     jvOutlineVisibleBusy = true;
     try {
         const so = await storageManager.getSetting();
-        if (!so || so.embyEnable !== YES || so.enableEmbyHighlight !== YES) return;
+        if (!so || so.embyEnable !== YES) return;
+        if (so.enableEmbyHighlight !== YES && !so.embyLibFilter) return;
         const sel = isNewSite ? activeAdapter.selectors.itemSelector : isJavBus ? ".masonry .item" : ".movie-list .item";
         const getter = window.__jvGetCarInfo;
         if (!getter) return;
@@ -10428,6 +10943,12 @@ async function jvOutlineVisibleLinks() {
         }, []));
         const r = jvApplyHighlight(pairs, hitSet, so.emphasisOutlineStyle || "2px solid red", so.reverseEmphasis === YES, jvRenderGateOpen(), embyUnavailable);
         try { jvEeOutlinedN += (r && r.outlined) || 0; } catch (e) {}
+        if (!embyUnavailable) {
+            try {
+                const lf = jvEmbyApplyLibFilter(pairs, hitSet, so.embyLibFilter || "");
+                if (lf.hidden || lf.shown) jvInfo("EMBY 入库筛选：隐藏 " + lf.hidden + " 张，恢复 " + lf.shown + " 张");
+            } catch (eLf) {}
+        }
         r.outlined && jvInfo("EMBY 查重高亮 " + r.outlined + " 张卡片（EE 后补标）");
     } catch (e) {
         try { jvWarn("EMBY 描边刷新跳过", e && e.message ? e.message : e); } catch (e2) {}
@@ -10573,6 +11094,38 @@ function jvApplyHighlight(pairs, hitSet, outlineStyle, reverse, enabled, embyUna
         else if (jvClearOutline(p.el)) cleared++;
     }
     return { outlined: outlined, cleared: cleared };
+}
+/* A-09（批8b）：入库筛选（仅列表卡片显隐，不改任何数据）。
+   mode: "in" 仅显示命中；"out" 仅显示未命中；其它＝不筛选（恢复本函数隐藏过的卡片）。 */
+function jvEmbyApplyLibFilter(pairs, hitSet, mode) {
+    if (!Array.isArray(pairs)) return { hidden: 0, shown: 0 };
+    const m = (hitSet && (mode === "in" || mode === "out")) ? mode : "";
+    const key = (window.__jvCarCode && window.__jvCarCode.key) || function (x) { return String(x == null ? "" : x).toLowerCase(); };
+    let hidden = 0, shown = 0;
+    for (let i = 0; i < pairs.length; i++) {
+        const p = pairs[i];
+        if (!p || !p.el || !p.el.style) continue;
+        const hit = !!(hitSet && hitSet.has(key(p.code)));
+        if (!m) {
+            if (p.el.getAttribute("data-jv-emby-hidden") === "1") {
+                p.el.style.display = "";
+                p.el.removeAttribute("data-jv-emby-hidden");
+                shown++;
+            }
+            continue;
+        }
+        const shouldHide = m === "in" ? !hit : hit;
+        if (shouldHide) {
+            p.el.style.display = "none";
+            p.el.setAttribute("data-jv-emby-hidden", "1");
+            hidden++;
+        } else if (p.el.getAttribute("data-jv-emby-hidden") === "1") {
+            p.el.style.display = "";
+            p.el.removeAttribute("data-jv-emby-hidden");
+            shown++;
+        }
+    }
+    return { hidden: hidden, shown: shown };
 }
 /* 批量标注记录构造（纯函数）：只对 ===true 的命中项构造 hasDown 记录；
    url 必填（saveCarList/_handleSingleCar 会校验），缺省用 origin + 搜索URL 兜底。 */
@@ -10727,12 +11280,30 @@ async function jvFullSyncEmby() {
         show.info("请先在设置里启用 EMBY 查重并保存");
         return;
     }
-    const cfg = jvEmbyCfg(settingObj);
-    const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
+    /* 批8a：逐个启用中的媒体库连接拉全库并合并索引（同一番号取先命中的连接）。 */
+    const conns = jvEmbyConnList(settingObj);
     show.info("正在拉取 EMBY 全库索引，请稍候（大约 5~10 秒）...");
     let idx = null;
-    try { idx = await jvEmbyBuildFullIndex(cfg, headers); } catch (e) {
+    try {
+        const merged = new Map();
+        let totalAll = 0, itemsAll = 0, failedAll = 0, okConns = 0;
+        for (let ci = 0; ci < conns.length; ci++) {
+            const cfg = conns[ci];
+            const headers = cfg.apiKey ? { "X-Emby-Token": cfg.apiKey } : {};
+            let one = null;
+            try { one = await jvEmbyBuildFullIndex(cfg, headers); } catch (e) { one = null; }
+            if (!one || !one.map || !one.map.size) continue;
+            okConns++;
+            totalAll += one.total || 0; itemsAll += one.items || 0; failedAll += one.failedPages || 0;
+            one.map.forEach(function (v, k) { if (!merged.has(k)) merged.set(k, v); });
+        }
+        idx = merged.size ? { map: merged, total: totalAll, items: itemsAll, failedPages: failedAll, conns: okConns } : null;
+    } catch (e) {
         jvWarn("全库同步：拉取 EMBY 索引失败", e && e.message ? e.message : e);
+        show.error("拉取 EMBY 全库失败，未改动任何数据");
+        return;
+    }
+    if (!idx) {
         show.error("拉取 EMBY 全库失败，未改动任何数据");
         return;
     }
@@ -11600,6 +12171,12 @@ window.ImageHoverPreview = class {
             expBtn.textContent = "导出耗时";
             expBtn.addEventListener("click", (() => { try { jvProfDownload(); } catch (e) {} }));
             controls.appendChild(expBtn);
+            /* V3.7.0 批4 G-03：体检快照（四元头 + p50/p95 + 单飞命中率 + 节流跳过数），一键下载。 */
+            const diagBtn = document.createElement("button");
+            diagBtn.id = "jvDiagSnapBtn";
+            diagBtn.textContent = "体检快照";
+            diagBtn.addEventListener("click", (() => { try { jvDiagDownload(); } catch (e) {} }));
+            controls.appendChild(diagBtn);
             header.appendChild(title);
             header.appendChild(controls);
             this.filtersContainer = document.createElement("div");
@@ -12112,7 +12689,10 @@ class PluginManager {
     }
     async processCss() {
         try { var _jvCs0 = jvProfArm(); } catch (e) {}
-        const failedCssLoads = (await Promise.allSettled(Array.from(this.plugins).map((async ([name2, instance]) => {
+        let _disCss = {};
+        /* V3.7.0 批5 A-15：插件级独立开关（设置项 disabledPlugins，逗号/空格分隔的类名）。启动时读取一次，命中则跳过 initCss。 */
+        try { _disCss = jvPluginDisabledSet(await storageManager.getSetting()); } catch (eDisCss) { _disCss = {}; }
+        const failedCssLoads = (await Promise.allSettled(Array.from(this.plugins).filter(([name2]) => !_disCss[name2]).map((async ([name2, instance]) => {
             try {
                 if ("function" == typeof instance.initCss) {
                     const css = await instance.initCss();
@@ -12140,7 +12720,10 @@ class PluginManager {
     }
     async processPlugins() {
         try { var _jvPl0 = jvProfArm(); } catch (e) {}
-        await Promise.allSettled(Array.from(this.plugins).map((async ([name2, instance]) => {
+        let _disPl = {};
+        /* V3.7.0 批5 A-15：同上；被禁用的插件不执行 handle（功能整体停用，CSS 也不注入）。 */
+        try { _disPl = jvPluginDisabledSet(await storageManager.getSetting()); } catch (eDisPl) { _disPl = {}; }
+        await Promise.allSettled(Array.from(this.plugins).filter(([name2]) => !_disPl[name2]).map((async ([name2, instance]) => {
             try {
                 if ("function" == typeof instance.handle) {
                     await instance.handle();
@@ -13920,6 +14503,7 @@ class DetailPageButtonPlugin extends BasePlugin {
         btns[Status_HAS_WATCH].find("span").text(`🎬 已观看 ${hotKeyDisplay(this.hasWatchHotKey)}`);
         btns[Status_WAIT_DOWN].find("span").text(`⏳ 待下载 ${hotKeyDisplay(this.waitDownHotKey)}`);
         const car = await storageManager.getCarFast(carNum2), allBtns = Object.values(btns);
+        try { jvTitleStateApply(carNum2, car && car.status ? car.status : ""); } catch (eTs) {}
         car && car.status ? allBtns.forEach(($b => {
             const isMatch = btns[car.status] && btns[car.status][0] === $b[0];
             $b.css({
@@ -14217,6 +14801,8 @@ class HistoryPlugin extends BasePlugin {
     constructor() {
         super(...arguments);
         __publicField(this, "tableObj", null);
+        /* V3.7.0-test.5 批3（A-06 跨页多选）：本弹窗会话内的已选记录（key=小写番号，value=行数据快照）。 */
+        __publicField(this, "selectedCars", new Map());
     }
     getName() {
         return "HistoryPlugin";
@@ -14261,7 +14847,7 @@ class HistoryPlugin extends BasePlugin {
         layer.open({
             type: 1,
             title: "鉴定记录",
-            content: '\n            <div style="padding: 10px 20px; height: 100%;overflow:hidden;"> \n                 <div id="filterBox" style="display: flex;gap: 5px;">\n                    <select id="dataType" style="text-align: center;min-width: 150px;">\n                        <option value="all" selected>所有</option>\n                        <option value="filter">🚫 已屏蔽</option>\n                        <option value="favorite">⭐ 已收藏</option>\n                        <option value="hasDown">📥️ 已下载</option>\n                        <option value="hasWatch">🎬 已观看</option>\n                        <option value="noRes">🔎 暂无资源</option>\n                        <option value="waitDown">⏳ 待下载</option>\n                    </select>\n                    <input id="searchCarNum" type="text" placeholder="搜索番号|演员" style="padding: 4px 5px;">\n                    <a id="clearSearchbtn" class="a-info" style="margin-left: 0">重置</a>\n                </div>\n                <div id="allSelectBox" style="margin-top: 8px;display: none">\n                    <a class="menu-btn multiple-history-deleteBtn" style="background-color:#8c8080; color:white; margin-bottom: 5px;"> <span>✂️ 移除</span> </a>\n                    <a class="menu-btn multiple-history-hasWatchBtn" style="background-color:#d7a80c;margin-bottom: 5px">🎬 已观看</a>\n                    <a class="menu-btn multiple-history-waitDownBtn2" style="background-color:#e8ab39;margin-bottom: 5px">⏳ 待下载</a>\n                    <a class="menu-btn multiple-history-noResBtn" style="background-color:#7f7f7f;margin-bottom: 5px">🔎 暂无资源</a>\n                    <a class="menu-btn multiple-history-hasDownBtn" style="background-color:#7bc73b;margin-bottom: 5px">📥️ 已下载</a>\n                    <a class="menu-btn multiple-history-favoriteBtn" style="background-color:#25b1dc;margin-bottom: 5px">⭐ 收藏</a>\n                    <a class="menu-btn multiple-history-filterBtn" style="background-color:#de3333;margin-bottom: 5px">🚫 屏蔽</a>\n                </div>\n                <div id="table-container" style="margin-top:20px !important; height: calc(100% - 50px); overflow-x:hidden;"></div>\n            </div>\n        ',
+            content: '\n            <div style="padding: 10px 20px; height: 100%;overflow:hidden;"> \n                 <div id="filterBox" style="display: flex;gap: 5px;">\n                    <select id="dataType" style="text-align: center;min-width: 150px;">\n                        <option value="all" selected>所有</option>\n                        <option value="filter">🚫 已屏蔽</option>\n                        <option value="favorite">⭐ 已收藏</option>\n                        <option value="hasDown">📥️ 已下载</option>\n                        <option value="hasWatch">🎬 已观看</option>\n                        <option value="noRes">🔎 暂无资源</option>\n                        <option value="waitDown">⏳ 待下载</option>\n                    </select>\n                    <input id="searchCarNum" type="text" placeholder="搜索番号|演员" style="padding: 4px 5px;">\n                    <a id="clearSearchbtn" class="a-info" style="margin-left: 0">重置</a>\n                </div>\n                <div id="allSelectBox" style="margin-top: 8px;display: none">\n                    <span id="historySelCount" style="display:inline-block;margin:0 8px 5px 0;font-weight:600;"></span>\n                    <a class="menu-btn multiple-history-clearSelBtn" style="background-color:#607d8b; color:#fff; margin-bottom: 5px;">清空选择</a>\n                    <select id="batchRating" style="text-align:center;min-width:110px;">\n                        <option value="">清空评分</option>\n                        <option value="1">★ 1 星</option>\n                        <option value="2">★ 2 星</option>\n                        <option value="3">★ 3 星</option>\n                        <option value="4">★ 4 星</option>\n                        <option value="5">★ 5 星</option>\n                    </select>\n                    <a class="menu-btn multiple-history-ratingBtn" style="background-color:#c59d36; color:#fff; margin-bottom: 5px;">⭐ 批量评分</a>\n                    <a class="menu-btn multiple-history-deleteBtn" style="background-color:#8c8080; color:white; margin-bottom: 5px;"> <span>✂️ 移除</span> </a>\n                    <a class="menu-btn multiple-history-hasWatchBtn" style="background-color:#d7a80c;margin-bottom: 5px">🎬 已观看</a>\n                    <a class="menu-btn multiple-history-waitDownBtn2" style="background-color:#e8ab39;margin-bottom: 5px">⏳ 待下载</a>\n                    <a class="menu-btn multiple-history-noResBtn" style="background-color:#7f7f7f;margin-bottom: 5px">🔎 暂无资源</a>\n                    <a class="menu-btn multiple-history-hasDownBtn" style="background-color:#7bc73b;margin-bottom: 5px">📥️ 已下载</a>\n                    <a class="menu-btn multiple-history-favoriteBtn" style="background-color:#25b1dc;margin-bottom: 5px">⭐ 收藏</a>\n                    <a class="menu-btn multiple-history-filterBtn" style="background-color:#de3333;margin-bottom: 5px">🚫 屏蔽</a>\n                </div>\n                <div id="table-container" style="margin-top:20px !important; height: calc(100% - 50px); overflow-x:hidden;"></div>\n            </div>\n        ',
             scrollbar: !1,
             shadeClose: !0,
             area: utils.getResponsiveArea([ "70%", "90%" ]),
@@ -14271,20 +14857,20 @@ class HistoryPlugin extends BasePlugin {
                 $(".layui-layer-content").on("click", "#clearSearchbtn", (async event => {
                     $("#searchCarNum").val("");
                     $("#dataType").val("all");
-                    await this.reloadTable();
+                    await this.reloadTable(true);
                     $("#allSelectBox").hide();
                 })).on("focusout keydown", "#searchCarNum", (async event => {
                     if ("focusout" === event.type || "Enter" === event.key) {
                         "Enter" === event.key && event.preventDefault();
                         if ("keydown" === event.type && "Enter" !== event.key) return;
-                        await this.reloadTable();
+                        await this.reloadTable(true);
                     }
                 })).on("click", ".table-link-param", (async event => {
                     let $targetEl = $(event.currentTarget);
                     $("#searchCarNum").val($targetEl.text());
-                    await this.reloadTable();
+                    await this.reloadTable(true);
                 })).on("change", "#dataType", (async () => {
-                    await this.reloadTable();
+                    await this.reloadTable(true);
                 }));
             },
             end: () => {
@@ -14296,9 +14882,41 @@ class HistoryPlugin extends BasePlugin {
             }
         });
     }
-    async reloadTable() {
-        this.tableObj.deselectRow();
+    async reloadTable(clearSelection = !1) {
+        /* A-06：筛选/搜索重置（clearSelection=true）才清空「已选番号」；数据刷新本身保留跨页选择。 */
+        clearSelection && this.clearHistorySelection();
         this.tableObj.setPage(1);
+    }
+    /* A-06 跨页多选：selectedCars = Map<番号小写 key, 行快照>；Tabulator 的勾选状态显示当前页，
+       真值源是 selectedCars。点表头全选/行勾选 → rowSelectionChanged 里同步增删；翻页/筛选后
+       pageLoaded 里按 selectedCars 回填当前页勾选（__restoring 期间不回写，避免抖动）。 */
+    clearHistorySelection() {
+        this.selectedCars.clear();
+        this.__restoring = !0;
+        try { this.tableObj && this.tableObj.deselectRow(); } finally { this.__restoring = !1; }
+        this.updateHistorySelUi();
+    }
+    updateHistorySelUi() {
+        const $allSelectBox = $("#allSelectBox"), $filterBox = $("#filterBox"), $n = $("#historySelCount");
+        $n && $n.length > 0 && $n.text(this.selectedCars.size > 0 ? "已选 " + this.selectedCars.size + " 条" : "");
+        if (this.selectedCars.size > 0) {
+            $filterBox.hide();
+            $allSelectBox.show();
+        } else {
+            $filterBox.show();
+            $allSelectBox.hide();
+        }
+    }
+    restoreHistorySelection() {
+        if (!this.tableObj) return;
+        this.__restoring = !0;
+        try {
+            this.tableObj.getRows().forEach((row => {
+                const key = String(row.getData().carNum || "").toLowerCase(), want = this.selectedCars.has(key), on = row.isSelected();
+                if (want && !on) row.select(); else if (!want && on) row.deselect();
+            }));
+        } finally { this.__restoring = !1; }
+        this.updateHistorySelUi();
     }
     bindClick() {
         document.addEventListener("click", (function(e) {
@@ -14334,7 +14952,7 @@ class HistoryPlugin extends BasePlugin {
             event.preventDefault();
             event.stopPropagation();
             const $btn = $(event.currentTarget);
-            let selectedRows = this.tableObj.getSelectedData(), handleText = "", handleStatus = "";
+            let selectedRows = Array.from(this.selectedCars.values()), handleText = "", handleStatus = "";
             if ($btn.hasClass("multiple-history-filterBtn")) {
                 handleText = "屏蔽";
                 handleStatus = Status_FILTER;
@@ -14364,17 +14982,57 @@ class HistoryPlugin extends BasePlugin {
                         const deleteCarNumList = selectedRows.map((row => row.carNum)), removedCount = await storageManager.batchRemoveCars(deleteCarNumList);
                         removedCount > 0 ? show.ok(`已成功删除 ${removedCount} 个番号`) : !1 === removedCount && show.error("提供的番号中没有一个存在于列表中。");
                     } else {
-                        const carRecords = JSON.parse(JSON.stringify(selectedRows));
-                        carRecords.forEach((record => {
-                            record.actionType = handleStatus;
-                        }));
+                        /* A-06 跨页多选：快照可能落后（别处改过评分/备注），批量前按番号取最新记录再写。 */
+                        const carRecords = [];
+                        for (const _sr of selectedRows) {
+                            const _fresh = await storageManager.getCarFast(_sr.carNum);
+                            if (_fresh) {
+                                _fresh.actionType = handleStatus;
+                                carRecords.push(_fresh);
+                            }
+                        }
                         await storageManager.saveCarList(carRecords);
                         show.ok("操作成功");
                     }
-                    this.tableObj.deselectRow();
+                    this.clearHistorySelection();
                     this.reloadTable().then();
                 } catch (e) {
                     console.error(e);
+                } finally {
+                    loadObj.close();
+                }
+            }));
+        }));
+        /* A-05 批量评分 / A-06 清空选择（跨页选择面板上的按钮）。 */
+        $(document).on("click", ".multiple-history-clearSelBtn", (event => {
+            event.preventDefault();
+            this.clearHistorySelection();
+        }));
+        $(document).on("click", ".multiple-history-ratingBtn", (event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const selectedRows = Array.from(this.selectedCars.values());
+            if (0 === selectedRows.length) {
+                show.error("请先勾选记录");
+                return;
+            }
+            const ratingRaw = String($("#batchRating").val() == null ? "" : $("#batchRating").val());
+            const ratingVal = "" === ratingRaw ? "" : Number(ratingRaw);
+            if ("" !== ratingVal && (!Number.isInteger(ratingVal) || ratingVal < 1 || ratingVal > 5)) {
+                show.error("评分只能是 1~5 的整数");
+                return;
+            }
+            const tip = "" === ratingVal ? `将已选的 ${selectedRows.length} 条记录清空评分?` : `将已选的 ${selectedRows.length} 条记录评分设为 ${ratingVal} 星?`;
+            utils.q(event, tip, (async () => {
+                let loadObj = loading();
+                try {
+                    const changedCount = await storageManager.batchSetRating(selectedRows.map((row => row.carNum)), ratingVal);
+                    show.ok("" === ratingVal ? `已清空 ${changedCount} 条评分` : `已将 ${changedCount} 条评分设为 ${ratingVal} 星`);
+                    this.clearHistorySelection();
+                    await this.reloadTable();
+                } catch (e) {
+                    console.error(e);
+                    show.error("批量评分失败: " + (e instanceof Error ? e.message : String(e)));
                 } finally {
                     loadObj.close();
                 }
@@ -14431,7 +15089,9 @@ class HistoryPlugin extends BasePlugin {
             filterDataList = filterDataList.filter((item => {
                 const result1 = item.carNum.toLowerCase().includes(tempCarNum);
                 const result2 = (item.names ? item.names : "").toLowerCase().includes(tempCarNum);
-                return result1 || result2;
+                const result3 = (item.remark ? String(item.remark) : "").toLowerCase().includes(tempCarNum);
+                const result4 = "" !== tempCarNum && String(item.rating == null ? "" : item.rating) === tempCarNum;
+                return result1 || result2 || result3 || result4;
             }));
         }
         if (sort && sort.length > 0) {
@@ -14480,6 +15140,8 @@ class HistoryPlugin extends BasePlugin {
             },
             selectableRowsPersistence: !1,
             index: "carNum",
+            /* A-06：关掉 Tabulator 自带的翻页清选，跨页真值源是 this.selectedCars（Map 保存行快照）。 */
+            selectableRowsPersistence: !0,
             columns: [ {
                 formatter: "rowSelection",
                 titleFormatter: "rowSelection",
@@ -14594,6 +15256,16 @@ class HistoryPlugin extends BasePlugin {
                 sorter: "string",
                 responsive: 6
             }, {
+                title: "评分",
+                field: "rating",
+                width: 90,
+                sorter: "number",
+                responsive: 6,
+                formatter: (cell) => {
+                    const r = Number(cell.getData().rating) || 0;
+                    return r > 0 ? "★".repeat(Math.min(5, Math.floor(r))) + " " + r : "";
+                }
+            }, {
                 title: "操作",
                 sorter: "string",
                 minWidth: 150,
@@ -14640,14 +15312,22 @@ class HistoryPlugin extends BasePlugin {
             langs: JV_TABULATOR_LANGS
         });
         this.tableObj.on("rowSelectionChanged", ((data, rows, selected, deselected) => {
-            const $allSelectBox = $("#allSelectBox"), $filterBox = $("#filterBox");
-            if (data && data.length > 0) {
-                $filterBox.hide();
-                $allSelectBox.show();
-            } else {
-                $filterBox.show();
-                $allSelectBox.hide();
+            if (!this.__restoring) {
+                (selected || []).forEach((row => {
+                    const d = row.getData();
+                    this.selectedCars.set(String(d.carNum || "").toLowerCase(), JSON.parse(JSON.stringify(d)));
+                }));
+                (deselected || []).forEach((row => {
+                    this.selectedCars.delete(String(row.getData().carNum || "").toLowerCase());
+                }));
             }
+            this.updateHistorySelUi();
+        }));
+        /* A-06：每次翻页/筛选/排序数据到达后，把 selectedCars 里属于当前页的勾回。
+           pageLoaded 在数据 setData 之前触发，要等 dataProcessed（_setDataActual 里 refreshActiveData
+           之后 dispatchExternal）时行才是新一页的行。 */
+        this.tableObj.on("dataProcessed", (() => {
+            this.restoreHistorySelection();
         }));
         this.tableObj.on("rowDblClick", (function(e, row) {
             row.toggleSelect();
@@ -14657,6 +15337,7 @@ class HistoryPlugin extends BasePlugin {
     handleDelete(event, carNum2) {
         utils.q(event, `是否移除${carNum2}?`, (async () => {
             await storageManager.removeCar(carNum2);
+            this.selectedCars.delete(String(carNum2 || "").toLowerCase());
             this.reloadTable().then();
         }));
     }
@@ -14681,7 +15362,7 @@ class HistoryPlugin extends BasePlugin {
         }
     }
     async editRecord(item) {
-        const initialCarNum = item.carNum, initialNames = item.names || "", initialUrl = item.url || "", initialStatus = item.status, initialRemark = item.remark || "", textareaStyle = "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; min-height: 60px; overflow-y: hidden;", inputStyle = "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;", editFormHtml = `
+        const initialCarNum = item.carNum, initialNames = item.names || "", initialUrl = item.url || "", initialStatus = item.status, initialRemark = item.remark || "", initialRating = item.rating == null ? "" : String(item.rating), textareaStyle = "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; min-height: 60px; overflow-y: hidden;", inputStyle = "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;", editFormHtml = `
             <div style="padding: 20px;">
                 <div style="margin-bottom: 15px;">
                     <label style="display: block; margin-bottom: 5px; font-weight: bold;">番号:</label>
@@ -14724,6 +15405,10 @@ class HistoryPlugin extends BasePlugin {
                 </div>
                 
                 <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: bold;">评分 (1~5 星, 留空为未评分):</label>
+                    <input type="number" id="edit-rating" min="1" max="5" step="1" value="${initialRating}" style="${inputStyle}">
+                </div>
+                <div style="margin-bottom: 15px;">
                     <label style="display: block; margin-bottom: 5px; font-weight: bold;">备注:</label>
                     <textarea id="edit-remark" style="${textareaStyle}">${initialRemark}</textarea>
                 </div>
@@ -14732,7 +15417,7 @@ class HistoryPlugin extends BasePlugin {
         layer.open({
             type: 1,
             title: `编辑记录: ${initialCarNum}`,
-            area: [ "500px", "650px" ],
+            area: [ "500px", "720px" ],
             content: editFormHtml,
             btn: [ "保存", "取消" ],
             success: (layero, index) => {
@@ -14751,12 +15436,23 @@ class HistoryPlugin extends BasePlugin {
                 autoResizeTextarea($remarkTextarea);
             },
             yes: async index => {
-                const newNames = $("#edit-names").val().trim(), newStatus = $("#edit-status").val(), newUrl = $("#edit-url").val().trim(), newRemark = $("#edit-remark").val().trim(), updatedRecord = {
+                const newNames = $("#edit-names").val().trim(), newStatus = $("#edit-status").val(), newUrl = $("#edit-url").val().trim(), newRemark = $("#edit-remark").val().trim(), newRatingRaw = String($("#edit-rating").val() == null ? "" : $("#edit-rating").val()).trim();
+                let newRating = "";
+                if ("" !== newRatingRaw) {
+                    const ratingNum = Number(newRatingRaw);
+                    if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+                        show.error("评分请填写 1~5 的整数，或留空表示未评分");
+                        return;
+                    }
+                    newRating = ratingNum;
+                }
+                const updatedRecord = {
                     ...item,
                     names: newNames,
                     actionType: newStatus,
                     url: newUrl,
-                    remark: newRemark
+                    remark: newRemark,
+                    rating: newRating
                 };
                 await storageManager.updateCarInfo(updatedRecord);
                 this.tableObj.setData();
@@ -16099,25 +16795,117 @@ function jvGmGetText(url, timeoutMs) {
         } catch (e) { reject(e); }
     }));
 }
-const translateText = async (text, sourceLang = "ja", targetLang = "zh-CN") => {
-    if (!text) throw new Error("翻译文本不能为空");
-    // 不再硬编码 Google key；未配置时降级到无需 key 的网页版端点。
-    const apiKey = (await storageManager.getSetting("translateApiKey", "")) || "";
-    const fetchWithKey = async () => {
-        if (!apiKey) throw new Error("未配置翻译 API key");
-        const url = "https://translate-pa.googleapis.com/v1/translate?" + new URLSearchParams({
-            "params.client": "gtx",
-            dataTypes: "TRANSLATION",
-            key: apiKey,
-            "query.sourceLanguage": sourceLang,
-            "query.targetLanguage": targetLang,
-            "query.text": text
+/* ===== V3.7.0-test.4 批2（A-03 多服务翻译回退 + G-01 按域请求闸的最小实现；补自定义端点）=====
+   G-01：所有翻译请求必须先过 jvTrHostGate（按 host 串行 + 800ms 间隔 + 限流冷却 45s）；
+   失败不自动重试（一次翻译每个引擎最多 1 次请求）。
+   A-03：按 translateEngine（主）→ translateEngineFallback（逗号分隔）顺序尝试；
+   失败按 鉴权/限额/限流/内容拒绝/空结果/网络 分类，引擎级冷却后自动跳过；
+   Google 保留原有 免 key / translate-pa 两条路由（有 key 只走 keyed，避免一次翻译双发）。
+   批2补：新增 custom（OpenAI 兼容中转站）——地址 translateCustomEndpoint（base 或完整
+   chat/completions）+ 模型 translateCustomModel + 可选 Key translateCustomApiKey。 */
+let JV_TR_HOST_INTERVAL_MS = 800;
+const JV_TR_HOST_COOLDOWN_MS = 45000;
+const JV_TR_ENGINE_COOLDOWN_MS = { RATE_LIMITED: 45000, AUTH_REQUIRED: 600000, QUOTA_EXCEEDED: 600000, NETWORK_ERROR: 15000 };
+const __jvTrHostState = Object.create(null);
+const __jvTrHostRequests = Object.create(null);
+const __jvTrEngineCooldown = Object.create(null);
+function jvTrHostOf(url) { try { return new URL(url).hostname; } catch (e) { return ""; } }
+function jvTrKindError(kind, message) { const e = new Error(message || kind); e.kind = kind; return e; }
+function jvTrHostGate(url, fn) {
+    const host = jvTrHostOf(url);
+    if (!host) return Promise.reject(new Error("翻译请求地址无效"));
+    const st = __jvTrHostState[host] || (__jvTrHostState[host] = { chain: Promise.resolve(), lastAt: 0, cooldownUntil: 0 });
+    const run = function () {
+        return new Promise(function (resolve, reject) {
+            const now = Date.now();
+            if (st.cooldownUntil > now) {
+                reject(jvTrKindError("RATE_LIMITED", "站点冷却中，剩余 " + Math.ceil((st.cooldownUntil - now) / 1000) + " 秒"));
+                return;
+            }
+            const wait = Math.max(0, JV_TR_HOST_INTERVAL_MS - (now - st.lastAt));
+            setTimeout(function () {
+                st.lastAt = Date.now();
+                __jvTrHostRequests[host] = (__jvTrHostRequests[host] || 0) + 1;
+                Promise.resolve().then(fn).then(resolve, reject);
+            }, wait);
         });
-        const res = JSON.parse(await jvGmGetText(url, 8000));
-        if (!res || !res.translation) throw new Error("接口未返回译文");
-        return res.translation;
     };
-    const fetchKeyless = async () => {
+    const p = st.chain.then(run, run);
+    st.chain = p.then(function () {}, function () {});
+    return p;
+}
+function jvTrClassifyHttp(status, body) {
+    const s = String(body == null ? "" : body);
+    if (status === 401 || status === 403) return "AUTH_REQUIRED";
+    if (status === 402 || status === 456 || /quota|insufficient|balance|billing/i.test(s)) return "QUOTA_EXCEEDED";
+    if (status === 429) return "RATE_LIMITED";
+    if (/safety|content[ _-]?filter|content[ _-]?policy/i.test(s)) return "CONTENT_REJECTED";
+    if (status < 200 || status >= 300) return "NETWORK_ERROR";
+    return "";
+}
+function jvTrKindOf(err) {
+    if (err && err.kind) return err.kind;
+    const s = String(err && err.message || err || "");
+    const m = /HTTP\s+(\d{3})/.exec(s);
+    if (m) return jvTrClassifyHttp(Number(m[1]), s) || "NETWORK_ERROR";
+    return "NETWORK_ERROR";
+}
+function jvGmPost(url, headers, data, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+        try {
+            GM_xmlhttpRequest({
+                method: "POST", url: url, headers: headers || {}, data: data, timeout: timeoutMs || 20000,
+                onload: function (resp) { resolve({ status: resp ? resp.status : 0, text: String(resp && resp.responseText || "") }); },
+                onerror: function (e) { reject(new Error(e && e.error ? e.error : "GM_xmlhttpRequest onerror")); },
+                ontimeout: function () { reject(new Error("请求超时")); }
+            });
+        } catch (e) { reject(e); }
+    });
+}
+const JV_TR_LANG = { ja: "Japanese", "zh-CN": "Simplified Chinese", en: "English", ko: "Korean", ru: "Russian" };
+function jvTrLangName(c) { return JV_TR_LANG[c] || c; }
+const JV_TR_ENGINES = {
+    google: { label: "Google", keySetting: "translateApiKey", hosts: ["translate-pa.googleapis.com", "translate.googleapis.com"] },
+    deepseek: { label: "DeepSeek", keySetting: "translateDeepseekApiKey", hosts: ["api.deepseek.com"], url: "https://api.deepseek.com/chat/completions", model: "deepseek-chat" },
+    openai: { label: "OpenAI", keySetting: "translateOpenaiApiKey", hosts: ["api.openai.com"], url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini" },
+    deepl: { label: "DeepL", keySetting: "translateDeeplApiKey", hosts: ["api-free.deepl.com"], url: "https://api-free.deepl.com/v2/translate" },
+    custom: { label: "自定义", keySetting: "translateCustomApiKey", hosts: [] }
+};
+/* 批2补：自定义端点（OpenAI 兼容中转站）。用户填 base URL（如 https://relay.example.com/v1）
+   或完整 .../chat/completions；只接受 http(s)，未带 /chat/completions 后缀时自动补全。 */
+function jvTrCustomEndpoint(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s) return "";
+    let u;
+    try { u = new URL(s); } catch (e) { return ""; }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    if (!u.hostname) return "";
+    let path = u.pathname.replace(/\/+$/, "");
+    if (!/\/chat\/completions$/i.test(path)) path += "/chat/completions";
+    u.pathname = path;
+    return u.toString();
+}
+function jvTrJsonParse(text) {
+    try { return JSON.parse(text); } catch (e) { throw jvTrKindError("INVALID_RESPONSE", "翻译接口返回的不是合法 JSON"); }
+}
+function jvTrEngineRequest(engineId, text, sourceLang, targetLang, apiKey, extra) {
+    const meta = JV_TR_ENGINES[engineId];
+    if (engineId === "google") {
+        if (apiKey) {
+            const url = "https://translate-pa.googleapis.com/v1/translate?" + new URLSearchParams({
+                "params.client": "gtx",
+                dataTypes: "TRANSLATION",
+                key: apiKey,
+                "query.sourceLanguage": sourceLang,
+                "query.targetLanguage": targetLang,
+                "query.text": text
+            });
+            return jvTrHostGate(url, function () { return jvGmGetText(url, 8000); }).then(function (raw) {
+                const res = jvTrJsonParse(raw);
+                if (!res || !res.translation) throw jvTrKindError("EMPTY_RESULT", "接口未返回译文");
+                return String(res.translation).trim();
+            });
+        }
         const url = "https://translate.googleapis.com/translate_a/single?" + new URLSearchParams({
             client: "gtx",
             sl: sourceLang,
@@ -16125,33 +16913,125 @@ const translateText = async (text, sourceLang = "ja", targetLang = "zh-CN") => {
             dt: "t",
             q: text
         });
-        const res = JSON.parse(await jvGmGetText(url, 8000));
-        /* V2.5.1（用户 m01481/m01846 报「标题变成 8610ded6…,ja_en_2023q1.md」）：
-           translate_a/single 的应答形如 [[[译文, 原文, …], [译文2, 原文2, …]], …]，
-           外层 res[0] 才是「分段数组」，每段 seg 的 seg[0] 才是译文。
-           旧写法取 res[0][0] 把**第一段**整个当成分段数组去 map，于是：
-             ①seg[0] 是字符串 → Array.isArray 假 → 真译文被丢成 ""；
-             ②上游后来在 seg 的第 8/9 位塞了文件名表 [[["8610…","ja_en_2023q1.md"]]]，
-               它是数组且 [0] 真 → 被当成译文保留，join("") 时数组隐式转字符串，
-               拼出 "8610ded6ae1f9c19659bfa9bcb7344e7,ja_en_2023q1.md" 这种「文件名」标题。
-           旧应答没有第 8/9 位，out 算成空串后被 "接口未返回译文" 拦下，所以老 bug 一直没暴露。
-           这里改为遍历 res[0] 的每一段、只取 seg[0]，且要求它是字符串。 */
-        const parts = (res && Array.isArray(res[0])) ? res[0] : [];
-        let out = "";
-        for (let i = 0; i < parts.length; i++) {
-            const seg = parts[i];
-            if (Array.isArray(seg) && typeof seg[0] === "string") out += seg[0];
-        }
-        out = out.trim();
-        if (!out) throw new Error("接口未返回译文");
-        return out;
-    };
-    const errors = [];
-    for (const fn of [fetchWithKey, fetchKeyless]) {
-        try { return await fn(); } catch (e) { errors.push(e && e.message ? e.message : String(e)); }
+        return jvTrHostGate(url, function () { return jvGmGetText(url, 8000); }).then(function (raw) {
+            const res = jvTrJsonParse(raw);
+            /* 只取 res[0] 每段的 seg[0]，且要求字符串（V2.5.1 文件名拼接 bug 的修法原样保留）。 */
+            const parts = (res && Array.isArray(res[0])) ? res[0] : [];
+            let out = "";
+            for (let i = 0; i < parts.length; i++) {
+                const seg = parts[i];
+                if (Array.isArray(seg) && typeof seg[0] === "string") out += seg[0];
+            }
+            out = out.trim();
+            if (!out) throw jvTrKindError("EMPTY_RESULT", "接口未返回译文");
+            return out;
+        });
     }
-    throw new Error("翻译失败（请在设置项填入有效 translateApiKey，或允许 GM 跨域访问翻译域名）：" + errors.join(" / "));
-}, TAG_STYLES = {
+    if (engineId === "deepl") {
+        const params = new URLSearchParams({
+            text: text,
+            target_lang: targetLang.toUpperCase().indexOf("ZH") === 0 ? "ZH-HANS" : targetLang.toUpperCase(),
+            source_lang: sourceLang.toUpperCase()
+        });
+        const url = meta.url;
+        return jvTrHostGate(url, function () {
+            return jvGmPost(url, { "Content-Type": "application/x-www-form-urlencoded", "Authorization": "DeepL-Auth-Key " + apiKey }, params.toString(), 20000);
+        }).then(function (resp) {
+            const kind = jvTrClassifyHttp(resp.status, resp.text);
+            if (kind) throw jvTrKindError(kind, "HTTP " + resp.status + ": " + resp.text.slice(0, 200));
+            const data = jvTrJsonParse(resp.text);
+            const out = data && Array.isArray(data.translations) && data.translations[0] && typeof data.translations[0].text === "string" ? data.translations[0].text.trim() : "";
+            if (!out) throw jvTrKindError("EMPTY_RESULT", "接口未返回译文");
+            return out;
+        });
+    }
+    /* deepseek / openai / custom：OpenAI 兼容 chat/completions */
+    const custom = engineId === "custom" ? (extra || {}) : null;
+    const url = custom ? jvTrCustomEndpoint(custom.endpoint) : meta.url;
+    if (custom && !url) throw jvTrKindError("INVALID_ENDPOINT", "自定义端点地址无效（需 http/https 的完整地址）");
+    const body = JSON.stringify({
+        model: custom ? (String(custom.model || "").trim() || "gpt-4o-mini") : meta.model,
+        stream: false,
+        temperature: 0,
+        messages: [
+            { role: "system", content: "You are a translation engine. Translate the user's text and return only the translation. Do not add quotes, notes or explanations." },
+            { role: "user", content: "Translate from " + jvTrLangName(sourceLang) + " to " + jvTrLangName(targetLang) + ":\n\n" + text }
+        ]
+    });
+    /* 批2补：自定义端点可不填 key（本机/免鉴权中转），无 key 时不发空的 Authorization 头。 */
+    const headers = { "Content-Type": "application/json" };
+    if (apiKey) headers.Authorization = "Bearer " + apiKey;
+    return jvTrHostGate(url, function () {
+        return jvGmPost(url, headers, body, 20000);
+    }).then(function (resp) {
+        const kind = jvTrClassifyHttp(resp.status, resp.text);
+        if (kind) throw jvTrKindError(kind, "HTTP " + resp.status + ": " + resp.text.slice(0, 200));
+        const data = jvTrJsonParse(resp.text);
+        const choice = data && Array.isArray(data.choices) ? data.choices[0] : null;
+        const msg = choice && choice.message;
+        if (choice && choice.finish_reason === "content_filter") throw jvTrKindError("CONTENT_REJECTED", "内容被翻译服务拒绝");
+        if (choice && choice.finish_reason === "length") throw jvTrKindError("TRUNCATED_RESULT", "翻译结果被截断");
+        const out = msg && typeof msg.content === "string" ? msg.content.trim() : "";
+        if (!out) throw jvTrKindError("EMPTY_RESULT", "接口未返回译文");
+        return out;
+    });
+}
+async function jvTrGetOrder() {
+    let primary = String(await storageManager.getSetting("translateEngine", "google") || "google").toLowerCase();
+    if (!JV_TR_ENGINES[primary]) primary = "google";
+    const rawFb = String(await storageManager.getSetting("translateEngineFallback", "google") || "");
+    const fb = rawFb.split(/[,;\s]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(function (x) { return !!JV_TR_ENGINES[x]; });
+    return [primary].concat(fb).filter(function (v, i, a) { return a.indexOf(v) === i; });
+}
+function jvTrApplyCooldown(engineId, kind, url) {
+    const ms = JV_TR_ENGINE_COOLDOWN_MS[kind] || 0;
+    if (!ms) return;
+    const until = Date.now() + ms;
+    __jvTrEngineCooldown[engineId] = until;
+    if (kind === "RATE_LIMITED") {
+        const hosts = (JV_TR_ENGINES[engineId].hosts || []).slice();
+        const uHost = url ? jvTrHostOf(url) : "";
+        if (uHost && hosts.indexOf(uHost) < 0) hosts.push(uHost);
+        hosts.forEach(function (h) {
+            const st = __jvTrHostState[h] || (__jvTrHostState[h] = { chain: Promise.resolve(), lastAt: 0, cooldownUntil: 0 });
+            st.cooldownUntil = Date.now() + JV_TR_HOST_COOLDOWN_MS;
+        });
+    }
+}
+const translateTextEx = async (text, sourceLang = "ja", targetLang = "zh-CN") => {
+    if (!text) throw new Error("翻译文本不能为空");
+    const order = await jvTrGetOrder();
+    const errors = [];
+    for (let i = 0; i < order.length; i++) {
+        const engineId = order[i], meta = JV_TR_ENGINES[engineId];
+        /* 批2补：冷却中的引擎直接跳过（不再先读 key/拼地址）。批2 原实现缺此判断，门 3.2/3.4 失败。 */
+        if ((__jvTrEngineCooldown[engineId] || 0) > Date.now()) { errors.push(meta.label + "[COOLDOWN]"); continue; }
+        let apiKey = "";
+        let extra = null;
+        try { apiKey = String(await storageManager.getSetting(meta.keySetting, "") || "").trim(); } catch (e) {}
+        if (engineId === "custom") {
+            /* 批2补：自定义端点 —— 地址必填（不能误发到默认地址），API Key 可留空（本机中转可免 key）。 */
+            let ep = "", md = "";
+            try { ep = String(await storageManager.getSetting("translateCustomEndpoint", "") || "").trim(); } catch (e) {}
+            try { md = String(await storageManager.getSetting("translateCustomModel", "") || "").trim(); } catch (e) {}
+            ep = jvTrCustomEndpoint(ep);
+            if (!ep) { errors.push(meta.label + "[NO_ENDPOINT]"); continue; }
+            extra = { endpoint: ep, model: md || "gpt-4o-mini" };
+        } else if (engineId !== "google" && !apiKey) { errors.push(meta.label + "[NO_KEY]"); continue; }
+        try {
+            const translated = await jvTrEngineRequest(engineId, text, sourceLang, targetLang, apiKey, extra);
+            __jvTrEngineCooldown[engineId] = 0;
+            return { text: translated, engine: engineId };
+        } catch (e) {
+            const kind = jvTrKindOf(e);
+            jvTrApplyCooldown(engineId, kind, extra ? extra.endpoint : "");
+            errors.push(meta.label + "[" + kind + "]");
+        }
+    }
+    throw new Error("翻译失败（" + errors.join(" / ") + "）；请检查「设置项」中的翻译引擎、备选顺序与 API Key");
+};
+const translateText = async (text, sourceLang = "ja", targetLang = "zh-CN") => (await translateTextEx(text, sourceLang, targetLang)).text;
+const TAG_STYLES = {
     IS_FILTERED: {
         text: "🚫 已屏蔽",
         color: "#de3333",
@@ -16281,8 +17161,11 @@ const JV_TR_PREFIX = "zh-CN:ja:";
 const JV_TR_TTL_MS = 30 * 864e5;
 const JV_TR_MAX = 3000;
 const JV_TR_CONCURRENCY = 3;
-function jvTrTextKey(title) {
-    return JV_TR_PREFIX + String(title == null ? "" : title).replace(/\s+/g, " ").trim();
+function jvTrTextKey(title, engineId) {
+    const base = JV_TR_PREFIX + String(title == null ? "" : title).replace(/\s+/g, " ").trim();
+    /* 批2 A-03：缓存按引擎分键（「缓存不串引擎」）。Google 沿用旧键作兼容，其余引擎前加 "engine:<id>:"。 */
+    if (!engineId || engineId === "google") return base;
+    return "engine:" + engineId + ":" + base;
 }
 function jvTrTextOf(entry) {
     if (!entry) return "";
@@ -16303,7 +17186,7 @@ function jvLoadTranslateCache() {
         if (jvIsDirtyTranslate(text)) { delete obj[k]; dropped++; return; }
         if ("string" == typeof entry) {
             /* 旧格式（值即译文、没有写入时间）：首见即打上迁移时间戳，30 天后自然过期。 */
-            obj[k] = { t: text, at: now, u: now };
+            obj[k] = { t: text, at: now, u: now, e: "google" };
             migrated++;
             return;
         }
@@ -16311,7 +17194,7 @@ function jvLoadTranslateCache() {
         if (at > 0 && now - at > JV_TR_TTL_MS) { delete obj[k]; expired++; return; }
         /* u 缺省或为 0 一律按「从未使用」处理（排序时最先淘汰）；不能用 || 兜底成 at，
            否则 u:0 会被当成「刚刚用过」，LRU 反而把它留到最后（探针 T6 抓到过）。 */
-        obj[k] = { t: text, at: at || now, u: isFinite(u0) && u0 > 0 ? u0 : 0 };
+        obj[k] = { t: text, at: at || now, u: isFinite(u0) && u0 > 0 ? u0 : 0, e: (entry.e && JV_TR_ENGINES[entry.e]) ? entry.e : "google" };
     });
     const keys = Object.keys(obj);
     if (keys.length > JV_TR_MAX) {
@@ -16335,7 +17218,7 @@ function jvTranslatePump() {
     while (__jvTrActive < JV_TR_CONCURRENCY && __jvTrQueue.length) {
         const job = __jvTrQueue.shift();
         __jvTrActive++;
-        Promise.resolve().then(function () { return translateText(job.title); }).then(function (v) {
+        Promise.resolve().then(function () { return translateTextEx(job.title); }).then(function (v) {
             __jvTrActive--;
             try { jvTranslatePump(); } catch (e) {}
             job.resolve(v);
@@ -16536,6 +17419,7 @@ class ListPagePlugin extends BasePlugin {
            于是任意时刻只有一个 filterMovieList 在写 DOM，「旧快照覆盖新状态」从结构上消失。
            重跑轮数上限 3，防御「每轮都触发新一轮」的自激（回归时表现为 doFilter 不再收敛）。 */
         if (this._filterBusy) {
+            try { jvProfInc("doFilter.singleFlightSkip", 1); } catch (e) {}
             this._filterPending = true;
             return;
         }
@@ -16771,6 +17655,12 @@ class ListPagePlugin extends BasePlugin {
             /* 批A/B：tag 现在可能为 null（库里无六态）。下面两行改前直接读 tag.xxx，
                一旦 tag 为空就抛 TypeError，把整轮 doFilter 打断成「徽标不刷新」。 */
             filterReason || (filterReason = tag ? tag.reasonType : null);
+            /* V3.7.0 批5 G-06（test.7）：屏蔽归因链（最小版）——被屏蔽的卡把类别 + 规则 id / 关键词 / 演员记到本地计数与明细。 */
+            if (isFiltered) jvBlockReasonRecord("status", "status=filter", carNum2);
+            else if (isCodeRule) jvBlockReasonRecord("codeRule", codeRuleHit, carNum2);
+            else if (isFilterKeyword) jvBlockReasonRecord("keyword", foundKeyword, carNum2);
+            else if (isFilterActorMale) jvBlockReasonRecord("actor", actorCarNumToNameMap.get(carNum2) || carNum2, carNum2);
+            else if (isFilterActorFemale) jvBlockReasonRecord("actor", actressCarNumToNameMap.get(carNum2) || carNum2, carNum2);
             /* 计数口径不变：每张卡恰好落进一个计数器。无六态的卡仍计入「待鉴定」，
                与改前 IS_WAIT_CHECK 的 isCounted/countKey 完全等价。 */
             tag ? (tag.isCounted && this[tag.countKey]++) : this.currentPageWaitCheckCount++;
@@ -17464,15 +18354,18 @@ class ListPagePlugin extends BasePlugin {
     /* 3.0.0-test.8 / A3：查翻译缓存 —— 文本键优先，旧番号键作别名（命中即懒迁移成文本键）。 */
     _jvLookupTranslate(carNum2, title) {
         const textKey = jvTrTextKey(title), codeKey = String(carNum2 == null ? "" : carNum2);
-        const aliases = [textKey, codeKey, codeKey.toLowerCase()];
+        /* 批2 A-03：按引擎分键查找 —— 先兼容旧 Google 键，再逐引擎键（命中哪个就用哪个的键回写，不串键）。 */
+        const engineKeys = Object.keys(JV_TR_ENGINES).filter(function (id) { return id !== "google"; }).map(function (id) { return jvTrTextKey(title, id); });
+        const aliases = [textKey].concat(engineKeys, [codeKey, codeKey.toLowerCase()]);
         for (let i = 0; i < aliases.length; i++) {
             const k = aliases[i];
             if (!k || !this.cache[k]) continue;
             const text = jvTrTextOf(this.cache[k]);
             if (!text) continue;
             const now = Date.now();
-            if (!this.cache[textKey]) this.cache[textKey] = { t: text, at: now, u: now };
-            this.cache[textKey].u = now;
+            const hitKey = i < 1 + engineKeys.length ? k : textKey;
+            if (!this.cache[hitKey]) this.cache[hitKey] = { t: text, at: now, u: now };
+            this.cache[hitKey].u = now;
             if (i > 0) { try { jvProfInc("trCache.migrated", 1); } catch (e) {} }
             try { jvProfInc("trCache.hit", 1); } catch (e) {}
             return text;
@@ -17480,11 +18373,11 @@ class ListPagePlugin extends BasePlugin {
         try { jvProfInc("trCache.miss", 1); } catch (e) {}
         return "";
     }
-    _jvStoreTranslate(title, text) {
-        const k = jvTrTextKey(title);
+    _jvStoreTranslate(title, text, engineId) {
+        const k = jvTrTextKey(title, engineId);
         if (!k || !text) return;
         const now = Date.now();
-        this.cache[k] = { t: text, at: now, u: now };
+        this.cache[k] = { t: text, at: now, u: now, e: (engineId && JV_TR_ENGINES[engineId]) ? engineId : "google" };
         this._jvPruneTranslateCache();
         this._jvScheduleTranslatePersist();
     }
@@ -17548,9 +18441,9 @@ class ListPagePlugin extends BasePlugin {
         if (cachedText) { updateTitleDom($title, cachedText); return; }
         /* A3/A4：文本键未命中 → 走「在途去重 + 3 路并发」的限流翻译；落盘由 _jvStoreTranslate 去抖。 */
         jvTranslateTextLimited(title).then((result => {
-            if (result) {
-                updateTitleDom($title, result);
-                this._jvStoreTranslate(title, result);
+            if (result && result.text) {
+                updateTitleDom($title, result.text);
+                this._jvStoreTranslate(title, result.text, result.engine);
             }
         })).catch((error => {
             console.error("翻译失败:", error);
@@ -18281,6 +19174,58 @@ class SettingPlugin extends BasePlugin {
                                     <a id="resetXhrAuthBtn" class="menu-btn" style="background-color:#5a7bd2"><span>重置跨源授权</span></a>
                                 </div>
                             </div>
+                            <div class="jv-group-title">🩺 数据体检与统计（本地只读，零网络）</div>
+                            <div class="setting-item jv-btn-block">
+                                <span class="setting-label">体检 / 统计</span>
+                                <div class="jv-btn-row">
+                                    <a id="jvHealthBtn" class="menu-btn" style="background-color:#4b6a88"><span>数据体检</span></a>
+                                    <a id="jvStatsBtn" class="menu-btn" style="background-color:#6a4b88"><span>统计看板</span></a>
+                                </div>
+                            </div>
+                            <div class="setting-item" style="align-items:flex-start">
+                                <span class="setting-label">体检结果</span>
+                                <div class="form-content wide"><pre id="jvHealthOut" style="white-space:pre-wrap;font-size:12px;line-height:1.6;color:#555;margin:0">尚未体检</pre></div>
+                            </div>
+                            <div class="setting-item" style="align-items:flex-start">
+                                <span class="setting-label">统计结果</span>
+                                <div class="form-content wide"><pre id="jvStatsOut" style="white-space:pre-wrap;font-size:12px;line-height:1.6;color:#555;margin:0">尚未统计</pre></div>
+                            </div>
+                            <div class="jv-group-title">♻️ 恢复点与分范围恢复（恢复前自动另存一份本页恢复点）</div>
+                            <div class="setting-item jv-btn-block">
+                                <span class="setting-label">恢复点</span>
+                                <div class="jv-btn-row">
+                                    <a id="jvRestorePointBtn" class="menu-btn" style="background-color:#3c8b6a"><span>创建恢复点</span></a>
+                                    <a id="jvRestorePointDownloadBtn" class="menu-btn" style="background-color:#5d87c2"><span>下载恢复点</span></a>
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label">恢复范围</span>
+                                <div class="form-content wide">
+                                    <select id="jvRestoreScope">
+                                        <option value="records">观影记录（car_list）</option>
+                                        <option value="rules">筛选规则（关键词 / 番号规则）</option>
+                                        <option value="blacklist">黑名单</option>
+                                        <option value="actors">收藏演员与高亮</option>
+                                        <option value="setting">系统配置（setting）</option>
+                                    </select>
+                                    <a id="jvRestoreScopeBtn" class="menu-btn" style="background-color:#b5651d; margin-left:8px"><span>按范围恢复</span></a>
+                                </div>
+                            </div>
+                            <div class="setting-item" style="align-items:flex-start">
+                                <span class="setting-label">恢复点说明</span>
+                                <div class="form-content wide" style="font-size:12px; line-height:1.65; color:#777">
+                                    · 恢复点放本页内存（脱敏后的全库副本），刷新即失效；不进导出、不写存储。<br>
+                                    · 按范围恢复走现有安全导入（白名单 + 字段校验 + 事务回滚），范围外的键保持不动；完成后需刷新页面。<br>
+                                    · 恢复前会自动把当前数据另存为本页恢复点，供撤销。
+                                </div>
+                            </div>
+                            <div class="jv-group-title">🔌 插件级独立开关（A-15）</div>
+                            <div class="setting-item">
+                                <span class="setting-label">禁用插件</span>
+                                <div class="form-content wide">
+                                    <input type="text" id="jvDisabledPlugins" placeholder="例如: TranslatePlugin, ScreenShotPlugin（逗号或空格分隔；留空=全部启用；刷新后生效）" style="width:100%">
+                                </div>
+                            </div>
                             
                             <div class="jv-group-title">☁️ WebDAV 备份（一份服务地址 + 定时自动备份）</div>
                             <div class="setting-item">
@@ -18371,6 +19316,27 @@ class SettingPlugin extends BasePlugin {
                                 <span class="setting-label">EMBY API 密钥:</span>
                                 <div class="form-content wide">
                                     <input type="password" id="embyApiKey" placeholder="运行时填写，不写入脚本" style="width:100%">
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">
+                                    多连接（每行一个） <span data-tip="每行格式：名称|服务器地址|API路径|密钥。启用后按行顺序依次查找，第一个命中的连接生效；留空则用上面的单连接设置（旧行为）。">❓</span>
+                                </span>
+                                <div class="form-content wide">
+                                    <textarea id="embyConnections" rows="3" placeholder="家里|http://192.168.1.10:8096|/emby/Items|可留空" style="width:100%"></textarea>
+                                    <div id="embyConnHint" style="font-size:12px;color:#888"></div>
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">
+                                    入库筛选 <span data-tip="仅影响列表页卡片显隐：不选=不筛选；仅已入库=隐藏未命中；仅未入库=隐藏命中。不影响任何番号数据。">❓</span>
+                                </span>
+                                <div class="form-content">
+                                    <select id="embyLibFilter">
+                                        <option value="">不筛选（默认）</option>
+                                        <option value="in">仅显示已入库</option>
+                                        <option value="out">仅显示未入库</option>
+                                    </select>
                                 </div>
                             </div>
                             <div class="setting-item">
@@ -18713,6 +19679,22 @@ class SettingPlugin extends BasePlugin {
                                 </span>
                                 <div class="form-content wide">
                                     <input type="text" id="savePath115" placeholder="留空=默认离线目录" style="width:100%">
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">
+                                    115 离线目录 ID <span data-tip="填入 115 网盘目录的数字 cid（如 12345678）；留空则按上面的目录名查找/自动创建。填了目录 ID 时优先使用它。">❓</span>
+                                </span>
+                                <div class="form-content wide">
+                                    <input type="text" id="savePath115Id" placeholder="留空=按目录名查找" inputmode="numeric" style="width:100%">
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <span class="setting-label" style="display:flex; align-items:center; gap:5px">
+                                    115 重命名模板 <span data-tip="留空=不改名。可用 \${code}(番号) \${title}(标题) \${actors}(演员) \${suffix}(分段/清晰度后缀)；自动保留扩展名，非法字符会被移除。">❓</span>
+                                </span>
+                                <div class="form-content wide">
+                                    <input type="text" id="renameTemplate115" placeholder="例：\${code} \${title}" style="width:100%">
                                 </div>
                             </div>
                         
@@ -19151,7 +20133,14 @@ class SettingPlugin extends BasePlugin {
             scrollbar: !1,
             success: (layero, index) => {
                 $(layero).find(".layui-layer-content").css("position", "relative");
-                this.loadForm();
+                /* V3.7.0-test.13 F-2（保存竞态）：loadForm 是异步的（getSetting / 站点 URL / 关键词都要 await），
+                   旧代码不等待就绑定「保存设置」；弹窗一开就点保存，会把尚未回填的控件值（空串 / 未勾选）
+                   当成用户新值写回，已存设置被覆盖（连击键被清空即由此而来）。这里存下 promise，saveForm 必等它。 */
+                this._jvFormLoadPromise = this.loadForm().catch((e) => {
+                    jvWarn("设置回填失败", e);
+                }).then(() => {
+                    this._jvFormLoaded = true;
+                });
                 this.bindClick();
                 utils.setupEscClose(index);
                 fun && fun();
@@ -19237,7 +20226,89 @@ class SettingPlugin extends BasePlugin {
                             <input type="checkbox" id="translateTitle" class="mini-switch">
                         </div>
                     </div>
-                    
+
+                    <div class="setting-item">
+                        <span class="setting-label"><span data-tip="详情页标签标题前加【六态】前缀，默认关；零网络请求。">❓ </span>详情页标题状态前缀:</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="checkbox" id="showTitleStatePrefix" class="mini-switch">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label"><span data-tip="隐私遮罩：列表页封面与标题/演员名模糊（悬停单条还原），默认关；纯本地 CSS，零网络请求。">❓ </span>隐私遮罩（列表模糊）:</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="checkbox" id="enablePrivacyMask" class="mini-switch">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">翻译引擎:</span>
+                        <div class="form-content" style="text-align: right;">
+                            <select id="translateEngine">
+                                <option value="google">Google</option>
+                                <option value="deepseek">DeepSeek</option>
+                                <option value="openai">OpenAI</option>
+                                <option value="deepl">DeepL</option>
+                                <option value="custom">自定义 (OpenAI 兼容)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">翻译备选引擎:</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="text" id="translateEngineFallback" placeholder="google,deepl" style="width: 180px;">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">翻译 API Key (Google):</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="password" id="translateApiKey" autocomplete="off" style="width: 180px;">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">翻译 API Key (DeepSeek):</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="password" id="translateDeepseekApiKey" autocomplete="off" style="width: 180px;">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">翻译 API Key (OpenAI):</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="password" id="translateOpenaiApiKey" autocomplete="off" style="width: 180px;">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">翻译 API Key (DeepL):</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="password" id="translateDeeplApiKey" autocomplete="off" style="width: 180px;">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">自定义端点地址:</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="text" id="translateCustomEndpoint" autocomplete="off" placeholder="https://relay.example.com/v1" style="width: 180px;">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">自定义模型:</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="text" id="translateCustomModel" autocomplete="off" placeholder="gpt-4o-mini" style="width: 180px;">
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <span class="setting-label">翻译 API Key (自定义):</span>
+                        <div class="form-content" style="text-align: right;">
+                            <input type="password" id="translateCustomApiKey" autocomplete="off" style="width: 180px;">
+                        </div>
+                    </div>
                     <div class="setting-item">
                         <span class="setting-label">启用悬浮大图:</span>
                         <div class="form-content" style="text-align: right;">
@@ -19336,6 +20407,15 @@ class SettingPlugin extends BasePlugin {
         })();
         $("#embyApiKey").val(settingObj.apiKey || "");
         $("#embyApiPath").val(settingObj.embyApiPath || "");
+        (function () {
+            const arr = Array.isArray(settingObj.mediaConnections) ? settingObj.mediaConnections : [];
+            const lines = arr.map(function (c) {
+                return [c.name || "", c.root || "", c.apiPath || "", c.apiKey || ""].join("|");
+            });
+            $("#embyConnections").val(lines.join("\n"));
+            $("#embyConnHint").text(arr.length ? ("已配置 " + arr.length + " 条连接；留空回到单连接") : "未配置多连接，当前用上面的单连接设置");
+        })();
+        $("#embyLibFilter").val(settingObj.embyLibFilter || "");
         $("#enableEmbyHighlight").prop("checked", settingObj.enableEmbyHighlight === YES);
         $("#emphasisOutlineStyle").val(settingObj.emphasisOutlineStyle || "2px solid red");
         (function () {
@@ -19390,6 +20470,8 @@ class SettingPlugin extends BasePlugin {
         /* 批 1-4：胶囊默认关闭，只有显式开启才勾选。 */
         $("#capsuleEnabled").prop("checked", jvCfgTruthy(settingObj.capsuleEnabled));
         $("#savePath115").val(settingObj.savePath115 || "");
+        $("#savePath115Id").val(settingObj.savePath115Id || "");
+        $("#renameTemplate115").val(settingObj.renameTemplate115 || "");
         $("#resortMaxPages").val(settingObj.resortMaxPages || 9);
         $("#resortDisplayCount").val(settingObj.resortDisplayCount || 100);
         $("#resortStartPage").val(settingObj.resortStartPage || 2);
@@ -19424,6 +20506,7 @@ class SettingPlugin extends BasePlugin {
         $("#httpTimeout").val(settingObj.httpTimeout || 5e3);
         $("#httpRetryCount").val(settingObj.httpRetryCount || 3);
         $("#webDavUrl").val(settingObj.webDavUrl || "");
+        $("#jvDisabledPlugins").val(settingObj.disabledPlugins || "");
         $("#webDavUsername").val(settingObj.webDavUsername || "");
         $("#webDavPassword").val(settingObj.webDavPassword || "");
         // 批 4-1（058 §1H 条款1）：双 WebDAV 槽砍成单槽。第 2 槽控件已删除；
@@ -19508,7 +20591,7 @@ class SettingPlugin extends BasePlugin {
         if (typeof JV_COMBO_KEYS !== "undefined") JV_COMBO_KEYS.forEach(function (def) {
             const comboEl = document.querySelector('.jv-combo-input[data-combo-key="' + def.k + '"]');
             /* 批次 2-1（058 #5）：仅「从未保存」才回落默认；用户清空即视为关闭。 */
-            if (comboEl) { const v = settingObj[def.k]; comboEl.value = (v === undefined || v === null) ? String(def.d || "") : String(v).toLowerCase(); }
+            if (comboEl) { const v = settingObj[def.k]; comboEl.value = (v === undefined || v === null) ? String(def.d || "") : String(v).toLowerCase(); comboEl.setAttribute("data-jv-combo-ready", "1"); }
         });
         /* V2.7.4（P0-C）：总开关缺省即勾选 —— 与 jvImageHotkeyOn 保持同一语义，
            避免面板显示未勾选、实际却已生效（或反之）的自相矛盾。 */
@@ -19650,6 +20733,18 @@ class SettingPlugin extends BasePlugin {
         $("#autoPage").prop("checked", !settingObj.autoPage || settingObj.autoPage === YES);
         $("#autoPageMaxPages").val(settingObj.autoPageMaxPages || 60);
         $("#translateTitle").prop("checked", !settingObj.translateTitle || settingObj.translateTitle === YES);
+        $("#showTitleStatePrefix").prop("checked", jvCfgTruthy(settingObj.showTitleStatePrefix));
+        $("#enablePrivacyMask").prop("checked", jvCfgTruthy(settingObj.enablePrivacyMask));
+        /* 批2 A-03：翻译引擎 / 备选 / 三把新 API Key 回填。 */
+        $("#translateEngine").val(JV_TR_ENGINES[settingObj.translateEngine] ? settingObj.translateEngine : "google");
+        $("#translateEngineFallback").val(settingObj.translateEngineFallback || "google");
+        ["translateApiKey", "translateDeepseekApiKey", "translateOpenaiApiKey", "translateDeeplApiKey"].forEach(function (id) {
+            $("#" + id).val(settingObj[id] || "");
+        });
+        /* 批2补：自定义端点（OpenAI 兼容中转站）回填。 */
+        $("#translateCustomEndpoint").val(settingObj.translateCustomEndpoint || "");
+        $("#translateCustomModel").val(settingObj.translateCustomModel || "");
+        $("#translateCustomApiKey").val(settingObj.translateCustomApiKey || "");
         $("#enableLoadActressInfo").prop("checked", !settingObj.enableLoadActressInfo || settingObj.enableLoadActressInfo === YES);
         $("#enableLoadOtherSite").prop("checked", !settingObj.enableLoadOtherSite || settingObj.enableLoadOtherSite === YES);
         $("#containerColumns").off("input.jvSettings").on("input.jvSettings", (async event => {
@@ -19746,6 +20841,20 @@ class SettingPlugin extends BasePlugin {
             }
             window.refresh();
         }));
+        /* 批4 G-05：详情页标题六态前缀开关——保存后刷新本页标题，无需重载。 */
+        $("#showTitleStatePrefix").on("change", (async event => {
+            const on = $("#showTitleStatePrefix").is(":checked") ? YES : NO;
+            await storageManager.saveSettingItem("showTitleStatePrefix", on);
+            try { __jvLinkSettingCache = await storageManager.getSetting(); } catch (e) {}
+            try { if (window.isDetailPage) jvTitleStateApply(window.__jvDetailCarNum || ""); } catch (e2) {}
+        }));
+        /* 批6 A-11：隐私遮罩开关——保存后立即加/去 html 类，无需重载。 */
+        $("#enablePrivacyMask").on("change", (async event => {
+            const on = $("#enablePrivacyMask").is(":checked") ? YES : NO;
+            await storageManager.saveSettingItem("enablePrivacyMask", on);
+            try { __jvLinkSettingCache = await storageManager.getSetting(); } catch (e) {}
+            try { jvPrivacyMaskApply(jvCfgTruthy(on)); } catch (e2) {}
+        }));
         const $otherCheckboxes = $("#showFilterItem, #showFilterActorItem, #showFilterKeywordItem, #showFavoriteItem, #showHasDownItem, #showHasWatchItem, #showNoResourceItem, #showWaitDownItem"), updateOtherCheckboxesState = () => {
             const isShowAllChecked = $("#showAllItem").is(":checked");
             $otherCheckboxes.prop("disabled", isShowAllChecked);
@@ -19785,6 +20894,19 @@ class SettingPlugin extends BasePlugin {
                 $(".translated-title").remove();
             }
         }));
+        /* 批2 A-03：引擎 / 备选 / API Key 变更走 saveSettingItem 单键落盘，下次翻译即读新配置。 */
+        $("#translateEngine").on("change", (async event => {
+            const v = $("#translateEngine").val();
+            await storageManager.saveSettingItem("translateEngine", JV_TR_ENGINES[v] ? v : "google");
+        }));
+        $("#translateEngineFallback").on("change", (async event => {
+            await storageManager.saveSettingItem("translateEngineFallback", String($("#translateEngineFallback").val() || "").trim());
+        }));
+        ["translateApiKey", "translateDeepseekApiKey", "translateOpenaiApiKey", "translateDeeplApiKey", "translateCustomEndpoint", "translateCustomModel", "translateCustomApiKey"].forEach(function (id) {
+            $("#" + id).on("change", (async event => {
+                await storageManager.saveSettingItem(id, String($("#" + id).val() || "").trim());
+            }));
+        });
         $("#hoverBigImg").prop("checked", !!settingObj.hoverBigImg && settingObj.hoverBigImg === YES);
         $("#hoverBigImg").on("change", (async event => {
             const hoverBigImg = $("#hoverBigImg").is(":checked") ? YES : NO;
@@ -19950,6 +21072,21 @@ class SettingPlugin extends BasePlugin {
            与 StorageManager.importData（旧清库路径）不是同一个方法 —— 接线本身没有把 event 当数据用。
            保留原样，只在旁注明，避免后续维护者误以为两处同名方法可以互换。 */
         $("#importBtn").on("click", (event => this.importData(event)));
+        /* V3.7.0 批5（test.7）：数据体检 / 统计看板 / 恢复点 / 分范围恢复 按钮接线。 */
+        $("#jvHealthBtn").on("click", (async () => {
+            try { await jvHealthRun(); } catch (e) { show.error("数据体检失败: " + (e && e.message ? e.message : e)); }
+        }));
+        $("#jvStatsBtn").on("click", (async () => {
+            try { await jvStatsRun(); } catch (e) { show.error("统计失败: " + (e && e.message ? e.message : e)); }
+        }));
+        $("#jvRestorePointBtn").on("click", (async () => {
+            try { await jvRestorePointMake(); show.ok("恢复点已创建（本页有效，可下载保存）"); } catch (e) { show.error("创建恢复点失败: " + (e && e.message ? e.message : e)); }
+        }));
+        $("#jvRestorePointDownloadBtn").on("click", (() => { try { jvRestorePointDownload(); } catch (e) { show.error("下载恢复点失败: " + (e && e.message ? e.message : e)); } }));
+        $("#jvRestoreScopeBtn").on("click", (async () => {
+            const scopeId = $("#jvRestoreScope").val();
+            try { await jvRestoreScopeApply(scopeId); } catch (e) { show.error("按范围恢复失败: " + (e && e.message ? e.message : e)); }
+        }));
         $("#exportBtn").on("click", (event => this.exportData(event)));
         $("#markDupHasDownBtn").on("click", (() => this.markDupHasDown()));
         $("#fullSyncEmbyBtn").on("click", (() => jvFullSyncEmby()));
@@ -20051,6 +21188,12 @@ class SettingPlugin extends BasePlugin {
         $colorPicker.on("input", updateBorder);
     }
     async saveForm() {
+        /* V3.7.0-test.13 F-2（保存竞态）：先等设置回填完成。回填未完成时控件是空的（默认未勾选/空串），
+           此时收口会把已存设置覆盖成空值。loadForm 一旦完成就置 _jvFormLoaded，后续保存不再等待。 */
+        if (this._jvFormLoadPromise) {
+            try { await this._jvFormLoadPromise; } catch (e) { jvWarn("等待设置回填失败", e); }
+            this._jvFormLoadPromise = null;
+        }
         let settingObj = await storageManager.getSetting();
         // 第二梯队 §4/§7：EMBY 查重 + 高亮配置写入（apiKey 仅存用户运行时填写的值）
         settingObj.embyEnable = $("#embyEnable").is(":checked") ? YES : NO;
@@ -20069,6 +21212,28 @@ class SettingPlugin extends BasePlugin {
         })();
         settingObj.apiKey = $("#embyApiKey").val() || "";
         settingObj.embyApiPath = $("#embyApiPath").val() || "";
+        /* 批8a：多连接文本解析（每行 名称|地址|API路径|密钥）；非法行跳过，最多 8 条。 */
+        (function () {
+            const raw = String($("#embyConnections").val() || "");
+            const out = [];
+            raw.split(/\r?\n/).forEach(function (line) {
+                const s = String(line || "").trim();
+                if (!s || out.length >= 8) return;
+                const cols = s.split("|");
+                const root = jvEmbyNormUrl(cols[1] || "");
+                if (!root) return;
+                out.push({
+                    name: String(cols[0] || ("连接 " + (out.length + 1))).trim(),
+                    root: root,
+                    apiPath: (cols[2] || "").trim() === "/Items" ? "/Items" : "/emby/Items",
+                    apiKey: String(cols[3] || "").trim(),
+                    enabled: true
+                });
+            });
+            if (out.length) settingObj.mediaConnections = out;
+            else delete settingObj.mediaConnections;
+        })();
+        settingObj.embyLibFilter = ($("#embyLibFilter").val() || "") === "in" ? "in" : (($("#embyLibFilter").val() || "") === "out" ? "out" : "");
         settingObj.enableEmbyHighlight = $("#enableEmbyHighlight").is(":checked") ? YES : NO;
         (function () {
             const cc = $("#emphasisOutlineColor").val();
@@ -20107,6 +21272,15 @@ class SettingPlugin extends BasePlugin {
         // 批次R：勾上「加载时自动渲染」后立刻解锁当前页门禁（不必刷新）。
         if (settingObj.autoRenderLinks === YES) { try { jvRenderArmed = true; } catch (e) {} }
         settingObj.savePath115 = $("#savePath115").val() || "";
+        /* V3.7.0-test.11 批7 A-14/A-07：离线目录 ID（纯数字 cid，留空=按目录名；非法即空+提示）与重命名模板（留空=不改名）。 */
+        (function () {
+            const rawId = String($("#savePath115Id").val() || "").trim();
+            if (rawId && !/^[0-9]+$/.test(rawId)) {
+                try { show.error("115 离线目录 ID 必须为纯数字，已忽略该值"); } catch (e) {}
+                settingObj.savePath115Id = "";
+            } else settingObj.savePath115Id = rawId;
+        })();
+        settingObj.renameTemplate115 = String($("#renameTemplate115").val() || "").trim();
         settingObj.resortMaxPages = $("#resortMaxPages").val() || 9;
         settingObj.resortDisplayCount = $("#resortDisplayCount").val() || 100;
         settingObj.resortStartPage = $("#resortStartPage").val() || 2;
@@ -20144,6 +21318,7 @@ class SettingPlugin extends BasePlugin {
         settingObj.enableClogDebug = $("#enableClogDebug").is(":checked") ? YES : NO;
         try { window.__jvClogDebugSet && window.__jvClogDebugSet(settingObj.enableClogDebug); } catch (e) {}
         settingObj.webDavUrl = $("#webDavUrl").val();
+        settingObj.disabledPlugins = String($("#jvDisabledPlugins").val() || "").trim();
         settingObj.webDavUsername = $("#webDavUsername").val();
         settingObj.webDavPassword = $("#webDavPassword").val();
         // 批 4-1（058 §1H 条款1）：单槽后不再写回 webDavUrl2/Username2/Password2；
@@ -20199,7 +21374,31 @@ class SettingPlugin extends BasePlugin {
                 try { show.info("已自动开启「列表页封面热键」（检测到你录入了六态单键）"); } catch (e) {}
             }
         }
-        document.querySelectorAll(".jv-combo-input[data-combo-key]").forEach(function(el){ var k=el.getAttribute("data-combo-key"); if(k) settingObj[k]=(el.value||"").toLowerCase(); });
+        document.querySelectorAll(".jv-combo-input[data-combo-key]").forEach(function(el){ var k=el.getAttribute("data-combo-key"); if(k && el.getAttribute("data-jv-combo-ready") === "1") settingObj[k]=(el.value||"").toLowerCase(); });
+        /* 批2 A-03：保存按钮同样要收口引擎/备选/API Key，避免仅改输入框未触发 change 时丢失。 */
+        /* V3.7.0-test.12 F-1：翻译引擎/备选/三把 key/自定义端点/标题前缀/隐私遮罩只在精简面板
+           （simpleSetting，悬停预览）里渲染，完整设置弹窗没有这些控件。保存必须「控件存在才收口」，
+           否则 $("") 读到空值，会把用户已存的设置覆盖成默认值（google / 空串 / NO）。 */
+        {
+            if ($("#translateEngine").length) {
+                const _trEngine = $("#translateEngine").val();
+                settingObj.translateEngine = JV_TR_ENGINES[_trEngine] ? _trEngine : "google";
+            }
+            if ($("#translateEngineFallback").length) {
+                settingObj.translateEngineFallback = String($("#translateEngineFallback").val() || "").trim();
+            }
+            ["translateApiKey", "translateDeepseekApiKey", "translateOpenaiApiKey", "translateDeeplApiKey"].forEach(function (id) {
+                if ($("#" + id).length) settingObj[id] = String($("#" + id).val() || "").trim();
+            });
+            /* 批2补：自定义端点三字段同样收口。 */
+            ["translateCustomEndpoint", "translateCustomModel", "translateCustomApiKey"].forEach(function (id) {
+                if ($("#" + id).length) settingObj[id] = String($("#" + id).val() || "").trim();
+            });
+            /* 批4 G-05：标题前缀开关也收口，防止只改勾选未触发 change 时丢失。 */
+            if ($("#showTitleStatePrefix").length) settingObj.showTitleStatePrefix = $("#showTitleStatePrefix").is(":checked") ? YES : NO;
+            /* 批6 A-11：隐私遮罩开关同样收口。 */
+            if ($("#enablePrivacyMask").length) settingObj.enablePrivacyMask = $("#enablePrivacyMask").is(":checked") ? YES : NO;
+        }
         await storageManager.saveSetting(settingObj);
         this.renderHotkeyMap(); // E批次 #9：保存后立即刷新键位对照表（H 批次改造后同样自动反映）
         // 批次S P1：连击键写入后重启连击总线，新键位立即生效（不刷新页面）。
@@ -22422,7 +23621,8 @@ const getDownPathList = async () => {
     return "object" == typeof res ? res.data : null;
 }, searchFiles = async (search_value, offset = 0, limit = 30) => {
     const url = `https://webapi.115.com/files/search?search_value=${encodeURIComponent(search_value)}&offset=${offset}&limit=${limit}`;
-    return await gmHttp.get(url);
+    /* V3.7.0-test.8 批6 G-01：115 搜索一律先过按域闸门（串行 + 最小间隔），显式 retry:0——失败不自动重试。 */
+    return await jv115HostGate(() => gmHttp.gmRequest("GET", url, null, {}, {}, void 0, { retry: 0 }));
 };
 
 class WangPan115TaskPlugin extends BasePlugin {
@@ -22473,6 +23673,10 @@ class WangPan115TaskPlugin extends BasePlugin {
         $("#magnet-table tbody").length > 0 && $("#magnet-table tbody tr").append($("<td>").text("操作"));
     }
     async getSavePathId(nyName) {
+        /* V3.7.0-test.11 批7 A-14：配了离线目录 ID（纯数字 cid）就优先用它，不再按目录名搜索/创建。 */
+        let idRaw = "";
+        try { idRaw = String((await storageManager.getSetting("savePath115Id", "")) || "").trim(); } catch (e) {}
+        if (/^[0-9]+$/.test(idRaw)) return idRaw;
         let dirName = await storageManager.getSetting("savePath115", "");
         dirName = (dirName == null ? "" : String(dirName)).trim();
         if (!dirName) return "";
@@ -22618,6 +23822,14 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
             event.stopPropagation();
             await this.retryMatch(event.currentTarget);
         }));
+        /* V3.7.0-test.11 批7 A-07：匹配表「重命名」按钮 —— 先按模板预览，用户确认后才发 1 次写请求。 */
+        $(document).on("click", ".jhs-115-rename-btn", (async event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const btn = event.currentTarget;
+            if (btn.getAttribute("data-busy") === "1") return;
+            await this.renameMatchFile(btn);
+        }));
         await this.matchDetailPage();
         $(document).on("click", ".jhs-match-detail-error-btn", (async event => {
             event.preventDefault();
@@ -22630,6 +23842,41 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
             } catch (error) {
                 console.error(`重新匹配失败 [${carNum}]:`, error);
                 this.showMatchError($box, carNum, error);
+            }
+        }));
+    }
+    async renameMatchFile(btn) {
+        /* V3.7.0-test.11 批7 A-07：用户点「重命名」→ 按保存的模板生成新名 → 确认后才发 1 次写请求（retry:0）。 */
+        const fid = btn.getAttribute("data-fid") || "";
+        const oldName = btn.getAttribute("data-name") || "";
+        const code = btn.getAttribute("data-code") || "";
+        let so = {};
+        try { so = await storageManager.getSetting(); } catch (e) {}
+        const template = String(so && so.renameTemplate115 || "").trim();
+        if (!template) { show.info("请先在设置里填写「115 重命名模板」"); return; }
+        let title = "", actors = "";
+        try {
+            const info = this.getPageInfo() || {};
+            actors = [info.actress, info.actors].filter(Boolean).join(" ");
+            const el = document.querySelector("h1, h2.title, h2, .movie-title, .panel-heading .panel-title");
+            title = el ? String(el.textContent || "").replace(code, "").replace(/^[\s\-\[\]【】]+|[\s\-\[\]【】]+$/g, "").trim() : "";
+        } catch (e) {}
+        const next = jv115RenamePreview(oldName, code, { template: template, title: title, actors: actors });
+        if (!next) { show.info("模板结果为空，未改名"); return; }
+        if (next === oldName) { show.info("名称已符合模板，无需改名"); return; }
+        utils.q(null, `确定重命名 115 文件？<br>${jv115EscHtml(oldName)}<br>→ ${jv115EscHtml(next)}`, (async () => {
+            if (btn.getAttribute("data-busy") === "1") return;
+            btn.setAttribute("data-busy", "1");
+            try {
+                await jv115RenameFile(fid, next);
+                btn.setAttribute("data-name", next);
+                const $td = $(btn).closest("tr").find("td").first();
+                if ($td.length) $td.text(next);
+                show.info("115 文件已重命名");
+            } catch (e) {
+                show.error("115 重命名失败: " + (e && e.message ? e.message : String(e)));
+            } finally {
+                btn.removeAttribute("data-busy");
             }
         }));
     }
@@ -22656,6 +23903,7 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
                            target="_blank"
                            class="a-success"
                            title="播放">播放</a>
+                        <a href="javascript:;" class="jhs-115-rename-btn a-info" data-fid="${jv115EscHtml(match.folderId)}" data-name="${jv115EscHtml(match.name)}" data-code="${jv115EscHtml(carNum2)}" title="按 115 重命名模板改名">重命名</a>
                     </td>
                 </tr>
             `)).join("");
@@ -22779,19 +24027,35 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
         window.open("https://115.com");
     }
     async searchFiles(carNum2) {
-        var _a2;
-        let searchKeyword = carNum2.toLowerCase().replace("fc2-", "");
-        return (null == (_a2 = (await searchFiles(searchKeyword)).data) ? void 0 : _a2.map((data => ({
-            folderId: data.fid,
-            videoId: data.pc,
-            name: data.n,
-            createTime: utils.formatDate(new Date(1e3 * data.te)),
-            size: data.s,
-            isVideo: [ ".mp4", ".avi", ".mov", ".mkv", ".flv", ".wmv" ].some((ext => {
-                var _a3;
-                return null == (_a3 = data.n) ? void 0 : _a3.toLowerCase().endsWith(ext);
-            }))
-        }))).filter((x => x.folderId && x.isVideo && x.name.toLowerCase().includes(searchKeyword)))) || [];
+        /* V3.7.0-test.8 批6 A-08：两阶段匹配（第一阶段原关键词；未命中才用紧凑番号/尾号数字补查，最多 2 次），
+           命中判定用 jv115NameMatches（分隔符不敏感 + 尾号正则兜底）。总请求上限 JV_M115_TOTAL_MAX；报错即停。 */
+        let searchKeyword = String(carNum2 == null ? "" : carNum2).toLowerCase().replace("fc2-", "");
+        if (!searchKeyword) return [];
+        const queries = [searchKeyword].concat(jv115Stage2Keys(carNum2).filter(function (k) { return k !== searchKeyword; })).slice(0, JV_M115_TOTAL_MAX);
+        const out = [], seen = {};
+        let reqs = 0, hit = false, stopped = false;
+        const tryQuery = async function (kw) {
+            const res = await searchFiles(kw); reqs++;
+            if (!res || res.error) throw new Error("115 搜索返回异常（疑似未登录或限流）");
+            const arr = Array.isArray(res.data) ? res.data : (Array.isArray(res) ? res : []);
+            const mapped = jv115MapFiles(arr).filter(function (x) { return jv115NameMatches(carNum2, x.name); });
+            mapped.forEach(function (x) {
+                const key = String(x.videoId || x.name);
+                if (seen[key]) return;
+                seen[key] = 1; out.push(x);
+            });
+            if (mapped.length) hit = true;
+        };
+        try {
+            await tryQuery(queries[0]);
+            for (let i = 1; i < queries.length && !hit; i++) await tryQuery(queries[i]);
+        } catch (e) {
+            stopped = true;
+            jv115MatchNote(carNum2, reqs, "stop");
+            throw e;
+        }
+        jv115MatchNote(carNum2, reqs, hit ? "hit" : "miss");
+        return out;
     }
     showMatchError($box2, carNum2, error) {
         $box2.find(".jhs-match-btn").replaceWith(`<a class='jhs-match-error-btn' data-keyword="${carNum2}" 
@@ -23032,8 +24296,24 @@ class TranslatePlugin extends BasePlugin {
         carNum2 || (carNum2 = this.getPageInfo().carNum);
         /* V2.5.1：详情页同样走净化版读取，别让缓存里的文件名坏值继续显示。 */
         const cache = jvLoadTranslateCache();
-        const cached = jvIsDirtyTranslate(cache[carNum2]) ? "" : cache[carNum2];
-        cached ? $loadingElement.html(showCarNum ? carNum2 + "&nbsp;&nbsp;&nbsp;" + cached : cached) : translateText(originalText, "ja", "zh-CN").then((translatedText => {
+        const legacyCached = jvIsDirtyTranslate(cache[carNum2]) ? "" : cache[carNum2];
+        const detailOrder = await jvTrGetOrder();
+        let detailCachedKey = "", detailCached = "";
+        if (!legacyCached) {
+            for (const eid of detailOrder) {
+                const k = jvTrTextKey(originalText, eid);
+                if (!jvIsDirtyTranslate(cache[k])) { detailCachedKey = k; detailCached = jvTrTextOf(cache[k]); break; }
+            }
+        }
+        const cached = detailCached || legacyCached;
+        cached ? $loadingElement.html(showCarNum ? carNum2 + "&nbsp;&nbsp;&nbsp;" + cached : cached) : translateTextEx(originalText, "ja", "zh-CN").then((result => {
+            const translatedText = result.text;
+            /* 批2 A-03：详情页结果也按产出引擎分键落盘（不再写入会被覆盖的裸番号键）。 */
+            try {
+                const key = jvTrTextKey(originalText, result.engine);
+                cache[key] = { t: translatedText, at: Date.now(), u: Date.now(), e: result.engine };
+                localStorage.setItem("jhs_translate", JSON.stringify(cache));
+            } catch (e) {}
             $loadingElement.html(showCarNum ? carNum2 + "&nbsp;&nbsp;&nbsp;" + translatedText : translatedText);
         })).catch((error => {
             console.error("翻译失败:", error);
@@ -24234,6 +25514,8 @@ const pluginManager = function() {
     /* V2.9.2：@require 依赖自检。2.9.1 的教训是库缺失完全静默（toast 不弹、签名报错都没人知道），
        这里在启动尾统一探一次，缺哪个就往日志面板写一条 warn。 */
     try { jvRequireSelfCheck(); } catch (e) { try { console.warn("[JAV-MultiTag] 依赖自检异常", e); } catch (e2) {} }
+    /* V3.7.0-test.8 批6 A-11：隐私遮罩按设置启动（默认关；只加 html 类，零网络）。 */
+    try { jvPrivacyMaskBoot(); } catch (e) {}
     /* V2.9.1 T-C1：EMBY 地址后台探测。放到启动尾 + setTimeout 里跑，
        既不阻塞首屏，也保证 jvEmbyCountAll 依赖的 gmHttp 已就绪；失败静默。 */
     try { setTimeout(function () { try { jvEmbyAutoDetect(!1); } catch (e) {} }, 1500); } catch (e) {}

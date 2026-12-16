@@ -29,7 +29,7 @@ const CODE = stripComments(t);
 console.log("=== 〇、版本号两处同步（219 §5.1 / R-8） ===");
 /* V3.5.0-test.8：本门是历史门，只测 test.7 那批设计；版本串由当期门负责（218 §4.1），
    这里改判「不早于 test.7 且两处一致」，避免每次顺延版本都要回头改历史门。 */
-function verNum(s) { const m = /(\d+)\.(\d+)\.(\d+)-test\.(\d+)/.exec(s); return m ? [+m[1], +m[2], +m[3], +m[4]] : null; }
+function verNum(s) { const m = /(\d+)\.(\d+)\.(\d+)(?:-test\.(\d+))?/.exec(s); return m ? [+m[1], +m[2], +m[3], +(m[4]||0)] : null; }
 function verGte(a, b) {
   const x = verNum(a), y = verNum(b);
   if (!x || !y) return false;
@@ -37,7 +37,7 @@ function verGte(a, b) {
   return true;
 }
 const vAt = (function () { const m = /\/\/ @version\s+(\S+)/.exec(t); return m ? m[1] : ""; })();
-const vFb = (function () { const m = /return "(\d+\.\d+\.\d+-test\.\d+)";/.exec(t); return m ? m[1] : ""; })();
+const vFb = (function () { const m = /return "(\d+\.\d+\.\d+(?:-test\.\d+)?)";/.exec(t); return m ? m[1] : ""; })();
 ok("V0-1 @version 不早于 3.5.0-test.7", verGte(vAt, "3.5.0-test.7"), "actual=" + vAt);
 ok("V0-2 运行时 getVersion 回落串与 @version 一致",
   !!vFb && vFb === vAt, "fallback=" + vFb + " at=" + vAt);
