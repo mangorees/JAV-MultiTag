@@ -1,5 +1,0 @@
-release: V3.7.0 正式版（上游对标八批 + Q-S1 + F-1/F-2 并入）
-
-- src 3.7.0：test 线 3.7.0-test.13 整份并入，仅改两处版本号
-- 62 门 PASS=2732 FAIL=0；dist/JAV-MultiTag-V3.7.0.user.js + meta.js
-- docs/notes 257、CHANGELOG、README §0、开发日志同步
