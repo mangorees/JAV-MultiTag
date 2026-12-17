@@ -1,0 +1,142 @@
+{
+ "candidate_test_src_sha": "20AC2E4BA2716D3146956A1390F342A33BDBBB8E3CD6DC7B57DFE4EE5A9D981C",
+ "records": [
+  {
+   "file": "009729.ldb",
+   "klen": 56,
+   "vlen": 42,
+   "key": "!extdb.@uid#c10f8cf1-a675-454c-b704-a55fda0b7acd\u0001>B\u0001\u0000\u0000\u0000\u0000",
+   "val_head": "{\"origin\":\"normal\",\"value\":\"JAV-MultiTag\"}"
+  },
+  {
+   "file": "010296.ldb",
+   "klen": 57,
+   "vlen": 35365,
+   "key": "!extdb.@meta#c10f8cf1-a675-454c-b704-a55fda0b7acd\u0001f�\u0001\u0000\u0000\u0000\u0000",
+   "val_head": "{\"origin\":\"normal\",\"value\":{\"antifeatures\":{},\"author\":\"JAV-MultiTag\",\"blockers\":[],\"connects\":[\"xunlei.com\",\"ja.wikipedia.org\",\"beta.magnet.pics\",\"jdforrepam.com\",\"cc3001.dmm.co.jp\",\"cc3001.dmm.com\",\"www.dmm.co.jp\",\"www.dmm.com\",\"api.dmm.com\",\"special.dmm.co."
+  },
+  {
+   "file": "010296.ldb",
+   "klen": 59,
+   "vlen": 1706070,
+   "key": "!extdb.@source#c10f8cf1-a675-454c-b704-a55fda0b7acd\u0001I�\u0001\u0000\u0000\u0000\u0000",
+   "val_head": "{\"origin\":\"normal\",\"value\":\"// ==UserScript==\\n// @name         JAV-MultiTag\\n// @namespace    JAV-MultiTag\\n// @version 3.7.0\\n// @author       JAV-MultiTag\\n// @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步"
+  },
+  {
+   "file": "010299.ldb",
+   "klen": 57,
+   "vlen": 35381,
+   "key": "!extdb.@meta#c10f8cf1-a675-454c-b704-a55fda0b7acd\u0001��\u0001\u0000\u0000\u0000\u0000",
+   "val_head": "{\"origin\":\"normal\",\"value\":{\"antifeatures\":{},\"author\":\"JAV-MultiTag\",\"blockers\":[],\"connects\":[\"xunlei.com\",\"ja.wikipedia.org\",\"beta.magnet.pics\",\"jdforrepam.com\",\"cc3001.dmm.co.jp\",\"cc3001.dmm.com\",\"www.dmm.co.jp\",\"www.dmm.com\",\"api.dmm.com\",\"special.dmm.co."
+  },
+  {
+   "file": "010299.ldb",
+   "klen": 59,
+   "vlen": 1808725,
+   "key": "!extdb.@source#c10f8cf1-a675-454c-b704-a55fda0b7acd\u0001��\u0001\u0000\u0000\u0000\u0000",
+   "val_head": "{\"origin\":\"normal\",\"value\":\"// ==UserScript==\\n// @name         JAV-MultiTag\\n// @namespace    JAV-MultiTag\\n// @version 3.7.0-test.16\\n// @author       JAV-MultiTag\\n// @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员�"
+  }
+ ],
+ "jav_records": [
+  {
+   "file": "010296.ldb",
+   "version": "3.7.0\\n//",
+   "vlen": 35365,
+   "touch": 0,
+   "container": 0,
+   "sha256_all": "12CF22A44C8DB21DAB9ED013B7CA17FC679BB0FBC34A673B8103D908AA47E6D8",
+   "blobs": [
+    {
+     "len": 3460,
+     "sha": "C7CFA6FA25407CF903D3D7A90733F5D8224EAA73BBDC5057BBE0FF543F2B9F46",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACq"
+    },
+    {
+     "len": 7616,
+     "sha": "B7788595C0DFF9CF9DA1AF693913C374E021BE9AFAF39329FD194FA4F1A7D94F",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADD"
+    },
+    {
+     "len": 7616,
+     "sha": "B7788595C0DFF9CF9DA1AF693913C374E021BE9AFAF39329FD194FA4F1A7D94F",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADD"
+    },
+    {
+     "len": 3460,
+     "sha": "C7CFA6FA25407CF903D3D7A90733F5D8224EAA73BBDC5057BBE0FF543F2B9F46",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACq"
+    }
+   ]
+  },
+  {
+   "file": "010296.ldb",
+   "version": "3.7.0\\n//",
+   "vlen": 1706070,
+   "touch": 0,
+   "container": 0,
+   "sha256_all": "B19E43F0CE7A8F4E9B459736271868A82FBEDF47D3DDD76A2F060DD8E11866E7",
+   "blobs": [
+    {
+     "len": 3460,
+     "sha": "C7CFA6FA25407CF903D3D7A90733F5D8224EAA73BBDC5057BBE0FF543F2B9F46",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACq"
+    },
+    {
+     "len": 7616,
+     "sha": "B7788595C0DFF9CF9DA1AF693913C374E021BE9AFAF39329FD194FA4F1A7D94F",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADD"
+    }
+   ]
+  },
+  {
+   "file": "010299.ldb",
+   "version": "3.7.0-test.16\\n//",
+   "vlen": 35381,
+   "touch": 0,
+   "container": 0,
+   "sha256_all": "57D6957A223CA5BFE986C5C991AE0A6B84AD0CD95DF9BF5BE4ED914A618B897C",
+   "blobs": [
+    {
+     "len": 3460,
+     "sha": "C7CFA6FA25407CF903D3D7A90733F5D8224EAA73BBDC5057BBE0FF543F2B9F46",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACq"
+    },
+    {
+     "len": 7616,
+     "sha": "B7788595C0DFF9CF9DA1AF693913C374E021BE9AFAF39329FD194FA4F1A7D94F",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADD"
+    },
+    {
+     "len": 7616,
+     "sha": "B7788595C0DFF9CF9DA1AF693913C374E021BE9AFAF39329FD194FA4F1A7D94F",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADD"
+    },
+    {
+     "len": 3460,
+     "sha": "C7CFA6FA25407CF903D3D7A90733F5D8224EAA73BBDC5057BBE0FF543F2B9F46",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACq"
+    }
+   ]
+  },
+  {
+   "file": "010299.ldb",
+   "version": "3.7.0-test.16\\n//",
+   "vlen": 1808725,
+   "touch": 5,
+   "container": 1,
+   "sha256_all": "EDCF30E3395432F9008F7DA2DAA53514A26828FA37161422AB571D251472CFDA",
+   "blobs": [
+    {
+     "len": 3460,
+     "sha": "C7CFA6FA25407CF903D3D7A90733F5D8224EAA73BBDC5057BBE0FF543F2B9F46",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACq"
+    },
+    {
+     "len": 7616,
+     "sha": "B7788595C0DFF9CF9DA1AF693913C374E021BE9AFAF39329FD194FA4F1A7D94F",
+     "head": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADD"
+    }
+   ]
+  }
+ ]
+}

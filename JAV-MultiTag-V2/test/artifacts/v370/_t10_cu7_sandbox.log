@@ -1,0 +1,25 @@
+=== t10 C-U7 真函数沙箱 | SRC=JAV-MultiTag-V2\test\src\JAV-MultiTag-V2.user.js ===
+时间戳: 2026-12-17T09:23:39.074Z
+SRC_SHA256=ABD66357AF439401C0D231436FA5F05465FF34F63AEC997EE3D2E3961D5F952C
+行数=26736
+jvPluginGridCols 源码行=869-884
+=== 2. jvPluginGridCols 各容器宽列数/末行空白 ===
+  W=704 count=36 cols=4 blank=0 maxCols=4
+  W=704 count=20 cols=4 blank=0 maxCols=4
+  W=716.8 count=36 cols=4 blank=0 maxCols=4
+  W=716.8 count=20 cols=4 blank=0 maxCols=4
+  W=537.6 count=36 cols=3 blank=0 maxCols=3
+  W=537.6 count=20 cols=2 blank=0 maxCols=3
+=== 3. jvPluginTogglesRender 真跑（各宽度）===
+  W=704 return=36 分组数=15 checkbox数=36 grid块数=15 各组列=[2,2,3,2,4,1,1,3,2,1,3,1,4,2,1]
+    各组(列数x项数->末行空白): 2x2->0 2x2->0 3x3->0 2x2->0 4x4->0 1x1->0 1x5->0 3x3->0 2x2->0 1x1->0 3x3->0 1x1->0 4x4->0 2x2->0 1x1->0
+  W=716.8 return=36 分组数=15 checkbox数=36 grid块数=15 各组列=[2,2,3,2,4,1,1,3,2,1,3,1,4,2,1]
+    各组(列数x项数->末行空白): 2x2->0 2x2->0 3x3->0 2x2->0 4x4->0 1x1->0 1x5->0 3x3->0 2x2->0 1x1->0 3x3->0 1x1->0 4x4->0 2x2->0 1x1->0
+  W=537.6 return=36 分组数=15 checkbox数=36 grid块数=15 各组列=[2,2,3,2,2,1,1,3,2,1,3,1,2,2,1]
+    各组(列数x项数->末行空白): 2x2->0 2x2->0 3x3->0 2x2->0 2x4->0 1x1->0 1x5->0 3x3->0 2x2->0 1x1->0 3x3->0 1x1->0 2x4->0 2x2->0 1x1->0
+=== 4. 设置面板 HTML 模板结构数字 ===
+设置区(从L20063)字符数=421174 return模板起点idx=744864
+  **所在行(20063+): 20068,20070,20272,21661,26638 均为注释内，非可见文本
+  .jv-note数=1 mini-switch数=50 jv-btn-row数=4
+  可见**(去注释/style)=2 模板**总数=10
+=== DONE ===

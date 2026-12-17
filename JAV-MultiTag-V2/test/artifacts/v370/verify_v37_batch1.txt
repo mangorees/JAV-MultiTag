@@ -1,0 +1,47 @@
+# V3.7.0-test.2 · 批1 门日志（verify_v37_batch1.js 单独运行）
+# 改前基线：V3.7.0-test.1 · 52 门 · PASS=2332 FAIL=0
+# 改后：53 门 · PASS=2364 FAIL=0 · WARN=2 · TIMEOUT=0 · exit!=0=0
+# sha256: 501F6C88E6453D1353EBCC2772450F09AC90EC7C646AB3BF24A9701F51FC6CDA（BEFORE=AFTER，SHA_SAME=True）
+# 源件：test/src/JAV-MultiTag-V2.user.js · 24,290 行 · 1,554,941 字节
+# 全量日志见 test/artifacts/v370/gates_t2_batch1.txt
+node test/tests/verify_v37_batch1.js
+=== 1. 同步协议纯函数（沙箱整段抽出来执行） ===
+  PASS 协议区块可独立执行  | ok
+=== 2. collect：备注 / 评分变化必须产出增量 ===
+  PASS 带备注/评分的记录能产出变更条目
+  PASS record 带 remark  | 第一眼
+  PASS record 带 rating  | 4
+  PASS 变更条目带额外字段指纹 xk
+  PASS 备注/评分未变时不重复产出增量  | n=0
+  PASS 状态不变、只改备注也要产出增量
+  PASS 状态不变、只改评分也要产出增量
+  PASS 清空备注/评分也要产出增量
+  PASS 旧镜像 + 无备注/评分 → 不误报空变更  | n=0
+=== 3. apply：接收端必须应用 record 的备注 / 评分 ===
+  PASS B 收到 upsert 后有变化且只有 1 条  | len=1
+  PASS B 记录拿到 remark/rating  | oiz/5
+  PASS 状态变化仍生效  | favorite
+  PASS 状态变化时同条 record 的备注/评分也一起生效  | 收藏了/3
+  PASS 空库新增记录也带 remark/rating  | oiz/5
+  PASS 重复投递幂等（不再改记录）
+  PASS 旧式消息兼容不变（只更新已有记录）  | hasWatch
+=== 4. jvSyncRecordFromChange 保留字段口径 ===
+  PASS 记录构造保留 remark/rating  | r/2
+  PASS 旧对端消息不带这两个字段时不强塞空值  | {"carNum":"aaa-1","url":"u","status":""}
+=== 5. 评分字段链路（静态断言 + _handleSingleCar 源码核对） ===
+  PASS _handleSingleCar 新旧分支都写入 rating
+  PASS updateCarInfo 解构并写回 rating
+  PASS 校验在编辑框而非写库（写库保留直接写口）
+  PASS 合并重复番号时保留 rating
+  PASS 历史表新增「评分」列
+  PASS 评分列按星级渲染
+  PASS 编辑框有 1~5 评分输入
+  PASS 编辑框对越界评分报错拦截
+  PASS 保存时把 rating 传给 updateCarInfo
+  PASS 保存仍保留 remark
+  PASS 搜索可命中备注
+  PASS 搜索可按评分精确命中
+  PASS 编辑框高度已留给新增输入控件
+
+=== RESULT ===
+pass=32 fail=0

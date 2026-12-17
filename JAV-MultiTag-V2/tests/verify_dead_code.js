@@ -105,7 +105,10 @@ const FRAMEWORK_HOOKS = Object.freeze({
 // V3.7.0 批 3（246 号，test.5）：HistoryPlugin 新增 4 个方法（clearHistorySelection /
 //   updateHistorySelUi / restoreHistorySelection + storageManager.batchSetRating）
 //   → 门实测 methods 435→439、unique 334→338，增量 +4/+4 与新增方法数一致。
-const EXPECTED_METHODS = 440, EXPECTED_UNIQUE = 339;
+/* V3.7.0-test.14 批9 9-B 落码（2026-12-16，t22 实测重算）：WebDavApi 新增 6 个类方法 _csUrl(:19445) / _csHead(:19451) /
+   csList(:19454) / csGet(:19472) / csPut(:19476) / csDelete(:19480) → 门实测 methods 440→446、unique 339→345（+6/+6 与新增方法数一致）。
+   改前 440/339 → 改后 446/345。csPut/csDelete 暂无调用点另计 S-dead-hard，不在本常数口径内。 */
+const EXPECTED_METHODS = 446, EXPECTED_UNIQUE = 345;
 
 function scanMethods(text) {
     const lines = text.split("\n"), perName = Object.create(null), sites = Object.create(null);

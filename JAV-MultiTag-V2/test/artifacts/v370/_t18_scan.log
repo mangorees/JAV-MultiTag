@@ -1,0 +1,32 @@
+DIRS=84
+ORIGIN https_javday.app_0.indexeddb.leveldb pairs=333 hits=6 title=2 review=2 code=2 VRsum=0 VRmax=0 errs=0
+    filter_keyword_title seq=1016 vlen=23 VR=0 000017.ldb hex=2eff15fe000000000000000000000000ff0f4100240000
+    filter_keyword_title seq=1020 vlen=1 VR=0 000017.ldb hex=2e
+ORIGIN https_javdb.com_0.indexeddb.leveldb pairs=90245 hits=12 title=4 review=4 code=4 VRsum=10 VRmax=9 errs=0
+    filter_keyword_title seq=1898974 vlen=36 VR=1 000429.ldb hex=a3ad02ff15fe000000000000000000000000ff0f41010063081030560052
+    filter_keyword_title seq=1898978 vlen=2 VR=0 000429.ldb hex=a396
+    filter_keyword_title seq=2403608 vlen=440 VR=9 000430.ldb hex=ca9501ff15fe000000000000000000000000ff0f412d0063081030560052
+    filter_keyword_title seq=2403616 vlen=2 VR=0 000430.ldb hex=ca4a
+ORIGIN https_sukebei.nyaa.si_0.indexeddb.leveldb pairs=1800 hits=30 title=10 review=10 code=10 VRsum=8 VRmax=3 errs=0
+    filter_keyword_title seq=28429436511846505 vlen=35 VR=1 000031.log hex=850cff15fe000000000000000000000000ff0f4101006308103056005200
+    filter_keyword_title seq=28429436511846505 vlen=2 VR=0 000031.log hex=0506
+    filter_keyword_title seq=28429436511846505 vlen=55 VR=3 000031.log hex=8e0cff15fe000000000000000000000000ff0f4103006308103056005200
+    filter_keyword_title seq=28429436511846505 vlen=2 VR=0 000031.log hex=0e06
+    filter_keyword_title seq=28429436511846505 vlen=55 VR=3 000031.log hex=940cff15fe000000000000000000000000ff0f4103006308103056005200
+    filter_keyword_title seq=28429436511846505 vlen=2 VR=0 000031.log hex=1406
+    filter_keyword_title seq=268 vlen=23 VR=0 000033.ldb hex=12ff15fe000000000000000000000000ff0f4100240000
+    filter_keyword_title seq=272 vlen=1 VR=0 000033.ldb hex=12
+    filter_keyword_title seq=22811 vlen=35 VR=1 000033.ldb hex=ab0aff15fe000000000000000000000000ff0f4101006308103056005200
+    filter_keyword_title seq=22815 vlen=2 VR=0 000033.ldb hex=2b05
+ORIGIN https_www.avbase.net_0.indexeddb.leveldb pairs=233 hits=6 title=2 review=2 code=2 VRsum=0 VRmax=0 errs=0
+    filter_keyword_title seq=16526 vlen=24 VR=0 000025.ldb hex=b609ff15fe000000000000000000000000ff0f4100240000
+    filter_keyword_title seq=16530 vlen=2 VR=0 000025.ldb hex=b604
+ORIGIN https_www.javbus.com_0.indexeddb.leveldb pairs=85821 hits=10 title=4 review=4 code=2 VRsum=2 VRmax=1 errs=0
+    filter_keyword_title seq=35154 vlen=35 VR=1 000251.ldb hex=e00dff15fe000000000000000000000000ff0f4101006308103056005200
+    filter_keyword_title seq=35158 vlen=2 VR=0 000251.ldb hex=e006
+    filter_keyword_title seq=483274 vlen=35 VR=1 000252.ldb hex=fb05ff15fe000000000000000000000000ff0f4101006308103056005200
+    filter_keyword_title seq=483278 vlen=2 VR=0 000252.ldb hex=fb02
+NONEMPTY_ORIGINS=5
+LIST=['https_javday.app_0.indexeddb.leveldb', 'https_javdb.com_0.indexeddb.leveldb', 'https_sukebei.nyaa.si_0.indexeddb.leveldb', 'https_www.avbase.net_0.indexeddb.leveldb', 'https_www.javbus.com_0.indexeddb.leveldb']
+RESULT=D:\Software development\Tampermonkey Userscript\JAV-MultiTag-V2\test\artifacts\v370\_t18_result.json
+ALLDONE

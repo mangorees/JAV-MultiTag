@@ -1,0 +1,28 @@
+=== https_javdb.com_0.indexeddb.leveldb ldb=2 log=1 pairs=90245 hits=12 errs=[]
+   code_filter_rule_list seq=2403624 vlen=2 000430.ldb => ? hex=cb4a
+   code_filter_rule_list seq=2403620 vlen=1017 000430.ldb => ? hex=cb9501ff15fe000000000000000000000000ff0f41b40122024344220447
+   code_filter_rule_list seq=1899002 vlen=2 000429.ldb => ? hex=a596
+   code_filter_rule_list seq=1898998 vlen=25 000429.ldb => [] hex=a5ad02ff15fe000000000000000000000000ff0f4100240000
+   filter_keyword_review seq=2403604 vlen=2 000430.ldb => ? hex=c94a
+   filter_keyword_review seq=2403600 vlen=25 000430.ldb => [] hex=c99501ff15fe000000000000000000000000ff0f4100240000
+   filter_keyword_review seq=1898966 vlen=2 000429.ldb => ? hex=a296
+   filter_keyword_review seq=1898962 vlen=25 000429.ldb => [] hex=a2ad02ff15fe000000000000000000000000ff0f4100240000
+   filter_keyword_title seq=2403616 vlen=2 000430.ldb => ? hex=ca4a
+   filter_keyword_title seq=2403608 vlen=440 000430.ldb => [VR] hex=ca9501ff15fe000000000000000000000000ff0f412d0063081030560052
+   filter_keyword_title seq=1898978 vlen=2 000429.ldb => ? hex=a396
+   filter_keyword_title seq=1898974 vlen=36 000429.ldb => [VR] hex=a3ad02ff15fe000000000000000000000000ff0f41010063081030560052
+=== https_www.javbus.com_0.indexeddb.leveldb ldb=2 log=1 pairs=85821 hits=10 errs=[]
+   code_filter_rule_list seq=483290 vlen=2 000252.ldb => ? hex=fc02
+   code_filter_rule_list seq=483286 vlen=24 000252.ldb => [] hex=fc05ff15fe000000000000000000000000ff0f4100240000
+   filter_keyword_review seq=483266 vlen=2 000252.ldb => ? hex=fa02
+   filter_keyword_review seq=483262 vlen=24 000252.ldb => [] hex=fa05ff15fe000000000000000000000000ff0f4100240000
+   filter_keyword_review seq=35146 vlen=2 000251.ldb => ? hex=df06
+   filter_keyword_review seq=35142 vlen=24 000251.ldb => [] hex=df0dff15fe000000000000000000000000ff0f4100240000
+   filter_keyword_title seq=483278 vlen=2 000252.ldb => ? hex=fb02
+   filter_keyword_title seq=483274 vlen=35 000252.ldb => [VR] hex=fb05ff15fe000000000000000000000000ff0f4101006308103056005200
+   filter_keyword_title seq=35158 vlen=2 000251.ldb => ? hex=e006
+   filter_keyword_title seq=35154 vlen=35 000251.ldb => [VR] hex=e00dff15fe000000000000000000000000ff0f4101006308103056005200
+=== https_www.javlibrary.com_0.indexeddb.leveldb ldb=1 log=1 pairs=140 hits=0 errs=[]
+=== https_fc2ppvdb.com_0.indexeddb.leveldb ldb=1 log=1 pairs=82 hits=0 errs=[]
+RESULT=D:\Software development\Tampermonkey Userscript\JAV-MultiTag-V2\test\artifacts\v370\_t15_result.json
+DONE

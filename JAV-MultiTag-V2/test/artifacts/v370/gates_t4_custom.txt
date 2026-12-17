@@ -1,0 +1,11 @@
+# JAV-MultiTag-V2 · 54 门逐门汇总（run_gates.ps1 生成，复制自临时输出）
+# ==============================================================================
+# 跑门开始时间    : 2026/12/15 16:42:30
+# 跑门结束时间    : 2026/12/15 16:42:47
+# src sha256      : D893666CEB0DF748BBFC6054D5D523BF077B9B1B4B37D9D9854BCADAE3D83DFF
+# src sha256(跑后): D893666CEB0DF748BBFC6054D5D523BF077B9B1B4B37D9D9854BCADAE3D83DFF   [一致=True]
+# 门总数          : 54
+# TOTAL | gates=54 | PASS=2430 | FAIL=0 | WARN=2 | TIMEOUT=0 | exit!=0=0
+# GUARD_RESULT=CLEAN / CLEAN: 0 roots / 0 dirs。（完整逐门清单见同日会话临时输出 gates_t4_custom.txt）
+# 本批新增：verify_v37_batch2.js 66 PASS 0 FAIL（含自定义端点 24 条）
+# WARN 2 条为 verify_dead_code.js 原有告警，与批2补无关。

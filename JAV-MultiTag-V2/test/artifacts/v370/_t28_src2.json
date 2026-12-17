@@ -1,0 +1,34 @@
+{
+ "cand_sha": "20AC2E4BA2716D3146956A1390F342A33BDBBB8E3CD6DC7B57DFE4EE5A9D981C",
+ "cand_len": 1733924,
+ "records": [
+  {
+   "key": "!extdb.@source#c10f8cf1-a675-454c-b704-a55fda0b7acd\u0001��\u0001\u0000\u0000\u0000\u0000",
+   "vlen": 1808725,
+   "json_end": 1579655,
+   "json_total": 1808725,
+   "obj_keys": [
+    "origin",
+    "value"
+   ],
+   "origin": "normal",
+   "src_len": 1733924,
+   "src_sha": "20AC2E4BA2716D3146956A1390F342A33BDBBB8E3CD6DC7B57DFE4EE5A9D981C",
+   "src_sha_rstrip": "7BC47B9241B44BF430EFCB2767986B5FD5DE22B9CF12754676A52646E8B6AB1C",
+   "sha_eq_cand": true,
+   "byte_eq_cand": true,
+   "len_delta": 0,
+   "header_lines": [
+    "// @version 3.7.0-test.16",
+    "// @downloadURL  https://github.com/mangorees/JAV-MultiTag/releases/latest/download/JAV-MultiTag.user.js",
+    "// @updateURL    https://github.com/mangorees/JAV-MultiTag/releases/latest/download/JAV-MultiTag.meta.js",
+    "/* 308 P4：触控档最小命中高度 44px（引用 P5 的 --jv-touch-target）；开关本体 40×20 视觉尺寸不动。 */",
+    ".content-panel .setting-item{min-height:var(--jv-touch-target,44px);}",
+    ".jv-btn-row .menu-btn{min-height:var(--jv-touch-target,44px);}",
+    ".jv-setting-root .side-menu-item{min-height:var(--jv-touch-target,44px);}",
+    ".jv-setting-root .jv-setting-main{container-type:inline-size;container-name:jvsetting;}",
+    ".jv-setting-root{--jv-touch-target:44px;--jv-space-1:4px;--jv-space-2:8px;--jv-space-3:12px;--jv-space-4:16px;--jv-control-col:280px;}"
+   ]
+  }
+ ]
+}

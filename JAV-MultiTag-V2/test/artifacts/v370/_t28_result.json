@@ -1,0 +1,153 @@
+{
+ "source": "D:\\SOFT\\chrome R\\Data\\Default\\Local Extension Settings\\dhdgffkkebhmkfjojejmpbldmpobfkfo",
+ "files": [
+  {
+   "file": "009729.ldb",
+   "size": 1358,
+   "kind": "ldb",
+   "direct": {
+    "JAV-MultiTag": 1
+   },
+   "pairs": 12,
+   "decoded_hits": {
+    "JAV-MultiTag": 1
+   }
+  },
+  {
+   "file": "010295.ldb",
+   "size": 2148108,
+   "kind": "ldb",
+   "pairs": 21,
+   "decoded_hits": {}
+  },
+  {
+   "file": "010296.ldb",
+   "size": 2440348,
+   "kind": "ldb",
+   "direct": {
+    "3.7.0": 9,
+    "@version": 3,
+    "JAV-MultiTag": 11,
+    "@name": 19
+   },
+   "pairs": 32,
+   "decoded_hits": {
+    "@version": 22,
+    "@name": 38,
+    "3.7.0": 31,
+    "JAV-MultiTag": 59,
+    "jv-setting-root": 18
+   }
+  },
+  {
+   "file": "010297.ldb",
+   "size": 2261271,
+   "kind": "ldb",
+   "pairs": 9,
+   "decoded_hits": {}
+  },
+  {
+   "file": "010298.log",
+   "size": 1793503,
+   "kind": "log",
+   "pairs": 1,
+   "decoded_hits": {}
+  },
+  {
+   "file": "010299.ldb",
+   "size": 2689376,
+   "kind": "ldb",
+   "direct": {
+    "--jv-touch-target": 1,
+    "3.7.0-test.16": 2,
+    "3.7.0": 14,
+    "@version": 1,
+    "JAV-MultiTag": 9,
+    "@name": 2
+   },
+   "pairs": 36,
+   "decoded_hits": {
+    "3.7.0-test.16": 4,
+    "3.7.0": 51,
+    "@version": 5,
+    "JAV-MultiTag": 59,
+    "@name": 4,
+    "--jv-touch-target": 5,
+    "container-type:inline-size": 1,
+    "jv-setting-root": 33
+   }
+  }
+ ],
+ "direct": {
+  "--jv-touch-target": 1,
+  "container-type:inline-size": 0,
+  "3.7.0-test.16": 2,
+  "3.7.0": 23,
+  "@version": 4,
+  "jv-setting-root": 0,
+  "JAV-MultiTag": 21,
+  "@name": 21
+ },
+ "decoded": {
+  "--jv-touch-target": 5,
+  "container-type:inline-size": 1,
+  "3.7.0-test.16": 4,
+  "3.7.0": 82,
+  "@version": 27,
+  "jv-setting-root": 51,
+  "JAV-MultiTag": 119,
+  "@name": 42
+ },
+ "version_ctx": [
+  {
+   "file": "010296.ldb",
+   "ctx": "tiTag\\n// @namespace    JAV-MultiTag\\n// @version 3.7.0\\n// @author       JAV-MultiTag\\n// @description  JAV-MultiTag �"
+  },
+  {
+   "file": "010299.ldb",
+   "ctx": "tiTag\\n// @namespace    JAV-MultiTag\\n// @version 3.7.0-test.16\\n// @author       JAV-MultiTag\\n// @description  JAV-Mul"
+  }
+ ],
+ "name_ctx": [
+  {
+   "file": "010296.ldb",
+   "ctx": "ipt==\\n// @name         bilibili 页面净化大师\\n// @namespace    http://tampermonkey.net/\\n// @version      4.5.18\\n// @autho"
+  },
+  {
+   "file": "010296.ldb",
+   "ctx": "ipt==\\n// @name         JHS RC 7.0\\n// @namespace    https://github.com/Teamper/JHS/rc/7.0\\n// @version      7.0.0-rc.3\\n// @autho"
+  },
+  {
+   "file": "010296.ldb",
+   "ctx": "ipt==\\n// @name         Javdb全能助手\\n// @name:en      JavdbBuddy\\n// @namespace    https://github.com/86168057/JavdbBuddy\\n/"
+  },
+  {
+   "file": "010296.ldb",
+   "ctx": "ipt==\\n// @name         Jellyfin番号过滤\\n// @namespace    http://tampermonkey.net/\\n// @version      2.2.16\\n// @description "
+  },
+  {
+   "file": "010296.ldb",
+   "ctx": "ipt==\\n// @name         GitHub 中文化插件\\n// @namespace    https://github.com/maboloshi/github-chinese\\n// @description  中"
+  },
+  {
+   "file": "010296.ldb",
+   "ctx": "t==\\r\\n// @name         JAVDB 清单番号提取器\\r\\n// @namespace    http://tampermonkey.net/\\r\\n// @version      0.7.1\\r\\n// @"
+  },
+  {
+   "file": "010296.ldb",
+   "ctx": "ipt==\\n// @name         九八堂永久网址WWW.98T.LA\\n// @namespace    https://www.sehuatang.net\\n// @version      1.0.1\\n// @d"
+  },
+  {
+   "file": "010296.ldb",
+   "ctx": "ipt==\\n// @name         Sukebei JAV Enhancer\\n// @namespace    https://github.com/reesgogo\\n// @version      1.9.0\\n// @descriptio"
+  },
+  {
+   "file": "010296.ldb",
+   "ctx": "ipt==\\n// @name         JAV-MultiTag\\n// @namespace    JAV-MultiTag\\n// @version 3.7.0\\n// @author       JAV-MultiTag\\n// @descrip"
+  },
+  {
+   "file": "010299.ldb",
+   "ctx": "ipt==\\n// @name         JAV-MultiTag\\n// @namespace    JAV-MultiTag\\n// @version 3.7.0-test.16\\n// @author       JAV-MultiTag\\n// "
+  }
+ ]
+}

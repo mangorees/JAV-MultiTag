@@ -1,0 +1,47 @@
+  PASS jsdom + jQuery 就绪，filter-panel 已挂载  | jQuery=3.7.1
+  PASS 三个关键词容器各有 .tag-box
+  PASS 辅助函数与 addLabelTag/addKeyword 源码可抽取
+  PASS loadForm 关键词渲染块 / saveForm 关键词回写块源码可抽取  | render=909 save=1551
+  PASS 回写块三数组均带 Set 去重守卫（抽取到的源码块内）
+  PASS saveFilterItem_fn / saveCodeFilterRules 源码在沙箱中装配成功
+  PASS saveForm 评论词回写：Set 守卫存在
+  PASS saveForm 标题词回写：Set 守卫存在
+  PASS saveForm 番号规则回写：Set 守卫存在（空串仍跳过）
+=== 1. 存储含重复 → 打开面板只画 1 份（按首次出现顺序） ===
+  PASS 评论词：6 项含重复 → 画 3 个 chip A,B,C  | ["A","B","C"]
+  PASS 标题词：不同词条（中文/空格/emoji）全部保留且顺序不变  | ["中文词","English word","emoji🎬"]
+  PASS 番号规则：7 项含重复（字符串与 {prefix}/{code} 对象）→ 画 4 个不同 chip，顺序按首次出现  | ["ABC-123","DEF-456","GHI-","JKL-"]
+=== 2. saveForm 一轮 → 落库按首次出现去重 ===
+  PASS 落库 filter_keyword_review = ["A","B","C"]  | ["A","B","C"]
+  PASS 落库 filter_keyword_title 去重且不丢不同词条  | ["中文词","English word","emoji🎬"]
+  PASS 落库 code_filter_rule_list 去重且不丢不同规则（既有口径：回写为 chip 文本，对象规则的 prefix/code 文本保留）  | ["ABC-123","DEF-456","GHI-","JKL-"]
+  PASS 存储结构仍是字符串数组
+=== 3. 连续 3 轮「重开面板 → 保存」不增值（防复发判据） ===
+   round 1: drawn(review/title/code)=3/3/4 | stored review=[A,B,C] title=[中文词,English word,emoji🎬] code=[ABC-123,DEF-456,GHI-,JKL-]
+   round 2: drawn(review/title/code)=3/3/4 | stored review=[A,B,C] title=[中文词,English word,emoji🎬] code=[ABC-123,DEF-456,GHI-,JKL-]
+   round 3: drawn(review/title/code)=3/3/4 | stored review=[A,B,C] title=[中文词,English word,emoji🎬] code=[ABC-123,DEF-456,GHI-,JKL-]
+  PASS 3 轮重开每次都只画 3/3/4 个 chip（不增值）
+  PASS 3 轮保存后三键落库值完全不变（不增值、不丢词）
+  PASS 第 1/2/3 轮快照（绘制数 + 三键落库值）逐字段相同
+=== 4. 存储层写口：saveFilterItem_fn 数组分支与 saveCodeFilterRules 也去重 ===
+  PASS saveReviewFilterKeyword(数组) → ["k1","k2","k3"]（首次出现保留）  | ["k1","k2","k3"]
+  PASS saveTitleFilterKeyword(数组) → ["t1","t2"]  | ["t1","t2"]
+  PASS saveCodeFilterRules(混合数组) → 首次出现去重、对象原样保留  | ["R-1","R-2",{"code":"R-3"}]
+  PASS 同一重复数组连存两次 → 均落库 2 份，不累加
+=== 5. 单数追加分支保持原行为（includes 拦重 + 报错；新词正常追加） ===
+  PASS 单数新词正常追加到既有数组末尾  | ["x","y","NEW-WORD"]
+  PASS 单数重复词仍被 includes 拦下并报「已存在」，不重复写入  | errors=["NEW-WORD 评论关键词已存在"]
+=== 6. 渲染层：addLabelTag / addKeyword 内部拦重 ===
+  PASS addLabelTag：首次 true、同文本第二次 false 被拦、不同词 true  | true/false/true
+  PASS addLabelTag 后容器只有 2 个不同 chip  | ["手动词","另一个词"]
+  PASS data-keyword 属性保留原文
+  PASS 真实模板里评论区屏蔽词容器自带 1 个 .keyword-input
+  PASS addKeyword 输入已存在词：不追加 chip、输入框保留  | chips=2 val=手动词
+  PASS addKeyword 输入新词：追加 chip 并清空输入框  | ["手动词","另一个词","第三词"]
+=== 7. 用户真实数据形态：旧重复数组 + 用户新加一个不同词再保存 ===
+  PASS 旧库 N 份重复 + 新词：画 3 个 chip  | ["番号词","演员名","新词X"]
+  PASS 保存后落库：旧重复消除、所有不同词（含新加）保留且顺序正确  | ["番号词","演员名","新词X","用户新加的词"]
+  PASS 再开面板：4 个不同 chip 各 1 个
+
+=== RESULT ===
+pass=34 fail=0

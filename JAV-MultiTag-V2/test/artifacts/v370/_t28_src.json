@@ -1,0 +1,36 @@
+{
+ "cand_sha": "20AC2E4BA2716D3146956A1390F342A33BDBBB8E3CD6DC7B57DFE4EE5A9D981C",
+ "cand_len": 1733924,
+ "records": [
+  {
+   "klen": 59,
+   "vlen": 1808725,
+   "key": "!extdb.@source#c10f8cf1-a675-454c-b704-a55fda0b7acd\u0001��\u0001\u0000\u0000\u0000\u0000",
+   "head_hex": "7b226f726967696e223a226e6f726d616c222c2276616c7565223a222f2f203d3d55736572536372",
+   "userscript_start": 28,
+   "userscript_end": 17370,
+   "extract_len": 17360,
+   "extract_sha": "260AA079C2CF7CFADE7BE8EC54B135FFFBCB47F6F480D092BFA76CF6DA8417E5",
+   "extract_sha_noNL": "260AA079C2CF7CFADE7BE8EC54B135FFFBCB47F6F480D092BFA76CF6DA8417E5",
+   "match_cand": false,
+   "script_head": "// ==UserScript==\\n// @name         JAV-MultiTag\\n// @namespace    JAV-MultiTag\\n// @version 3.7.0-test.16\\n// @author       JAV-MultiTag\\n// @description  JAV-MultiTag 收藏、�",
+   "script_tail": "�程不触碰上游脚本。两个附件名不带版本号，故 Release 换代不用改本文件。\\n// ==/UserScript==",
+   "meta_counts": {
+    "@version": 3,
+    "@source": 0,
+    "sourceURL": 0,
+    "@downloadURL": 2,
+    "downloadURL": 2,
+    "@namespace": 1,
+    "jv-touch-target": 5,
+    "container-type:inline-size": 1,
+    "20AC2E4B": 0,
+    "sha256": 0,
+    "hash": 5
+   },
+   "src_lines": [
+    "{\"origin\":\"normal\",\"value\":\"// ==UserScript==\\n// @name         JAV-MultiTag\\n// @namespace    JAV-MultiTag\\n// @version 3.7.0-test.16\\n// @author       JAV-MultiTag\\n// @description  JAV-MultiTag 收"
+   ]
+  }
+ ]
+}

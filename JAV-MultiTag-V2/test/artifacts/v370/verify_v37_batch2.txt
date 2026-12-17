@@ -1,0 +1,48 @@
+=== 1. 静态：版本 / 设置 UI / 保存链路 / 凭据脱敏 ===
+  PASS 头部版本为 3.7.0-test.3
+  PASS 设置面板有 #translateEngine 控件
+  PASS 设置面板有 #translateEngineFallback 控件
+  PASS 设置面板有 #translateApiKey 控件
+  PASS 设置面板有 #translateDeepseekApiKey 控件
+  PASS 设置面板有 #translateOpenaiApiKey 控件
+  PASS 设置面板有 #translateDeeplApiKey 控件
+  PASS 回填四把 key
+  PASS 凭据名单含四把翻译 key
+  PASS saveForm 收口 translateEngine
+  PASS saveForm 收口 translateEngineFallback
+  PASS change 处理器落盘 translateEngine
+  PASS 列表页以 result.text/result.engine 写缓存
+  PASS jvTranslatePump 调用 translateTextEx 保留 engine
+  PASS 详情页读写按引擎分键
+=== 2. 缓存键按引擎隔离（沙箱执行 jvTrTextKey / jvLoadTranslateCache） ===
+  PASS 缓存键区块可独立执行
+  PASS Google 沿用旧键（向后兼容）  | zh-CN:ja:abc xyz
+  PASS DeepSeek 键不等于 Google 键
+  PASS DeepSeek 键不等于 OpenAI 键
+  PASS DeepSeek 键带 engine 前缀  | engine:deepseek:zh-CN:ja:abc xyz
+  PASS 无 engine 参数按 Google 旧键处理
+  PASS 引擎分键实现存在
+  PASS 旧字符串条目迁移标记 e=google
+  PASS 加载时保留合法 e，非法值回落 google
+  PASS _jvLookupTranslate 命中引擎键时回写该键（不串键）
+=== 3. 回退链 / 失败分类 / 冷却 / 一次请求（沙箱行为测） ===
+  PASS 翻译区块可独立执行（沙箱）
+  PASS 主引擎失败后按备选顺序回退到 OpenAI
+  PASS 一次翻译失败回退：仅 2 次真实请求（每引擎 1 次，无重试）  | calls=2 hosts=api.deepseek.com,api.openai.com
+  PASS 先打主引擎 DeepSeek
+  PASS 再打备选 OpenAI
+  PASS DeepSeek 请求带对应 key
+  PASS AUTH_REQUIRED 触发引擎冷却（600s）
+  PASS 冷却表：限流 45s，鉴权 600s
+  PASS 冷却中的引擎被跳过（不再发请求）
+  PASS 缺 API Key 的引擎被跳过且不占请求
+  PASS 429 归类 RATE_LIMITED 并抛错  | 翻译失败（DeepL[RATE_LIMITED]）；请检查「设置项」中的翻译引擎、备选顺序与 API Key
+  PASS 限流后不重试（1 次请求）  | calls=1
+  PASS 限流冷却期内不再发请求  | 翻译失败（DeepL[COOLDOWN]）；请检查「设置项」中的翻译引擎、备选顺序与 API Key
+  PASS Google 空结果 → 回退 DeepL
+  PASS HTTP 状态分类表正确
+  PASS 全失败抛可诊断错误，且每引擎只请求 1 次
+  PASS translateText 兼容为返回纯文本
+
+=== RESULT ===
+pass=42 fail=0

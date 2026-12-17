@@ -15,8 +15,8 @@ function ck(cond, name, detail) {
 }
 
 console.log('=== 1. 静态：版本 / 收口块 / 控件存在守卫 ===');
-ck(/@version\s+3\.7\.0(-test\.13)?/.test(s.slice(0, 800)), '头部版本 3.7.0 或 3.7.0-test.13');
-ck(/return "3\.7\.0(-test\.13)?"/.test(s), '内部版本返回 3.7.0 或 test.13');
+ck(/@version\s+3\.7\.0(-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 或 3.7.0-test.N');
+ck(/return "3\.7\.0(-test\.\d+)?"/.test(s), '内部版本返回 3.7.0 或 test.N');
 
 const START = '/* 批2 A-03：保存按钮同样要收口';
 const END = 'await storageManager.saveSetting(settingObj);';

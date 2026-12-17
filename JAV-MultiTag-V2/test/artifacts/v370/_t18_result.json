@@ -1,0 +1,584 @@
+[
+ {
+  "origin": "https_javday.app_0.indexeddb.leveldb",
+  "pairs": 333,
+  "bykey": {
+   "filter_keyword_title": 2,
+   "filter_keyword_review": 2,
+   "code_filter_rule_list": 2
+  },
+  "vrsum": 0,
+  "vrmax": 0,
+  "errs": [],
+  "hits": [
+   {
+    "key": "code_filter_rule_list",
+    "seq": 1028,
+    "vlen": 23,
+    "src": "000017.ldb",
+    "vr": 0,
+    "hex": "2fff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 1004,
+    "vlen": 23,
+    "src": "000017.ldb",
+    "vr": 0,
+    "hex": "2dff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 1016,
+    "vlen": 23,
+    "src": "000017.ldb",
+    "vr": 0,
+    "hex": "2eff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 1032,
+    "vlen": 1,
+    "src": "000017.ldb",
+    "vr": 0,
+    "hex": "2f"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 1008,
+    "vlen": 1,
+    "src": "000017.ldb",
+    "vr": 0,
+    "hex": "2d"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 1020,
+    "vlen": 1,
+    "src": "000017.ldb",
+    "vr": 0,
+    "hex": "2e"
+   }
+  ]
+ },
+ {
+  "origin": "https_javdb.com_0.indexeddb.leveldb",
+  "pairs": 90245,
+  "bykey": {
+   "filter_keyword_title": 4,
+   "filter_keyword_review": 4,
+   "code_filter_rule_list": 4
+  },
+  "vrsum": 10,
+  "vrmax": 9,
+  "errs": [],
+  "hits": [
+   {
+    "key": "code_filter_rule_list",
+    "seq": 1898998,
+    "vlen": 25,
+    "src": "000429.ldb",
+    "vr": 0,
+    "hex": "a5ad02ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 1898962,
+    "vlen": 25,
+    "src": "000429.ldb",
+    "vr": 0,
+    "hex": "a2ad02ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 1898974,
+    "vlen": 36,
+    "src": "000429.ldb",
+    "vr": 1,
+    "hex": "a3ad02ff15fe000000000000000000000000ff0f41010063081030560052001130240001"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 1899002,
+    "vlen": 2,
+    "src": "000429.ldb",
+    "vr": 0,
+    "hex": "a596"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 1898966,
+    "vlen": 2,
+    "src": "000429.ldb",
+    "vr": 0,
+    "hex": "a296"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 1898978,
+    "vlen": 2,
+    "src": "000429.ldb",
+    "vr": 0,
+    "hex": "a396"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 2403620,
+    "vlen": 1017,
+    "src": "000430.ldb",
+    "vr": 0,
+    "hex": "cb9501ff15fe000000000000000000000000ff0f41b401220243442204474f4452220453474b542203484848220254522204535041522204544d52442202524422044c554e532204464f545322035241"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 2403600,
+    "vlen": 25,
+    "src": "000430.ldb",
+    "vr": 0,
+    "hex": "c99501ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 2403608,
+    "vlen": 440,
+    "src": "000430.ldb",
+    "vr": 9,
+    "hex": "ca9501ff15fe000000000000000000000000ff0f412d0063081030560052001130630ccb30e530fc30cf30fc30d530630637756e30185a63068e7f3775505b63047359c5886308103056005200113063"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 2403624,
+    "vlen": 2,
+    "src": "000430.ldb",
+    "vr": 0,
+    "hex": "cb4a"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 2403604,
+    "vlen": 2,
+    "src": "000430.ldb",
+    "vr": 0,
+    "hex": "c94a"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 2403616,
+    "vlen": 2,
+    "src": "000430.ldb",
+    "vr": 0,
+    "hex": "ca4a"
+   }
+  ]
+ },
+ {
+  "origin": "https_sukebei.nyaa.si_0.indexeddb.leveldb",
+  "pairs": 1800,
+  "bykey": {
+   "filter_keyword_title": 10,
+   "filter_keyword_review": 10,
+   "code_filter_rule_list": 10
+  },
+  "vrsum": 8,
+  "vrmax": 3,
+  "errs": [],
+  "hits": [
+   {
+    "key": "filter_keyword_review",
+    "seq": 33495956027146358,
+    "vlen": 24,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "840cff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 33495956027146358,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "0406"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 28429436511846505,
+    "vlen": 35,
+    "src": "000031.log",
+    "vr": 1,
+    "hex": "850cff15fe000000000000000000000000ff0f41010063081030560052001130240001"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 28429436511846505,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "0506"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 32651591226556524,
+    "vlen": 24,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "860cff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 32651591226556524,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "0606"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 33495956027146358,
+    "vlen": 24,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "8d0cff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 33495956027146358,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "0d06"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 28429436511846505,
+    "vlen": 55,
+    "src": "000031.log",
+    "vr": 3,
+    "hex": "8e0cff15fe000000000000000000000000ff0f410300630810305600520011306308103056005200113063081030560052001130240003"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 28429436511846505,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "0e06"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 32651591226556524,
+    "vlen": 24,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "8f0cff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 32651591226556524,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "0f06"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 33495956027146358,
+    "vlen": 24,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "930cff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 33495956027146358,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "1306"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 28429436511846505,
+    "vlen": 55,
+    "src": "000031.log",
+    "vr": 3,
+    "hex": "940cff15fe000000000000000000000000ff0f410300630810305600520011306308103056005200113063081030560052001130240003"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 28429436511846505,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "1406"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 32651591226556524,
+    "vlen": 24,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "950cff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 32651591226556524,
+    "vlen": 2,
+    "src": "000031.log",
+    "vr": 0,
+    "hex": "1506"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 280,
+    "vlen": 23,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "13ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 256,
+    "vlen": 23,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "11ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 268,
+    "vlen": 23,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "12ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 284,
+    "vlen": 1,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "13"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 260,
+    "vlen": 1,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "11"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 272,
+    "vlen": 1,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "12"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 22823,
+    "vlen": 24,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "ac0aff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 22799,
+    "vlen": 24,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "aa0aff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 22811,
+    "vlen": 35,
+    "src": "000033.ldb",
+    "vr": 1,
+    "hex": "ab0aff15fe000000000000000000000000ff0f41010063081030560052001130240001"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 22827,
+    "vlen": 2,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "2c05"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 22803,
+    "vlen": 2,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "2a05"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 22815,
+    "vlen": 2,
+    "src": "000033.ldb",
+    "vr": 0,
+    "hex": "2b05"
+   }
+  ]
+ },
+ {
+  "origin": "https_www.avbase.net_0.indexeddb.leveldb",
+  "pairs": 233,
+  "bykey": {
+   "filter_keyword_title": 2,
+   "filter_keyword_review": 2,
+   "code_filter_rule_list": 2
+  },
+  "vrsum": 0,
+  "vrmax": 0,
+  "errs": [],
+  "hits": [
+   {
+    "key": "code_filter_rule_list",
+    "seq": 16534,
+    "vlen": 24,
+    "src": "000025.ldb",
+    "vr": 0,
+    "hex": "b709ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 16518,
+    "vlen": 24,
+    "src": "000025.ldb",
+    "vr": 0,
+    "hex": "b509ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 16526,
+    "vlen": 24,
+    "src": "000025.ldb",
+    "vr": 0,
+    "hex": "b609ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 16538,
+    "vlen": 2,
+    "src": "000025.ldb",
+    "vr": 0,
+    "hex": "b704"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 16522,
+    "vlen": 2,
+    "src": "000025.ldb",
+    "vr": 0,
+    "hex": "b504"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 16530,
+    "vlen": 2,
+    "src": "000025.ldb",
+    "vr": 0,
+    "hex": "b604"
+   }
+  ]
+ },
+ {
+  "origin": "https_www.javbus.com_0.indexeddb.leveldb",
+  "pairs": 85821,
+  "bykey": {
+   "filter_keyword_title": 4,
+   "filter_keyword_review": 4,
+   "code_filter_rule_list": 2
+  },
+  "vrsum": 2,
+  "vrmax": 1,
+  "errs": [],
+  "hits": [
+   {
+    "key": "filter_keyword_review",
+    "seq": 35142,
+    "vlen": 24,
+    "src": "000251.ldb",
+    "vr": 0,
+    "hex": "df0dff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 35154,
+    "vlen": 35,
+    "src": "000251.ldb",
+    "vr": 1,
+    "hex": "e00dff15fe000000000000000000000000ff0f41010063081030560052001130240001"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 35146,
+    "vlen": 2,
+    "src": "000251.ldb",
+    "vr": 0,
+    "hex": "df06"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 35158,
+    "vlen": 2,
+    "src": "000251.ldb",
+    "vr": 0,
+    "hex": "e006"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 483286,
+    "vlen": 24,
+    "src": "000252.ldb",
+    "vr": 0,
+    "hex": "fc05ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 483262,
+    "vlen": 24,
+    "src": "000252.ldb",
+    "vr": 0,
+    "hex": "fa05ff15fe000000000000000000000000ff0f4100240000"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 483274,
+    "vlen": 35,
+    "src": "000252.ldb",
+    "vr": 1,
+    "hex": "fb05ff15fe000000000000000000000000ff0f41010063081030560052001130240001"
+   },
+   {
+    "key": "code_filter_rule_list",
+    "seq": 483290,
+    "vlen": 2,
+    "src": "000252.ldb",
+    "vr": 0,
+    "hex": "fc02"
+   },
+   {
+    "key": "filter_keyword_review",
+    "seq": 483266,
+    "vlen": 2,
+    "src": "000252.ldb",
+    "vr": 0,
+    "hex": "fa02"
+   },
+   {
+    "key": "filter_keyword_title",
+    "seq": 483278,
+    "vlen": 2,
+    "src": "000252.ldb",
+    "vr": 0,
+    "hex": "fb02"
+   }
+  ]
+ }
+]

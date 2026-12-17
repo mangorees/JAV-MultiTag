@@ -1,0 +1,51 @@
+  PASS settingHtml 模板可求值  | len=76190
+  PASS jsdom + jQuery 就绪，backup-panel 已挂载  | jQuery=3.7.1
+=== 1. 首次包组 ===
+  PASS 包组数 = 返回组数  | groups=26 section=15 details=11
+  PASS 29 个 .jv-group-title 全部保留（26 成组 + cache 1 + 嵌套原样 2）  | titles=29 section=15 details=11 nested=2 cache=1
+  PASS 嵌套的「站点动作」「连击键」标题原样留在所属 section.jv-group 卡片内（不丢失、不被拆散）  | 🎯 站点动作（详情页 / 列表页共用同一组键，悬停封面后按下） | 🔗 连击
+  details 折叠组(11)：🩺 数据体检与统计 / ♻️ 恢复点与分范围恢复 / 🔌 插件级独立开关 / 🧹 危险操作 / 🖼 封面加载失败换源 / 🕘 定时任务 / 🔗 番号跳转与配色 / 🔢 重排序与发行日期 / 🏠 本地番号清单 / ▶️ 视频与页面操作 / 👁 显示已鉴定内容
+  section 常显组(15)：💾 本地数据管理 / ☁️ WebDAV 备份 / 🎬 EMBY 查重 / 🏷 已鉴定标签与鉴定操作 / 🔘 列表页功能按钮 / 🖼 封面快捷按钮 / 🌐 网络与日志 / 🚫 划词屏蔽 / 💬 评论区屏蔽词 / 🎬 视频标题屏蔽词 / 🔢 番号前缀规则屏蔽 / ⏱ 全局请求参数 / ⬇️ 115 离线下载 / 🌐 站点域名 / 🔢 番号六态标注
+  PASS 6 个非 cache 面板加上 jv-panel-grid（cache-panel 不动）  | grid=6
+  PASS cache-panel 未被增强
+  PASS 首次包组后无嵌套 jv-group
+  PASS 6 个面板各有 1 条快捷跳转条  | bars=6
+  PASS .setting-item 一个不少（增强前后相等）  | before=137 after=137
+  PASS 全部控件 id 一个不少不重  | ids=140
+  PASS 全部 details 默认收起
+=== 2. 幂等性：同一面板连续再调用两次 ===
+  PASS 二次/三次调用返回 0（已增强跳过）  | g2=0 g3=0
+  PASS jv-group 总数不变  | after=26 / first=26
+  PASS 无嵌套两层 section/details.jv-group
+  PASS 快捷条不重复插入（仍 6 条）  | bars=6
+  PASS jv-panel-grid 不重复/不丢
+  PASS 二次调用后控件 id 集合不变
+=== 3. 两组 DOM 移动：id 与绑定事件仍在原元素上 ===
+  PASS #jvLinkEmbyColor 已在 base 页 EMBY 查重组内  | group=🎬 EMBY 查重（服务器 / 命中变
+  PASS #jvLinkEmbyColor 仍是原 input[type=color] 元素
+  PASS domain-panel 不再保留重复的 #jvLinkEmbyColor
+  PASS 高亮标签三项（label/number/color）整项并入「已鉴定标签与鉴定操作」组
+  PASS 三 id 全页各恰 1 个（不丢不重）
+  PASS 再次调用后事件仍在原元素并触发  | embyClicks=1 hlChanges=1
+  PASS $("#id") 取到移动后的原元素（回填/保存链路不依赖父容器）
+=== 4. 搜索命中 / 清空 / 切页签后的状态 ===
+  PASS 搜索 "EMBY" 有命中  | total=9
+  PASS 命中项所在的折叠/卡片组保持可见
+  PASS 可见的 setting-item 全部含关键词  | visible=7
+  PASS 搜索时快捷条隐藏
+  PASS 有命中项的 details 组自动展开（open=true）
+  PASS 清空后所有 setting-item 恢复显示
+  PASS 清空后所有组卡片恢复显示
+  PASS 清空后 details 回到默认收起（无残留展开）
+  PASS 清空后快捷条恢复显示
+  PASS 搜索/清空不改组结构（仍 26 组，无嵌套）
+  PASS 无命中时 total=0 且所有面板隐藏  | total=0
+  PASS 再次清空后全部恢复
+=== 5. 模拟「关闭重开面板」：重新插入同一模板并再增强 ===
+  PASS 重开后面板再次正确包组（组数同首开）  | g5=26 g1=26
+  PASS 重开后无嵌套、details 全收起、快捷条 6 条
+  PASS 重开后两组移动仍生效且唯一
+  PASS 重开实例再调一次仍幂等
+
+=== RESULT ===
+pass=41 fail=0

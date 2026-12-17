@@ -1,0 +1,70 @@
+# JAV-MultiTag-V2 · 43 门逐门汇总（run_gates.ps1 生成）
+# ==============================================================================
+# 跑门开始时间    : 2026/12/16 0:39:40
+# 跑门结束时间    : 2026/12/16 0:39:59
+# 源文件          : test\src\JAV-MultiTag-V2.user.js
+# src sha256      : C99F73FC961EA21D257DA51881E01885267DA7E7058FAEF191229B3278D7B9DF
+# src sha256(跑后): C99F73FC961EA21D257DA51881E01885267DA7E7058FAEF191229B3278D7B9DF   [一致=True]
+# 门总数          : 60
+# ==============================================================================
+verify_b_actor_defer.js | exit=0 | PASS=58 | FAIL=0 | WARN=0 | 242ms | TIMEOUT=no | OK
+verify_batch1to4.js | exit=0 | PASS=76 | FAIL=0 | WARN=0 | 202ms | TIMEOUT=no | OK
+verify_code_key.js | exit=0 | PASS=31 | FAIL=0 | WARN=0 | 196ms | TIMEOUT=no | OK
+verify_code_prefix.js | exit=0 | PASS=76 | FAIL=0 | WARN=0 | 204ms | TIMEOUT=no | OK
+verify_cross_tab_guard.js | exit=0 | PASS=69 | FAIL=0 | WARN=0 | 297ms | TIMEOUT=no | OK
+verify_db_migrate.js | exit=0 | PASS=37 | FAIL=0 | WARN=0 | 173ms | TIMEOUT=no | OK
+verify_dead_code.js | exit=0 | PASS=69 | FAIL=0 | WARN=2 | 1368ms | TIMEOUT=no | OK
+verify_doc_hygiene.js | exit=0 | PASS=25 | FAIL=0 | WARN=0 | 253ms | TIMEOUT=no | OK
+verify_emby_cache.js | exit=0 | PASS=33 | FAIL=0 | WARN=0 | 203ms | TIMEOUT=no | OK
+verify_emby_dup.js | exit=0 | PASS=118 | FAIL=0 | WARN=0 | 227ms | TIMEOUT=no | OK
+verify_emby_merge.js | exit=0 | PASS=24 | FAIL=0 | WARN=0 | 245ms | TIMEOUT=no | OK
+verify_fullsync.js | exit=0 | PASS=62 | FAIL=0 | WARN=0 | 192ms | TIMEOUT=no | OK
+verify_g123.js | exit=0 | PASS=33 | FAIL=0 | WARN=0 | 178ms | TIMEOUT=no | OK
+verify_header_coverage.js | exit=0 | PASS=34 | FAIL=0 | WARN=0 | 191ms | TIMEOUT=no | OK
+verify_no_dead_wiring.js | exit=0 | PASS=41 | FAIL=0 | WARN=0 | 193ms | TIMEOUT=no | OK
+verify_overwrite_guard.js | exit=0 | PASS=32 | FAIL=0 | WARN=0 | 187ms | TIMEOUT=no | OK
+verify_panel_template.js | exit=0 | PASS=12 | FAIL=0 | WARN=0 | 172ms | TIMEOUT=no | OK
+verify_q_s1.js | exit=0 | PASS=22 | FAIL=0 | WARN=0 | 174ms | TIMEOUT=no | OK
+verify_r45_fc2_digits.js | exit=0 | PASS=44 | FAIL=0 | WARN=0 | 182ms | TIMEOUT=no | OK
+verify_reset_auth.js | exit=0 | PASS=33 | FAIL=0 | WARN=0 | 201ms | TIMEOUT=no | OK
+verify_search_terms.js | exit=0 | PASS=51 | FAIL=0 | WARN=0 | 198ms | TIMEOUT=no | OK
+verify_site_samples.js | exit=0 | PASS=8 | FAIL=0 | WARN=0 | 160ms | TIMEOUT=no | OK
+verify_sukebei_badge_inline.js | exit=0 | PASS=20 | FAIL=0 | WARN=0 | 176ms | TIMEOUT=no | OK
+verify_sukebei_sup_dom.js | exit=0 | PASS=14 | FAIL=0 | WARN=0 | 172ms | TIMEOUT=no | OK
+verify_sync_combo.js | exit=0 | PASS=88 | FAIL=0 | WARN=0 | 204ms | TIMEOUT=no | OK
+verify_tier1_pure.js | exit=0 | PASS=15 | FAIL=0 | WARN=0 | 192ms | TIMEOUT=no | OK
+verify_tierc_pure.js | exit=0 | PASS=27 | FAIL=0 | WARN=0 | 168ms | TIMEOUT=no | OK
+verify_tiere_ui.js | exit=0 | PASS=19 | FAIL=0 | WARN=0 | 191ms | TIMEOUT=no | OK
+verify_tierf_ui.js | exit=0 | PASS=45 | FAIL=0 | WARN=0 | 172ms | TIMEOUT=no | OK
+verify_tierg_ui.js | exit=0 | PASS=37 | FAIL=0 | WARN=0 | 173ms | TIMEOUT=no | OK
+verify_tierh_ui.js | exit=0 | PASS=76 | FAIL=0 | WARN=0 | 189ms | TIMEOUT=no | OK
+verify_v280_layer1.js | exit=0 | PASS=89 | FAIL=0 | WARN=0 | 174ms | TIMEOUT=no | OK
+verify_v280_layer2.js | exit=0 | PASS=37 | FAIL=0 | WARN=0 | 184ms | TIMEOUT=no | OK
+verify_v280_layer3.js | exit=0 | PASS=40 | FAIL=0 | WARN=0 | 170ms | TIMEOUT=no | OK
+verify_v280_layer4.js | exit=0 | PASS=26 | FAIL=0 | WARN=0 | 188ms | TIMEOUT=no | OK
+verify_v290_detail_hotkeys.js | exit=0 | PASS=23 | FAIL=0 | WARN=0 | 177ms | TIMEOUT=no | OK
+verify_v290_hotkey_scope.js | exit=0 | PASS=15 | FAIL=0 | WARN=0 | 172ms | TIMEOUT=no | OK
+verify_v290_list_hover.js | exit=0 | PASS=21 | FAIL=0 | WARN=0 | 160ms | TIMEOUT=no | OK
+verify_v290_settings_copy.js | exit=0 | PASS=16 | FAIL=0 | WARN=0 | 165ms | TIMEOUT=no | OK
+verify_v290_sukebei_layout.js | exit=0 | PASS=18 | FAIL=0 | WARN=0 | 156ms | TIMEOUT=no | OK
+verify_v291_emby_detect.js | exit=0 | PASS=42 | FAIL=0 | WARN=0 | 165ms | TIMEOUT=no | OK
+verify_v291_lazylib.js | exit=0 | PASS=47 | FAIL=0 | WARN=0 | 173ms | TIMEOUT=no | OK
+verify_v2911_undef_gate.js | exit=0 | PASS=25 | FAIL=0 | WARN=0 | 5033ms | TIMEOUT=no | OK
+verify_v292_sync_protocol.js | exit=0 | PASS=69 | FAIL=0 | WARN=0 | 170ms | TIMEOUT=no | OK
+verify_v294_rework.js | exit=0 | PASS=64 | FAIL=0 | WARN=0 | 307ms | TIMEOUT=no | OK
+verify_v296_stage2.js | exit=0 | PASS=217 | FAIL=0 | WARN=0 | 182ms | TIMEOUT=no | OK
+verify_v350t6_ui.js | exit=0 | PASS=49 | FAIL=0 | WARN=0 | 164ms | TIMEOUT=no | OK
+verify_v350t7_savelist.js | exit=0 | PASS=37 | FAIL=0 | WARN=0 | 182ms | TIMEOUT=no | OK
+verify_v350t8_entry.js | exit=0 | PASS=20 | FAIL=0 | WARN=0 | 159ms | TIMEOUT=no | OK
+verify_v350t9_perf.js | exit=0 | PASS=51 | FAIL=0 | WARN=0 | 192ms | TIMEOUT=no | OK
+verify_v360_cross.js | exit=0 | PASS=32 | FAIL=0 | WARN=0 | 1585ms | TIMEOUT=no | OK
+verify_v360_overlay.js | exit=0 | PASS=25 | FAIL=0 | WARN=0 | 160ms | TIMEOUT=no | OK
+verify_v37_batch1.js | exit=0 | PASS=32 | FAIL=0 | WARN=0 | 157ms | TIMEOUT=no | OK
+verify_v37_batch2.js | exit=0 | PASS=66 | FAIL=0 | WARN=0 | 172ms | TIMEOUT=no | OK
+verify_v37_batch4.js | exit=0 | PASS=30 | FAIL=0 | WARN=0 | 160ms | TIMEOUT=no | OK
+verify_v37_batch5.js | exit=0 | PASS=80 | FAIL=0 | WARN=0 | 183ms | TIMEOUT=no | OK
+verify_v37_batch6.js | exit=0 | PASS=43 | FAIL=0 | WARN=0 | 161ms | TIMEOUT=no | OK
+verify_v37_batch7.js | exit=0 | PASS=29 | FAIL=0 | WARN=0 | 168ms | TIMEOUT=no | OK
+verify_v37_batch8.js | exit=0 | PASS=38 | FAIL=0 | WARN=0 | 204ms | TIMEOUT=no | OK
+verify_write_key.js | exit=0 | PASS=62 | FAIL=0 | WARN=0 | 189ms | TIMEOUT=no | OK
+TOTAL | gates=60 | PASS=2672 | FAIL=0 | WARN=2 | TIMEOUT=0 | exit!=0=0

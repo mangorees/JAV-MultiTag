@@ -1,0 +1,16 @@
+=== t32 C-U7 真函数沙箱 | SRC=JAV-MultiTag-V2\test\src\JAV-MultiTag-V2.user.js ===
+时间戳: 2026-12-17T14:01:39.350Z
+SRC_SHA256=12AAE755245629BBD088ABF2440CED9E3401B70EE55587EDC71CBB35C868945E
+行数=26768
+decls_len=3436 fns_len=3704 has_render=true
+NAMES.length=36
+=== jvPluginTogglesRender 真跑（各容器实宽）===
+  W=704 RENDER_RETURN=36 grid块数=1 checkbox数=36 checked数=36 桶标题数=0 data-cols=["data-cols=\"4\""] inline列=["grid-template-columns:repeat(4,minmax(0,1fr))"] expectCols=4
+  W=696.8 RENDER_RETURN=36 grid块数=1 checkbox数=36 checked数=36 桶标题数=0 data-cols=["data-cols=\"4\""] inline列=["grid-template-columns:repeat(4,minmax(0,1fr))"] expectCols=4
+  W=517.6 RENDER_RETURN=36 grid块数=1 checkbox数=36 checked数=36 桶标题数=0 data-cols=["data-cols=\"3\""] inline列=["grid-template-columns:repeat(3,minmax(0,1fr))"] expectCols=3
+  W=400 RENDER_RETURN=36 grid块数=1 checkbox数=36 checked数=36 桶标题数=0 data-cols=["data-cols=\"2\""] inline列=["grid-template-columns:repeat(2,minmax(0,1fr))"] expectCols=2
+  W=162 RENDER_RETURN=36 grid块数=1 checkbox数=36 checked数=36 桶标题数=0 data-cols=["data-cols=\"1\""] inline列=["grid-template-columns:repeat(1,minmax(0,1fr))"] expectCols=1
+  W=161 RENDER_RETURN=36 grid块数=1 checkbox数=36 checked数=36 桶标题数=0 data-cols=["data-cols=\"1\""] inline列=["grid-template-columns:repeat(1,minmax(0,1fr))"] expectCols=1
+  W=160 RENDER_RETURN=36 grid块数=1 checkbox数=36 checked数=36 桶标题数=0 data-cols=["data-cols=\"1\""] inline列=["grid-template-columns:repeat(1,minmax(0,1fr))"] expectCols=1
+  W=0 RENDER_RETURN=36 grid块数=1 checkbox数=36 checked数=36 桶标题数=0 data-cols=["data-cols=\"auto\""] inline列=[] expectCols=0
+=== DONE ===

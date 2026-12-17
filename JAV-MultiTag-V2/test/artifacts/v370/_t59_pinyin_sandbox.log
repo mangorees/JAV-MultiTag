@@ -1,0 +1,52 @@
+  PASS 三个顶层 const 均可抽取  | names=775 cn=1146 py=1513
+  PASS JV_ALL_PLUGIN_NAMES 仍为 36 项数组  | len=36
+=== 1. 映射表覆盖与合法性（36 项、无缺项、无重复、无拼音冲突） ===
+  PASS JV_PLUGIN_PINYIN 键数 = 36  | keys=36
+  PASS 映射与 36 项一一对应（无缺项、无多余键）  | missing=[] extra=[]
+  PASS 全部拼音值均为纯小写字母/数字串（无声调、无空格标点）
+  PASS 36 个拼音排序键互不相同（无并列，顺序唯一确定）  | unique=36
+  PASS JV_PLUGIN_CN 36 项中文名齐备（一字未动）
+  PASS 结构旁证：拉丁/数字前缀原样保留小写、其后纯拼音长度 ∈ [汉字数, 汉字数×6]（36/36）  | all 36 ok
+  PASS 抽样锚点 12 项拼音逐字核对一致  | 12/12
+=== 2. 渲染：返回 36 / checkbox 36 / data-plugin 36 且 UNIQUE 36 ===
+  PASS RENDER_RETURN = 36  | return=36
+  PASS CHECKBOX_COUNT = 36  | checkbox=36
+  PASS DATA_PLUGIN_COUNT = 36 且 UNIQUE = 36  | count=36 unique=36
+  PASS data-plugin 集合与 JV_ALL_PLUGIN_NAMES 双向相等  | onlyRender=[] onlyNames=[]
+=== 3. 红线：注册名 / title / 中文可见名 / 勾选态 / 未知项 ===
+  PASS 36 个 label 结构完整（title + data-plugin + 勾选态 + 中文 span）  | labels=36
+  PASS title 仍为英文注册名且与 data-plugin 一致
+  PASS 可见文本仍是 JV_PLUGIN_CN 的中文名
+  PASS disabledPlugins 里的 TranslatePlugin 未勾选
+  PASS 其余 35 项勾选  | checked=35
+  PASS jvPluginToggleEdit 未动：只追加刚点项、保留未知项 UnknownX  | TranslatePlugin, UnknownX, ScreenShotPlugin
+  PASS 取消 TranslatePlugin 只移除该名，未知项 UnknownX 仍在  | UnknownX, ScreenShotPlugin
+  PASS jvPluginToggleOn 未动
+  PASS 未配置 disabledPlugins 时 36 项全勾选
+=== 4. 渲染顺序按中文拼音有序（分组 + 组内） ===
+  分组标题序列：0–9(2) B(2) C(3) D(2) F(4) H(1) J(5) L(3) P(2) R(1) S(3) T(1) X(4) Y(2) Z(1)
+  PASS 渲染顺序 == 按拼音升序的确定性顺序（与 JV_ALL_PLUGIN_NAMES 原英文序不同）
+  PASS 渲染顺序已不再等于英文注册名字母序（确实重排）
+  PASS 整串拼音单调不降（组间按桶序、组内按拼音升序）
+  PASS 分组标题按字母段升序且无空段（空桶不渲染）
+  PASS 每项所在组标题 == 其拼音首字符对应字母段
+  PASS 无「其他」桶项（映射覆盖 36/36）
+  前 10 项（渲染顺序）：
+    1. [0–9] 115 离线下载任务  ←  WangPan115TaskPlugin  | 拼音=115lixianxiazairenwu 首字母=1(数字)
+    2. [0–9] 115 视频匹配  ←  WangPan115MatchPlugin  | 拼音=115shipinpipei 首字母=1(数字)
+    3. [B] 标题翻译  ←  TranslatePlugin  | 拼音=biaotifanyi 首字母=B
+    4. [B] 标题关键词屏蔽  ←  FilterTitleKeywordPlugin  | 拼音=biaotiguanjiancipingbi 首字母=B
+    5. [C] 长缩略图  ←  ScreenShotPlugin  | 拼音=changsuoluetu 首字母=C
+    6. [C] 磁力链接聚合  ←  MagnetHubPlugin  | 拼音=cilianjiejuhe 首字母=C
+    7. [C] 磁力链接高亮  ←  HighlightMagnetPlugin  | 拼音=cililianjiegaoliang 首字母=C
+    8. [D] 顶部导航栏  ←  NavBarPlugin  | 拼音=dingbudaohanglan 首字母=D
+    9. [D] 第三方站点资源  ←  OtherSitePlugin  | 拼音=disanfangzhandianziyuan 首字母=D
+   10. [F] FC2 番号识别  ←  Fc2Plugin  | 拼音=fc2fanhaoshibie 首字母=F
+  末 3 项：[Y] 演员信息(yanyuanxinxi)  [Y] 预览视频(yulanshipin)  [Z] 最新作品检查(zuixinzuopinjiancha)
+  对照：英文注册名原序前 5 = 演员信息、瀑布流自动翻页、黑名单、JavBus 详情页整理、JavBus 图片处理
+  对照：拼音序前 5 = 115 离线下载任务、115 视频匹配、标题翻译、标题关键词屏蔽、长缩略图
+  PASS 首三项 = [0–9]115 离线下载任务、[0–9]115 视频匹配、[B]标题翻译（拼音序）  | [0–9]115 离线下载任务 / [0–9]115 视频匹配 / [B]标题翻译
+  PASS 收藏演员（shoucangyanyuan）落在 S 段  | S 段=设置面板、收藏演员、SubTitleCat 字幕
+
+=== RESULT ===
+pass=30 fail=0
