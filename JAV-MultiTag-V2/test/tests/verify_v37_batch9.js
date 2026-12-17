@@ -98,7 +98,7 @@ const eq = function (a, b) { return JSON.stringify(canon(a)) === JSON.stringify(
 const copy = function (o) { return JSON.parse(JSON.stringify(o)); };
 
 console.log('=== 1. 版本 ===');
-ck(/@version\s+3\.7\.0(?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 形状（不锁 test.N）');
+ck(/@version\s+3\.7\.[01](?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 形状（不锁 test.N）');
 
 console.log('=== 2. 9-A 七函数签名齐备 ===');
 const FNS = ['jvCsVerCompare', 'jvCsMergeFields', 'jvCsMergeSets', 'jvCsShadowDiff',

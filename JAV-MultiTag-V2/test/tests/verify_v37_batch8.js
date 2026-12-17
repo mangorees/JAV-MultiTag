@@ -18,8 +18,8 @@ function fnSrc(name) {
 }
 
 console.log('=== 1. 版本 ===');
-ck(/@version\s+3\.7\.0(-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 或 3.7.0-test.N');
-ck(/return "3\.7\.0(-test\.\d+)?"/.test(s), '内部版本返回 3.7.0 或 test.N');
+ck(/@version\s+3\.7\.[01](-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 或 3.7.0-test.N');
+ck(/return "3\.7\.[01](-test\.\d+)?"/.test(s), '内部版本返回 3.7.0 或 test.N');
 
 console.log('=== 2. 多连接模型（纯函数）===');
 const helper = fnSrc('jvEmbyNormUrl') + '\n' + fnSrc('jvEmbyConnList') + '\n' + fnSrc('jvEmbyConnRoots') + '\n' + fnSrc('jvEmbyCfg');

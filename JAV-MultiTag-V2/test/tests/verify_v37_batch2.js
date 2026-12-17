@@ -16,7 +16,7 @@ function ck(cond, name, detail) {
 }
 
 console.log('=== 1. 静态：版本 / 设置 UI / 保存链路 / 凭据脱敏 ===');
-ck(/@version\s+3\.7\.0(?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本为 3.7.0-test.N');
+ck(/@version\s+3\.7\.[01](?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本为 3.7.0-test.N');
 const ids = ['translateEngine', 'translateEngineFallback', 'translateApiKey', 'translateDeepseekApiKey', 'translateOpenaiApiKey', 'translateDeeplApiKey', 'translateCustomEndpoint', 'translateCustomModel', 'translateCustomApiKey'];
 ids.forEach(function (id) {
   ck(s.indexOf('id="' + id + '"') >= 0, '设置面板有 #' + id + ' 控件');

@@ -62,8 +62,8 @@ const canon = function (a) {
 };
 
 console.log('=== 1. 版本 ===');
-ck(/@version\s+3\.7\.0(?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 形状（不锁 test.N）');
-ck(/return "3\.7\.0(?:-test\.\d+)?"/.test(s), '内部版本返回 test.x');
+ck(/@version\s+3\.7\.[01](?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 形状（不锁 test.N）');
+ck(/return "3\.7\.[01](?:-test\.\d+)?"/.test(s), '内部版本返回 test.x');
 
 console.log('=== 2. 10-A 唯一枚举源：JV_ALL_PLUGIN_NAMES ===');
 const decl = constDecl('JV_ALL_PLUGIN_NAMES');

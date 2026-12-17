@@ -34,8 +34,8 @@ function fnSrc(name) {
 }
 
 console.log('=== 1. 版本 ===');
-ck(/@version\s+3\.7\.0(?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0-test.x（含 test.5 引入的批5 功能）');
-ck(/return "3\.7\.0(?:-test\.\d+)?"/.test(s), '内部版本返回 test.x');
+ck(/@version\s+3\.7\.[01](?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0-test.x（含 test.5 引入的批5 功能）');
+ck(/return "3\.7\.[01](?:-test\.\d+)?"/.test(s), '内部版本返回 test.x');
 
 console.log('=== 2. G-04 数据体检 ===');
 ck(/function jvHealthCheck\(carList\)/.test(s), 'jvHealthCheck 定义存在');

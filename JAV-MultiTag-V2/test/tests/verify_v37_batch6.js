@@ -32,8 +32,8 @@ function report() {
 }
 
 console.log('=== 1. 版本 ===');
-ck(/@version\s+3\.7\.0(-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 或 3.7.0-test.N');
-ck(/return "3\.7\.0(-test\.\d+)?"/.test(s), '内部版本返回 3.7.0 或 test.N');
+ck(/@version\s+3\.7\.[01](-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0 或 3.7.0-test.N');
+ck(/return "3\.7\.[01](-test\.\d+)?"/.test(s), '内部版本返回 3.7.0 或 test.N');
 ck(!/@version\s+3\.7\.0-test\.(?:[0-9]|1[0-4])\b/.test(s.slice(0, 800)) && !/return "3\.7\.0-test\.(?:[0-9]|1[0-4])"/.test(s), '无残留 test.0–test.14 旧版本串（两处版本位；历史注释不算）');
 
 console.log('=== 2. G-01 115 域请求闸（结构）===');

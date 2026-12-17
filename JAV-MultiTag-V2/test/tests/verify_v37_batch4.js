@@ -20,8 +20,8 @@ function slice(from, to) {
 }
 
 console.log('=== 1. 版本 ===');
-ck(/@version\s+3\.7\.0(?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0-test.N');
-ck(/return "3\.7\.0(?:-test\.\d+)?"/.test(s), '内部版本返回 test.N');
+ck(/@version\s+3\.7\.[01](?:-test\.\d+)?/.test(s.slice(0, 800)), '头部版本 3.7.0-test.N');
+ck(/return "3\.7\.[01](?:-test\.\d+)?"/.test(s), '内部版本返回 test.N');
 
 console.log('=== 2. G-03：体检快照 ===');
 const pctSrc = slice('function jvDiagPct(sorted, q)', 'function jvDiagSnapshotText');
