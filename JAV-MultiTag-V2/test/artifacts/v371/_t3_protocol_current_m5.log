@@ -1,0 +1,137 @@
+
+=== G-1 签名规范（独立 HMAC-SHA256 复算 + 源码锚点） ===
+  PASS  G-1a-1 登记规范串 8 字段顺序固定
+  PASS  G-1a-2 规范串格式正确（第一行 JD2，末行是 id）
+  PASS  G-1a-3 空 body digest = SHA-256("") 固定值
+  PASS  G-1a-4 HMAC-SHA256 独立复算登记签名
+  PASS  G-1b-1 业务 GET URLSearchParams.sort() 后顺序
+  PASS  G-1b-2 业务规范串末行是 device_id（不是 APP_ID）
+  PASS  G-1b-3 业务签名是有效 64 hex
+  PASS  G-1c-1 签名构造用 URLSearchParams 后 .toString()，不是手动拼接
+  PASS  G-1c-2 URL path + search 与规范串 path + search 完全一致
+  PASS  G-1d-1 X-JD-Ts 头名在源码
+  PASS  G-1d-2 X-JD-Nonce 头名在源码
+  PASS  G-1d-3 X-JD-Sign 头名在源码
+  PASS  G-1d-4 X-JD-Device / X-JD-Key 头名在源码
+  PASS  G-1d-5 JD2 规范串标识在源码
+  PASS  G-1d-6 jvJdAppSign 函数定义在源码
+  PASS  G-1d-7 旧 buildSignature 函数已移除（只剩清理入口 removeSignature）
+  PASS  G-1d-8 旧 jdSignature 头发送点已清除
+  PASS  G-1e-1 源码不再依赖 md5 库做评论/清单鉴权链
+  PASS  G-1f-1 POST /api/v2/devices 路径在源码
+  PASS  G-1g-1 Math.floor(Date.now() / 1000) 或 Math.floor(Date.now()/1000) 格式
+
+=== G-2 设备生命周期 ===
+  PASS  G-2a-1 设备存储键名约定 jv_javdb_app_device_v1
+  PASS  G-2a-2 设备 id/secret 必须可打印 ASCII
+  PASS  G-2a-3 空 id 被判无效
+  PASS  G-2a-4 非 ASCII id 被判无效
+  PASS  G-2a-5 缺失 secret 被判无效
+  PASS  G-2b-1 5 并发 acquire 只登记 1 次
+  PASS  G-2b-2 所有 acquire 返回同一个 device 对象
+  PASS  G-2b-3 设备已持久化到 GM 存储
+  PASS  G-2c-1 已有存储设备时 acquire 不触发新登记
+  PASS  G-2c-2 返回的是已存储的设备
+  PASS  G-2d-1 登记失败不写 GM 存储
+  PASS  G-2d-2 登记失败返回错误
+  PASS  G-2e-1 pending 已清理，第二次 acquire 会再次尝试登记
+  PASS  G-2f-1 DeviceExpired 必须先作废旧设备（清 session/内存），再重登记
+  PASS  G-2f-2 DeviceExpired 后重放仅 GET（非 GET 不重放）
+  PASS  G-2f-3 重放失败不再重放（一次调用内最多 1 次重放）
+  PASS  G-2f-4 旧设备作废时若存储已被并发更新，直接用新设备不重登记
+
+=== G-3 分类/冷却/回退（九分类逐一 + 冷却时长 + 回退逻辑） ===
+  PASS  G-3a rate-limited 429
+  PASS  G-3a rate-limited action
+  PASS  G-3a upgrade-required 426
+  PASS  G-3a upgrade-required action
+  PASS  G-3a upgrade ForceUpdate
+  PASS  G-3a protocol-rejected
+  PASS  G-3a protocol-rejected ProtocolRejected
+  PASS  G-3a device-expired
+  PASS  G-3a auth 401
+  PASS  G-3a auth 403
+  PASS  G-3a auth JWTVerificationError
+  PASS  G-3a resource-missing 404
+  PASS  G-3a resource-missing action
+  PASS  G-3a ok success=true
+  PASS  G-3a ok success=1
+  PASS  G-3a malformed success=0
+  PASS  G-3a malformed 500
+  PASS  G-3b-1 upgrade-required 全局冷却 300s
+  PASS  G-3b-2 protocol-rejected 全局冷却 300s
+  PASS  G-3b-3 rate-limited 能力冷却 30s
+  PASS  G-3b-4 malformed×3 能力冷却 300s
+  PASS  G-3b-5 auth-required 不冷却（网页回退可补）
+  PASS  G-3b-6 resource-missing 不冷却
+  PASS  G-3c-1 malformed×3 → 冷却
+  PASS  G-3c-2 中间一个 success 清零计数
+  PASS  G-3d-1 冷却期内 App 真实调用 0 次（直接走网页）
+  PASS  G-3e-1 App 失败后网页回退恰 1 次（同一次调用链内）
+  PASS  G-3e-2 网页失败后不再自动重试（抛合并错误）
+  PASS  G-3f-1 need_vip → VIP_REQUIRED
+  PASS  G-3f-2 Please take a rest → RATE_LIMITED
+  PASS  G-3f-3 登录墙 form[action=/login] → AUTH_REQUIRED
+  PASS  G-3f-4 window.openAuthModal → AUTH_REQUIRED
+  PASS  G-3f-5 need_login → AUTH_REQUIRED
+  PASS  G-3g-1 合并错误消息格式：App 原因 + 网页原因
+  PASS  G-3h-1 App 请求用 gmHttp.gmRequest(..., {retry: 0})，不走默认 httpRetryCount 3 倍放大
+  PASS  G-3h-2 网页请求同样 retry: 0
+  PASS  G-3i-1 首次调用：登记 1 + 业务 App 1 = 2（设备已存在时只有业务 App 1）
+  PASS  G-3i-2 DeviceExpired 额外：重登记 1 + 重放 1（仅 GET）
+  PASS  G-3i-3 App 失败后加网页 1（同次调用）
+  PASS  G-3i-4 冷却期内：直接网页 1（App 0）
+  PASS  G-3i-5 任意单次调用 ≤ 4 真实请求（登记+业务+重登记+重放+网页=5 上限但重放不累计）
+
+=== G-4 网页解析 ===
+
+=== G-4a 评论解析 ===
+  PASS  G-4a-1 解析出 2 条评论
+  PASS  G-4a-2 第一条用户名 TestUser（不包含干扰子节点文本）
+  FAIL  G-4a-3 第一条评分 3（5 星里 3 个非 gray） :: got=4
+  PASS  G-4a-4 第一条正文含换行
+  PASS  G-4a-5 第一条点赞 5
+  PASS  G-4a-6 第二条评分 0（全 gray）
+  PASS  G-4a-7 hasNext=true（有分页 next）
+
+=== G-4b 评论空态 ===
+  PASS  G-4b-1 暂无评论 → 空数组 hasNext=false
+
+=== G-4c 相关清单解析 ===
+  PASS  G-4c-1 解析出 2 条清单（去重后 + 仅同源 /lists/<id>）
+  PASS  G-4c-2 重复 href /lists/abc123 只取 1 条
+  PASS  G-4c-3 跨域被过滤（other.site 外链）
+  PASS  G-4c-4 非法 id 被跳过
+  PASS  G-4c-5 hasNext=true
+
+=== G-4d 空态/异常值不抛 ===
+  PASS  G-4d-1 score 异常值 null/undefined/小数 不抛（夹到 0..5）
+  PASS  G-4d-2 content/username 缺失走空串兜底
+
+=== G-4e 显示兼容 ===
+  PASS  G-4e-1 网页回退清单 movieCount=null → displayRelateds 不渲染 undefined/null 行
+  PASS  G-4e-2 App 返回 success=0 + action=DeviceExpired + data=null 不被当空态（DeviceExpired 是分类）
+
+=== G-5 旧契约门（静态源码锚点 + 分页按钮断言） ===
+  PASS  G-5a-1 @require 总数仍为 8（无新增）
+  PASS  G-5a-2 blueimp-md5 @require 仍在
+  PASS  G-5b-1 jhs_jdsignature 读取点（localStorage.getItem）=0（旧签名不再读）
+  PASS  G-5b-2 jhs_jdsignature 写入点（localStorage.setItem）=0
+  PASS  G-5c-1 不再有「脚本无法满足」文案
+  PASS  G-5d-1 新函数前缀 jvJdApp 在源码
+  PASS  G-5e-1 App hasNext：has_next=true 优先
+  PASS  G-5e-2 App hasNext：has_next=false 强制 false
+  PASS  G-5e-3 App hasNext：next_page>page
+  PASS  G-5e-4 App hasNext：page<total_pages
+  PASS  G-5e-5 App hasNext：page*limit<total_count
+  PASS  G-5e-6 App hasNext：itemsLen>=limit 兜底
+  PASS  G-5e-7 App hasNext：itemsLen<limit 最终兜底 false
+  PASS  G-5e-8 按钮显示：满页 + hasNext=false → 显示（等 hasNext 确认）
+  PASS  G-5e-9 按钮显示：未满页 + hasNext=false → 不显示（已加载完）
+  PASS  G-5e-10 按钮显示：未满页 + hasNext=true → 显示
+
+=== RESULT ===
+pass=110 fail=1 warn=0
+
+Failures:
+  G-4a-3 第一条评分 3（5 星里 3 个非 gray） :: got=4

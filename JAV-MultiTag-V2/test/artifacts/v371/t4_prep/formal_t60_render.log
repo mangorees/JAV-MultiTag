@@ -1,0 +1,190 @@
+{
+  "RENDER_RETURN": 36,
+  "HTML_CALLS": 1,
+  "CHECKBOX_COUNT": 36,
+  "DATA_PLUGIN_COUNT": 36,
+  "DATA_PLUGIN_UNIQUE": 36,
+  "BIDIRECTIONAL_EQUAL": true,
+  "ONLY_IN_HTML": [],
+  "ONLY_IN_NAMES": [],
+  "TITLE_EQUALS_DATA_PLUGIN": "36/36",
+  "TITLE_ATTR_COUNT": 36,
+  "CN_EQUALS_TABLE": "36/36",
+  "CN_UNDEFINED": 0,
+  "GROUPS": [],
+  "GROUP_COUNT": 0,
+  "ORDER_BAD": [],
+  "PY_SORTED_GLOBAL": true,
+  "BUCKET_ORDER_BAD": [
+    "WangPan115TaskPlugin",
+    "WangPan115MatchPlugin",
+    "TranslatePlugin",
+    "FilterTitleKeywordPlugin",
+    "ScreenShotPlugin",
+    "MagnetHubPlugin",
+    "HighlightMagnetPlugin",
+    "NavBarPlugin",
+    "OtherSitePlugin",
+    "Fc2Plugin",
+    "Fc2By123AvPlugin",
+    "CoverButtonPlugin",
+    "FoldCategoryPlugin",
+    "BlacklistPlugin",
+    "BusNavBarPlugin",
+    "BusImgPlugin",
+    "BusDetailPagePlugin",
+    "BusPreviewVideoPlugin",
+    "JavTrailersPlugin",
+    "ListPageButtonPlugin",
+    "ListPagePlugin",
+    "HistoryPlugin",
+    "ReviewPlugin",
+    "AutoPagePlugin",
+    "TaskPlugin",
+    "SettingPlugin",
+    "FavoriteActressesPlugin",
+    "SubTitleCatPlugin",
+    "ImageRecognitionPlugin",
+    "RelatedPlugin",
+    "WantAndWatchedVideosPlugin",
+    "DetailPageButtonPlugin",
+    "DetailPagePlugin",
+    "ActressInfoPlugin",
+    "PreviewVideoPlugin",
+    "NewVideoPlugin"
+  ],
+  "FIRST_10": [
+    {
+      "cn": "115 离线下载任务",
+      "dp": "WangPan115TaskPlugin",
+      "initial": "0–9",
+      "py": "115lixianxiazairenwu"
+    },
+    {
+      "cn": "115 视频匹配",
+      "dp": "WangPan115MatchPlugin",
+      "initial": "0–9",
+      "py": "115shipinpipei"
+    },
+    {
+      "cn": "标题翻译",
+      "dp": "TranslatePlugin",
+      "initial": "B",
+      "py": "biaotifanyi"
+    },
+    {
+      "cn": "标题关键词屏蔽",
+      "dp": "FilterTitleKeywordPlugin",
+      "initial": "B",
+      "py": "biaotiguanjiancipingbi"
+    },
+    {
+      "cn": "长缩略图",
+      "dp": "ScreenShotPlugin",
+      "initial": "C",
+      "py": "changsuoluetu"
+    },
+    {
+      "cn": "磁力链接聚合",
+      "dp": "MagnetHubPlugin",
+      "initial": "C",
+      "py": "cilianjiejuhe"
+    },
+    {
+      "cn": "磁力链接高亮",
+      "dp": "HighlightMagnetPlugin",
+      "initial": "C",
+      "py": "cililianjiegaoliang"
+    },
+    {
+      "cn": "顶部导航栏",
+      "dp": "NavBarPlugin",
+      "initial": "D",
+      "py": "dingbudaohanglan"
+    },
+    {
+      "cn": "第三方站点资源",
+      "dp": "OtherSitePlugin",
+      "initial": "D",
+      "py": "disanfangzhandianziyuan"
+    },
+    {
+      "cn": "FC2 番号识别",
+      "dp": "Fc2Plugin",
+      "initial": "F",
+      "py": "fc2fanhaoshibie"
+    }
+  ],
+  "PY_KEYS": 36,
+  "PY_MISSING": [],
+  "PY_EXTRA": [],
+  "PY_DUP_VALUES": [],
+  "PY_BAD_FORMAT": [],
+  "PY_BUCKET_MISSING": [
+    "ActressInfoPlugin",
+    "AutoPagePlugin",
+    "BlacklistPlugin",
+    "BusDetailPagePlugin",
+    "BusImgPlugin",
+    "BusNavBarPlugin",
+    "BusPreviewVideoPlugin",
+    "CoverButtonPlugin",
+    "DetailPageButtonPlugin",
+    "DetailPagePlugin",
+    "FavoriteActressesPlugin",
+    "Fc2By123AvPlugin",
+    "Fc2Plugin",
+    "FilterTitleKeywordPlugin",
+    "FoldCategoryPlugin",
+    "HighlightMagnetPlugin",
+    "HistoryPlugin",
+    "ImageRecognitionPlugin",
+    "JavTrailersPlugin",
+    "ListPageButtonPlugin",
+    "ListPagePlugin",
+    "MagnetHubPlugin",
+    "NavBarPlugin",
+    "NewVideoPlugin",
+    "OtherSitePlugin",
+    "PreviewVideoPlugin",
+    "RelatedPlugin",
+    "ReviewPlugin",
+    "ScreenShotPlugin",
+    "SettingPlugin",
+    "SubTitleCatPlugin",
+    "TaskPlugin",
+    "TranslatePlugin",
+    "WangPan115MatchPlugin",
+    "WangPan115TaskPlugin",
+    "WantAndWatchedVideosPlugin"
+  ],
+  "CN_MISSING": [],
+  "CN_EXTRA": [],
+  "EDIT_CASES": {
+    "disableNew": "UnknownPlugin, ActressInfoPlugin, FooPlugin, BlacklistPlugin",
+    "enableExisting": "UnknownPlugin, FooPlugin",
+    "disableExisting": "UnknownPlugin, FooPlugin, ActressInfoPlugin",
+    "emptyName": "UnknownPlugin, ActressInfoPlugin, FooPlugin",
+    "nullRaw": "BlacklistPlugin",
+    "onUnknown": true,
+    "onDisabled": false
+  },
+  "EDIT_KEEPS_UNKNOWN": true,
+  "EDIT_ONLY_ONE": true,
+  "FAILPATH_RETURN": 0,
+  "FAILPATH_WARN": 1,
+  "FAILPATH_WARN_TAG": "插件开关渲染失败",
+  "FUTURE_RETURN": 37,
+  "FUTURE_COUNT": 37,
+  "FUTURE_HAS": true,
+  "FUTURE_TAIL": [
+    "ActressInfoPlugin",
+    "PreviewVideoPlugin",
+    "NewVideoPlugin"
+  ],
+  "EXPECTED_NAMES": 36
+}
+=== RESULT === pass=16 fail=3
+FAILED: PY 首字母桶全部在渲染桶内
+FAILED: 桶序与拼音首字母一致
+FAILED: 未知项落「其他」桶且不丢控件

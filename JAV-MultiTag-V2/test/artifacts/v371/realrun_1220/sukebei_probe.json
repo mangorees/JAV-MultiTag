@@ -1,0 +1,14 @@
+{
+  "code": "permission_denied",
+  "message": "This action requires a valid control context from cooperate sync",
+  "hint": "Wait for control if needed, synchronize and inspect the live result before deciding again. Never replay an uncertain action.",
+  "exit_code": 1,
+  "data": {
+    "effect_state": "none",
+    "phase": "control",
+    "reason": "control_context_invalid",
+    "recovery": "Wait for control if needed, synchronize and inspect the live result before deciding again. Never replay an uncertain action.",
+    "tab_id": 1483835041
+  }
+}
+

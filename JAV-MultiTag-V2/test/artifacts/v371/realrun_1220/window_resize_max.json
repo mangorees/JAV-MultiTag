@@ -1,0 +1,26 @@
+{
+  "code": "protocol_error",
+  "message": "Window resize requested 1280x760, but the browser reports 1294x774.",
+  "hint": "Inspect the actual window size; the browser or window manager may have constrained it.",
+  "exit_code": 2,
+  "data": {
+    "actual_viewport": {
+      "height": 647,
+      "width": 1405
+    },
+    "actual_window": {
+      "height": 774,
+      "width": 1294
+    },
+    "effect_state": "committed",
+    "phase": "execution",
+    "reason": "window_resize_constrained",
+    "recovery": "Inspect the actual window size; the browser or window manager may have constrained it.",
+    "requested": {
+      "height": 760,
+      "width": 1280
+    },
+    "tab_id": 1483835041
+  }
+}
+

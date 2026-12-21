@@ -1,0 +1,157 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: "Segoe UI", Tahoma, sans-serif; background: #f0f2f5; }
+  .page-content { padding: 40px; color: #555; }
+  #jv-newsite-entry-box { position: absolute; width: 160px; height: 28px; background: #2c3e50; color: #fff;
+     display: flex; align-items: center; justify-content: center; font-size: 12px; border-radius: 4px; z-index: 5; }
+  #jv-newsite-entry-box .simple-setting {
+        display: none; background: rgba(255,255,255,1); position: absolute;
+        top: 32px; right: 0; z-index: 1000; border: 1px solid #ddd; border-radius: 4px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 0; margin-top: 5px; color: #333;
+        min-width: min(260px, calc(100vw - 16px)); max-width: min(360px, calc(100vw - 16px));
+        max-height: min(70vh, 560px); overflow-y: auto; overflow-x: hidden; box-sizing: border-box;
+    }
+#jv-newsite-entry-box .simple-setting.jv-ss-fixed {
+        position: fixed; top: 0; right: auto; bottom: auto; left: 0; margin-top: 0;
+    }
+header #jv-newsite-entry-box .simple-setting { top: 42px; }
+</style>
+<style id="old-css">.mini-simple-setting{display: none;background: rgba(255,255,255,1);position: absolute;top: 35px;right: -300%;z-index: 1000;border: 1px solid #ddd;border-radius: 4px;box-shadow: 0 2px 10px rgba(0,0,0,0.1);padding: 0;margin-top: 5px;/* 稍微拉开一点距离 */ color: #333;/* t45（285 §4 最小修法）：老站浮层原先无任何宽高上限、内容超出视口即被裁掉（用户报「显示不全 / 右侧出滚动条」）。只加内部滚动，不改触发方式与定位。 */ max-height: min(70vh, 560px); overflow-y: auto; overflow-x: auto; box-sizing: border-box;}</style>
+</head><body>
+<div class="page-content">仿真页：悬停三缺陷离线复现（夹具由 t8 从 test/src 只读提取生成）</div>
+<script src="/tests/_vendor/jquery.min.js"></script>
+<script>
+window.__IDS = ["dialogOpenDetail","needClosePage","autoPage","autoPageMaxPages","showTitleStatePrefix","enablePrivacyMask","hoverBigImg","enableLoadActressInfo","enableLoadOtherSite","enableLoadScreenShot","enableLoadPreviewVideo","enableVerticalModel","containerColumns","containerWidth"];
+window.__LABELS = ["详情页打开方式","详情页自动关闭","自动翻页","最大翻页数","标题前缀状态","隐私遮盖","悬停大图","加载女优信息","加载其他站点","加载截图","加载预览视频","竖版海报","容器列数","容器宽度"];
+/* ==== verbatim jvPlaceSimpleSetting / jvResetSimpleSetting (test/src :3579–3639) ==== */
+function jvPlaceSimpleSetting($panel) {
+    var el = $panel && $panel[0];
+    if (!el) return;
+    var vw = 0, vh = 0;
+    try { vw = window.innerWidth || document.documentElement.clientWidth || 0; vh = window.innerHeight || document.documentElement.clientHeight || 0; } catch (e) { return; }
+    if (!vw || !vh) return;
+    var m = JV_SS_MARGIN;
+    var host = document.getElementById("jv-newsite-entry-box");
+    var a = null;
+    try { a = host ? host.getBoundingClientRect() : null; } catch (e) { a = null; }
+    if (!a) { a = { top: m, bottom: m + 28, right: vw - m, left: vw - m - 160 }; }
+    /* 先固定宽度上限再测高，否则测出来的是「按内容撑开」的宽度，夹取会算错。 */
+    el.style.maxWidth = Math.min(360, vw - m * 2) + "px";
+    var pw = 0, ph = 0;
+    try {
+        var r0 = el.getBoundingClientRect();
+        pw = r0.width || Math.min(360, vw - m * 2);
+        ph = r0.height || 320;
+    } catch (e) { pw = Math.min(360, vw - m * 2); ph = 320; }
+    var left = Math.min(Math.max(m, a.right - pw), Math.max(m, vw - m - pw));
+    var top = a.bottom + 6;
+    if (top + ph > vh - m) {
+        var upTop = a.top - 6 - ph;
+        top = (upTop >= m) ? upTop : m;                    /* 下方放不下就翻到上方，上方也放不下则贴顶 */
+    }
+    /* N-2-d：fixed 优先。 */
+    el.classList.add("jv-ss-fixed");
+    el.style.left = Math.round(left) + "px";
+    el.style.top = Math.round(top) + "px";
+    el.style.maxHeight = Math.max(120, Math.min(vh - m * 2, 560)) + "px";
+    var ok = true;
+    try {
+        var r1 = el.getBoundingClientRect();
+        ok = Math.abs(r1.left - left) <= 2 && Math.abs(r1.top - top) <= 2;
+    } catch (e) { ok = false; }
+    if (!ok) {
+        /* 退化分支：祖先带 transform 时 fixed 会错位，改回 absolute（贴锚点、右侧对齐）。 */
+        try {
+            el.classList.remove("jv-ss-fixed");
+            el.style.left = ""; el.style.top = "";
+            el.style.position = "absolute";
+            el.style.right = "0";
+            el.style.maxHeight = Math.max(120, Math.min(vh - a.bottom - m * 2, 560)) + "px";
+        } catch (e) {}
+        return;
+    }
+    /* 最后一次整体夹取：保证既不出右缘也不出下缘（高度不够时交给 overflow-y 滚动）。 */
+    try {
+        var r2 = el.getBoundingClientRect();
+        if (r2.right > vw - m) el.style.left = Math.max(m, vw - m - r2.width) + "px";
+        if (r2.bottom > vh - m) el.style.top = Math.max(m, vh - m - r2.height) + "px";
+    } catch (e) {}
+}
+function jvResetSimpleSetting($panel) {
+    var el = $panel && $panel[0];
+    if (!el) return;
+    try {
+        el.classList.remove("jv-ss-fixed");
+        el.style.left = ""; el.style.top = ""; el.style.position = ""; el.style.maxHeight = "";
+    } catch (e) {}
+}
+/* ==== 仿真辅助（不回写原件） ==== */
+window.__buildPanel = function (innerMaxHeight, className) {
+    var entry = document.getElementById("jv-newsite-entry-box");
+    var panel = document.createElement("div");
+    panel.className = className || "simple-setting";
+    panel.style.display = "none";
+    var inner = document.createElement("div");
+    inner.className = "jhs-scrollbar";
+    inner.setAttribute("data-sim-inner", "1");
+    inner.setAttribute("style", "margin-top:20px;max-height:" + (innerMaxHeight === null ? "none" : innerMaxHeight) + "; overflow-y:auto;");
+    window.__IDS.forEach(function (id, i) {
+        var item = document.createElement("div");
+        item.className = "setting-item";
+        item.innerHTML = '<label class="setting-label">' + window.__LABELS[i] + '</label><div class="form-content"><input id="' + id + '" type="checkbox"></div>';
+        inner.appendChild(item);
+    });
+    panel.appendChild(inner);
+    entry.appendChild(panel);
+    return panel;
+};
+window.__measure = function (panel) {
+    var vw = window.innerWidth, vh = window.innerHeight, m = 8;
+    var rect = panel ? panel.getBoundingClientRect() : null;
+    var scrolls = [];
+    [panel, panel ? panel.querySelector(".jhs-scrollbar") : null].forEach(function (el) {
+        if (!el) return;
+        scrolls.push({ cls: el.className.split(' ')[0], scrollH: el.scrollHeight, clientH: el.clientHeight,
+            overflowY: getComputedStyle(el).overflowY, hasScroll: el.scrollHeight > el.clientHeight + 2 });
+    });
+    return {
+        viewport: [vw, vh],
+        panelRect: rect ? [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)] : null,
+        panelComputed: panel ? { position: getComputedStyle(panel).position, maxHeight: getComputedStyle(panel).maxHeight, overflowY: getComputedStyle(panel).overflowY } : null,
+        scrollSources: scrolls,
+        fitsViewport: rect ? (rect.left >= m - 0.5 && rect.top >= m - 0.5 && rect.right <= vw - m + 0.5 && rect.bottom <= vh - m + 0.5) : null,
+        rightMargin: rect ? Math.round(vw - rect.right) : null,
+        leftMargin: rect ? Math.round(rect.left) : null
+    };
+};
+window.__run = function (mode) {
+    var entry = document.getElementById("jv-newsite-entry-box");
+    var pos = new URLSearchParams(location.search).get("entry") || "right";
+    var vw = window.innerWidth;
+    entry.style.left = pos === "left" ? "0px" : pos === "mid" ? Math.round((vw - 160) / 2) + "px" : (vw - 160) + "px";
+    entry.style.top = "120px";
+    if (mode === "old") {
+        /* 老站：CSS 静态定位（javdb 口径 top:35px right:-300%），不走 jvPlaceSimpleSetting */
+        var p = window.__buildPanel("90vh", "mini-simple-setting");
+        p.style.display = "";
+        p.style.top = "35px"; p.style.right = "-300%"; p.style.position = "absolute";
+        document.body.appendChild(p);
+        return window.__measure(p);
+    }
+    var innerMH = (mode === "A") ? null : "90vh";   /* 候选 A：内层去 max-height */
+    var panel = window.__buildPanel(innerMH);
+    panel.style.display = "";
+    if (mode === "A") { jvPlaceSimpleSettingA({ 0: panel }); }
+    else if (mode === "B") { jvPlaceSimpleSetting({ 0: panel }); document.body.appendChild(panel); }
+    else { jvPlaceSimpleSetting({ 0: panel }); }
+    return window.__measure(panel);
+};
+/* 候选 A：退化分支补左夹取 + 统一高度口径（模拟 364 修法方向，仅内存改写源码字符串） */
+window.jvPlaceSimpleSettingA = (function () {
+    var src = "function jvPlaceSimpleSetting($panel) {\n    var el = $panel && $panel[0];\n    if (!el) return;\n    var vw = 0, vh = 0;\n    try { vw = window.innerWidth || document.documentElement.clientWidth || 0; vh = window.innerHeight || document.documentElement.clientHeight || 0; } catch (e) { return; }\n    if (!vw || !vh) return;\n    var m = JV_SS_MARGIN;\n    var host = document.getElementById(\"jv-newsite-entry-box\");\n    var a = null;\n    try { a = host ? host.getBoundingClientRect() : null; } catch (e) { a = null; }\n    if (!a) { a = { top: m, bottom: m + 28, right: vw - m, left: vw - m - 160 }; }\n    /* 先固定宽度上限再测高，否则测出来的是「按内容撑开」的宽度，夹取会算错。 */\n    el.style.maxWidth = Math.min(360, vw - m * 2) + \"px\";\n    var pw = 0, ph = 0;\n    try {\n        var r0 = el.getBoundingClientRect();\n        pw = r0.width || Math.min(360, vw - m * 2);\n        ph = r0.height || 320;\n    } catch (e) { pw = Math.min(360, vw - m * 2); ph = 320; }\n    var left = Math.min(Math.max(m, a.right - pw), Math.max(m, vw - m - pw));\n    var top = a.bottom + 6;\n    if (top + ph > vh - m) {\n        var upTop = a.top - 6 - ph;\n        top = (upTop >= m) ? upTop : m;                    /* 下方放不下就翻到上方，上方也放不下则贴顶 */\n    }\n    /* N-2-d：fixed 优先。 */\n    el.classList.add(\"jv-ss-fixed\");\n    el.style.left = Math.round(left) + \"px\";\n    el.style.top = Math.round(top) + \"px\";\n    el.style.maxHeight = Math.max(120, Math.min(vh - m * 2, 560)) + \"px\";\n    var ok = true;\n    try {\n        var r1 = el.getBoundingClientRect();\n        ok = Math.abs(r1.left - left) <= 2 && Math.abs(r1.top - top) <= 2;\n    } catch (e) { ok = false; }\n    if (!ok) {\n        /* 退化分支：祖先带 transform 时 fixed 会错位，改回 absolute（贴锚点、右侧对齐）。 */\n        try {\n            el.classList.remove(\"jv-ss-fixed\");\n            el.style.left = \"\"; el.style.top = \"\";\n            el.style.position = \"absolute\";\n            el.style.right = \"0\";\n            el.style.maxHeight = Math.max(120, Math.min(vh - a.bottom - m * 2, 560)) + \"px\";\n        } catch (e) {}\n        return;\n    }\n    /* 最后一次整体夹取：保证既不出右缘也不出下缘（高度不够时交给 overflow-y 滚动）。 */\n    try {\n        var r2 = el.getBoundingClientRect();\n        if (r2.right > vw - m) el.style.left = Math.max(m, vw - m - r2.width) + \"px\";\n        if (r2.bottom > vh - m) el.style.top = Math.max(m, vh - m - r2.height) + \"px\";\n    } catch (e) {}\n}\nfunction jvResetSimpleSetting($panel) {\n    var el = $panel && $panel[0];\n    if (!el) return;\n    try {\n        el.classList.remove(\"jv-ss-fixed\");\n        el.style.left = \"\"; el.style.top = \"\"; el.style.position = \"\"; el.style.maxHeight = \"\";\n    } catch (e) {}\n}";
+    src = src.replace('el.style.maxHeight = Math.max(120, Math.min(vh - a.bottom - m * 2, 560)) + "px";',
+        'el.style.maxHeight = Math.max(120, Math.min(vh - m * 2, 560)) + "px"; el.style.left = Math.max(m, vw - m - el.getBoundingClientRect().width) + "px";');
+    return eval("(function(){" + src + "; return jvPlaceSimpleSetting;})()");
+})();
+</script>
+</body></html>

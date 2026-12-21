@@ -1,0 +1,1 @@
+JSON.stringify({iw:innerWidth,ih:innerHeight,dpr:devicePixelRatio,root:!!document.querySelector('.jv-setting-root'),active:(document.querySelector('.jv-setting-root .side-menu-item.active')||{}).textContent,st:(document.querySelector('#jvSettingScroll')||{}).scrollTop});

@@ -1,0 +1,29 @@
+=== t46 C-U7 沙箱 | test.2 | SHA256=5CD959F8D9AB3578CE8E27A12D9F6731B0F467A9AD5AEAD7610BFB1CF28FAA2E ===
+PASS T1a realCalls | 首轮 30 code realCalls=30
+PASS T1b throttle | 同步落盘=1 合并定时器=1（后续写入被节流）
+PASS T1c flush | FlushNow=true 持久化条目=30 bytes=2321 persistBytes=2433
+PASS T1d crossCtx | 新上下文 realCalls=0 结果=[{"videoId":"vFC2-PPV-7","name":"n-FC2-PPV-7"}] persistLoaded=30 persistHits=1
+PASS T2 persistTTL | 61min 过期=null 未来 30min=null 1min 内=[{"videoId":"z"}] persistDropped=2 persistLoaded=1
+PASS T2b memTTL | 内存项人为置 11min 前 → get=null cacheExpired=1
+PASS T3a capacity | 1001→size=1000 k0=null k1000=hit cacheEvicted=1 落盘次数(节流前)=1
+PASS T3b persist cap | 定时落盘后 entries=1000 bytes=48824 persistWrites=2
+PASS T4a badJson | get=null persistCorrupt=1 GM 已重置为空串=true warn=115 持久化缓存损坏，已重置 | {oops
+PASS T4a badJson-recover | 损坏后下一次写回成功 bytes=76 persistCorrupt=1
+PASS T4b badShape | get=null persistCorrupt=1 GM 已重置为空串=true warn=115 持久化缓存损坏，已重置 | {"v":1,"entries":"x"}
+PASS T4b badShape-recover | 损坏后下一次写回成功 bytes=76 persistCorrupt=1
+PASS T5 writeFail | threw=false persistWriteErrors=1 dirty=true 内存命中=yes GM写入=false warn=115 持久化缓存写入失败 | gm-quota
+PASS T5b readFail | threw=false persistReadErrors=1 内存命中=yes warn=115 持久化缓存读取跳过 | gm-get-fail
+PASS T6 crossTab | A 初始 kb=null remote=false merged=0 remote=true merged=1 A 读 kb=[{"videoId":"B"}] 监听器注册=2
+PASS L1a firstPaint | 立即发射=a,b IO.observe=c,d rootMargin=200px 0px vpImmediate=2 vpDeferred=2
+PASS L1b partial | 仅 a 返回时 pending=1 → finalizes=0
+PASS L1c firstFinalize | a,b 都返回 → finalizes=1 done=2
+PASS L1d triggerC | 进入 c 未进入 d → calls=a,b,c 剩余 observe=d vpTriggered=1
+PASS L1e secondFinalize | c 返回 → finalizes=2 done=3 仍观察 d=true
+PASS L1f allSeenDrop | 全部已启动 → calls=a,b,c,d disconnected=true _m115Observer=null vpTriggered=2
+PASS L1g thirdFinalize | d 返回 → finalizes=3 done=4 每次同一 movieListElement=true
+PASS L2 staleRound | 换代为 2 后旧回调 calls=2→2 disconnected=true state.io=null finalizes=1
+PASS L3 cardError | a reject → errors=1 finalizes=1 done=2 warn=115 查重失败跳过 | boom
+PASS L4 empty | 空列表 finalizes=1 done=0
+PASS L5 noIO | 无 IO → calls=a,b,c,d vpFallbackAll=4
+PASS L5b noIO-finalize | 全查返回 → finalizes=1 done=4
+=== SUMMARY pass=27 fail=0 | SHA256=5CD959F8D9AB3578CE8E27A12D9F6731B0F467A9AD5AEAD7610BFB1CF28FAA2E ===

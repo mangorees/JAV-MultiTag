@@ -1,0 +1,65 @@
+{
+  "ok": true,
+  "tab_id": 1483835041,
+  "value": {
+    "javSettings": {
+      "javmt_legacy_adopted": "1",
+      "javmt_setting": "{\"apiKey\":\"http://192.168.1.65:8096\",\"serverUrl\":\"http://192.168.1.65:8096\",\"enableMediaTool\":\"no\",\"enableVerticalModel\":\"yes\",\"autoPage\":\"no\",\"videoQuality\":null,\"reviewCount\":\"20\",\"tagPosition\":\"rightTop\",\"movieShowType\":\"hide\",\"waitCheckCount\":\"5\",\"highlightedTagNumber\":\"1\",\"highlightedTagColor\":\"#ce2222\",\"showWaitCheckBtn\":\"yes\",\"showWaitDownBtn\":\"yes\",\"randomOpenWaitDown\":\"no\",\"checkConcurrencyCount\":\"2\",\"checkRequestSleep\":\"100\",\"enableCheckBlacklist\":\"no\",\"checkBlacklist_intervalTime\":\"12\",\"checkBlacklist_ruleTime\":\"8760\",\"enableCheckFavoriteActress\":\"no\",\"checkFavoriteActress_IntervalT…",
+      "jb_jdsignature": "1779724454.lpw6vgqzsp.ad8b9a2839fa9daf5c19221f7703170b",
+      "jv_emby_probe_ts": "1797740868107"
+    },
+    "panels": [
+      {
+        "cls": "console-logger-container",
+        "id": "",
+        "rect": [
+          1194,
+          1095,
+          400,
+          30
+        ],
+        "text": "JAV-MultiTag V3.7.1-test.5清空开发模式(开)导出耗时体检快照信息警告错误调试到底部"
+      },
+      {
+        "cls": "console-logger-window collapsed",
+        "id": "",
+        "rect": [
+          1194,
+          1125,
+          400,
+          0
+        ],
+        "text": "JAV-MultiTag V3.7.1-test.5清空开发模式(开)导出耗时体检快照信息警告错误调试到底部"
+      },
+      {
+        "cls": "console-logger-header",
+        "id": "",
+        "rect": [
+          1194,
+          1125,
+          400,
+          105
+        ],
+        "text": "JAV-MultiTag V3.7.1-test.5清空开发模式(开)导出耗时体检快照"
+      },
+      {
+        "cls": "console-logger-title",
+        "id": "",
+        "rect": [
+          1209,
+          1154,
+          132,
+          48
+        ],
+        "text": "JAV-MultiTag V3.7.1-test.5"
+      }
+    ],
+    "storageKeys": [
+      "jv_emby_probe_ts",
+      "jb_jdsignature",
+      "javmt_setting",
+      "javmt_legacy_adopted"
+    ]
+  }
+}
+

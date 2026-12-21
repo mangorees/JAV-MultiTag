@@ -1,0 +1,21 @@
+
+=== A. G-1 签名（真实 jvJdAppSign / jvJdAppBuildRequest / jvJdAppHeaders） ===
+
+=== B. G-2 设备生命周期（真实 jvJdAppEnsureDevice/jvJdAppRegisterOnce/jvJdAppRead/jvJdAppInvalidateDevice + 真实 gmRequest） ===
+
+=== C. G-3 分类（真实 jvJdAppClassify 九类/顺序/边界） ===
+
+=== D. G-3b/c 冷却（真实 jvJdAppNoteFailure/NoteSuccess/CooldownUntil，虚拟时钟） ===
+
+=== E. G-3d~G-3i 回退路由/请求计数/网页闸门（真实 jvJdRead + WebGet + 真实 gmRequest） ===
+
+=== F. G-4 真实 DOM 解析：jvJdWebParseReviews / jvJdWebParseRelated（jsdom DOMParser） ===
+
+=== G. G-4 App 解析映射/分页与 null 槽位（真实 jvJdAppParseReviews / jvJdAppParseRelated / jvJdAppMore） ===
+
+=== H. G-4e/§9.2.7 显示层：真实 displayReviews / displayRelateds（jsdom + 仓库 _vendor/jquery.min.js） ===
+
+=== I. G-5 旧契约/静态锚点（真实源码文本） ===
+
+=== RESULT ===
+pass=201 fail=0

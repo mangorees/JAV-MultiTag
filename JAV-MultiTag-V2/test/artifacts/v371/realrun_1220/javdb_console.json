@@ -1,0 +1,26 @@
+{
+  "tab_id": 1483835041,
+  "entries": [
+    {
+      "sequence": 1,
+      "kind": "log",
+      "level": "warning",
+      "text": "Mixed Content: The page at 'https://javdb.com/v/0exkpb' was loaded over HTTPS, but requested an insecure resource 'http://192.168.1.65:8096/emby/Items?startIndex=0&limit=1&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascending&imageTypeLimit=1'. This content should also be served over HTTPS.",
+      "url": "chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo/userscript.html?name=JAV-MultiTag.user.js&id=c10f8cf1-a675-454c-b704-a55fda0b7acd",
+      "line": 13410,
+      "timestamp": 1797740861025.454,
+      "truncated": false
+    },
+    {
+      "sequence": 2,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "url": "https://javdb.com/v/undefined",
+      "timestamp": 1797741082114.671,
+      "truncated": false
+    }
+  ],
+  "next_since": 2,
+  "truncated": false
+}

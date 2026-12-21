@@ -1,0 +1,74 @@
+[scope] indent=4-space ctor=excluded static=included async=included get/set=none private=0 anchor=off one-line-body=included
+[count] methods=443 unique=342 masked_methods=443
+PASS D-0 | @version 形状 x.y.z 存在（只锁形状不锁值，升版不再误红）
+PASS D-0m | 计数自证：zzQ×3 计数=3（期望 3）
+PASS D-0w | word() 转义自证：word('a.b(') 可构造且匹配 1 次
+PASS D1-openFc2Dialog | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-downloadFileInChunks | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-parseBTSOW | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-loadScore | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-addCookie | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-getMovie | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-getCurrentStarUrl | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-parseUrlId | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-jvActDetailReviewRoot | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-jvSyncMergeChangeMap | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-updatePageUrl_old | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-__jvSettingVerProbe | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-JV_SYNC_TOMBSTONE_EDGE | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-jvEmbyHit | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-simpleId | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-reBuildSignature | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-jvImportMarkNameForKey | 2.9.14 已删符号计数=0（期望 0）
+PASS D1-batchRemoveBlacklistCars | 2.9.14 已删符号计数=0（期望 0）
+PASS D2-handleMovieDetail | 2.9.15 已删符号计数=0（期望 0）
+PASS D2-handleMagnets | 2.9.15 已删符号计数=0（期望 0）
+PASS D2-getStarRating | 2.9.15 已删符号计数=0（期望 0）
+PASS D2-appendScoreHtml | 2.9.15 已删符号计数=0（期望 0）
+PASS D2-jhs_score_info | 2.9.15 已删符号计数=0（期望 0）
+PASS D2-searchMovie | 2.9.15 已删符号计数=0（期望 0）
+PASS D2-getMovieDetail | 2.9.15 已删符号计数=0（期望 0）
+PASS D2-getMagnets | 2.9.15 已删符号计数=0（期望 0）
+PASS D4-HitShowPlugin | 2.9.16 已删符号计数=0（期望 0；注释里也不许出现该标识符）
+PASS D4-TOP250Plugin | 2.9.16 已删符号计数=0（期望 0；注释里也不许出现该标识符）
+PASS D4-openLoginDialog | 2.9.16 已删符号计数=0（期望 0；注释里也不许出现该标识符）
+PASS D4-_updateImgServer | 2.9.16 已删符号计数=0（期望 0；注释里也不许出现该标识符）
+PASS D4-jhs_appAuthorization | 2.9.16 已删符号计数=0（期望 0；注释里也不许出现该标识符）
+PASS D4re-javDbApi.playbacks*( | 2.9.16 已删接口前缀计数=0（期望 0）
+PASS D4re-javDbApi.top250s*( | 2.9.16 已删接口前缀计数=0（期望 0）
+PASS D4re-javDbApi.markDataListHtmls*( | 2.9.16 已删接口前缀计数=0（期望 0）
+PASS D4keep-javDbApi.getReviewss*( | 三保正向对照：活接口计数=2（期望 >0）
+PASS D4keep-javDbApi.relateds*( | 三保正向对照：活接口计数=2（期望 >0）
+PASS D4keep-javDbApi.searchMovieIds*( | 三保正向对照：活接口计数=2（期望 >0）
+PASS D4keep-javDbApi.removeSignatures*( | 三保正向对照：活接口计数=3（期望 >0）
+PASS D3-fancybox-container | 孤儿 CSS 规则计数=0 <style>内=false（期望 0/false）
+PASS D3-movie-poster-container | 孤儿 CSS 规则计数=0 <style>内=false（期望 0/false）
+PASS D3-movie-trailer | 孤儿 CSS 规则计数=0 <style>内=false（期望 0/false）
+PASS D3-movie-error | 孤儿 CSS 规则计数=0 <style>内=false（期望 0/false）
+PASS D3-neg-bare | D3 自证：裸字符串里 .movie-error{ 必须命中 1（修前 0）
+PASS D3-neg-style | D3 自证：<style> 包裹的 .fancybox-container{ 必须命中 1
+PASS D3-pos-comment | D3 自证：注释里无 { 的 .movie-error 不命中（期望 0）
+PASS D3-neg-comment | D3 自证：注释里带 { 的 .movie-error{ 必须命中 1（134 R-1 反向自证：注释不是避风港）
+PASS D-0g | Fc2By123AvPlugin getBean 调用=2 处，其中判空后调用=2（期望 2/2）
+PASS D-0g2 | 不存在未判空直链 this.getBean("Fc2By123AvPlugin").open123AvFc2Dialog
+PASS D-0h | 活方法 Fc2By123AvPlugin.handleLongImg 仍在 src（防误删）
+PASS D-0r | 负对照：活符号 searchMovieId 可被匹配（正则有效）
+PASS S-count-methods | methods=443（口径常数 443）
+PASS S-count-unique | unique=342（口径常数 342）
+PASS S-scope-noise | 注入 4 空格 if(...)  { 后 methods 不变=443
+PASS S-scope-add | 注入新方法后 methods +1=444
+PASS S-scope-anchor-off | anchor=off：单行空体 handle() {} 计入 +1
+PASS Z-mask-methods | 掩码前后 methods 相等=443/443
+PASS Z-mask-brace | 掩码前后花括号平衡相等=1/1
+PASS Z-mask-template | 掩码前后模板表达式 ${ 计数相等=810/810（口径=进入模板表达式的次数，排除双引号串/注释/转义里的 '${'）
+PASS Z-mask-parse | 掩码文本可被 V8 解析（=没把代码吞进字符串）
+PASS S-dead-hard | 剥串后零引用的非钩子方法=0（KNOWN_DEAD 另计 WARN）
+WARN S-known-dead-getCar | 已识别死码候选·本轮不删：getCar(def=1,masked=1,raw=5,@4384) | 注释 :1269 称两处调用，实测 0；verify_write_key.js:32 有方法体字面断言，删前须同 commit 改断言 + 新增 getCarFast 正向断言（141 T-3，已加）；src:1268-1272 过时注释随删（141 O-3）
+WARN S-known-dead-removeNewVideoList | 已识别死码候选·本轮不删：removeNewVideoList(def=1,masked=1,raw=2,@4634) | 注释 :1562 称队列内调用，实测 0；verify_v296_stage2.js:423-424 有 slice + 正则断言（141 实测改名后 pass=216 fail=1），删前须同 commit 改该断言或整条移除；139 K-6 样本误判
+PASS S-sample-parseU3C3 | alive：parseU3C3 不进 hard（剥串后 masked=4）
+PASS S-sample-_handleGlobalEscKey | alive：_handleGlobalEscKey 不进 hard（剥串后 masked=2）
+PASS S-sample-removeNewVideoList | 139 K-6 误判：removeNewVideoList 剥串后 masked=1 全文件调用点 0 → 转 KNOWN_DEAD 停 WARN（不进 FAIL）
+PASS S-sample-url-only | 人工样本 zzUrlOnlyProbe：剥串后只剩定义(1)、原文含 URL 串(2) → 必须落 soft
+PASS S-p1-new-dead-method | 131 P-1 探针（口径内形态）：zzBrandNewDeadMethodXYZ def=1 剥串后 total=1 → 必进 hard（与 S-dead-hard 同判据）
+PASS S-p2-live-method | 139 验收#2 正对照：有调用的新方法 zzAliveMethodXYZ def=1 total=2 → 不进 hard
+dead_code=69/69 fail=0 warn=2

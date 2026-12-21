@@ -1,0 +1,191 @@
+
+=== G-1 签名规范（真实 jvJdAppBuildRequest / jvJdAppHeaders / jvJdAppSign → Node crypto 独立复算 + 源码锚点） ===
+  PASS  G-1d-1 X-JD-Ts 头名在源码
+  PASS  G-1d-2 X-JD-Nonce 头名在源码
+  PASS  G-1d-3 X-JD-Sign 头名在源码
+  PASS  G-1d-4 X-JD-Device / X-JD-Key 头名在源码
+  PASS  G-1d-5 JD2 规范串标识在源码
+  PASS  G-1d-6 jvJdAppSign 函数定义在源码
+  PASS  G-1d-7 旧 buildSignature 函数已移除（只剩清理入口 removeSignature）
+  PASS  G-1d-8 旧 jdSignature 头发送点已清除
+  PASS  G-1e-1 源码不再依赖 md5 库做评论/清单鉴权链
+  PASS  G-1f-1 POST /api/v2/devices 路径在源码
+  PASS  G-1g-1 Math.floor(Date.now() / 1000) 或 Math.floor(Date.now()/1000) 格式
+  PASS  G-1a-1 登记请求 path=/api/v2/devices、无 query、body=""
+  PASS  G-1a-2 登记规范串 8 字段、首行 JD2 末行 appId、空 body digest=固定值
+  PASS  G-1a-3 Node crypto 独立复算登记签名 == 发送头 X-JD-Sign；X-JD-Ts == 真实当前 Unix 秒（虚拟时钟 floor(now/1000)）
+  PASS  G-1a-4 两次签名 nonce 各 32 hex 且不同（不缓存）；用固定 ts/nonce 的 Node HMAC 与 vReg.expect 逐字符一致
+  PASS  G-1b-1 业务 GET 上送 query 键为严格升序（与独立排序期望逐位一致），8 公共 + page/limit 共 10 键
+  PASS  G-1b-2 业务规范串末行是 device_id（不是 appId）、body 空串、方法 GET
+  PASS  G-1b-3 业务签名 == 独立复算的 64 hex HMAC
+  PASS  G-1c-1 上送 URL 的 path+search 与签名逐字节一致（同一 URL 对象；sign 从 url.search.slice(1) 取）
+  PASS  G-1c-2 特殊字符参数（空格/&/中文）编码一次且签名与发送一致
+  PASS  G-1c-3 POST 不同 body → digest 不同 → 签名不同
+  PASS  G-1c-4 登记头 X-JD-Key=appId 无 X-JD-Device；业务头 X-JD-Device=device.id 无 X-JD-Key；头集合正确
+  PASS  G-1c-5 相关 GET 参数 movie_id/page/limit 原值上送、无 sort_by；device_uuid 为 UUIDv4 形态且同模块两次构建不变
+  PASS  G-1e-1 crypto.subtle 缺失 → jvJdAppSign 抛 jvKind=crypto-unavailable（不降级旧 MD5）
+  PASS  G-1e-2 crypto 不可用真实链路：App 失败（crypto-unavailable）→ 走网页回退；未发送任何 App 明文/旧签名请求
+
+=== G-2 设备生命周期 ===
+  PASS  G-2a-1 设备存储键名 = jv_javdb_app_device_v1（真实常量）
+  PASS  G-2a-2 可打印 ASCII id/secret 有效；空串/非 ASCII/CR/LF/空格无效（真实 jvJdAppValidCred）
+  PASS  G-2a-3 存储里非 ASCII 设备 → 真实 jvJdAppReadStoredDevice 视为无效返回 null
+  PASS  G-2a-4 存储缺 secret → ReadStoredDevice 返回 null
+  PASS  G-2a-5 存储 JSON 损坏 → ReadStoredDevice 返回 null（不抛）
+  PASS  G-2a-6 首次调用：登记 POST 1 + 业务 GET 1（真实请求 2 条，登记在业务前）
+  PASS  G-2a-7 设备写入 GM 键（JSON 仅 {id,secret}，可读回）
+  PASS  G-2a-8 登记请求头 X-JD-Key=appId 且签名可独立复算；业务请求头 X-JD-Device=dev-reg-001 且签名用 device_secret 可独立复算
+  PASS  G-2a-9 第二次调用：内存会话复用（POST 仍 1 次；新增业务 GET 1 次共 3 条）且 URL page=2
+  PASS  G-2b-1 5 并发首次调用：登记 POST 恰 1、业务 GET 5、共 6 条真实请求，5 个结果均为 App 数据
+  PASS  G-2b-2 5 个并发共享同一 X-JD-Device；相邻真实请求间隔均 ≥400ms（真实 App 闸门）
+  PASS  G-2c-1 已有 GM 设备：POST 0、GET 1，头 X-JD-Device=stored-dev-9 且签名用其 secret 可独立复算
+  PASS  G-2d-1 登记网络失败：写存储 0 次（GM 键未写）、只发 1 次登记 POST、未发业务 GET；App 失败后网页回退 1 次（共 2 条）
+  PASS  G-2d-2 登记失败抛合并错误（jvBothFailed=true，含 App 原因+网页原因）
+  PASS  G-2e-1 失败 pending 已清：下一次调用再次尝试登记（登记 POST 增量 1；不是永久缓存失败）
+  PASS  G-2f-1 已存旧设备过期：首业务 GET(旧设备)→重登记 POST→重放 GET(新设备)，恰 4 条真实请求（POST,GET,POST,GET）
+  PASS  G-2f-2 重放成功返回新设备数据（1 条评论 hello）、GM 存储更新为 d-new-2、重放签名用新 secret 可独立复算
+  PASS  G-2f-3 重放仍 DeviceExpired：App 请求恰 4 条（登记,业务,重登记,重放），不出现第 3 次业务；随后网页回退恰 1 条（共 5 条 ≤ §9.2.3 上限）
+  PASS  G-2f-4 非 GET 收到 DeviceExpired：不重登记、不重放（真实请求仅 1 条业务 POST），错误 kind=device-expired
+  PASS  G-2f-5 作废旧会话但存储已是别标签的新设备：invalidate 返回 true、新设备存储未被清（ReadStoredDevice 仍为 new-device-0002）
+  PASS  G-2f-6 作废后下次读取直接用新设备（登记 POST 0、业务 GET 1、头 X-JD-Device=new-device-0002）
+  PASS  G-2f-7 invalidate(非当前会话设备) 返回 false 且不动会话/存储
+  PASS  G-2f-7b invalidate(当前会话设备且存储仍是它) → 返回 true、清内存会话、GM 键清为 ""、ReadStoredDevice=null
+  PASS  G-2f-8 登记返回非法 secret → malformed；不写存储、不发起业务 GET；随后网页回退 1 次
+
+=== G-3 分类/冷却/回退（真实源码求值：九分类 + 冷却时长 + 回退路由） ===
+  PASS  G-3a 429 → rate-limited
+  PASS  G-3a action TooManyRequests → rate-limited
+  PASS  G-3a action RateLimited → rate-limited
+  PASS  G-3a 426 → upgrade-required
+  PASS  G-3a action UpgradeRequired → upgrade-required
+  PASS  G-3a action ForceUpdate → upgrade-required
+  PASS  G-3a action AppVersionTooLow → upgrade-required
+  PASS  G-3a action InvalidSignature → protocol-rejected
+  PASS  G-3a action ProtocolRejected → protocol-rejected
+  PASS  G-3a action InvalidAppKey → protocol-rejected
+  PASS  G-3a action DeviceExpired（业务 GET）→ device-expired
+  PASS  G-3a 401 → auth-required
+  PASS  G-3a 403 → auth-required
+  PASS  G-3a action JWTVerificationError → auth-required
+  PASS  G-3a action TokenExpired → auth-required
+  PASS  G-3a 404 → resource-missing
+  PASS  G-3a action ResourceNotFound → resource-missing
+  PASS  G-3a 200 success=true → ok 且 data 透传
+  PASS  G-3a 200 success=1 → ok
+  PASS  G-3a 200 success=0 无 action → malformed
+  PASS  G-3a 500 → malformed
+  PASS  G-3a 200 非 JSON 文本 → malformed
+  PASS  G-3a 204 DELETE → ok（空响应）
+  PASS  G-3a registration=true 时业务 action DeviceExpired 不算 device-expired
+  PASS  G-3a 200 success=true + action Weird（非白名单）→ ok 且 action 置空
+  PASS  G-3a 优先级：429 + ForceUpdate → rate-limited；426 + InvalidSignature → upgrade-required；401 + DeviceExpired → device-expired
+  PASS  G-3a ok 的 data 透传 payload.data；response 嵌套形状可分类（{response:{status:429,responseText:'{}'}} → rate-limited）；非对象 → malformed
+  PASS  G-3b-1 upgrade-required → 全局 300000ms（reviews/related 都受影响）；protocol-rejected → 全局 300000ms（真实 NoteFailure）
+  PASS  G-3b-2 rate-limited → 仅本能力 30000ms（related 不受影响）；真实常量 CAP=30000/GLOBAL=300000/MALFORMED_LIMIT=3
+  PASS  G-3b-3 malformed 连续 3 次 → 仅本能力 300000ms（前 2 次不冷却；related 不受影响）
+  PASS  G-3b-4 auth-required / resource-missing 本身不设冷却
+  PASS  G-3b-5 时钟走过冷却截止时刻后自动失效（内存状态，无需清理任务）
+  PASS  G-3c-1 2×malformed + auth-required + 2×malformed 不触发冷却
+  PASS  G-3c-2 再 malformed×1 达 3 → 冷却 300000ms
+  PASS  G-3c-3 成功（NoteSuccess）清计数：2→success→1 次 malformed 仍不冷却；rate-limited 后 success 清冷却
+  PASS  G-3d-1 第 1 次调用 App upgrade-required → 本次 App 1 + 网页回退 1（共 2 条真实请求），返回网页解析结果，并置全局冷却
+  PASS  G-3d-2 冷却期内 reviews(第2次) 与 related 各 1 次调用：App 真实请求 0 次、网页各 1 次（共 2 条，均 javdb.com）
+  PASS  G-3d-4 冷却期 + 网页网络失败：真实请求仅 1 条（网页）且错误含「通道冷却中（本次未请求 App）」与两侧原因
+  PASS  G-3e-1 App 失败后同一次调用网页回退恰 1 次（App 1 + 网页 1 = 2 条），网页 URL=评论 /reviews/lastest?page=1，头 Accept text/html + X-Requested-With
+  PASS  G-3e-2 网页也失败：不自动重试（网页真实请求恰 1 条、总 2 条），抛合并错误
+  PASS  G-3e-3 相关清单回退：URL=/v/ABC-123/lists/related?page=3，返回 {relatedId,name,movieCount:null,...}
+  PASS  G-3f 网页 need_vip 文本 → VIP_REQUIRED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 对象 {need_vip:true} → VIP_REQUIRED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 Please take a rest → RATE_LIMITED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 登录墙 form[action="/login"] → AUTH_REQUIRED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 form[action="/users/sign_in"] → AUTH_REQUIRED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 window.openAuthModal → AUTH_REQUIRED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 need_login 前缀 → AUTH_REQUIRED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 HTTP 429（gmRequest reject status=429） → RATE_LIMITED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 HTTP 401 → AUTH_REQUIRED（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 HTTP 500 → HTTP_ERROR（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 网络错误 → NETWORK（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f 网页 2xx 非 HTML（JSON 对象） → PARSE_ERROR（真实 jvJdWebGet，请求恰 1 条）
+  PASS  G-3f-13 AUTH_REQUIRED 文案含「请先登录 JavDB 网页」；VIP 文案含「会员权限」
+  PASS  G-3f-14 真实 jvJdWebWallKind 单元：need_vip→vip、rest→rate、openAuthModal→auth、普通正文→""
+  PASS  G-3g-1 合并错误含两侧原因（App 接口：…UpgradeRequired…；网页回退：…会员权限…）与 VIP 提示文案；字段 jvBothFailed/jvAppKind/jvWebCode
+  PASS  G-3g-2 真实 jvJdFailInfo：仅 App upgrade-required 且网页也失败 → upgrade=true；html 含双方原因且转义
+  PASS  G-3g-3 App auth-required + 网页登录墙：upgrade=false、jvAppKind=auth-required、jvWebCode=AUTH_REQUIRED、消息含登录提示
+  PASS  G-3h-1 App 传输失败：App 真实请求恰 1 条（retry:0 不放大为 3 次），随后网页 1 条成功返回数据
+  PASS  G-3h-2 网页网络失败：网页真实请求恰 1 条（不放大），App 1 条，共 2 条
+  PASS  G-3h-3 App 429（带 status 的 reject 对象转 raw）→ 分类 rate-limited、App 1 条 + 网页 1 条；jvAppKind=rate-limited
+  PASS  G-3i-1 首次调用（无设备）：登记 1 + 业务 1 = 2 条真实请求
+  PASS  G-3i-2 已有设备成功：仅业务 App 1 条
+  PASS  G-3i-3 存储旧设备过期：业务 1 + 重登记 1 + 重放 1 = App 3 条；重放仍过期 → 网页回退 1 条（合计 4 条）
+  PASS  G-3i-4 App 失败后加网页回退 1 条：合计 2 条（App 1 + 网页 1）
+  PASS  G-3i-5 冷却期内：直接网页 1 条，App 0 条
+
+=== G-4a 评论解析（真实 jvJdWebParseReviews） ===
+  PASS  G-4a-1 解析出 2 条评论
+  PASS  G-4a-2 第一条 username=TestUser（.author 在 .review-title 内；.report/.likes/.score-stars/.time 干扰节点被剥离）
+  PASS  G-4a-3 第一条评分 3（只在 .review-title 内计非 gray 星；dt 级隐藏第二组 .score-stars 的 1 颗不算）
+  PASS  G-4a-4 第一条正文 <br>→换行（Great movie!\nSecond line here.）
+  PASS  G-4a-5 第一条点赞 5（title 内 .likes .likes-count；dt 级 decoy 9 不算）
+  PASS  G-4a-6 第一条 created_at=2024-12-15（title 内 .time）
+  PASS  G-4a-7 第二条评分 0（全 gray）、无点赞数字→0、created_at=2024-12-16、username=AnotherUser
+  PASS  G-4a-8 hasNext=true（nav.pagination a.pagination-next）且为不可枚举属性
+
+=== G-4b 评论空态（真实 jvJdWebParseReviews） ===
+  PASS  G-4b-1 暂无评论 → 空数组 hasNext=false
+  PASS  G-4b-2 根缺失且非空态 → 抛 PARSE_ERROR（不静默当空）
+
+=== G-4c 相关清单解析（真实 jvJdWebParseRelated） ===
+  PASS  G-4c-1 解析出 2 条清单（去重后 + 仅同源 /lists/<id>）
+  PASS  G-4c-2 重复 href /lists/abc123 只取 1 条
+  PASS  G-4c-3 跨域被过滤（other.site 外链）
+  PASS  G-4c-4 非法 id 被跳过
+  PASS  G-4c-5 hasNext=true 且不可枚举；缺计数/时间字段为 null/null/null/""
+  PASS  G-4c-6 相关空态「暂无相关清单」→ [] 且 hasNext=false
+  PASS  G-4c-7 相关无条目且非空态 → 抛 PARSE_ERROR
+
+=== G-4d 异常值/缺字段：真实 jvJdAppParseReviews + displayReviews 不抛、兜底 ===
+  PASS  G-4d-1 App 解析 score 异常不抛：9→9、"abc"→0、3.7→3.7、null→0、-2→-2（解析层仅 Number 兜底，夹取在显示层）
+  PASS  G-4d-2 App 解析 content/username 缺失兜底：content null→""、username 空→"匿名用户"、id 转字符串
+  PASS  G-4d-3 真实 displayReviews 收到异常 score 不抛，星级数夹到 0..5 整数 = [5,0,3,0,0]
+  PASS  G-4d-4 网页条目缺 author → 匿名用户、空 content → 空串；真实 displayReviews 渲染 2 条不抛
+
+=== G-4e 显示兼容与分类（真实 displayRelateds / jvJdAppClassify） ===
+  PASS  G-4e-1 网页回退清单 movieCount=null：真实 displayRelateds 渲染 2 条、文本无 undefined/null/NaN、不渲染 视频个数/收藏次数/被查看次数/创建时间 行
+  PASS  G-4e-1b 清单链接 href=/lists/<id> 且名称出现（List A / List B）
+  PASS  G-4e-1c App 清单：有 movies_count 的行渲染「视频个数: 3」，缺计数行不出现该行、两行均无 undefined/null
+  PASS  G-4e-2 App 返回 success=0 + action=DeviceExpired + data=null → 真实 jvJdAppClassify 分类 device-expired（不是 ok、不被当空态）
+  PASS  G-4e-2b 全链：DeviceExpired(data=null) → 重登记 1 + 重放 1（App 3 条：业务/登记/重放），重放成功返回 1 条，未走网页回退
+
+=== G-5 旧契约门（静态源码锚点 + 分页按钮断言） ===
+  PASS  G-5a-1 @require 总数仍为 8（无新增）
+  PASS  G-5a-2 blueimp-md5 @require 仍在
+  PASS  G-5b-1 jhs_jdsignature 读取点（localStorage.getItem）=0（旧签名不再读）
+  PASS  G-5b-2 jhs_jdsignature 写入点（localStorage.setItem）=0
+  PASS  G-5c-1 不再有「脚本无法满足」文案
+  PASS  G-5d-1 真实 javDbApi.removeSignature() 清掉 localStorage 旧键 jhs_jdsignature
+  PASS  G-5d-2 之后业务读取不再产生旧键（localStorage 无 jhs_jdsignature）且仅 1 条 App 业务请求
+  PASS  G-5e-1 App hasNext：has_next=true 优先（无视 total_pages/total_count）
+  PASS  G-5e-2 App hasNext：has_next=false 强制 false（无视 total_pages/next_page/total_count）
+  PASS  G-5e-3 App hasNext：next_page>page 真；next_page<=page 假
+  PASS  G-5e-4 App hasNext：page<total_pages 真；page>=total_pages 假
+  PASS  G-5e-5 App hasNext：page*limit<total_count 真（41 @page2 真）；否则假（40 @page2 假）
+  PASS  G-5e-6 App hasNext：全缺 → itemsLen>=limit 兜底（20→true）
+  PASS  G-5e-7 App hasNext：itemsLen<limit 最终兜底 false（5→false）
+  PASS  G-5e-7b 无 pagination 对象 → 顶层 data 字段作元信息；pagination 优先于顶层 data
+  PASS  G-5e-7c null 槽位计入分页：20 槽位含 1 个 null → 有效 19 条但按 raw.length=20 判定 hasNext=true；limit=21 → hasNext=false
+  PASS  G-5e-8 评论初始：未满页(5) + hasNext=false → 按钮不渲染、页脚「已加载全部评论」
+  PASS  G-5e-9 评论初始：未满页(5) + hasNext=true → 显示「加载更多评论」按钮
+  PASS  G-5e-10 评论初始：满页(20) + hasNext=false → 仍显示按钮（与真实条件 length===reviewCount || hasNext===true 一致）
+  PASS  G-5e-11 评论加载更多返回 3 条 hasNext=false → 按钮被移除、#reviewsEnd 显示
+  PASS  G-5e-11b 第 2 页请求带真实 page=2（真实 fetchAndDisplayReviews 闭包 currentPage++）
+  PASS  G-5e-12 评论加载更多返回 20 条 hasNext=false → 按钮保留可继续（满页不判完）
+  PASS  G-5e-13 评论加载更多返回 3 条 hasNext=true → 按钮保留（hasNext 优先）
+  PASS  G-5e-14 清单初始：未满页(5) + hasNext=false → 按钮不渲染、页脚「已加载全部清单」
+  PASS  G-5e-15 清单初始：未满页(5) + hasNext=true → 显示「加载更多清单」按钮
+  PASS  G-5e-16 清单初始：满页(20) + hasNext=false → 显示按钮
+  PASS  G-5e-17 清单加载更多返回 3 条 hasNext=false → 按钮移除、#relatedEnd 显示、第 2 页 page=2
+  PASS  G-5e-18 清单加载更多返回 3 条 hasNext=true → 按钮保留
+  PASS  G-5e-19 清单加载更多返回 20 条 hasNext=false → 按钮保留（满页不判完）
+
+=== RESULT ===
+pass=170 fail=0 warn=0

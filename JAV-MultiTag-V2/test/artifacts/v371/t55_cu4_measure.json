@@ -1,0 +1,287 @@
+{
+ "767": {
+  "vw": 767,
+  "vh": 800,
+  "dpr": 0.8,
+  "layer": {
+   "x": 114.7,
+   "y": 20,
+   "w": 537.6,
+   "h": 760,
+   "b": 780,
+   "t": 20
+  },
+  "root": {
+   "x": 114.7,
+   "y": 62,
+   "w": 532,
+   "h": 718,
+   "b": 780,
+   "t": 62
+  },
+  "side": {
+   "x": 114.7,
+   "y": 62,
+   "w": 532,
+   "h": 92.6,
+   "b": 154.6,
+   "t": 62
+  },
+  "main": {
+   "x": 114.7,
+   "y": 154.6,
+   "w": 532,
+   "h": 718,
+   "b": 872.6,
+   "t": 154.6
+  },
+  "scroll": {
+   "cw": 493,
+   "sw": 493,
+   "ch": 594,
+   "sh": 1577,
+   "ox": "auto",
+   "oy": "auto"
+  },
+  "fit": true,
+  "new1": {
+   "x": 124.7,
+   "y": 754.5,
+   "w": 483.2,
+   "h": 70.8,
+   "b": 825.4,
+   "t": 754.5
+  },
+  "new2": {
+   "x": 124.7,
+   "y": 828.4,
+   "w": 483.2,
+   "h": 70.6,
+   "b": 899,
+   "t": 828.4
+  },
+  "addedH": 141.4,
+  "avail": 594,
+  "ratio": 23.8,
+  "after": {
+   "items": 16,
+   "below": 9,
+   "partial": 1
+  },
+  "before": {
+   "items": 16,
+   "below": 8,
+   "partial": 0
+  },
+  "overflowEls": 26,
+  "overS": [
+   ".setting-item sw=490 cw=483",
+   ".form-content sw=487 cw=477",
+   ".setting-item sw=490 cw=483",
+   ".form-content sw=487 cw=477",
+   ".setting-item sw=490 cw=483",
+   ".form-content wide sw=487 cw=477",
+   ".setting-item sw=490 cw=483",
+   ".form-content wide sw=487 cw=477",
+   ".setting-item sw=490 cw=483",
+   ".form-content wide sw=487 cw=477"
+  ],
+  "docOverflow": false,
+  "tab": "📋 定时任务",
+  "bodyOverflowX": "visible",
+  "applied": 0,
+  "emulatedW": 614,
+  "cssW": 767,
+  "cssH": 800
+ },
+ "1024": {
+  "vw": 1024,
+  "vh": 800,
+  "dpr": 0.8,
+  "layer": {
+   "x": 153.7,
+   "y": 40,
+   "w": 716.6,
+   "h": 720,
+   "b": 760,
+   "t": 40
+  },
+  "root": {
+   "x": 153.7,
+   "y": 82,
+   "w": 716.6,
+   "h": 678,
+   "b": 760,
+   "t": 82
+  },
+  "side": {
+   "x": 153.7,
+   "y": 82,
+   "w": 160,
+   "h": 678,
+   "b": 760,
+   "t": 82
+  },
+  "main": {
+   "x": 313.7,
+   "y": 82,
+   "w": 556.6,
+   "h": 678,
+   "b": 760,
+   "t": 82
+  },
+  "scroll": {
+   "cw": 518,
+   "sw": 518,
+   "ch": 554,
+   "sh": 1577,
+   "ox": "auto",
+   "oy": "auto"
+  },
+  "fit": true,
+  "new1": {
+   "x": 323.7,
+   "y": 682,
+   "w": 507.9,
+   "h": 70.8,
+   "b": 752.8,
+   "t": 682
+  },
+  "new2": {
+   "x": 323.7,
+   "y": 755.8,
+   "w": 507.9,
+   "h": 70.6,
+   "b": 826.4,
+   "t": 755.8
+  },
+  "addedH": 141.4,
+  "avail": 554,
+  "ratio": 25.5,
+  "after": {
+   "items": 16,
+   "below": 10,
+   "partial": 0
+  },
+  "before": {
+   "items": 16,
+   "below": 8,
+   "partial": 0
+  },
+  "overflowEls": 26,
+  "overS": [
+   ".setting-item sw=515 cw=508",
+   ".form-content sw=512 cw=502",
+   ".setting-item sw=515 cw=508",
+   ".form-content sw=512 cw=502",
+   ".setting-item sw=515 cw=508",
+   ".form-content wide sw=512 cw=502",
+   ".setting-item sw=515 cw=508",
+   ".form-content wide sw=512 cw=502",
+   ".setting-item sw=515 cw=508",
+   ".form-content wide sw=512 cw=502"
+  ],
+  "docOverflow": false,
+  "tab": "📋 定时任务",
+  "bodyOverflowX": "visible",
+  "applied": 0,
+  "emulatedW": 819,
+  "cssW": 1024,
+  "cssH": 800
+ },
+ "1280": {
+  "vw": 1280,
+  "vh": 800,
+  "dpr": 0.8,
+  "layer": {
+   "x": 288,
+   "y": 40,
+   "w": 704,
+   "h": 720,
+   "b": 760,
+   "t": 40
+  },
+  "root": {
+   "x": 288,
+   "y": 82,
+   "w": 704,
+   "h": 678,
+   "b": 760,
+   "t": 82
+  },
+  "side": {
+   "x": 288,
+   "y": 82,
+   "w": 160,
+   "h": 678,
+   "b": 760,
+   "t": 82
+  },
+  "main": {
+   "x": 448,
+   "y": 82,
+   "w": 544,
+   "h": 678,
+   "b": 760,
+   "t": 82
+  },
+  "scroll": {
+   "cw": 505,
+   "sw": 505,
+   "ch": 554,
+   "sh": 1051,
+   "ox": "auto",
+   "oy": "auto"
+  },
+  "fit": true,
+  "new1": {
+   "x": 458,
+   "y": 472,
+   "w": 495.2,
+   "h": 35.9,
+   "b": 507.9,
+   "t": 472
+  },
+  "new2": {
+   "x": 458,
+   "y": 510.9,
+   "w": 495.2,
+   "h": 68.6,
+   "b": 579.4,
+   "t": 510.9
+  },
+  "addedH": 104.4,
+  "avail": 554,
+  "ratio": 18.9,
+  "after": {
+   "items": 16,
+   "below": 8,
+   "partial": 0
+  },
+  "before": {
+   "items": 16,
+   "below": 5,
+   "partial": 1
+  },
+  "overflowEls": 26,
+  "overS": [
+   ".setting-item sw=502 cw=495",
+   ".form-content sw=190 cw=180",
+   ".setting-item sw=502 cw=495",
+   ".form-content sw=190 cw=180",
+   ".setting-item sw=502 cw=495",
+   ".form-content wide sw=290 cw=280",
+   ".setting-item sw=502 cw=495",
+   ".form-content wide sw=290 cw=280",
+   ".setting-item sw=502 cw=495",
+   ".form-content wide sw=290 cw=280"
+  ],
+  "docOverflow": false,
+  "tab": "📋 定时任务",
+  "bodyOverflowX": "visible",
+  "applied": 0,
+  "emulatedW": 1024,
+  "cssW": 1280,
+  "cssH": 800
+ }
+}

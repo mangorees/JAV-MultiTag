@@ -1,0 +1,6 @@
+=== T3 精确核对 | SHA=090A20EA14A98975 ===
+cache.has before=false
+A_pure_fail: thrown=2 calls=2 cache.has(k)=false (expect false: 失败不写缓存) inflight.size=0
+B_fail_with_cached: calls=0 cache_unchanged=true (expect true)
+C_success: cacheHas=true list=[{"videoId":"OLD"}] (expect NEW)
+=== DONE ===

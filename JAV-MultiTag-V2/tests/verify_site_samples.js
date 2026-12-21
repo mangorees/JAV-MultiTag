@@ -14,7 +14,7 @@ function siteExtractCode(rawText) {
     return m ? m[1].toUpperCase() + '-' + m[2] : '';
 }
 
-const base = path.join(__dirname, '..', '..', '_参考资料', '网站抓取');
+const base = path.join(__dirname, '..', '_参考资料', '网站抓取');
 function read(p) { return fs.readFileSync(path.join(base, p), 'utf8'); }
 function grab(html, re) { const m = re.exec(html); return m ? m[1] : null; }
 

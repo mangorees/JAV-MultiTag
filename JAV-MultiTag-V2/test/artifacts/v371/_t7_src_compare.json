@@ -1,0 +1,36 @@
+{
+  "cand_sha": "63A4CA2B9522CBA56348CFAF4588C2BB805883ACB2C2186F5E181BD077888B58",
+  "cand_len": 1837680,
+  "records": [
+    {
+      "file": "011416.ldb",
+      "key": "!extdb.@meta#c10f8cf1-a675-454c-b704-a55fda0b7acd\u00010�\u0001\u0000\u0000\u0000\u0000",
+      "vlen": 35378,
+      "json_end": 34472,
+      "obj_keys": [
+        "origin",
+        "value"
+      ]
+    },
+    {
+      "file": "011416.ldb",
+      "key": "!extdb.@source#c10f8cf1-a675-454c-b704-a55fda0b7acd\u00011�\u0001\u0000\u0000\u0000\u0000",
+      "vlen": 1915430,
+      "json_end": 1675152,
+      "obj_keys": [
+        "origin",
+        "value"
+      ],
+      "src_len": 1837680,
+      "src_sha": "63A4CA2B9522CBA56348CFAF4588C2BB805883ACB2C2186F5E181BD077888B58",
+      "src_sha_rstrip": "3EDDBE0FE85EFE8DA865A476A5417A643BC062723D1666196D712CF8F5A22910",
+      "sha_eq_cand": true,
+      "sha_rstrip_eq_cand": false,
+      "byte_eq_cand": true,
+      "len_delta": 0,
+      "header_lines": [
+        "// @version 3.7.1-test.5"
+      ]
+    }
+  ]
+}

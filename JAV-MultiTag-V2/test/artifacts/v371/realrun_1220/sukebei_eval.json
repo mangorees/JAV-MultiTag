@@ -1,0 +1,38 @@
+{
+  "ok": true,
+  "tab_id": 1483835041,
+  "value": {
+    "bodyText": "Sukebei\nUpload\nInfo \nRSS\nTwitter\nFun\nThePornDude\n Guest \nNo filter\n \nFilter\nNo filter\nNo remakes\nTrusted only\n\t\nAll categories\n \nCategory\nAll categories\nArt\n- Anime\n- Doujinshi\n- G",
+    "counts": {
+      "emby": 0,
+      "embyMap": null,
+      "jv115Attr": 0,
+      "jv115Map": null,
+      "jv115Svg": 0,
+      "jvLink": 0,
+      "jvSvg": 0,
+      "jvTitle": 0,
+      "stateIcon": 0
+    },
+    "inner": {
+      "dpr": 1.600000023841858,
+      "h": 729,
+      "w": 1600
+    },
+    "outer": {
+      "h": 760,
+      "w": 1280
+    },
+    "panel": "V3.7.1-test.5",
+    "sample115": null,
+    "sampleState": null,
+    "screen": {
+      "h": 800,
+      "w": 1280
+    },
+    "title": "Browse :: Sukebei",
+    "url": "https://sukebei.nyaa.si/"
+  },
+  "verified": false
+}
+

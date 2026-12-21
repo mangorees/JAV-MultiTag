@@ -1,0 +1,21 @@
+{
+  "tabs": [
+    {
+      "tab_id": 1483835038,
+      "title": "新标签页",
+      "url": "chrome://newtab/",
+      "window_id": 1483834993,
+      "active": true,
+      "scope": "user"
+    },
+    {
+      "tab_id": 1483835041,
+      "title": "OneJAV.com - Free JAV Torrents",
+      "url": "https://onejav.com/",
+      "window_id": 1483835040,
+      "active": true,
+      "scope": "agent"
+    }
+  ]
+}
+

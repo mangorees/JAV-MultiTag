@@ -1,0 +1,13 @@
+(function(){
+ function rc(e){if(!e)return null;var r=e.getBoundingClientRect();return{x:Math.round(r.x*10)/10,y:Math.round(r.y*10)/10,w:Math.round(r.width*10)/10,h:Math.round(r.height*10)/10,b:Math.round(r.bottom*10)/10,t:Math.round(r.top*10)/10};}
+ var scroll=document.querySelector('#jvSettingScroll'),root=document.querySelector('.jv-setting-root'),main=document.querySelector('.jv-setting-main'),side=document.querySelector('.jv-setting-side'),layer=root?root.closest('.layui-layer'):null;
+ var i1=document.querySelector('#enable115PersistCache'),i2=document.querySelector('#jv115PersistClearBtn');
+ var it1=i1?i1.closest('.setting-item'):null,it2=i2?i2.closest('.setting-item'):null;
+ var sr=scroll.getBoundingClientRect();
+ var tp=document.querySelector('#task-panel'); var its=[].slice.call(tp.querySelectorAll('.setting-item')).filter(function(e){return e.offsetParent!==null;});
+ function cn(){var b=0,pa=0;its.forEach(function(e){var r=e.getBoundingClientRect();if(r.top>=sr.bottom)b++;else if(r.bottom>sr.bottom)pa++;});return{items:its.length,below:b,partial:pa};}
+ scroll.scrollTop=0; void scroll.offsetHeight; var after=cn();
+ var d1=it1.style.display,d2=it2.style.display; it1.style.display='none'; it2.style.display='none'; void scroll.offsetHeight; var before=cn(); it1.style.display=d1; it2.style.display=d2; void scroll.offsetHeight;
+ var over=0,overS=[]; [].forEach.call(root.querySelectorAll('*'),function(e){if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'){over++;if(overS.length<10)overS.push((e.id?'#'+e.id:'.')+(''+(e.className||'')).slice(0,40)+' sw='+e.scrollWidth+' cw='+e.clientWidth);}});
+ return JSON.stringify({vw:innerWidth,vh:innerHeight,dpr:Math.round(devicePixelRatio*100)/100,layer:rc(layer),root:rc(root),side:rc(side),main:rc(main),scroll:{cw:scroll.clientWidth,sw:scroll.scrollWidth,ch:scroll.clientHeight,sh:scroll.scrollHeight,ox:getComputedStyle(scroll).overflowX,oy:getComputedStyle(scroll).overflowY},fit:scroll.scrollWidth<=scroll.clientWidth,new1:rc(it1),new2:rc(it2),addedH:Math.round((it1.getBoundingClientRect().height+it2.getBoundingClientRect().height)*10)/10,avail:scroll.clientHeight,ratio:Math.round((it1.getBoundingClientRect().height+it2.getBoundingClientRect().height)/scroll.clientHeight*1000)/10,after:after,before:before,overflowEls:over,overS:overS,docOverflow:document.documentElement.scrollWidth>innerWidth,tab:(document.querySelector('.jv-setting-root .side-menu-item.active')||{}).textContent,bodyOverflowX:getComputedStyle(document.body).overflowX,applied:scroll.scrollTop});
+})()

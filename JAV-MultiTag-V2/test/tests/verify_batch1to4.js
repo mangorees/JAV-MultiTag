@@ -97,12 +97,12 @@ ok("B2-5 连击键同样三态", /const jvComboPick = function\(key, dflt\)\{\s*
 const groupCount = count('class="jv-group-title"');
 ok(`B2-6 分组标题 ${groupCount} 处 (需≥20)`, groupCount >= 20,
   "058 #4 条款2：清晰度是全局问题（用户原话「快捷键界面只是一个例子」），仅快捷键页 4 处不够");
-ok("B2-7 7 页签齐全", ["backup-panel", "base-panel", "filter-panel", "task-panel", "domain-panel", "hotkey-panel", "cache-panel"]
-  .every((p) => has('data-panel="' + p + '"')), "058 #4 条款1：保留 7 中文页签，不引入 JEL 弹窗");
+ok("B2-7 15 个 data-panel 页签齐全（7→15；domain-panel 更名 site-panel）", ["base-panel", "state-panel", "match-panel", "filter-panel", "translate-panel", "site-panel", "list-panel", "detail-panel", "appearance-panel", "task-panel", "hotkey-panel", "net-panel", "cache-panel", "backup-panel", "plugin-panel"]
+  .every((p) => has('data-panel="' + p + '"')), "362 §3/376 S3 U2/U5：原 7 中文页签（backup/base/filter/task/domain→site/hotkey/cache）均在新 15 清单内，不引入 JEL 弹窗");
 before("B2-8 面板 DOM 顺序与侧栏一致（filter 在 base 之后 task 之前）", 'id="base-panel"', 'id="filter-panel"',
   "面板顺序与侧栏不一致会让用户以为跳错页（批 2 已修，勿回退）");
 before("B2-9 filter-panel 在 task-panel 之前", 'id="filter-panel"', 'id="task-panel"',
-  "同上：侧栏顺序是 backup/base/filter/task/domain/hotkey/cache");
+  "同上：侧栏顺序是 base/state/match/filter/translate/site/list/detail/appearance/task/hotkey/net/cache/backup/plugin（原 7 顺序为 backup/base/filter/task/domain/hotkey/cache）");
 // 2-4 新站悬停预览
 ok("B2-10 新站入口带预览容器", /id="jv-newsite-entry-box"[^']*simple-setting|simple-setting"><\/div>/.test(T),
   "058 #4 条款3：新站原先只绑 click 无预览，是「有些站点没实现」的成因");

@@ -39,5 +39,5 @@
 > 语义探针（非门、不进 CI 口径）四支：`_probe_batch1.js` 23 / `_probe_batch2.js` 62 / `_probe_batch3.js` **86**（R-22 后重写为「就地升级 + span」五块；R-26 后点击委托断言拆成 keep-href 放行 + ours-span 接管两条，共 86 条）/ `_probe_batch4.js` 63，合计 **234** 条全 PASS，覆盖 `new Function` 抽取执行与迷你 DOM 级行为。
 > GAP 不是 FAIL：五站已适配（五站 @match 已加入），头部门 GAP 已转 0（重跑确认）。
 > 真机验证另记在 `notes/V1.0.0/060-V1.0.0-实施方-13项决策施工记录.md` §真机验证（2026-11-26 已执行：sukebei 13 项全过、A 组 6/8 域可验），静态门不能替代真机。
-> `verify_site_samples.js` 用 `__dirname/../..` 定位工作区根样本的 `_参考资料/网站抓取/`，从 tests/ 目录运行。
+> `verify_site_samples.js` 用 `__dirname/..` 定位本目录 `_参考资料/网站抓取/`（2026-12-20 归正：原为工作区根样本的 `__dirname/../..`，`_参考资料/` 已移入项目内），从 tests/ 目录运行。
 > `verify_tier1_pure.js` 用 `new Function` 执行抽出的纯函数区块（mock window/storage/GM），单测番号识别 URE-143/FC2/PRED-906/v008→V-008/Tiny_kuzu 不误匹配、归一 123ABC-456→ABC456/FC2族/58表 SHH→116SHH、封面 url(&quot;) 清洗、B键 URL 拼 ? 与 replace。

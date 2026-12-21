@@ -1,0 +1,6 @@
+{
+  "tab_id": 1483835041,
+  "cleared": true,
+  "note": "emulation overrides are per-tab (CDP target): new tabs do not inherit them — re-run `bsk emulate` on each new tab"
+}
+

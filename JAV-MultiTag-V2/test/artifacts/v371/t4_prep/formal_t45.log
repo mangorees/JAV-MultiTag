@@ -1,0 +1,9 @@
+=== t45 C-U7 提速沙箱(8BBB7F1B复跑) | JAV-MultiTag-V2\test\src\JAV-MultiTag-V2.user.js ===
+SHA256=63A4CA2B9522CBA56348CFAF4588C2BB805883ACB2C2186F5E181BD077888B58
+TTL=600000 (expect 600000)
+T1_round1 realCalls=30 cacheHits=0 cacheMisses=30 inflightStart=30 inflightJoin=0
+T1_round2 realCallsDelta=0 (expect 0) cacheHits=30 (expect 30)
+T2_inflight realCalls=1 (expect 1) inflightJoinDelta=4 (expect 4)
+T3_fail thrown=2 (expect 2) realCalls=3 (expect 3) inflight.size=0 (expect 0) cacheHasFailBeforeOK=yes finalOk=true
+T4_compact FC2-PPV-12345=fc212345 | ABC_001=abc001 | keySame=true
+=== DONE ===

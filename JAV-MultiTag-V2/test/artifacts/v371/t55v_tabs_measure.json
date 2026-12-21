@@ -1,0 +1,76 @@
+{
+ "backup-panel": {
+  "panel": "backup-panel",
+  "items": 21,
+  "scroll": {
+   "cw": 681,
+   "sw": 681,
+   "ch": 553,
+   "sh": 2489
+  },
+  "docOverflow": false,
+  "overflowEls": 15,
+  "grid": {
+   "cols": "316.631px 316.631px",
+   "w": 655.3,
+   "labels": 36
+  },
+  "active": "💾 数据备份"
+ },
+ "base-panel": {
+  "panel": "base-panel",
+  "items": 45,
+  "scroll": {
+   "cw": 681,
+   "sw": 681,
+   "ch": 553,
+   "sh": 2457
+  },
+  "docOverflow": false,
+  "overflowEls": 51,
+  "grid": null,
+  "active": "⚙️ 基础配置"
+ },
+ "filter-panel": {
+  "panel": "filter-panel",
+  "items": 6,
+  "scroll": {
+   "cw": 681,
+   "sw": 681,
+   "ch": 553,
+   "sh": 825
+  },
+  "docOverflow": false,
+  "overflowEls": 0,
+  "grid": null,
+  "active": "🚫 屏蔽配置"
+ },
+ "hotkey-panel": {
+  "panel": "hotkey-panel",
+  "items": 31,
+  "scroll": {
+   "cw": 681,
+   "sw": 681,
+   "ch": 553,
+   "sh": 2435
+  },
+  "docOverflow": false,
+  "overflowEls": 60,
+  "grid": null,
+  "active": "⌨️ 快捷键配置"
+ },
+ "cache-panel": {
+  "panel": "cache-panel",
+  "items": 0,
+  "scroll": {
+   "cw": 700,
+   "sw": 700,
+   "ch": 553,
+   "sh": 553
+  },
+  "docOverflow": false,
+  "overflowEls": 0,
+  "grid": null,
+  "active": "🧹 清理缓存"
+ }
+}

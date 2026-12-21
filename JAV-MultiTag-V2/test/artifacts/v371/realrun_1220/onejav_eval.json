@@ -1,0 +1,38 @@
+{
+  "ok": true,
+  "tab_id": 1483835041,
+  "value": {
+    "bodyText": "onejav.com\n正在进行安全验证\n\n本网站使用安全服务防护恶意自动程序。在验证您不是自动程序期间，将显示此页面。\n\nJAV-MultiTag V3.7.1-test.5\n清空\n开发模式\n导出耗时\n体检快照\n信息\n警告\n错误\n调试\n到底部\nRay ID: a6cbffb48ff0f017\n由 Cloudflare 提供的性能和安全服务\n隐私",
+    "counts": {
+      "embyMap": null,
+      "jv115Attr": 0,
+      "jv115Map": null,
+      "jv115Svg": 0,
+      "jvEmby": 0,
+      "jvLink": 0,
+      "jvSvg": 0,
+      "jvTitleLink": 0,
+      "stateIcon": 0
+    },
+    "inner": {
+      "dpr": 1.7999999523162842,
+      "h": 648,
+      "w": 1422
+    },
+    "outer": {
+      "h": 760,
+      "w": 1280
+    },
+    "panel": "absent",
+    "sample115": null,
+    "sampleState": null,
+    "screen": {
+      "h": 800,
+      "w": 1280
+    },
+    "title": "请稍候…",
+    "url": "https://onejav.com/"
+  },
+  "verified": false
+}
+

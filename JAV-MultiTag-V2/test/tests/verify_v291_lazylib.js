@@ -67,9 +67,20 @@ ok("L4-5 自检函数体内不抛异常", selfCheck.indexOf("throw") < 0);
 ok("L4-6 启动尾调用了一次 jvRequireSelfCheck", countOf("jvRequireSelfCheck();") >= 1, "actual=" + countOf("jvRequireSelfCheck();"));
 
 console.log("=== 五、四个调用点的守卫仍在且有降级 ===");
-ok("L5-1 md5 守卫在 buildSignature 内（2.9.16 起 md5 仅服务评论 getReviews 与相关清单 related 两条鉴权链）", grab("async function buildSignature() {").indexOf("jvLazyLib(\"md5\")") >= 0);
-ok("L5-2 md5 缺失时抛明确错误（不静默返回坏签名）", grab("async function buildSignature() {").indexOf("throw new Error(\"md5") >= 0);
-ok("L5-3 2 个调用点本来就是 await buildSignature()（原 8 处：2.9.15 删 getMovieDetail/getMagnets 共 3 处，见 notes/V2.9.2/127 N-3；2.9.16 免VIP 移除随 HitShowPlugin/TOP250Plugin 删 playback/login/top250 共 3 处，见 notes/V2.9.2/137 §八；getReviews/related 两处保留——评论与相关清单的唯一鉴权）", countOf("await buildSignature()") === 2, "actual=" + countOf("await buildSignature()"));
+// 354 §9 施工后：buildSignature 旧 MD5 签名被 X-JD v2 替换。md5 库仍由 @require 加载但不再用于评论/清单鉴权链；
+// 下面 L5-1a~L5-3c 把「旧签名必须存在/两处调用」的门换成「新协议必须存在/旧路径必须清除/旧库仍加载」。
+// 同文件其余断言（L1-L4、L5-4~L5-11、L6）完全不动。
+ok("L5-1a 旧 buildSignature 函数已移除（X-JD v2 协议替换旧 MD5）", t.indexOf("async function buildSignature() {") < 0);
+ok("L5-1b 旧 jdSignature 头发送点已清除", countOf("jdSignature:") === 0, "actual jdSignature: count=" + countOf("jdSignature:"));
+ok("L5-1c 出现 X-JD v2 函数 jvJdAppSign（HMAC-SHA256 签名）", t.indexOf("function jvJdAppSign") >= 0 || t.indexOf("const jvJdAppSign") >= 0 || t.indexOf("async function jvJdAppSign") >= 0);
+ok("L5-1d 出现 X-JD v2 设备管理（jvJdAppDevice 或 jvJdAppEnsureDevice）", t.indexOf("jvJdAppDevice") >= 0 || t.indexOf("jvJdAppEnsureDevice") >= 0);
+ok("L5-1e 出现 X-JD v2 分类函数 jvJdAppClassify", t.indexOf("jvJdAppClassify") >= 0);
+ok("L5-2a X-JD-Ts / X-JD-Nonce / X-JD-Sign 三个签名头名都在源文件里", t.indexOf("X-JD-Ts") >= 0 && t.indexOf("X-JD-Nonce") >= 0 && t.indexOf("X-JD-Sign") >= 0);
+ok("L5-2b X-JD-Device / X-JD-Key 头名都在（登记用 Key / 业务用 Device）", t.indexOf("X-JD-Device") >= 0 && t.indexOf("X-JD-Key") >= 0);
+ok("L5-2c 规范串常量 JD2 在源文件里", t.indexOf("JD2") >= 0 || t.indexOf("\"JD2\"") >= 0);
+ok("L5-3a md5 @require 仍在（旧 JV_LAZY_LIBS 注册 + 其它可能用途）", requires.some(function (l) { return l.indexOf("blueimp-md5@2.19.0") >= 0; }));
+ok("L5-3b JV_LAZY_LIBS 表 md5 条目仍在", t.indexOf("md5: { globalName: \"md5\"") >= 0);
+ok("L5-3c javDbApi.removeSignature 仍在且有至少一个调用点（旧签名清理兼容入口）", (t.indexOf("removeSignature") >= 0) && (countOf("removeSignature()") + countOf(".removeSignature()") >= 1), "actual removeSignature refs=" + (countOf("removeSignature()") + countOf(".removeSignature()")));
 ok("L5-4 新 Tabulator 共 4 处", countOf("new Tabulator(") === 4, "actual=" + countOf("new Tabulator("));
 ok("L5-5 四处都有 tabulator 守卫", countOf("await jvLazyLib(\"tabulator\")") === 4, "actual=" + countOf("await jvLazyLib(\"tabulator\")"));
 ok("L5-6 四处都有降级文案", countOf("表格组件未就绪") >= 4, "actual=" + countOf("表格组件未就绪"));

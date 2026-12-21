@@ -5,7 +5,7 @@
 *.bak-*
 
 # 本机私密数据（含 WebDAV 账号口令 / 用户番号库导出），严禁入库
-_参考资料/*凭据*
+JAV-MultiTag-V2/_参考资料/*凭据*
 JAV-MultiTag-V2/notes/qa-backups/
 
 # 一次性调试产物（CDP 探针 / 真机抓图 / 番号库导出），可再现、不入库
@@ -49,7 +49,11 @@ JAV-MultiTag-V2/test/tests/*.json
 
 # 网页「全文件另存」的伴生素材目录（<页面名>_files/ 下的站点 CSS/JS 与封面缩略图）
 # 体积大、可重新访问站点获得；只入库 .html 快照本身，不入库这些伴生素材
-_参考资料/网站抓取/**/*_files/
+JAV-MultiTag-V2/_参考资料/网站抓取/**/*_files/
+
+# 多模块开发期与测试版发布产物（2026-12-20 用户令「先止血」）：arch/src 多模块正式源码、arch/out 构建产物、dist/ 测试版发布留档，当前 0 跟踪不入库；正式版定稿后另行决定入库口径
+JAV-MultiTag-V2/arch/
+JAV-MultiTag-V2/dist/
 
 # 本机 / 编辑器
 .DS_Store

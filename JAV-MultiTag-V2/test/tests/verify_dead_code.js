@@ -108,7 +108,10 @@ const FRAMEWORK_HOOKS = Object.freeze({
 /* V3.7.0-test.14 批9 9-B 落码（2026-12-16，t22 实测重算）：WebDavApi 新增 6 个类方法 _csUrl(:19445) / _csHead(:19451) /
    csList(:19454) / csGet(:19472) / csPut(:19476) / csDelete(:19480) → 门实测 methods 440→446、unique 339→345（+6/+6 与新增方法数一致）。
    改前 440/339 → 改后 446/345。csPut/csDelete 暂无调用点另计 S-dead-hard，不在本常数口径内。 */
-const EXPECTED_METHODS = 446, EXPECTED_UNIQUE = 345;
+/* V3.7.1-test.5（354 §2.7④）：多条命中不再弹「匹配明细浮层」→ 删除 createMatchDetailElement / positionDetailElement /
+   addOutsideClickHandler 3 个浮层构造器 → 门实测 methods 446→443、unique 345→342（-3/-3 与删除数一致）。改前 446/345 → 改后 443/342。
+   注：354 §9.5 原写「verify_dead_code.js 保持不改」，因 §2.7④ 取消浮层行为删 3 构造器触发口径常数同步，按本门 :15 维护规则经组长裁定只更新本行常数与注释，DEAD/KEEP/其它断言未动。 */
+const EXPECTED_METHODS = 443, EXPECTED_UNIQUE = 342;
 
 function scanMethods(text) {
     const lines = text.split("\n"), perName = Object.create(null), sites = Object.create(null);

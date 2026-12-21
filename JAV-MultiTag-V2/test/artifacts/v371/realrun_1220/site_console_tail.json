@@ -1,0 +1,160 @@
+{
+  "tab_id": 1483835041,
+  "entries": [
+    {
+      "sequence": 1,
+      "kind": "log",
+      "level": "warning",
+      "text": "Mixed Content: The page at 'https://javdb.com/v/0exkpb' was loaded over HTTPS, but requested an insecure resource 'http://192.168.1.65:8096/emby/Items?startIndex=0&limit=1&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascending&imageTypeLimit=1'. This content should also be served over HTTPS.",
+      "url": "chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo/userscript.html?name=JAV-MultiTag.user.js&id=c10f8cf1-a675-454c-b704-a55fda0b7acd",
+      "line": 13410,
+      "timestamp": 1797740861025.454,
+      "truncated": false
+    },
+    {
+      "sequence": 2,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "url": "https://javdb.com/v/undefined",
+      "timestamp": 1797741082114.671,
+      "truncated": false
+    },
+    {
+      "sequence": 3,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://poweredby.jads.co/js/jads.js",
+      "timestamp": 1797741137291.954,
+      "truncated": false
+    },
+    {
+      "sequence": 4,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://www.javbus.com/ads/lb_728x90_2.gif",
+      "timestamp": 1797741137292.222,
+      "truncated": false
+    },
+    {
+      "sequence": 5,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://www.javbus.com/ads/lb_728x90_3.gif",
+      "timestamp": 1797741139973.569,
+      "truncated": false
+    },
+    {
+      "sequence": 6,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://www.javbus.com/ads/lb_728x90_1.gif",
+      "timestamp": 1797741139973.597,
+      "truncated": false
+    },
+    {
+      "sequence": 7,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://www.javbus.com/ads/51fl_728x90_2.jpg",
+      "timestamp": 1797741139973.613,
+      "truncated": false
+    },
+    {
+      "sequence": 8,
+      "kind": "log",
+      "level": "warning",
+      "text": "Mixed Content: The page at 'https://www.javbus.com/JQJ-013' was loaded over HTTPS, but requested an insecure resource 'http://192.168.1.65:8096/emby/Items?startIndex=0&limit=1&fields=SortName&includeItemTypes=Movie&recursive=true&sortBy=SortName&sortOrder=Ascending&imageTypeLimit=1'. This content should also be served over HTTPS.",
+      "url": "chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo/userscript.html?name=JAV-MultiTag.user.js&id=c10f8cf1-a675-454c-b704-a55fda0b7acd",
+      "line": 13410,
+      "timestamp": 1797741139984.379,
+      "truncated": false
+    },
+    {
+      "sequence": 9,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()",
+      "url": "https://www.javbus.com/pics/thumb/comq.jpg",
+      "timestamp": 1797741140214.026,
+      "truncated": false
+    },
+    {
+      "sequence": 10,
+      "kind": "exception",
+      "level": "error",
+      "text": "ReferenceError: TSVideoInstantMessage is not defined",
+      "url": "https://sukebei.nyaa.si/",
+      "line": 263,
+      "column": 2,
+      "timestamp": 1797742016966.135,
+      "truncated": false
+    },
+    {
+      "sequence": 11,
+      "kind": "exception",
+      "level": "error",
+      "text": "ReferenceError: TSOutstreamVideo is not defined",
+      "url": "https://sukebei.nyaa.si/",
+      "line": 1825,
+      "column": 3,
+      "timestamp": 1797742017156.137,
+      "truncated": false
+    },
+    {
+      "sequence": 12,
+      "kind": "log",
+      "level": "warning",
+      "text": "The value \"480px\" for key \"width\" was truncated to its numeric prefix.",
+      "url": "https://sukebei.nyaa.si/",
+      "line": 6,
+      "timestamp": 1797742016875.225,
+      "truncated": false
+    },
+    {
+      "sequence": 13,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://cdn.tsyndicate.com/sdk/v1/outstream.video.js",
+      "timestamp": 1797742016889.707,
+      "truncated": false
+    },
+    {
+      "sequence": 14,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://cdn.tsyndicate.com/sdk/v1/video.instant.message.js",
+      "timestamp": 1797742016889.746,
+      "truncated": false
+    },
+    {
+      "sequence": 15,
+      "kind": "log",
+      "level": "info",
+      "text": "Slow network is detected. See https://www.chromestatus.com/feature/5636954674692096 for more details. Fallback font will be used while loading: https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/fonts/fontawesome-webfont.woff2?v=4.7.0",
+      "url": "https://sukebei.nyaa.si/",
+      "line": 1065,
+      "timestamp": 1797742017003.337,
+      "truncated": false
+    },
+    {
+      "sequence": 16,
+      "kind": "log",
+      "level": "error",
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://cdn.tsyndicate.com/sdk/v1/ms.js",
+      "timestamp": 1797742017280.897,
+      "truncated": false
+    }
+  ],
+  "next_since": 16,
+  "truncated": false
+}
+

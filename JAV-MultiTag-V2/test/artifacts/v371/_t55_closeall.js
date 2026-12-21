@@ -1,0 +1,1 @@
+(function(){var cs=[].slice.call(document.querySelectorAll('.layui-layer-close'));cs.forEach(function(c){c.click();});return cs.length;})()

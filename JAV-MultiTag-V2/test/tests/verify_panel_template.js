@@ -52,8 +52,8 @@ try {
 ck(!err, 'R-35 settingHtml 模板求值不抛错' + (err ? ' :: ' + err.constructor.name + ': ' + err.message : ''));
 
 // 4) 求值成功后结构必须完整
-ck(!!html && (html.match(/class="side-menu-item/g) || []).length === 7, 'R-35 侧栏 7 项');
-ck(!!html && (html.match(/class="content-panel"/g) || []).length === 7, 'R-35 面板 7 个');
+ck(!!html && (html.match(/class="side-menu-item/g) || []).length === 15, 'R-35 侧栏 15 项（S3 U2/U5 裁定 7→15）');
+ck(!!html && (html.match(/class="content-panel"/g) || []).length === 15, 'R-35 面板 15 个（S3 U2/U5 裁定 7→15）');
 ck(!!html && html.includes('id="saveBtn"'), 'R-35 保存按钮在');
 ck(!!html && html.includes('id="jvSettingSearch"'), 'R-35 搜索框在');
 

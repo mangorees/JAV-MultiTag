@@ -1,0 +1,13 @@
+{
+  "code": "cdp_failed",
+  "message": "Page.navigate rejected: net::ERR_ABORTED",
+  "hint": "Inspect the application result and synchronize before choosing another action. Never replay an uncertain submission.",
+  "exit_code": 3,
+  "data": {
+    "effect_state": "unknown",
+    "phase": "execution",
+    "recovery": "Inspect the application result and synchronize before choosing another action. Never replay an uncertain submission.",
+    "tab_id": 1483835041
+  }
+}
+

@@ -1,0 +1,16 @@
+[
+  {
+    "instance_id": "33f1b3f4",
+    "browser_name": "chrome",
+    "browser_version": "148.0.0.0",
+    "extension_version": "0.7.1",
+    "label": "",
+    "session_count": 1,
+    "connected_at_ms": 1797740389058,
+    "version_skew": false,
+    "extension_protocol_version": "2.1",
+    "unresponsive": false,
+    "engine": "chromium"
+  }
+]
+

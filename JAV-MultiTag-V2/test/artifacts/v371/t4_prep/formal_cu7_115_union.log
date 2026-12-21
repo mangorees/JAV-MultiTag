@@ -1,0 +1,11 @@
+=== t4 C-U7 115 union sandbox | SHA256=63A4CA2B9522CBA56348CFAF4588C2BB805883ACB2C2186F5E181BD077888B58 ===
+PASS A1 markFirst | {"ret":true,"svgChildren":1,"createCalls":3,"colorCalls":1,"mapSize":1,"dataAttr":"1","color":"#15803D"}
+PASS A2 markIdempotent | {"ret":true,"svgChildren":1,"createCalls":3,"colorCalls":2}（二次调用不新建 svg，仍按幂等改色）
+PASS A3 hit24gap4 | style=display:inline-block;vertical-align:middle;flex:0 0 auto;cursor:pointer;box-sizing:content-box;padding:5px;background:transparent;margin-left:4px; title节点=true
+PASS A4 rowIconHtml | len=821 同规格=true
+PASS B1 unionOnce | {"highlightCalls":1,"outlined":2,"union":["a","b"]}（并集=A∪B，描边2张）
+PASS B2 unionIdempotent | {"highlightCalls":1,"outlined":2}（同轮二次调用不再描边）
+PASS B3 settledSkip | outlineSettledSkip=1
+PASS C1 staleRound | highlightCalls=0 keys=null stale=1
+PASS D1 outlineDisabled | highlightCalls=0 keys=null
+=== SUMMARY pass=9 fail=0 | SHA256=63A4CA2B9522CBA56348CFAF4588C2BB805883ACB2C2186F5E181BD077888B58 ===

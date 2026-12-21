@@ -1,0 +1,38 @@
+{
+  "ok": true,
+  "tab_id": 1483835041,
+  "value": {
+    "bodyText": "AvBase\n设置\n鉴定记录\n识图\n掲示板\n本日発売\n新着作品\n更新履歴\n作品コメント\nはじめての方へ\n\n18歳未満は利用できません。 アダルトコンテンツに不快感のある方はご利用をお控えください。\n\n作品を検索\n\n作品名、出演者、メーカー、タグに対応\n詳細検索\n詳細条件\n単体作品\nセール中\n出演者登録なし\n?\n発売期間\n開始日\n〜\n終了日\n適用\nクリア\n注目の出演者\n過去のランキング\n1\n→\n彩月",
+    "counts": {
+      "embyMap": null,
+      "jv115Attr": 0,
+      "jv115Map": null,
+      "jv115Svg": 0,
+      "jvEmby": 0,
+      "jvLink": 0,
+      "jvSvg": 0,
+      "jvTitleLink": 0,
+      "stateIcon": 0
+    },
+    "inner": {
+      "dpr": 2,
+      "h": 583,
+      "w": 1280
+    },
+    "outer": {
+      "h": 760,
+      "w": 1280
+    },
+    "panel": "absent",
+    "sample115": null,
+    "sampleState": null,
+    "screen": {
+      "h": 800,
+      "w": 1280
+    },
+    "title": "AV検索データベース | アダルトビデオの情報基地！",
+    "url": "https://www.avbase.net/"
+  },
+  "verified": false
+}
+

@@ -1,0 +1,16 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+const cwd = 'D:/Software development/Tampermonkey Userscript';
+const idx = cwd + '/JAV-MultiTag-V2/notes/文档索引.md';
+const old = execFileSync('git', ['-c','core.quotepath=false','show','15362e9:JAV-MultiTag-V2/notes/文档索引.md'], {cwd, encoding:'utf8', maxBuffer: 10*1024*1024});
+const cur = fs.readFileSync(idx, 'utf8');
+const row317 = cur.split(/\r?\n/).find(l => l.startsWith('| 317 |'));
+if (!row317) throw new Error('317 row not found in current index');
+let merged = old;
+if (!merged.endsWith('\n')) merged += '\n';
+merged += row317 + '\n';
+fs.writeFileSync(idx, merged, 'utf8');
+const lines = merged.split('\n').length - 1;
+const rows = merged.split(/\r?\n/).filter(l => /^\| \d+ \|/.test(l)).length;
+console.log('WRITTEN_LINES=' + lines, 'ROWS=' + rows, 'BYTES=' + Buffer.byteLength(merged));
+console.log('HAS_199=' + merged.includes('| 199 |'), 'HAS_316=' + merged.includes('| 316 |'), 'HAS_317=' + merged.includes('| 317 |'));

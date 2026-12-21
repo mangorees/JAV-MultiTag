@@ -1,0 +1,63 @@
+=== 一、四条库必须回到 @require ===
+  PASS  L1-1 @require 共 8 条（4 必留 + 4 恢复）
+  PASS  L1-2 greasyfork GM_xhr 补丁仍在
+  PASS  L1-3 jquery 仍在（$ 全文件在用）
+  PASS  L1-4 layui-layer 仍在（顶格 layer.close 包装同步依赖）
+  PASS  L1-5 localforage 仍在（StorageManager 构造函数同步 createInstance）
+  PASS  L1-6 tabulator 已恢复 @require
+  PASS  L1-7 blueimp-md5 已恢复 @require
+  PASS  L1-8 toastify-js 已恢复 @require
+  PASS  L1-9 viewerjs 已恢复 @require
+=== 二、禁止任何运行期注入通道 ===
+  PASS  L2-1 不再有 <script> 注入通道 jvLazyLibViaScript
+  PASS  L2-2 不再有 eval 回落通道 jvLazyLibViaEval
+  PASS  L2-3 不再有 GM 取源码通道 jvLazyLibFetchText
+  PASS  L2-4 不再有幂等状态表 __jvLazyLibState
+  PASS  L2-5 全文件不再出现 eval 字符串执行
+  PASS  L2-6 不再往 head 插 data-jv-lazy 标签
+=== 三、就绪探测保留（供四个调用点优雅降级） ===
+  PASS  L3-1 存在 JV_LAZY_LIBS 表
+  PASS  L3-2 表中登记了 md5
+  PASS  L3-2 表中登记了 toastify
+  PASS  L3-2 表中登记了 viewer
+  PASS  L3-2 表中登记了 tabulator
+  PASS  L3-3 表里只有 globalName / label，不再登记任何 url
+  PASS  L3-4 有就绪判定 jvLazyLibReady
+  PASS  L3-5 jvLazyLib 只做就绪查询，没有注入分支
+  PASS  L3-6 jvLazyLib 恒返回 Promise<boolean>（调用点 await 语义不变）
+=== 四、启动自检（把静默失败变成可见） ===
+  PASS  L4-1 存在 jvRequireSelfCheck
+  PASS  L4-2 自检遍历全部四个库
+  PASS  L4-3 缺库时写 clog warn（有 clog 时进日志面板）
+  PASS  L4-4 无 clog 时回落 console.warn，不抛异常
+  PASS  L4-5 自检函数体内不抛异常
+  PASS  L4-6 启动尾调用了一次 jvRequireSelfCheck
+=== 五、四个调用点的守卫仍在且有降级 ===
+  PASS  L5-1a 旧 buildSignature 函数已移除（X-JD v2 协议替换旧 MD5）
+  PASS  L5-1b 旧 jdSignature 头发送点已清除
+  PASS  L5-1c 出现 X-JD v2 函数 jvJdAppSign（HMAC-SHA256 签名）
+  PASS  L5-1d 出现 X-JD v2 设备管理（jvJdAppDevice 或 jvJdAppEnsureDevice）
+  PASS  L5-1e 出现 X-JD v2 分类函数 jvJdAppClassify
+  PASS  L5-2a X-JD-Ts / X-JD-Nonce / X-JD-Sign 三个签名头名都在源文件里
+  PASS  L5-2b X-JD-Device / X-JD-Key 头名都在（登记用 Key / 业务用 Device）
+  PASS  L5-2c 规范串常量 JD2 在源文件里
+  PASS  L5-3a md5 @require 仍在（旧 JV_LAZY_LIBS 注册 + 其它可能用途）
+  PASS  L5-3b JV_LAZY_LIBS 表 md5 条目仍在
+  PASS  L5-3c javDbApi.removeSignature 仍在且有至少一个调用点（旧签名清理兼容入口）
+  PASS  L5-4 新 Tabulator 共 4 处
+  PASS  L5-5 四处都有 tabulator 守卫
+  PASS  L5-6 四处都有降级文案
+  PASS  L5-7 viewer 守卫仍在
+  PASS  L5-8 viewer 缺失时清临时容器 + 给提示
+  PASS  L5-9 Toastify 调用点已改回同步（不再 .then 异步加载）
+  PASS  L5-10 Toastify 未就绪时留 console.warn 兜底
+  PASS  L5-11 showMessage 仍是非 async（两处调用方立刻 .closeShow）
+=== 六、文案与版本 ===
+  PASS  L6-1 旧的误导文案「网络不通或被站点 CSP 拦截」已全部清除
+  PASS  L6-2 新文案指明是 @require 未加载并给出处置
+  PASS  L6-3 头部 @version 为 x.y.z 形状且不低于 2.9.2（3.x 起大版本亦放行）
+  PASS  L6-4 回滚理由已写进源码注释（防再次踩坑）
+  PASS  L6-5 未引入 use strict
+  PASS  L6-6 CSS 仍是运行期 importResource（与 JS 加载方式无关）
+=== RESULT ===
+pass=55 fail=0

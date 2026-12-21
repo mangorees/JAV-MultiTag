@@ -1,0 +1,673 @@
+{
+ "total": 74,
+ "collected": 37,
+ "results": [
+  {
+   "cfg": "probe:v1280:right",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|right|baseline",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:right",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|right|A",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:right",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|right|B",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:mid",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|mid|baseline",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:mid",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|mid|A",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:mid",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|mid|B",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:left",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|left|baseline",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:left",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|left|A",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:left",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|left|B",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:right",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|right|baseline",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:right",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|right|A",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:right",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|right|B",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:mid",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|mid|baseline",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:mid",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|mid|A",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:mid",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|mid|B",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:left",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|left|baseline",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:left",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|left|A",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1024:left",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1024|left|B",
+   "vp": [
+    1024,
+    768
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:right",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|right|baseline",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:right",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|right|A",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:right",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|right|B",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:mid",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|mid|baseline",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:mid",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|mid|A",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:mid",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|mid|B",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:left",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|left|baseline",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:left",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|left|A",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768:left",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768|left|B",
+   "vp": [
+    768,
+    1024
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:right",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|right|baseline",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:right",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|right|A",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:right",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|right|B",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:mid",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|mid|baseline",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:mid",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|mid|A",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:mid",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|mid|B",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:left",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|left|baseline",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:left",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|left|A",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v768s:left",
+   "vp": [
+    768,
+    740
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v768s|left|B",
+   "vp": [
+    768,
+    740
+   ],
+   "data": null,
+   "err": "eval-failed"
+  },
+  {
+   "cfg": "probe:v1280:right",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": "|function|9672",
+   "err": null
+  },
+  {
+   "cfg": "v1280|right|old",
+   "vp": [
+    1280,
+    800
+   ],
+   "data": null,
+   "err": "eval-failed"
+  }
+ ]
+}
+GUARD_RESULT=CLEAN

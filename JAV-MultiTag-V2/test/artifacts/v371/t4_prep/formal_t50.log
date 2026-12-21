@@ -1,0 +1,21 @@
+=== t50 C-U7 sandbox | test.3 | SHA256=63A4CA2B9522CBA56348CFAF4588C2BB805883ACB2C2186F5E181BD077888B58 ===
+PASS F1a originKey | A键=jv115MatchCacheV1::https://javdb.com B键=jv115MatchCacheV1::https://javbus.com
+PASS F1b onlyOriginSlot | realCalls=30 写入槽=["jv115MatchCacheV1::https://javdb.com"]
+PASS F1c noCrossOrigin | 新 origin 同号码 realCalls=1 persistHits=0 槽数=2（不串站）
+PASS F1d sameOriginReuse | 同 origin 新上下文 realCalls=0 persistHits=1 结果=[{"videoId":"vFC2-PPV-7","name":"nFC2-PPV-7"}]
+PASS F1e defaultOn | 缺省=true, no=false
+PASS F1f clearSlot | 清空返回={"clearedSlots":true} 槽字节 77→0
+PASS F1g offNoWrite | 关闭后落盘次数 1→1 槽仍空
+PASS F1h reenableWrite | 重开后重新写槽 bytes=116
+PASS F6a bindIdempotent | pagehide=1 visibility=1 干净离页不写 0→0
+PASS F6b visibilityFlush | visibility hidden 后槽字节 78→78
+PASS F3a cold30 | 冷缓存 30 番号 realCalls=30 persistWrites=1 persistBytes=80
+PASS F3b warmSameCtx | 同上下文二轮 realCalls=0 cacheHits=30
+PASS F3c crossCtx30 | 新上下文同 origin 30 番号 realCalls=0 persistHits=30（30→0）
+PASS F4a probeBranch | probe 分支存在=true probe 调用数=1
+PASS F4b noOldProbe | 旧单参探活 searchFiles(test) 出现=0
+PASS F4c urlNoType4ForProbe | probe URL 无 type=4=https://webapi.115.com/files/search?search_value=test&offset=0&limit=30 match 有=https://webapi.115.com/files/search?search_value=test&offset=0&limit=30&type=4
+PASS F2a dropCancel | 默认 cancelled=true、keepRunning=true 不取消
+PASS F2b launchFinalizeGuard | launch 取消计数=true finalize 守卫=true
+PASS F2c finalizeAbort | finalize 内 finalizeAborted=2 cancel 守卫=4 gen 校验=5 pairs 不传旧列表=true
+=== SUMMARY pass=19 fail=0 | SHA256=63A4CA2B9522CBA56348CFAF4588C2BB805883ACB2C2186F5E181BD077888B58 ===

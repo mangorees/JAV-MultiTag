@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "tab_id": 1483835041,
+  "value": {
+    "comments": {
+      "floors": 20,
+      "loadMore": true,
+      "present": true
+    },
+    "dpr": 0.800000011920929,
+    "itemMapSize": 0,
+    "matchStats": null,
+    "offline115Buttons": 7,
+    "related": {
+      "listLinks": 24,
+      "present": true
+    },
+    "resourceCount": 16,
+    "resources": [
+      "https://javdb.com/packs/css/app-1ee3c093.css",
+      "https://javdb.com/packs/js/app-8901542eacbb273c9a11.js",
+      "https://javdb.com/packs/media/images/btn-play-b414746c.svg",
+      "https://javdb.com/packs/media/fonts/icomoon-4174ad75.ttf",
+      "https://javdb.com/manifest.json",
+      "https://mc.yandex.com/watch/72255274?wmode=7&page-url=https%3A%2F%2Fjavdb.com%2Fv%2F0exkpb&charset=utf-8&uah=chu%0A%22Chromium%22%3Bv%3D%22148%22%2C%22Google%20Chrome%22%3Bv%3D%22148%22%2C%22Not%2FA)Brand%22%3Bv%3D%2299%22%0Acha%0Ax86%0Achb%0A64%0Achf%0A148.0.7778.168%0Achl%0A%22Chromium%22%3Bv%3D%22148.0.7778.168%22%2C%22Google%20Chrome%22%3Bv%3D%22148.0.7778.168%22%2C%22Not%2FA)Brand%22%3Bv%3D%2299.0.0.0%22%0Achm%0A%3F0%0Achp%0AWindows%0Achv%0A10.0.0&browser-info=pv%3A1%3Avf%3Alu6tp7mopbjyaq1bt3q9xh8h9js1n%3Afu%3A0%3Aen%3Autf-8%3Ala%3Azh-CN%3Av%3A2760%3Acn%3A1%3Adp%3A0%3Als%3A1099093283804%3Ahid%3A1046781680%3Az%3A480%3Ai%3A20261220123016%3Aet%3A1797741017%3Aetms%3A1797741016570%3Ac%3A1%3Arn%3A688233895%3Arqn%3A73671%3Au%3A1779244140905017898%3Aw%3A1581x1125%3As%3A1280x800x32%3Ask%3A1.600000023841858%3Awv%3A2%3Ads%3A0%2C699%2C227%2C13%2C1%2C0%2C%2C528%2C9%2C%2C%2C%2C1518%3Aco%3A0%3Acpf%3A1%3Ans%3A1797741014929%3Aadb%3A1%3Arqnl%3A1%3Ast%3A1797741017%3At%3AJQJ-013%20%E3%80%90FANZA%E9%99%90%E5%AE%9A%E3%80%91Madonna%E9%9B%BB%E6%92%83%E5%B0%82%E5%B1%9E%20%E6%98%8E%E6%97%A5%E8%91%89%E3%81%BF%E3%81%A4%E3%81%AF%20%E3%82%AA%E3%83%88%E3%83%8A%E3%81%AE%E9%9A%8E%E6%AE%B5%E3%81%AE%E3%81%BC%E3%82%8B%E3%80%81%E8%B6%85%E6%BF%83%E5%AF%86%E3%83%99%E3%83%AD%E3%82%AD%E3%82%B9%E4%B8%AD%E5%87%BA%E3%81%973%E6%9C%AC%E7%95%AA%20%E7%94%9F%E5%86%99%E7%9C%9F%E3%81%A8%E3%83%91%E3%83%B3%E3%83%86%E3%82%A3%E3%82%BB%E3%83%83%E3%83%88%20%7C%20JavDB%20%E6%88%90%E4%BA%BA%E5%BD%B1%E7%89%87%E6%95%B8%E6%93%9A%E5%BA%AB&t=clt(196)gdpr(14)gqp(%2C%2C%2C%2C%2C%2C%2C)clc(0-0-0)rqnt(1)aw(0)nvt(0)rcm(0)cdl(na)eco(84017664)ti(1)",
+      "https://javdb.com/cdn-cgi/rum?",
+      "https://mc.yandex.com/watch/72255274?page-url=https%3A%2F%2Fjavdb.com%2Fv%2F0exkpb&charset=utf-8&hidv2=7569098575624536379&hittoken=1797741019_41bd4d178f71ab0d1b10eb533d9e8c7f56b084a8fcfea3989217ba3e4323b1d9&browser-info=nb%3A1%3Acl%3A2662%3Aar%3A1%3Avf%3Alu6tp7mopbjyaq1bt3q9xh8h9js1n%3Afu%3A0%3Aen%3Autf-8%3Ala%3Azh-CN%3Av%3A2760%3Acn%3A1%3Adp%3A0%3Als%3A1099093283804%3Ahid%3A1046781680%3Az%3A480%3Ai%3A20261220123032%3Aet%3A1797741032%3Aetms%3A1797741032030%3Ac%3A1%3Arn%3A228859677%3Arqn%3A73672%3Au%3A1779244140905017898%3Aw%3A1594x1125%3As%3A1280x800x32%3Ask%3A1.600000023841858%3Awv%3A2%3Ads%3A%2C%2C%2C%2C%2C%2C%2C%2C%2C2063%2C2063%2C0%2C%3Aco%3A0%3Acpf%3A1%3Aeu%3A2%3Ans%3A1797741014929%3Aadb%3A1%3Arqnl%3A1%3Ast%3A1797741032&t=gdpr(14)gqp(%2C%2C%2C%2C%2C%2C%2C)clc(0-0-0)rqnt(2)aw(0)nvt(0)rcm(0)cdl(na)eco(84017664)w2s(0)cac(0)cae(0)csu(0)prs(2)wds(2-0-0-0-0)wdst(7)wdt(173)ti(0)&force-urlencoded=1"
+    ],
+    "svg115": [],
+    "svg115Count": 0,
+    "title": "JQJ-013 【FANZA限定】Madonna電撃専属 明日葉みつは オトナの階段のぼる、超濃密ベロキス中出し3本番 生写真とパンティセット | JavDB 成人影片數據庫",
+    "url": "https://javdb.com/v/0exkpb",
+    "versionVisible": "JQJ-013📥️",
+    "viewport": [
+      1600,
+      1125
+    ]
+  }
+}
+

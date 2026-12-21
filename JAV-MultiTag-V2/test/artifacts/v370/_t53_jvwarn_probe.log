@@ -1,0 +1,9 @@
+=== t53 jvWarn probe | test.4 | SHA256=14C91E72066D18060C56A061AC0D04C1790A58B9353BF1930483E48B00D3F3D6 ===
+PASS W1 setEnabledEnsure | throws=false warns=["115 跨页缓存重新启用时载入失败 | ensure-boom"]
+PASS W2 onLeaveFlush | throws=false warns=["115 跨页缓存离页刷盘跳过 | flush-boom"]
+PASS W3 pagehideReg | throws=false warns=["115 跨页缓存 pagehide 监听注册失败 | winreg-pagehide"]
+PASS W4 visibilityFlush | throws=false warns=["115 跨页缓存切后台刷盘跳过 | flush-hidden-boom"]
+PASS W5 visibilityReg | throws=false warns=["115 跨页缓存 visibilitychange 监听注册失败 | docreg-vis"]
+PASS W6 normalNoWarn | throws=false warns=0 flushCalls=2 listeners=1/1
+PASS W7 visibleSkip | warns=0 flushCalls=0
+=== SUMMARY pass=7 fail=0 | SHA256=14C91E72066D18060C56A061AC0D04C1790A58B9353BF1930483E48B00D3F3D6 ===

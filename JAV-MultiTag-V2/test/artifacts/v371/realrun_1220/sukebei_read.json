@@ -1,0 +1,26 @@
+{
+  "tab_id": 1483835041,
+  "page_url": "https://sukebei.nyaa.si/",
+  "frame_url": "https://sukebei.nyaa.si/",
+  "frame_id": "C2B3103D19F5ADD3C69C6F3B6C949D62",
+  "title": "Browse :: Sukebei",
+  "captured_at": "2026-12-20T04:44:17.281Z",
+  "items": [
+    {
+      "ref": "@e762",
+      "values": {
+        "exists115": false,
+        "exists115attr": false,
+        "existsEmby": false,
+        "existsJvLink": false,
+        "existsJvSvg": false,
+        "existsJvTitle": false,
+        "existsState": false
+      },
+      "redacted": []
+    }
+  ],
+  "truncated": false,
+  "scope": "current_dom"
+}
+
