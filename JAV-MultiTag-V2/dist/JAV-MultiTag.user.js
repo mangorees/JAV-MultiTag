@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.7.1-test.10
+// @version 3.7.1-test.11
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -150,7 +150,7 @@ try { jvPorts.bindUnsafeWindow(typeof unsafeWindow !== "undefined" ? unsafeWindo
    window.__JV_DEBUG__：唯一调试命名空间；成员：version/owner/contractVersion/installedAt/devMode/prof/profReset/profClear/profExport/profDevSet/profDownload/diagSnapshot/diagDownload/clogDebugSet/rect{hits,reads}/lib{snapInfo,journalInfo,publishSnapshot,adoptSnapshot}/api{titleStateApply}/phaseOn。
    window.__JV_MT__：跨区块能力导出（carCode{key,variants,extract,enabled,owner}）。
    旧名 window.__jv* 不再读写；内部状态一律收进模块闭包/顶层变量。 ===== */
-const JV_DEBUG_NS_VERSION = "3.7.1-test.10";
+const JV_DEBUG_NS_VERSION = "3.7.1-test.11";
 const JV_DEBUG_NS_STAMP = Date.now();
 function jvDebugNs() {
     try {
@@ -331,7 +331,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) { jvWarn("S5 catch@jvProfVersion:L243", e); }
-        return "3.7.1-test.10";
+        return "3.7.1-test.11";
 }
 /* === V3.7.0 批9 9-A：跨端合并内核（纯函数区，无 UI / 无网络 / 不接线任何写库路径）===
    语义基础：每个字段带版本向量 {c, id, v, del}。c 为计数器，id 为副本号（replicaId），
@@ -3009,6 +3009,31 @@ const sukebeiStyle = `<style>
 /* 标题右侧留出图标宽度，避免文字被图标压住后看不见末尾 */
 .torrent-list tbody tr td:nth-child(2) a[href^="/view/"]{padding-right:60px;box-sizing:border-box;}
 </style>`;
+/* t4 批2-A U-4 模块化 CSS-14；基线 entry.js:16331-16352；注入 CSS 序列化 sha256=6ACC60E867C0BBD441F0B385D9ECCC8D7201A6AD800648A983A82125E26A2D36 bytes=3301 */
+const jvInitHelpStyle = `        <style>
+/* === t45：撤销 t33 / t41 的重做式视觉改造（分组卡片 / 页内双列 / 快捷锚点条 / 瀑布流 columns / .jv-note 契约）。
+   t31（用户 2026-12-17 21:17 令）：插件开关改回多列等宽横向网格 —— 这里是该清单里唯一重新启用的 grid（不是卡片/折叠/双列面板）。 */
+.jv-setting-root .content-panel .form-content input.jv-plugin-toggle{width:auto !important;min-width:0 !important;max-width:none !important;height:auto !important;flex:0 0 auto !important;padding:0 !important;margin:0 !important;text-align:left !important;}
+.jv-setting-root .content-panel .form-content label.jv-plugin-toggle-label{display:inline-flex !important;align-items:center;gap:4px;width:auto !important;max-width:100%;padding:0 !important;margin:2px 10px 2px 0 !important;text-align:left !important;white-space:nowrap;font-size:12px;line-height:1.7;}
+ /* t31：整个开关区是一张扁平网格的载体；无桶标题、无纵向单列。 */
+ .jv-setting-root #jvPluginToggles{display:block;width:100%;min-width:0;}
+ /* 插件开关整行占满设置区可用宽度，不再被 308 P3 的 .content-panel .form-content.wide{flex:0 0 280px;max-width:280px} 锁在 280px（那样最多 2 列）。仅此一行的 .form-content.wide。 */
+ .content-panel .setting-item:has(#jvPluginToggles) .form-content.wide{flex:1 1 100%;max-width:100%;width:100%;min-width:0;}
+ /* 网格：等宽列（minmax(0,1fr)）；列数优先由 jvPluginTogglesRender 按容器实宽写入内联 grid-template-columns（COL_MIN 150px / GAP 12px）；
+   尚未布局或纯静态时退回 auto-fill 自动分列。DOM 顺序=拼音升序、行优先填充。 */
+ .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;align-items:center;margin:0;width:100%;min-width:0;}
+ /* 每个开关一格：占满格宽、可收缩、不换行（中文名最长 14 字 ≈ 168px 含 13px 复选框 + 4px 间隙；150px 列时字号降到 11.5px 并在极端窄容器允许换行）。 */
+ .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid label.jv-plugin-toggle-label{display:flex !important;align-items:center;gap:4px;margin:0 !important;min-width:0;width:100% !important;max-width:100%;padding:2px 0 !important;white-space:nowrap;font-size:11.5px;line-height:1.6;}
+ .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid label.jv-plugin-toggle-label .jv-plugin-cn{overflow:hidden;text-overflow:ellipsis;min-width:0;}
+ /* 容器过窄（<160px）时才允许文字折行，避免省略号吃掉插件名。 */
+ @container jvsetting (max-width:159px){ .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid{grid-template-columns:minmax(0,1fr);} .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid label.jv-plugin-toggle-label{white-space:normal;} }
+.jv-setting-root .content-panel .jv-note{text-align:left !important;font-size:12px;line-height:1.7;color:#666;}
+.jv-setting-root .content-panel .form-content.jv-note{flex:1 1 100% !important;max-width:100% !important;min-width:0 !important;}
+.jv-setting-root .content-panel .form-content input::placeholder{text-align:left !important;}
+.jv-setting-root .content-panel .form-content{text-align:left !important;}
+        </style>`;
+/* t4 批2-A U-4 模块化 CSS-13；基线 entry.js:16196；注入 CSS 序列化 sha256=721E4B1E24F168A310524F4044A35307969284ED57EA2B9A6C9481C0F03CC82E bytes=1736 */
+const jvHelpContainerStyle = `<style>.help-container{font-family: 'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;color: #333;padding: 15px;max-height: 100%;overflow-y: auto;}.help-section{margin-bottom: 25px;}.help-section summary{font-size: 18px;color: #3498db;margin-bottom: 12px;cursor: pointer;}.help-content{background-color: #f9f9f9;border-radius: 5px;padding: 15px;border-left: 4px solid #3498db;}.help-content p{line-height: 1.6;margin-bottom: 10px;}.help-section img{max-width: 100%;height: auto;border: 1px solid #ddd;border-radius: 4px;box-shadow: 0 2px 4px rgba(0,0,0,0.1);}.code-wrapper{position: relative;overflow: hidden;border: 1px solid #d1e3f8;}.code-block{background-color: #f5f9ff;color: #24292e;font-family: 'Consolas','Monaco',monospace;font-size: 13px;line-height: 1.6;overflow-x: auto;white-space: pre;padding: 10px 0;/* 上下内边距 */ counter-reset: line;/* 初始化行号计数器 */}/* 每一行的样式 */ .code-line{display: block;padding-left: 50px;/* 为行号留出空间 */ position: relative;}/* 利用伪元素生成行号 */ .code-line::before{counter-increment: line;/* 计数器自增 */ content: counter(line);/* 显示计数器内容 */ position: absolute;left: 0;top: 0;width: 35px;text-align: right;padding-right: 10px;color: #99abbf;background-color: #eef4fb;/* 行号背景色 */ border-right: 1px solid #d1e3f8;user-select: none;/* 防止行号被选中 */}.code-line:hover{background-color: #ebf3ff;}.copy-btn{position: absolute;top: 8px;right: 8px;padding: 4px 10px;font-size: 12px;background-color: #3498db;color: white;border: none;border-radius: 4px;cursor: pointer;z-index: 10;box-shadow: 0 2px 4px rgba(0,0,0,0.1);}.copy-btn:hover{background-color: #2980b9;}.copy-btn.success{background-color: #27ae60;}</style>`;
 
 /* === V3.5.0-test.6 J-1-B（217 §2.1）：javday 列表页六态行内布局 ===
    缺陷（215 §2.1 真机，两半病灶互不相同）：
@@ -20972,33 +20997,6 @@ function jvCsLeaseRead() {
     } catch (e) { jvWarn("S5 catch@jvCsLeaseRead:L16146", e); return null; }
 }
 function jvCsLeaseWrite(owner, exp) {
-/* t4 批2-A U-4 模块化 CSS-14；基线 entry.js:16331-16352；注入 CSS 序列化 sha256=6ACC60E867C0BBD441F0B385D9ECCC8D7201A6AD800648A983A82125E26A2D36 bytes=3301 */
-const jvInitHelpStyle = `        <style>
-/* === t45：撤销 t33 / t41 的重做式视觉改造（分组卡片 / 页内双列 / 快捷锚点条 / 瀑布流 columns / .jv-note 契约）。
-   t31（用户 2026-12-17 21:17 令）：插件开关改回多列等宽横向网格 —— 这里是该清单里唯一重新启用的 grid（不是卡片/折叠/双列面板）。 */
-.jv-setting-root .content-panel .form-content input.jv-plugin-toggle{width:auto !important;min-width:0 !important;max-width:none !important;height:auto !important;flex:0 0 auto !important;padding:0 !important;margin:0 !important;text-align:left !important;}
-.jv-setting-root .content-panel .form-content label.jv-plugin-toggle-label{display:inline-flex !important;align-items:center;gap:4px;width:auto !important;max-width:100%;padding:0 !important;margin:2px 10px 2px 0 !important;text-align:left !important;white-space:nowrap;font-size:12px;line-height:1.7;}
- /* t31：整个开关区是一张扁平网格的载体；无桶标题、无纵向单列。 */
- .jv-setting-root #jvPluginToggles{display:block;width:100%;min-width:0;}
- /* 插件开关整行占满设置区可用宽度，不再被 308 P3 的 .content-panel .form-content.wide{flex:0 0 280px;max-width:280px} 锁在 280px（那样最多 2 列）。仅此一行的 .form-content.wide。 */
- .content-panel .setting-item:has(#jvPluginToggles) .form-content.wide{flex:1 1 100%;max-width:100%;width:100%;min-width:0;}
- /* 网格：等宽列（minmax(0,1fr)）；列数优先由 jvPluginTogglesRender 按容器实宽写入内联 grid-template-columns（COL_MIN 150px / GAP 12px）；
-   尚未布局或纯静态时退回 auto-fill 自动分列。DOM 顺序=拼音升序、行优先填充。 */
- .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;align-items:center;margin:0;width:100%;min-width:0;}
- /* 每个开关一格：占满格宽、可收缩、不换行（中文名最长 14 字 ≈ 168px 含 13px 复选框 + 4px 间隙；150px 列时字号降到 11.5px 并在极端窄容器允许换行）。 */
- .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid label.jv-plugin-toggle-label{display:flex !important;align-items:center;gap:4px;margin:0 !important;min-width:0;width:100% !important;max-width:100%;padding:2px 0 !important;white-space:nowrap;font-size:11.5px;line-height:1.6;}
- .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid label.jv-plugin-toggle-label .jv-plugin-cn{overflow:hidden;text-overflow:ellipsis;min-width:0;}
- /* 容器过窄（<160px）时才允许文字折行，避免省略号吃掉插件名。 */
- @container jvsetting (max-width:159px){ .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid{grid-template-columns:minmax(0,1fr);} .jv-setting-root #jvPluginToggles .jv-plugin-toggle-grid label.jv-plugin-toggle-label{white-space:normal;} }
-.jv-setting-root .content-panel .jv-note{text-align:left !important;font-size:12px;line-height:1.7;color:#666;}
-.jv-setting-root .content-panel .form-content.jv-note{flex:1 1 100% !important;max-width:100% !important;min-width:0 !important;}
-.jv-setting-root .content-panel .form-content input::placeholder{text-align:left !important;}
-.jv-setting-root .content-panel .form-content{text-align:left !important;}
-        </style>`;
-
-/* t4 批2-A U-4 模块化 CSS-13；基线 entry.js:16196；注入 CSS 序列化 sha256=721E4B1E24F168A310524F4044A35307969284ED57EA2B9A6C9481C0F03CC82E bytes=1736 */
-const jvHelpContainerStyle = `<style>.help-container{font-family: 'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;color: #333;padding: 15px;max-height: 100%;overflow-y: auto;}.help-section{margin-bottom: 25px;}.help-section summary{font-size: 18px;color: #3498db;margin-bottom: 12px;cursor: pointer;}.help-content{background-color: #f9f9f9;border-radius: 5px;padding: 15px;border-left: 4px solid #3498db;}.help-content p{line-height: 1.6;margin-bottom: 10px;}.help-section img{max-width: 100%;height: auto;border: 1px solid #ddd;border-radius: 4px;box-shadow: 0 2px 4px rgba(0,0,0,0.1);}.code-wrapper{position: relative;overflow: hidden;border: 1px solid #d1e3f8;}.code-block{background-color: #f5f9ff;color: #24292e;font-family: 'Consolas','Monaco',monospace;font-size: 13px;line-height: 1.6;overflow-x: auto;white-space: pre;padding: 10px 0;/* 上下内边距 */ counter-reset: line;/* 初始化行号计数器 */}/* 每一行的样式 */ .code-line{display: block;padding-left: 50px;/* 为行号留出空间 */ position: relative;}/* 利用伪元素生成行号 */ .code-line::before{counter-increment: line;/* 计数器自增 */ content: counter(line);/* 显示计数器内容 */ position: absolute;left: 0;top: 0;width: 35px;text-align: right;padding-right: 10px;color: #99abbf;background-color: #eef4fb;/* 行号背景色 */ border-right: 1px solid #d1e3f8;user-select: none;/* 防止行号被选中 */}.code-line:hover{background-color: #ebf3ff;}.copy-btn{position: absolute;top: 8px;right: 8px;padding: 4px 10px;font-size: 12px;background-color: #3498db;color: white;border: none;border-radius: 4px;cursor: pointer;z-index: 10;box-shadow: 0 2px 4px rgba(0,0,0,0.1);}.copy-btn:hover{background-color: #2980b9;}.copy-btn.success{background-color: #27ae60;}</style>`;
-
     try {
         return jvBackupStateSet(JV_CS_LEASE_KEY, JSON.stringify({ owner: String(owner), exp: Number(exp) || 0, at: Date.now() }));
     } catch (e) { jvWarn("S5 catch@jvCsLeaseWrite:L16151", e); return false; }

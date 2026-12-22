@@ -1,5 +1,13 @@
 > **口径修正（2026-12-22，391 号批 1-B）：以下 2026-12-21 test.8 头条属历史发布事实，其中「U-1~U-3 + U-4~U-8 收口」为部分收口口径，不代表 U-1~U-11 全量完成。** U-3 仅逐项署名、删除 0；U-4 仅 5/32；U-6/U-7 登记不做；U-9/U-10 未关闭；65 门为镜像适配视图而非原件全门。**现状与全量收口范围以 `notes/V3.7.0/390-V3.7.1-test.8-组长-S4-S5缺口报告.md` 与 `notes/V3.7.0/391-V3.7.1-test.9-组长-面向插件化的全量收口施工计划（规划稿）.md` 为准**；本条不改写下文历史数字。
 
+## 2026-12-23 — 3.7.1-test.11（test 线，未发正式版）：修复 test9/test10 全站无脚本（U-4 两样式占位符误插函数体）
+
+> 用户 2026-12-23 00:00 令「好的，你安排人员进行施工吧，因为已经超过交付时间了，你只有三十分钟的时间了」。缺陷：test9/test10 安装后全站无脚本；真机 Console 唯一报错 `jvHelpContainerStyle is not defined`（ReferenceError）。根因：`arch/src/entry.js` L16020/L16022 两个 `__MODULE:` 样式占位符被误插进 `jvCsLeaseWrite` 函数体，产物中 `const jvInitHelpStyle`/`const jvHelpContainerStyle` 落入函数内（test9 L20976/L21000、test10 L20976/L21000），求值期报 ReferenceError，启动 IIFE 从未执行。修复：两占位符移回顶层 CSS 占位符区（`entry.js` L2892/L2893，`jv-sukebei-style` 之后）；产物恢复顶层 const（`jvInitHelpStyle` L3013、`jvHelpContainerStyle` L3036，均先于使用点 L21648/L21420）。version 三处 3.7.1-test.10→3.7.1-test.11。
+>
+> - **指纹**：`arch/out/release-test11/build/JAV-MultiTag.user.js`（= `dist/JAV-MultiTag-V3.7.1-test.11.user.js` = 固定附件 `dist/JAV-MultiTag.user.js`）**28,542 行 / 1,910,416 字节 / sha256 `1C4DA5C1FF9AC4097B0FD7D1B38441D4D9DDE1182606C9953B2BBD161DA58156`**；同源 `.meta.js` **125 行 / 17,237 字节 / `778165592B4BF09DC27D39FCAE94B6B5E739CDD96212BF5B9AF000D885B73B70`**；`arch/src/entry.js` sha256 `0349D2C849E0672D3877D0F4FE91B629EFA3B630C273C7E263D32EE71F796CCC`。
+> - **构建与门**：`node arch/build.mjs --stage release-test11 --out arch/out/release-test11/build`（VERSION=3.7.1-test.11，五项 checks 全 true，79 modules 展开后无占位符残留）；`node --check` USER/META 均 exit 0。**真名原件直跑 65 门**：**65 门 / PASS 2912 / FAIL 0 / WARN 2 / TIMEOUT 0 / exit!=0 1**（唯一非零 `verify_javdb_v2_protocol.js` 缺 jsdom 环境，基线既有；`arch/out/release-test11/gates_65_final.log`；SHA_SAME=True，GUARD_RESULT=CLEAN / CLEAN: 0 roots / 0 dirs）。**行为锁 46/46**：U-6 13/0、U-7 13/0、U-8 20/0（`arch/out/release-test11/locks_46.log`）。
+> - **发布 dist**：`dist/JAV-MultiTag-V3.7.1-test.11.user.js` + `.meta.js` 版本副本；固定附件 `dist/JAV-MultiTag.user.js`、`dist/JAV-MultiTag.meta.js` 刷新为同字节；历史 test.5~test.10 包保留；`dist/SHA256.txt` 历史行逐字节保留，尾部追加 2 条（test.11 user/meta）。**未验**：本轮未做真机复验（用户回退至 test8 中），未做截图/目视/C-U1/C-U4/C-U5；门绿只作「没崩」前置，不替代真机验收。正式 `src/`、`state/`、`test/src/` 不动，正式版未发。
+
 ## 2026-12-22 — 3.7.1-test.10（test 线，未发正式版）：O-5/O-6/O-7 治理收口 + 真名原件直跑 65 门 + 发布 dist
 
 > 用户 23:11 令「先治理 O5-O7 的问题，然后发布测试版」；t7 独立复核 pass 的观察项 O-5（C4/K3 只读白名单命名口径）、O-6（52 门逐行独立审计）、O-7（README:20 验收门口径）逐项治理；O-5 由 gate-engineer 落两门白名单、O-6 由 independent-verifier 逐行审计（报告 `arch/out/batch2c-verify/O6-gates-line-audit.md`，本条不预填审计数字），O-7 见 README §0。真机取证不在本对话、由其他团队单独做；本轮**未验**（真机），门绿只作「没崩」前置。正式 `src/`、`state/`、`test/src/` 不动，正式版未发。
