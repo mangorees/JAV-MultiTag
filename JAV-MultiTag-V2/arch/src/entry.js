@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JAV-MultiTag
 // @namespace    JAV-MultiTag
-// @version 3.7.1-test.9
+// @version 3.7.1-test.10
 // @author       JAV-MultiTag
 // @description  JAV-MultiTag 收藏、屏蔽、标记已下载; 屏蔽标签、屏蔽演员、同步收藏演员、新作品检测; Fc2ppv、可查看所有评论信息、相关清单; 支持云盘备份; 以图识图; 字幕搜索; JavDb|JavBus
 // @license      MIT
@@ -133,7 +133,7 @@ try { jvPorts.bindUnsafeWindow(typeof unsafeWindow !== "undefined" ? unsafeWindo
    window.__JV_DEBUG__：唯一调试命名空间；成员：version/owner/contractVersion/installedAt/devMode/prof/profReset/profClear/profExport/profDevSet/profDownload/diagSnapshot/diagDownload/clogDebugSet/rect{hits,reads}/lib{snapInfo,journalInfo,publishSnapshot,adoptSnapshot}/api{titleStateApply}/phaseOn。
    window.__JV_MT__：跨区块能力导出（carCode{key,variants,extract,enabled,owner}）。
    旧名 window.__jv* 不再读写；内部状态一律收进模块闭包/顶层变量。 ===== */
-const JV_DEBUG_NS_VERSION = "3.7.1-test.9";
+const JV_DEBUG_NS_VERSION = "3.7.1-test.10";
 const JV_DEBUG_NS_STAMP = Date.now();
 function jvDebugNs() {
     try {
@@ -314,7 +314,7 @@ function jvProfVersion() {
     try {
         if (typeof GM_info !== "undefined" && GM_info && GM_info.script && GM_info.script.version) return String(GM_info.script.version);
     } catch (e) { jvWarn("S5 catch@jvProfVersion:L243", e); }
-        return "3.7.1-test.9";
+        return "3.7.1-test.10";
 }
 /* === V3.7.0 批9 9-A：跨端合并内核（纯函数区，无 UI / 无网络 / 不接线任何写库路径）===
    语义基础：每个字段带版本向量 {c, id, v, del}。c 为计数器，id 为副本号（replicaId），

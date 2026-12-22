@@ -82,7 +82,8 @@ ok("C2 219 D-3/D-4 通用兜底表仍在且被引用",
 ok("C3 217 N-2-c 窄变体档位仍在（jv-entry-narrow）", /boxEl\.classList\.add\("jv-entry-narrow"\)/.test(t));
 /* 入口路径解析-白名单对齐（t1 裁定 A）：保留「不改 state/ 与正式 src/」契约文字与只读口径。
    合法只读源是固定规则白名单（不随环境变量任意扩张，否则恒真）：
-   ① test/src；② 正式 JAV-MultiTag-V2/src；③ 本轮 arch/src 构建产物（须位于 arch/out 下且文件名为正式产物名）。
+   ① test/src；② 正式 JAV-MultiTag-V2/src；③ 本轮 arch/src 构建产物（须位于 arch/out 下，
+   且文件名为正式安装产物名 JAV-MultiTag.user.js 或既有门镜像名 JAV-MultiTag-V2.user.js）。
    非白名单路径（含临时副本）必须判红，不伪造路径字符串。 */
 function c4IsAllowlistedReadonlySource(p) {
   const abs = path.resolve(p);
@@ -92,7 +93,9 @@ function c4IsAllowlistedReadonlySource(p) {
   ];
   if (bases.some((b) => abs.startsWith(b + path.sep))) return true;
   const archOut = path.resolve(__dirname, "..", "..", "arch", "out");
-  return abs.startsWith(archOut + path.sep) && path.basename(abs) === "JAV-MultiTag-V2.user.js";
+  const base = path.basename(abs);
+  return abs.startsWith(archOut + path.sep) &&
+    (base === "JAV-MultiTag.user.js" || base === "JAV-MultiTag-V2.user.js");
 }
 ok("C4 未改动 state/ 与正式 src/（本门只读 test/src）", c4IsAllowlistedReadonlySource(SRC));
 

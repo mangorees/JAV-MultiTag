@@ -257,7 +257,8 @@ ok("K2 本批没在备份检查里新增定时器（退避仍靠现存的 6e4 �
   cbBlock.indexOf("setInterval(") < 0 && /startAutoBackupTimer[\s\S]{0,200}?setInterval/.test(t));
 /* 入口路径解析-白名单对齐（t1 裁定 A）：保留「本门只读 test/src」契约文字与只读口径。
    合法只读源是固定规则白名单（不随环境变量任意扩张，否则恒真）：
-   ① test/src；② 正式 JAV-MultiTag-V2/src；③ 本轮 arch/src 构建产物（须位于 arch/out 下且文件名为正式产物名）。
+   ① test/src；② 正式 JAV-MultiTag-V2/src；③ 本轮 arch/src 构建产物（须位于 arch/out 下，
+   且文件名为正式安装产物名 JAV-MultiTag.user.js 或既有门镜像名 JAV-MultiTag-V2.user.js）。
    非白名单路径（含临时副本）必须判红，不伪造路径字符串。 */
 function k3IsAllowlistedReadonlySource(p) {
   const abs = path.resolve(p);
@@ -267,7 +268,9 @@ function k3IsAllowlistedReadonlySource(p) {
   ];
   if (bases.some((b) => abs.startsWith(b + path.sep))) return true;
   const archOut = path.resolve(__dirname, "..", "..", "arch", "out");
-  return abs.startsWith(archOut + path.sep) && path.basename(abs) === "JAV-MultiTag-V2.user.js";
+  const base = path.basename(abs);
+  return abs.startsWith(archOut + path.sep) &&
+    (base === "JAV-MultiTag.user.js" || base === "JAV-MultiTag-V2.user.js");
 }
 ok("K3 本门只读 test/src（未指向正式 src/）", k3IsAllowlistedReadonlySource(SRC));
 ok("K4 观察器注入属性 data-jv-injected 的幂等跳过仍在",
