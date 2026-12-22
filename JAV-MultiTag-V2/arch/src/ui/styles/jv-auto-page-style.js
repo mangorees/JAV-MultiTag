@@ -1,0 +1,2 @@
+/* t4 批2-A U-4 模块化 CSS-22；基线 features/list/AutoPagePlugin.js:12；注入 CSS 序列化 sha256=D92B15525FE21F3B93B41BFA95FEC801C721260A3CC75E5147C8858481F19C4D bytes=230 */
+const jvAutoPageStyle = `<style>.jhs-scroll{text-align: center;padding-top: 20px;font-size: 14px;}.jhs-scroll.waterfall-loading{color: #000;}.jhs-scroll.waterfall-error{color: #f44336;cursor: pointer;}.jhs-scroll.waterfall-no-more{color: #4CAF50;}</style>`;

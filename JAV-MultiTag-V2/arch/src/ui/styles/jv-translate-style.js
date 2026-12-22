@@ -1,0 +1,2 @@
+/* t4 批2-A U-4 模块化 CSS-21；基线 features/detail/TranslatePlugin.js:6；注入 CSS 序列化 sha256=711B800FDB5ADFA2855086C5484F144B375150F8036EEF99A216044FA02FCA57 bytes=254 */
+const jvTranslateStyle = `<style>.translated-title{margin-top: 8px;padding: 12px;border-radius: 5px;border-left: 4px solid rgb(76,175,80);background: linear-gradient(135deg,rgb(255,255,255) 0%,rgb(245,245,245) 100%);box-shadow: 0 4px 8px rgba(0,0,0,0.08);font-size: 20px;}</style>`;

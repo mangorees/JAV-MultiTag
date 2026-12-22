@@ -2,7 +2,7 @@
    静态源码断言（UI 方法无法脱离 DOM 单测，故验证控件存在性 + load/save 接线 + 消费点 + 默认值不回归）。 */
 const fs = require('fs');
 const path = require('path');
-const src = path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js'));
 const t = fs.readFileSync(src, 'utf8');
 
 let pass = 0, fail = 0;

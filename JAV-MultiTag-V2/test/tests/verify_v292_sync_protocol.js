@@ -1,3 +1,4 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 // V2.9.2 · B2 门：跨站 delta 协议 v2（Q-5 向后兼容 / 30 天墓碑 / oid 合并 / 乱序与重复）
 //
 // 为什么有这道门：P0-1 与 P0-2 的根因不是「同步没跑」，而是协议本身表达不了「新增」与「删除」——
@@ -14,6 +15,8 @@ const fs = require('fs');
 const path = require('path');
 const SRC = process.env.JAVMT_SRC || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
 const s = fs.readFileSync(SRC, 'utf8');
+// U-3：原 window.__jvSyncMirror/__jvSyncTomb 迁入脚本顶层 let；沙箱从产物抽取真实声明段，不硬写真值
+const u3Decls = (s.match(/^let jvU3_[A-Za-z0-9_]+;$/gm) || []).join('\n');
 let pass = 0, fail = 0;
 function ck(cond, name, detail) {
   if (cond) { pass++; console.log('  PASS ' + name + (detail ? '  | ' + detail : '')); }
@@ -36,7 +39,7 @@ let P = null, loadErr = null;
 try {
   P = new Function('return (function(){' +
     'var setTimeout=function(){return 0;}, clearTimeout=function(){};' +
-    'var window={__jvSyncMirror:{},__jvSyncTomb:{}};' +
+    u3Decls + '\njvU3_SyncMirror={}, jvU3_SyncTomb={};\n' +
     'var __gmStore={};' +
     'var GM_setValue=function(k,v){__gmStore[k]=JSON.parse(JSON.stringify(v));};' +
     'var GM_getValue=function(k,d){return (k in __gmStore)?JSON.parse(JSON.stringify(__gmStore[k])):d;};' +
@@ -127,7 +130,7 @@ ck(repeated.changed === false || repeated.list[0].status === 'hasWatch', '重复
 console.log('=== 8. 断网 / 写失败：存储不可用时不抛异常、内存侧仍一致 ===');
 const noGM = new Function('return (function(){' +
   'var setTimeout=function(){return 0;},clearTimeout=function(){};' +
-  'var window={__jvSyncMirror:{},__jvSyncTomb:{}};' + block +
+  u3Decls + '\njvU3_SyncMirror={}, jvU3_SyncTomb={};\n' + block +
   '\nreturn {mark:jvSyncTombMark, save:jvSyncTombSave, flush:jvSyncTombFlush, apply:jvApplyDeltaToList,' +
   ' tombOf:jvSyncTombOf};})()')();
 let noErr = null, saveOk = null;

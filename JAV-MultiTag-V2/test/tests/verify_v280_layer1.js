@@ -3,7 +3,8 @@
    口径：① 静态锚点仍在；② 1-A 正例/反例；③ 1-C 尾巴正则；④ 1-B 闸语义；⑤ 字母通道零回归（1-A/1-C 不得抢走原结果）。 */
 const fs = require("fs");
 const path = require("path");
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // U-3 后抽取区块的 catch 调用 jvWarn，独立求值需空桩（t1 原件同款）
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 
 let pass = 0, fail = 0;

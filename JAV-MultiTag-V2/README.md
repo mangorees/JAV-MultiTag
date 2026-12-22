@@ -14,13 +14,13 @@
 | 骨架指纹 | 以 `src/JAV-MultiTag-V2.user.js` 实测（行数/字节/sha256）为准，登记见 `CHANGELOG.md` 头条 |
 | src metadata | 以 `src/` 文件头 `@name`/`@version` 实测为准 |
 | 唯一权威方案 | `notes/V2-基地期/03-V2功能取舍方案.md`（功能取舍的权威依据） |
-| 当期实施方案与进度 | 阶段 0–6 + S4 残留/U-1~U-3 + S5 剩余/U-4~U-8 已交付测试版 **3.7.1-test.8**（2026-12-21）：详见 `CHANGELOG.md` 头条与 `docs/开发日志.md` 首条；各阶段证据在 `arch/out/`（s0/s3_hoverfix/s4/s5/s5release/s6/s6release/s4s5） |
-| 架构根治（多模块） | 授权与边界见 `notes/V3.7.0/377-V3.7.1-test.5-队长-授权登记与376方案更新.md`；正式源码在 `arch/src/`（entry.js + 48 个模块：core/ports、network/transport、ui/settings/sidebar、ui/settings/panels、ui/styles/*、features 下 36 插件类与 4 大函数模块），安装产物唯一 `.user.js`；当前装配产物 `arch/out/s4s5release/build/JAV-MultiTag.user.js`：28,310 split 行 / 1,898,810 B / sha256 `554FC5E9…17C747C3`；同源 `.meta.js` 17,236 B / `34A3C23E…84AF2`；`arch/src/entry.js:4` `@version 3.7.1-test.8` 与 `:249` 兜底两处同改 |
+| 当期实施方案与进度 | **口径修正（2026-12-22，391 号批 1-B）：3.7.1-test.8 仅是 S4/S5 部分收口的历史测试版，不是 U-1~U-11 全量完成**；缺口与全量收口范围以 `notes/V3.7.0/390-V3.7.1-test.8-组长-S4-S5缺口报告.md` 与 `notes/V3.7.0/391-V3.7.1-test.9-组长-面向插件化的全量收口施工计划（规划稿）.md` 为准。历史交付事实：阶段 0–6 + S4 残留/U-1~U-3 + S5 剩余/U-4~U-8 的部分收口记录见 `CHANGELOG.md` 头条与 `docs/开发日志.md` 首条；各阶段证据在 `arch/out/`（s0/s3_hoverfix/s4/s5/s5release/s6/s6release/s4s5） |
+| 架构根治（多模块） | 授权与边界见 `notes/V3.7.0/377-V3.7.1-test.5-队长-授权登记与376方案更新.md`；正式源码在 `arch/src/`（entry.js + 样式/核心/特性模块），安装产物唯一 `.user.js`；最近装配产物 `arch/out/release-test9/build/JAV-MultiTag.user.js`：28,544 split 行 / 1,910,415 B / sha256 `D818518BB8ABDE3B3B81FB79E0535B5971A57D8480EC1D60A060C448E6249C41`；同源 `.meta.js` 17,236 B / `4C5EBCB2A1A1866F3DBA0DCE615021DC0D4E2CAFBC9A45FCC7A4B4C9C64483D1`；`arch/src/entry.js:4` `@version 3.7.1-test.9` 与 `:317` 兜底两处同改。U-4 CSS 32/32、U-3 全局 72 项、U-6 启动阶段表、U-7 同义去重、U-8 静默 catch 注释登记已完成并经 t7 独立复核 PASS（真机未验） |
 | 开工授权 | 一切源码改造以用户明确「同意施工」为唯一触发（`AGENTS.md` §2.1）；历史触发词沉 `CHANGELOG.md` |
-| 验收门口径 | 全量门以 `tests/run_gates.ps1` 实测为准（顶层 `.js` 文件数不等于门数）；逐条清单见本文件 §3。`arch/src/` 产物经 `arch/adapt/gate_adapter.mjs`（镜像适配，不改原件）跑现有 65 门：3.7.1-test.8 发布态 **65 门 / PASS 3078 / FAIL 0 / exitNonZero 0**（证据 `arch/out/s4s5release/gates/`）；门绿只作「没崩」前置，不替代验收 |
-| 实机验证 | 任何「已验」须按 `docs/JAV-MultiTag-V2 真机验证与取证规范.md` 留证；未实机安装前一律「未验」。**2026-12-21 的 3.7.1-test.8：按用户明确指令放弃真机验证/截图/目视，未做 Tampermonkey 真机验证，一律标「未验」，不得写「真机通过/目视通过」** |
+| 验收门口径 | 全量门以 `tests/run_gates.ps1` 实测为准（顶层 `.js` 文件数不等于门数）；逐条清单见本文件 §3。`arch/src/` 产物经原件直跑 65 门：3.7.1-test.9 发布态 **65 门 / PASS 2912 / FAIL 0 / WARN 2 / TIMEOUT 0 / exit!=0 1**（唯一非零为 `verify_javdb_v2_protocol.js` 缺 jsdom 环境；证据 `arch/out/release-test9/gates_final_serial.log`），行为锁 46/46（U-6 13 + U-7 13 + U-8 20，均 `--product arch/out/release-test9/build/JAV-MultiTag.user.js`）。门绿只作「没崩」前置，不替代真机验收 |
+| 实机验证 | 任何「已验」须按 `docs/JAV-MultiTag-V2 真机验证与取证规范.md` 留证；未实机安装前一律「未验」。**口径修正（2026-12-22，391 号批 1-B）：389 号把真机未做的真实原因记为组长排期失误（非用户当前授权），也不得引 387 号开工前授权当免责；3.7.1-test.8 未做 Tampermonkey 真机验证，一律标「未验」。本对话（全量收口团队）不做真机验证，另由其他团队单独承担** |
 | 站点支持 | `@match` 与站点适配器清单以 `src/` 实测为准，`docs/JAV-MultiTag-V2 功能与实现详解.md` 汇总 |
-| 发布状态 | 测试版 **3.7.1-test.8** 已发 `dist/`（2026-12-21）：`dist/JAV-MultiTag-V3.7.1-test.8.user.js`（1,898,810 B / sha256 `554FC5E96BAABA7DE3F46E38E023CC1F8F2C6EAA2213DF835BC2D99E17C747C3`）+ `dist/JAV-MultiTag-V3.7.1-test.8.meta.js`（17,236 B / `34A3C23E5CDF8BCCCCE69727177CEA90D345F688BFD704A9EEF5F5E718C84AF2`），固定附件 `dist/JAV-MultiTag.user.js` / `.meta.js` 已刷新为同字节；历史 `dist/JAV-MultiTag-V3.7.1-test.7.*`/`.test.6.*`/`.test.5.*` 保留；`dist/SHA256.txt` 原 42 行保留、尾部追加 2 条（U-9 历史 3 条旧记录逐字节不改）。正式版仍为 3.7.1（`src/` 未动、未升正式版）；明细以 `CHANGELOG.md` 头条为准 |
+| 发布状态 | 测试版 **3.7.1-test.9** 已发 `dist/`（2026-12-22）：`dist/JAV-MultiTag-V3.7.1-test.9.user.js`（28,544 行 / 1,910,415 B / sha256 `D818518BB8ABDE3B3B81FB79E0535B5971A57D8480EC1D60A060C448E6249C41`）+ `dist/JAV-MultiTag-V3.7.1-test.9.meta.js`（125 行 / 17,236 B / `4C5EBCB2A1A1866F3DBA0DCE615021DC0D4E2CAFBC9A45FCC7A4B4C9C64483D1`），固定附件 `dist/JAV-MultiTag.user.js` / `.meta.js` 已刷新为同字节；历史 `dist/JAV-MultiTag-V3.7.1-test.8.*`/`.test.7.*`/`.test.6.*`/`.test.5.*` 保留；`dist/SHA256.txt` 历史行逐字节保留，尾部追加 2 条（U-9 历史注记不改）。**真机未验**（本对话不做真机取证，由其他团队单独承担）；正式版仍为 3.7.1（`src/` 未动、未升正式版）；明细以 `CHANGELOG.md` 头条为准 |
 | 变更留痕 | 全部沉 `CHANGELOG.md` |
 | 上游对标 | 与旧项目/参考项目的差异结论沉 `docs/开发日志.md` |
 | 探索主线 | `test/` 副本内自由探索（`AGENTS.md` §3 例外），结论不回写主干 |
@@ -34,7 +34,7 @@
 ## 2. 安装
 
 - 正式实现以多模块源码（`arch/src/`）构建，安装产物为唯一 `JAV-MultiTag.user.js`（发布双附件 `.user.js` + 同源 `.meta.js`）；`src/` 原单文件基底保留不动、不回写（多模块边界见 `AGENTS.md` §1/§3 与 377 号授权登记）。
-- 真机验证与取证一律按 `docs/JAV-MultiTag-V2 真机验证与取证规范.md` 执行；本阶段不提供发布承诺（`dist/` 不存在）。
+- 真机验证与取证一律按 `docs/JAV-MultiTag-V2 真机验证与取证规范.md` 执行；**口径修正（2026-12-22，391 号批 1-B）：`dist/` 已存在并含 test.5~test.8 发布附件，原「本阶段不提供发布承诺（`dist/` 不存在）」已过期；发布事实以 §0 发布状态行为准，全量收口后的发布按 391 号执行**。
 
 ## 3. 文件导航
 

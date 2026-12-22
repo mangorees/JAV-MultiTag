@@ -7,14 +7,16 @@
 #   取第一条会误判 FAIL（t25 审查时已踩过这个坑）。
 param(
     [string]$Src = "",
-    [string]$Out = ""
+    [string]$Out = "",
+    [string]$GateDir = ""
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot   # JAV-MultiTag-V2
 if (-not $Src) { $Src = Join-Path $root 'src/JAV-MultiTag-V2.user.js' }
 if (-not $Out) { $Out = Join-Path $PSScriptRoot '_all_gates_summary.log' }
+if (-not $GateDir) { $GateDir = $PSScriptRoot }
 
-$gates = Get-ChildItem (Join-Path $PSScriptRoot 'verify_*.js') | Sort-Object Name
+$gates = Get-ChildItem (Join-Path $GateDir 'verify_*.js') | Sort-Object Name
 $shaBefore = (Get-FileHash $Src -Algorithm SHA256).Hash
 $lines = @()
 $tP = 0; $tF = 0; $tW = 0; $tT = 0; $tX = 0
@@ -39,6 +41,10 @@ foreach ($g in $gates) {
             $psi.Arguments = '/c ""' + (Get-Command node).Source + '" "' + $g.FullName + '" > "' + $tmpO + '" 2> "' + $tmpE + '""'
             $psi.UseShellExecute = $false
             $psi.CreateNoWindow = $true
+            # 入口路径解析：-Src 指定的被测源通过既有 JAVMT_SRC/JAVMT_S1_VIEW 约定注入各门；
+            # 默认 Src 与本目录原件默认读取的 test/src 同一文件，不改变默认行为；不改任何断言。
+            $psi.EnvironmentVariables['JAVMT_SRC'] = $Src
+            $psi.EnvironmentVariables['JAVMT_S1_VIEW'] = $Src
             $pN = [System.Diagnostics.Process]::Start($psi)
             $pN.WaitForExit()
             $ex = $pN.ExitCode

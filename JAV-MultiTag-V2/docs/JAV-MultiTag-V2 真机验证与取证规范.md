@@ -345,6 +345,18 @@ bsk close --session <sid>
 
 拍完后用能读图的工具打开原图（如 `read_image`），逐张看；不能只看文件名/文件大小/截图命令“成功”。截图命令成功只代表写入图片；hash/尺寸/内容检查另行完成。
 
+### 9.5 长期截图工具 capture 的使用（本规范配套操作手册）
+
+- **操作手册正文（唯一权威）**：`docs/JAV-MultiTag-V2 长期截图工具capture操作手册.md`。凡用批量真实截图做 E3 基线/取证，先读该手册再动浏览器；本节的定位与要点不替代手册全文。
+- **工具位置**：`arch/tools/capture/`（`capture.mjs` + `lib/` 9 模块 + `README.md` 参数细节手册）。**不得另写平行截图脚本**（AGENTS 工具纪律「有现成入口不重复造轮子」）；工具不够用时先说明理由并获授权再改。
+- **使用步骤（摘要，细节与命令见手册）**：
+  1. 先加载 `browser-skill`；让用户打开已装 bsk 扩展并连接本机 daemon 的 Chrome（工具不启动浏览器、不改用 wincu 独立临时 profile 绕过）。
+  2. 体检：`node arch/tools/capture/capture.mjs --doctor`；须 `connected:true` 且退出码 0；`connected:false`（退出码 3）即停手上报通道状态，不重试、不绕过。
+  3. 先单站试跑再批量：`node arch/tools/capture/capture.mjs --sites U9`（默认输出基准 `arch/out/s3/accept/capture_r8`；`--out` 可改基准）。`--sites all` 抓全部未跳过站；`JL` 需 `--include-skip`，`JJ` 与 jinjier.art 用户指示不做。每站串行、全程只读，不并行第二实例。
+  4. 产物根＝`<--out>/<版本标签>/`，版本标签由工具实读交付产物生成 `JAV-MultiTag_<@version>_<sha256前16位>`；**证据路径未带版本标签的不合本规范目录口径**。
+- **工具覆盖与边界**：按站点配置执行 T-ENV-01（落地首帧/版本/挑战与登录墙/视口）→ T-PAGE-01 首页真实滚轮逐帧到底 → T-ENTRY-01 入口 default/hover/open 三态（悬停量 `.simple-setting` 外层与 `.jhs-scrollbar` 内层两层，内层可滚则 T-HOV-01 真实滚轮逐帧）→ Escape 关闭 T-CLOSE-01 → T-PAGE-01 详情整页逐帧（逐帧记六态 `.jv-state-icon[data-jv-status]` 实测 rect/所在链接及 `document.title` 前缀）。默认仅 **I0 只读**；I1/I2 的设置开关帧/保存回读/业务写入不在默认路径内，须按 §2.2 与 AGENTS §2.1 另行取得授权。
+- **判据不变**：工具逐帧 `visual_review` 留空、`partial_evidence:true`，只产证据不判通过。逐帧目视、填 `visual_review`、拟合规 §4/§5 与 C-U1~C-U8、裁定覆盖矩阵与 383 §10 台账，仍只由真机验收员按本规范执行；未验/受阻/未授权不得写通过。通道不可用时按手册 §6 上报，恢复到 `connected:true` 后从单站开始。
+
 ## 10. 模板
 
 ### 10.1 用例卡

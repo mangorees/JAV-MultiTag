@@ -1,3 +1,4 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 // V2.9.6 · 阶段2 门：导入原子化(B5) / 凭据脱敏(B6) / 备份白名单(B7) / 判据同源(B8)
 //
 // 为什么有这道门：阶段2 的四项改的全是「出错时才看得出来」的路径 ——
@@ -10,6 +11,8 @@ const fs = require('fs');
 const path = require('path');
 const SRC = process.env.JAVMT_SRC || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
 const s = fs.readFileSync(SRC, 'utf8');
+// U-3：原 window.__jvSyncMirror 迁入脚本顶层 let；沙箱从产物抽取真实声明段，不硬写真值
+const u3Decls = (s.match(/^let jvU3_[A-Za-z0-9_]+;$/gm) || []).join('\n');
 let pass = 0, fail = 0;
 function ck(cond, name, detail) {
   if (cond) { pass++; console.log('  PASS ' + name + (detail ? '  | ' + detail : '')); }
@@ -254,7 +257,7 @@ function slice(from, to) {
   {
     let notified = 0;
     const N = new Function('return (function(){' +
-      'var __n=0; var window={__jvSyncMirror:{}}; var GM_setValue=function(){__n++;};' +
+      'var __n=0; ' + u3Decls + '\njvU3_SyncMirror={};\nvar GM_setValue=function(){__n++;};' +
       'var jvInstanceId="TEST"; var JV_SYNC_PROTO_V2=2; var JV_SYNC_DELTA_KEY="delta";' +
             'var jvSyncCollectChanges=function(list,prev){return {changes:{a:{op:"upsert",t:1}},mirror:{a:{s:"",t:1}}};};' +
       'var jvWarn=function(){};' +

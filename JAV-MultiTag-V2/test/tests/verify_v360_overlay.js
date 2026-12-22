@@ -9,7 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 let pass = 0, fail = 0;
 function ok(label, cond, extra) {

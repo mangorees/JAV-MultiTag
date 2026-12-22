@@ -1,3 +1,15 @@
+> **口径修正（2026-12-22，391 号批 1-B）：以下 2026-12-21 test.8 头条属历史发布事实，其中「U-1~U-3 + U-4~U-8 收口」为部分收口口径，不代表 U-1~U-11 全量完成。** U-3 仅逐项署名、删除 0；U-4 仅 5/32；U-6/U-7 登记不做；U-9/U-10 未关闭；65 门为镜像适配视图而非原件全门。**现状与全量收口范围以 `notes/V3.7.0/390-V3.7.1-test.8-组长-S4-S5缺口报告.md` 与 `notes/V3.7.0/391-V3.7.1-test.9-组长-面向插件化的全量收口施工计划（规划稿）.md` 为准**；本条不改写下文历史数字。
+
+## 2026-12-22 — 3.7.1-test.9（test 线，未发正式版）：插件化全量收口（U-4 CSS 32/32 + U-3 全局 72 项 + U-6/U-7/U-8）+ 发布 dist
+
+> 用户目标（继承 392 交接单/391 计划）：不接受最小化/折中，按 390 缺口做插件化全量收口；U-9 加注说明不改历史；真机取证不在本对话、由其他团队单独做。本轮**未验**（真机），门绿只作「没崩」前置。正式 `src/`、`state/`、`test/src/` 不动，正式版未发。
+
+- **指纹**：`arch/out/release-test9/build/JAV-MultiTag.user.js`（= `dist/JAV-MultiTag-V3.7.1-test.9.user.js` = `dist/JAV-MultiTag.user.js` = `.../gate-view/JAV-MultiTag-V2.user.js`）**28,544 split 行 / 1,910,415 B / sha256 `D818518BB8ABDE3B3B81FB79E0535B5971A57D8480EC1D60A060C448E6249C41`**；同源 `.meta.js` **125 行 / 17,236 B / `4C5EBCB2A1A1866F3DBA0DCE615021DC0D4E2CAFBC9A45FCC7A4B4C9C64483D1`**。版本源 `arch/src/entry.js:4` `// @version 3.7.1-test.9`、`:317` `return "3.7.1-test.9";`（两处同改，旧值 `3.7.1-test.8`）。`arch/src/entry.js` 终态 sha256 `483EEBC0FDD29510CF78C5C183D94C55FE25A879A66250D250EF3805D3DB4EFA`（1,209,389 B，含 O-2 注释订正）。
+- **构建与门**：`node arch/build.mjs --stage release-test9 --out arch/out/release-test9/build`（VERSION 3.7.1-test.9，五项 checks 全 true，counts require=8 grant=7 match=31 include=22）；产物 `node --check` EXIT=0。原件 65 门串行直跑（`JAVMT_SRC=.../gate-view/JAV-MultiTag-V2.user.js`）：**65 门 / PASS 2912 / FAIL 0 / WARN 2 / TIMEOUT 0 / exit!=0 1**（唯一非零 `verify_javdb_v2_protocol.js` 缺 jsdom 环境，与 t5/t7 基线非绿项一致，无新增失败；证据 `arch/out/release-test9/gates_final_serial.log`）。行为锁 46/46（`--product arch/out/release-test9/build/JAV-MultiTag.user.js`：u6 13 + u7 13 + u8 20）。门绿只作前置，不替代真机验收。
+- **全量收口**：U-4 CSS 32/32（27 样式模块 + 12 宿主 + 入口改写；CSS-07 `jvStyleTagWrap` 返回值回归已修，3 个 initCss 注入 append 与基线逐字节等价，独立复核 `arch/out/batch2a-verify/U4-verify-round1-report.md`）；U-3 全局 72 项 72/72 无待定（调试 17→`__JV_DEBUG__`、跨上下文 10 保留并统一命名空间、状态 45 迁入模块闭包，`arch/out/batch2b-result/U3-REPORT.md`）；U-6 启动阶段表（P0→P4）、U-7 同义去重（12 簇合并 11 簇）、U-8 6 处静默 catch 注释登记（`arch/out/batch2c-result/U678-REPORT.md`）；t7 独立复核 VERDICT=pass（`arch/out/batch2c-verify/T5-verify-round1-report.md`）。
+- **发布 dist**：`dist/JAV-MultiTag-V3.7.1-test.9.user.js` + `dist/JAV-MultiTag-V3.7.1-test.9.meta.js` 版本副本；固定附件 `dist/JAV-MultiTag.user.js`、`.meta.js` 刷新为同字节；历史 test.5~test.8 保留。`dist/SHA256.txt` 历史行逐字节保留、尾部追加 2 条（test.9 user/meta），U-9 注记未改。
+- **未验/偏差**：**真机验证不在本对话，未做 Tampermonkey 实机安装，一律标「未验」**；C-U1/C-U4/C-U5 目视与多档位、build_u5/发布产物注入 CSS 真机字节、jsdom 缺失门为未验缺口；O-1~O-4 观察项见 t7 报告，均不阻塞。
+
 ## 2026-12-21 — 3.7.1-test.8（test 线，未发正式版）：S4 残留（U-1~U-3）+ S5 剩余（U-4~U-8）收口 + 发布 dist
 
 > 用户目标（21:00 派发）：完成 V3.7.1-test.8 的 S4 残留（U-1~U-3）与 S5 剩余（U-4~U-8），登记 U-9/U-10，重建、65 门、发布 dist 双附件+同源 meta、文档同步、git 提交推送。用户明确指令：**不做真机验证/截图/目视（放弃）**，只用静态门/Node 沙箱/mock/等价性 diff 取证；正式 `src/` 3.7.1、`state/`、`test/src/` 不动，正式版未发。本轮**未验**（真机）。

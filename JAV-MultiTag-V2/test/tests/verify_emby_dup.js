@@ -1,9 +1,11 @@
 /* 第二梯队 §4/§6/§7 纯函数单元测试：从 src 抽取 EMBY 查重区块，mock 全局后断言。
-   mock：window.gmHttp.get（可控响应）、window.__jvCarCode.key、window.location、clog。 */
+    mock：window.gmHttp.get（可控响应）、window.__JV_MT__.carCode.key（U-3 统一命名空间）、window.location、clog。 */
 const fs = require('fs');
 const path = require('path');
-const src = path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js'));
 const t = fs.readFileSync(src, 'utf8');
+// U-3：原 window.__jv* 状态迁入脚本顶层 let；沙箱从产物抽取真实声明段，不硬写真值
+const u3Decls = (t.match(/^let jvU3_[A-Za-z0-9_]+;$/gm) || []).join('\n');
 const start = t.indexOf('// ===== V2-EMBY-DUP-START =====');
 const end = t.indexOf('// ===== V2-EMBY-DUP-END =====');
 if (start < 0 || end < 0 || end <= start) { console.error('BLOCK_NOT_FOUND'); process.exit(2); }
@@ -24,13 +26,13 @@ const mockWindow = {
        关键规则——真实实现会剥掉字母段前的数字前缀，于是 300MIUM-689 与 MIUM-689 落同一个 key。
        判定层改成按 key 比对后，桩必须复现这条规则，否则「裸形态 vs 完整前缀」永远比不中，
        测试会以假成真地报失败（本段新增断言的意义也就在这里）。 */
-    __jvCarCode: {
+    __JV_MT__: { carCode: {
         key: (x) => {
             let s = String(x == null ? '' : x).toUpperCase().replace(/([0-9A-Z])[_-](?=[0-9A-Z])/g, '$1-');
             s = s.replace(/^\d*(?=[A-Z])/, '');
             return s.replace(/[^A-Z0-9]/g, '');
         }
-    },
+    } },
     location: { origin: 'https://sukebei.nyaa.si', protocol: 'https:' }
 };
 const mockClog = { warn: () => {}, log: () => {} };
@@ -50,9 +52,10 @@ try {
        这里把两者桥接到 mockClog，断言语义不变。 */
     const jvWarn = (...a) => mockClog.warn(...a);
     const jvInfo = (...a) => mockClog.log(...a);
-    api = new Function('window', 'clog', 'encodeURIComponent', 'jvWarn', 'jvInfo', 'fetch', 'URLSearchParams',
-        prefixBlock + '\n' + block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbySearchTerm, jvEmbySearchTerms, jvEmbyHitFor, jvEmbyPickItem, jvEmbyCodeKey, jvEmbyNameKey, jvEmbyFetchUsable, jvEmbyIsLocalHost, jvEmbyGetTerm, jvEmbyGet, jvCheckEmby, jvEmbyCacheClear, jvEmbyCacheStore, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
-    )(mockWindow, mockClog, encodeURIComponent, jvWarn, jvInfo, mockFetch, URLSearchParams);
+    const jvPorts = { gmHttp: () => mockWindow.gmHttp };
+    api = new Function('window', 'clog', 'encodeURIComponent', 'jvWarn', 'jvInfo', 'fetch', 'URLSearchParams', 'jvPorts',
+        u3Decls + '\n' + prefixBlock + '\n' + block + '\nreturn { jvEmbyCfg, jvEmbyQuery, jvEmbySearchTerm, jvEmbySearchTerms, jvEmbyHitFor, jvEmbyPickItem, jvEmbyCodeKey, jvEmbyNameKey, jvEmbyFetchUsable, jvEmbyIsLocalHost, jvEmbyGetTerm, jvEmbyGet, jvCheckEmby, jvEmbyCacheClear, jvEmbyCacheStore, jvMapLimit, jvOutlineCard, jvClearOutline, jvApplyHighlight, jvBuildHasDownRecords };'
+    )(mockWindow, mockClog, encodeURIComponent, jvWarn, jvInfo, mockFetch, URLSearchParams, jvPorts);
 } catch (e) { console.error('EVAL_FAIL: ' + e.message); process.exit(2); }
 
 function makeEl() {
@@ -313,7 +316,7 @@ function eq(label, got, want) {
     console.log('=== V2.5.4 归一判定层（jvEmbyHitFor / jvEmbyPickItem）===');
     /* 这一段是本次缺陷修复的核心：旧判定 = Items.length>0（模糊匹配即算命中），
        新判定 = 条目名拉回本地跑 extract→key 精确比对。
-       真实运行时 window.__jvCarCode 由 src:3421 导出 key/variants/extract 三个函数；
+        真实运行时 window.__JV_MT__.carCode 由产物导出 key/variants/extract 三个函数；
        沙箱里只有 key（上文 mock），所以先断言「无 extract 时保守放行」= 旧语义，
        再注入一个模拟 jvExtractCarCode 的 extract 验证精确判定。 */
     eq('无 extract 时按旧语义放行', api.jvEmbyHitFor('MIUM-689', { Items: [{ Name: 'hit' }] }), true);
@@ -321,7 +324,7 @@ function eq(label, got, want) {
     eq('无 extract 时无 Items 仍 false', api.jvEmbyHitFor('MIUM-689', {}), false);
 
     /* 模拟真实 jvExtractCarCode：从任意文本里抽出「[数字前缀]字母段-数字」或 FC2 形态 */
-    mockWindow.__jvCarCode.extract = (raw) => {
+    mockWindow.__JV_MT__.carCode.extract = (raw) => {
         const t = String(raw == null ? '' : raw);
         const fc = /FC2[\s\-_]*(?:PPV)?[\s\-_]*(\d{6,8})/i.exec(t);
         if (fc) return 'FC2-PPV-' + fc[1];
@@ -354,7 +357,7 @@ function eq(label, got, want) {
     api.jvEmbyCacheClear();
     eq('端到端：归一命中 => true', await api.jvCheckEmby('MIUM-689', {}), true);
     eq('端到端：归一命中只发 1 条', fetchedUrls.length, 1);
-    delete mockWindow.__jvCarCode.extract;
+    delete mockWindow.__JV_MT__.carCode.extract;
     fetchImpl = null;
 
     try { api.jvEmbyCacheClear(); } catch (e) {}   /* F-2：段间清缓存，保证每段都发真请求 */

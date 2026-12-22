@@ -1,10 +1,11 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 /* V2.8.0 层4 专用门（095 行 145-152）：4-A 面板主题隔离 / 4-B 三键样式隔离 / 4-C jav321 结构合法化 / 4-D 兜底悬浮可配置。
    用法：node tests\verify_v280_layer4.js
    口径：① 四条改法各自锚点在位；② 全部只在「新站/轻量站」生效，javdb/javbus 行为零变化；
         ③ 明确不许出现「给整面板所有 span/p/h* 统一上色」这类会毁掉彩色预览的一刀切。 */
 const fs = require("fs");
 const path = require("path");
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 
 let pass = 0, fail = 0;

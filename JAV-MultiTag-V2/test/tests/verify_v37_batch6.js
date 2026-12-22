@@ -110,6 +110,6 @@ runSearch('ABP-123', 'miss').then((out1) => {
   ck(/\$\("#enablePrivacyMask"\)\.prop\("checked", jvCfgTruthy\(settingObj\.enablePrivacyMask\)\)/.test(s), '开关回填');
   ck(/\$\("#enablePrivacyMask"\)\.on\("change"/.test(s) && /jvPrivacyMaskApply\(jvCfgTruthy\(on\)\)/.test(s), 'change 即时生效');
   ck(/settingObj\.enablePrivacyMask = \$\("#enablePrivacyMask"\)\.is\(":checked"\) \? YES : NO/.test(s), 'saveForm 收口');
-  ck(/try \{ jvPrivacyMaskBoot\(\); \} catch \(e\) \{\}/.test(s), '启动时调用 jvPrivacyMaskBoot');
+  ck(/try \{ jvPrivacyMaskBoot\(\); \} catch \(e\) \{ (?:jvWarn\([^)]*\); )?\}/.test(s), '启动时调用 jvPrivacyMaskBoot');
   ck(/jvCfgTruthy\(sv\.enablePrivacyMask\)/.test(s), '默认关：未设置不开启');
 }).catch((e) => { ck(false, '异步断言异常', String(e && e.stack || e)); }).then(report);

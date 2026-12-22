@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 let pass = 0, fail = 0;
 function ok(label, cond, extra) {
@@ -38,7 +38,7 @@ ok("L2-1 document 级 capture 委托，不给每张卡挂 listener",
 ok("L2-2 卡片定位走 jvActHoverCardOf()（javdb/javbus/新站三套选择器统一入口）",
   hoverBody.indexOf("jvActHoverCardOf(el)") >= 0);
 ok("L2-3 一次性绑定守卫，重复调用不叠监听",
-  hoverBody.indexOf("if (window.__jvHoverBound) return;") >= 0);
+  hoverBody.indexOf("if (jvU3_HoverBound) return;") >= 0);
 ok("L2-4 悬停期只记引用，不 prefetch、不插 DOM（098 §5.5 性能红线）",
   hoverBody.indexOf("fetch(") < 0 && hoverBody.indexOf("append") < 0);
 const tgtBody = grab("function jvActTargetFromHover() {");

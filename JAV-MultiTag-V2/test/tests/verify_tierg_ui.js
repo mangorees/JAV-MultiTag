@@ -2,7 +2,7 @@
    静态源码断言：UI 控件存在 + load/save 接线 + 同步索引构建 + L 标记消费点 + 正规化复用 + 门抽取边界未破坏。 */
 const fs = require('fs');
 const path = require('path');
-const src = path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js'));
 const t = fs.readFileSync(src, 'utf8');
 
 let pass = 0, fail = 0;
@@ -44,7 +44,7 @@ ok('G-hit 未构建时懒加载重试', /if \(__jvLocalCodeSet === null\) jvBuil
 ok('G-hit 未开启 localCodeEnable 直接 false', /!__jvLocalCodeCfg\.enable\) return false/.test(t));
 ok('G-hit 命中正规化 key', /__jvLocalCodeSet\.has\(key\)/.test(t));
 ok('G-hit 六态已有时仅在 force 开启显示（忠实 Jellyfin 原意）', /return status \? !!__jvLocalCodeCfg\.force : true/.test(t));
-ok('G-hit 异常安全回落 false', /catch \(e\) \{ return false; \}/.test(t));
+ok('G-hit 异常安全回落 false', /catch \(e\) \{ (?:jvWarn\([^)]*\); )?return false; \}/.test(t));
 
 console.log('=== G批次 L 标记消费点（第七通道，不改六态）===');
 ok('G-L jvCreateLink 计算 localHit', /const localHit = \(typeof jvLocalCodeHit === "function"\) \? jvLocalCodeHit\(code, status\) : false/.test(t));

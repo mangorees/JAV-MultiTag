@@ -4,7 +4,7 @@
    不验：真机耗时（另由 T-1~T-7 真机验），本门只保证「防自激的结构确实在」。 */
 const fs = require("fs");
 const path = require("path");
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 let pass = 0, fail = 0;
 function ok(label, cond, extra) {
@@ -61,9 +61,9 @@ ok("S-6 观察器「全自有即早退」短路仍在",
 
 /* ================= 批 A：重扫 / 重绘去重 ================= */
 console.log("=== 二、批 A：重扫串行化 + 轮级签名 + 布局测量缓存 ===");
-ok("A-1 jvRescan 外壳带 __jvRescanBusy 单飞，原函数体改名 jvRescanCore",
-  /window\.__jvRescanBusy/.test(t) && /function jvRescanCore\(/.test(t) &&
-  /__jvRescanBusy = true;[\s\S]{0,300}?jvRescanCore\(force, roots\)[\s\S]{0,200}?__jvRescanBusy = false;/.test(t));
+ok("A-1 jvRescan 外壳带 jvU3_RescanBusy 单飞，原函数体改名 jvRescanCore",
+  /jvU3_RescanBusy/.test(t) && /function jvRescanCore\(/.test(t) &&
+  /jvU3_RescanBusy = true;[\s\S]{0,300}?jvRescanCore\(force, roots\)[\s\S]{0,200}?jvU3_RescanBusy = false;/.test(t));
 ok("A-2 doFilter 接受 force 形参", /async doFilter\(force\)/.test(t));
 const dfBlock = sliceBetween("async doFilter(force)", "async filterMovieList(");
 ok("A-3 轮级签名 = 卡片数 + 库代次 + 逐卡状态文本，且同签名直接 return",
@@ -255,7 +255,21 @@ console.log("=== 四、契约不破（本批不动判定语义 / 不动正式 sr
 ok("K1 批 D 未被改动（loadNextPage 优先级维持原样，Q-3 裁定不改）", t.indexOf("jvLoadNextPriority") < 0);
 ok("K2 本批没在备份检查里新增定时器（退避仍靠现存的 6e4 定时器 + 跨站时间戳实现）",
   cbBlock.indexOf("setInterval(") < 0 && /startAutoBackupTimer[\s\S]{0,200}?setInterval/.test(t));
-ok("K3 本门只读 test/src（未指向正式 src/）", (SRC.indexOf(path.join("test", "src")) > 0 || SRC.indexOf(path.join("JAV-MultiTag-V2", "src")) > 0));
+/* 入口路径解析-白名单对齐（t1 裁定 A）：保留「本门只读 test/src」契约文字与只读口径。
+   合法只读源是固定规则白名单（不随环境变量任意扩张，否则恒真）：
+   ① test/src；② 正式 JAV-MultiTag-V2/src；③ 本轮 arch/src 构建产物（须位于 arch/out 下且文件名为正式产物名）。
+   非白名单路径（含临时副本）必须判红，不伪造路径字符串。 */
+function k3IsAllowlistedReadonlySource(p) {
+  const abs = path.resolve(p);
+  const bases = [
+    path.resolve(__dirname, "..", "src"),
+    path.resolve(__dirname, "..", "..", "src"),
+  ];
+  if (bases.some((b) => abs.startsWith(b + path.sep))) return true;
+  const archOut = path.resolve(__dirname, "..", "..", "arch", "out");
+  return abs.startsWith(archOut + path.sep) && path.basename(abs) === "JAV-MultiTag-V2.user.js";
+}
+ok("K3 本门只读 test/src（未指向正式 src/）", k3IsAllowlistedReadonlySource(SRC));
 ok("K4 观察器注入属性 data-jv-injected 的幂等跳过仍在",
   /data-jv-injected/.test(t) && /jvInjectCard/.test(t));
 

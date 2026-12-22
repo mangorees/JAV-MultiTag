@@ -1,3 +1,4 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 /* F-6 专用门：写库路径按归一 key 命中 + 存量重复合并迁移。
    规则来源：063 §二（用户 m06008「一次性做完」；状态优先级
      filter > hasWatch > hasDown > favorite > waitDown > noRes > 空，

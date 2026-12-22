@@ -1,3 +1,4 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 /* F-10 专用门：按钮 1 覆盖保护。
    规则来源：062 §4.4.1（用户 m04546 / m04666 定稿）
      覆盖 favorite / waitDown / noRes / 空
@@ -5,7 +6,7 @@
 */
 const fs = require("fs");
 const path = require("path");
-const src = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(src, "utf8");
 
 let pass = 0, fail = 0;

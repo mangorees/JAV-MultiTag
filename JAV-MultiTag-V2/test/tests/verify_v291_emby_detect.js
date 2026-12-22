@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 let pass = 0, fail = 0;
 function ok(label, cond, extra) {
@@ -47,14 +47,14 @@ console.log("=== 三、单发探测 ===");
 const probe = grab("async function jvEmbyProbeRoot(root, settings) {");
 ok("C3-1 复用现成探针 jvEmbyCountAll", probe.indexOf("jvEmbyCountAll(cfg, headers)") >= 0);
 ok("C3-2 只认 TotalRecordCount > 0 为成功", probe.indexOf("return n > 0;") >= 0);
-ok("C3-3 任何异常都吞掉返回 false（绝不外抛）", probe.indexOf("catch (e) { return !1; }") >= 0);
+ok("C3-3 任何异常都吞掉返回 false（绝不外抛）", /catch \(e\) \{ (?:jvWarn\([^)]*\); )?return !1; \}/.test(probe));
 ok("C3-4 探测保持 apiKey 语义（有 key 才带 X-Emby-Token）", probe.indexOf("X-Emby-Token") >= 0);
 ok("C3-5 探测不修改任何设置（纯读）", probe.indexOf("saveSetting") < 0);
 
 console.log("=== 四、自动探测主流程 ===");
 const detStart = t.indexOf("async function jvEmbyAutoDetect(force) {");
 const det = grab("async function jvEmbyAutoDetect(force) {");
-ok("C4-1 有并发锁，防止多页签/多入口同时打服务器", det.indexOf("if (window.__jvEmbyAutoDetectBusy) return null;") >= 0);
+ok("C4-1 有并发锁，防止多页签/多入口同时打服务器", det.indexOf("if (jvU3_EmbyAutoDetectBusy) return null;") >= 0);
 ok("C4-2 EMBY 未开启时直接返回（不打扰用户）", det.indexOf("settingObj.embyEnable !== YES") >= 0);
 ok("C4-3 候选为空时直接返回", det.indexOf("if (!cands.length) return null;") >= 0);
 ok("C4-4 非强制模式有 30 分钟节流", det.indexOf("JV_EMBY_PROBE_INTERVAL") >= 0 && det.indexOf("if (!force)") >= 0);
@@ -63,7 +63,7 @@ ok("C4-6 全不可达时只 clog.warn 一行", det.indexOf("候选均不可达")
 ok("C4-7 命中但地址未变时不写库（避免无谓广播）", det.indexOf("if (hit !== curRoot)") >= 0);
 ok("C4-8 地址变化时回写 serverUrl + 候选表", det.indexOf("settingObj.serverUrl = hit;") >= 0 && det.indexOf("settingObj.serverUrlCandidates = list;") >= 0);
 ok("C4-9 回写走 storageManager.saveSetting（跨站镜像同享）", det.indexOf("await storageManager.saveSetting(settingObj)") >= 0);
-ok("C4-10 finally 一定释放锁", det.indexOf("finally { window.__jvEmbyAutoDetectBusy = !1; }") >= 0);
+ok("C4-10 finally 一定释放锁", det.indexOf("finally { jvU3_EmbyAutoDetectBusy = !1; }") >= 0);
 ok("C4-11 未命中时先 return，不碰 serverUrl", det.indexOf("if (!hit) {") >= 0 && det.indexOf("if (!hit) {") < det.indexOf("settingObj.serverUrl = hit;"));
 ok("C4-12 整个探测体包在 try/finally 中（异常也解锁）", det.indexOf("try {") < det.indexOf("finally") );
 
@@ -86,9 +86,9 @@ ok("C6-8 saveForm 把用户手填地址记入候选表", saveSeg.indexOf("server
 
 console.log("=== 七、启动时机（不阻塞首屏） ===");
 const bootIdx = t.indexOf("jvEmbyAutoDetect(!1)");
-ok("C7-1 探测挂在启动尾的 setTimeout 里，不阻塞首帧", bootIdx > 0 && t.indexOf("setTimeout(function () { try { jvEmbyAutoDetect(!1); } catch (e) {} }") >= 0);
+ok("C7-1 探测挂在启动尾的 setTimeout 里，不阻塞首帧", bootIdx > 0 && /setTimeout\(function \(\) \{ try \{ jvEmbyAutoDetect\(!1\); \} catch \(e\) \{ (?:jvWarn\([^)]*\); )?\} \}/.test(t));
 ok("C7-2 启动探测用 force=!1（受 30 分钟节流保护）", bootIdx > 0);
-ok("C7-3 启动探测整段包在 try/catch 里", t.indexOf("setTimeout(function () { try { jvEmbyAutoDetect(!1); } catch (e) {} }, 1500)") >= 0);
+ok("C7-3 启动探测整段包在 try/catch 里", /setTimeout\(function \(\) \{ try \{ jvEmbyAutoDetect\(!1\); \} catch \(e\) \{ (?:jvWarn\([^)]*\); )?\} \}, 1500\)/.test(t));
 ok("C7-4 探测晚于 jvSyncStartup（跨站镜像已就绪）", t.indexOf("jvSyncStartup();") < bootIdx);
 
 console.log("=== RESULT ===");

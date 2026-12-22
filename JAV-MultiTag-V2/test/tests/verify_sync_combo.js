@@ -1,8 +1,10 @@
 // 跨站同步 + 连击 综合验证：符号计数 + D3 配对 + 合并逻辑单测
 const fs = require("fs");
 const path = require("path");
-const P = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const P = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const s = fs.readFileSync(P, "utf8");
+// U-3：原 window.__jvSyncMirror/__jvSyncTomb 迁入脚本顶层 let；沙箱从产物抽取真实声明段，不硬写真值
+const u3Decls = (s.match(/^let jvU3_[A-Za-z0-9_]+;$/gm) || []).join('\n');
 let pass = 0, fail = 0;
 function ck(cond, label, detail) {
   if (cond) { pass++; console.log("  PASS " + label + (detail ? " | " + detail : "")); }
@@ -81,7 +83,7 @@ const end = s.indexOf("function jvSyncFlushWrite");
 const block = s.slice(start, end);
 let fn;
 try {
-  fn = new Function("return (function(){var window={__jvSyncMirror:{},__jvSyncTomb:{}};" + block + "\nreturn {jvSyncRank:jvSyncRank,jvMergeStatus:jvMergeStatus,jvCarListToMap:jvCarListToMap,jvMapToDelta:jvMapToDelta,jvApplyDeltaToList:jvApplyDeltaToList,JV_STATUS_RANK:JV_STATUS_RANK};})()")();
+  fn = new Function("return (function(){" + u3Decls + "\njvU3_SyncMirror={}, jvU3_SyncTomb={};\n" + block + "\nreturn {jvSyncRank:jvSyncRank,jvMergeStatus:jvMergeStatus,jvCarListToMap:jvCarListToMap,jvMapToDelta:jvMapToDelta,jvApplyDeltaToList:jvApplyDeltaToList,JV_STATUS_RANK:JV_STATUS_RANK};})()")();
   console.log("  PASS 纯函数区块可独立执行"); pass++;
 } catch (e) {
   console.log("  FAIL 纯函数区块执行: " + e.message); fail++;
@@ -126,10 +128,10 @@ try {
   dbHarness = new Function("clearTimeout", "setTimeout", "jvCarListToMap", "jvMapToDelta",
     "var jvInstanceId='I1', JV_SYNC_DELTA_KEY='jv_sync_delta';" +
     "var __gmCalls=[], GM_setValue=function(k,v){__gmCalls.push({k:k,v:v});};" +
-    "var window={__jvSyncMirror:{}};" +
+    u3Decls + "\njvU3_SyncMirror={};\n" +
     dbBlock +
     "\nreturn {jvSyncOnWrite:jvSyncOnWrite, jvSyncFlushWrite:jvSyncFlushWrite," +
-    " getMirror:function(){return window.__jvSyncMirror;}, setMirror:function(m){window.__jvSyncMirror=m;}," +
+    " getMirror:function(){return jvU3_SyncMirror;}, setMirror:function(m){jvU3_SyncMirror=m;}," +
     " getCalls:function(){return __gmCalls;}," +
     " isWriting:function(){return __jvSyncWriting;}, setWriting:function(v){__jvSyncWriting=v;}," +
     " DEBOUNCE_MS:JV_SYNC_DEBOUNCE_MS};"

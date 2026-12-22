@@ -1,3 +1,4 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 /* V2.8.0 层3 专用门（095 行 138-143）：3-A .more-tools 弹层被裁 / 3-B avbase 番号宿主裁切。
    用法：node tests\verify_v280_layer3.js
    口径：① 弹层必须有 fixed 定位 + rect 现算 + 视口变化收起三条完整链路；
@@ -5,7 +6,7 @@
         ③ 3-B 只对 avbase 生效，javdb/javbus 无 activeAdapter 时必须是空操作。 */
 const fs = require("fs");
 const path = require("path");
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 
 let pass = 0, fail = 0;
@@ -50,7 +51,7 @@ ok("A3-7 视口变化收起：滚动捕获 + resize",
   t.indexOf('window.addEventListener("scroll", closeAll, true);') >= 0 &&
   t.indexOf('window.addEventListener("resize", closeAll);') >= 0);
 ok("A3-8 一次性绑定守卫（不重复堆监听）",
-  t.indexOf("if (window.__jvMoreToolsViewportBound) return;") >= 0);
+  t.indexOf("if (jvU3_MoreToolsViewportBound) return;") >= 0);
 const clickSeg = sliceBetween('$(document).on("click", ".more-tools-container"', '$(document).on("click", (function(event) {');
 ok("A3-9 先 show() 再定位（display:none 量不到尺寸）",
   clickSeg.indexOf(".show();") < clickSeg.indexOf("jvPositionMoreTools($currentBox, $currentTools);"));
@@ -85,7 +86,7 @@ ok("A3-12h 收起判定不再依赖 $box.find(\".more-tools\") 反查（portal �
   sliceBetween('$(document).on("click", ".more-tools-container"', '$(document).on("click", (function(event) {').indexOf("jvCardOfContainer(event.target)") >= 0);
 ok("A3-12i 三条收起入口（点别处 / 滚动静音 / 执行完动作）都走 jvRestoreAllMoreTools，不残留 body 下的节点",
   sliceBetween('$(document).on("click", (function(event) {', '$(document).on("click", ".videoSvg"').indexOf("jvRestoreAllMoreTools()") >= 0 &&
-  t.indexOf("try { jvRestoreAllMoreTools(); } catch (e) {}") >= 0);
+  /try \{ jvRestoreAllMoreTools\(\); \} catch \(e\) \{ (?:jvWarn\([^)]*\); )?\}/.test(t));
 
 /* 动态：把定位函数放进假 DOM 里跑，验证坐标与夹取 */
 try {

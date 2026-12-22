@@ -130,7 +130,7 @@ need("W-38", '_fc2', 4, "Fc2Plugin 先取再判空，无 bean 时退化 window.o
    门禁锁三件事：①按钮 HTML 存在；②有 click 委托接线（ImageRecognitionPlugin 无 handle，必须外部调 open()）；
    ③委托是一次性绑定（防重复注册 listener 造成一次点击开多个弹层）。 */
 need("W-39", "jv-newsite-imgsearch-btn", 2, "D7：识图入口 按钮 HTML + click 委托（两处即可：注入一次、委托一次）");
-need("W-40", "__jvNewsiteImgSearchBound", 2, "D7：识图委托一次性绑定守卫（写 + 判）");
+need("W-40", "jvU3_NewsiteImgSearchBound", 2, "D7：识图委托一次性绑定守卫（写 + 判）");
 need("W-41", 'getBean("ImageRecognitionPlugin")', 1, "D7：识图入口必须真取到 bean 才能 open()");
 
 console.log(`\n结果：PASS ${pass} / FAIL ${fail}`);

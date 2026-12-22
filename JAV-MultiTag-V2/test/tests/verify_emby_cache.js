@@ -5,7 +5,7 @@
              「抛错不缓存」「不同 token / 不同端点不串味」。 */
 const fs = require("fs");
 const path = require("path");
-const src = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(src, "utf8");
 
 let pass = 0, fail = 0;
@@ -20,7 +20,7 @@ function eq(name, got, want) {
 
 /* ---------- 静态断言 ---------- */
 ok("缓存常量 JV_EMBY_CACHE_TTL 存在", /const JV_EMBY_CACHE_TTL = \d+ \* 60 \* 1000;/.test(t));
-ok("缓存挂在 window.__jvEmbyCache", /window\.__jvEmbyCache = new Map\(\)/.test(t));
+ok("缓存挂在顶层 let jvU3_EmbyCache（jvEmbyCacheStore 惰性 new Map）", /if \(!jvU3_EmbyCache\) jvU3_EmbyCache = new Map\(\)/.test(t));
 ok("jvEmbyCacheStore 存在", /function jvEmbyCacheStore\(\)/.test(t));
 ok("jvEmbyCacheGet 存在", /function jvEmbyCacheGet\(/.test(t));
 ok("jvEmbyCacheSet 存在", /function jvEmbyCacheSet\(/.test(t));
@@ -32,7 +32,7 @@ ok("TTL 过期会 delete", /Date\.now\(\) - hit\.at > JV_EMBY_CACHE_TTL/.test(t)
 ok("jvEmbyGetTerm 先读缓存", /const cached = jvEmbyCacheGet\(term, cfg, headers\);/.test(t));
 ok("jvEmbyGetTerm 命中直接 return", /if \(cached !== undefined\) return cached;/.test(t));
 ok("fetch 成功后写缓存", /const j = await resp\.json\(\);[\s\S]{0,120}?jvEmbyCacheSet\(term, cfg, headers, j\);/.test(t));
-ok("GM 回落后写缓存", /const resp2 = await window\.gmHttp\.get[\s\S]{0,160}?jvEmbyCacheSet\(term, cfg, headers, resp2\);/.test(t));
+ok("GM 回落后写缓存", /const resp2 = await (?:window\.gmHttp|jvPorts\.gmHttp\(\))\.get[\s\S]{0,160}?jvEmbyCacheSet\(term, cfg, headers, resp2\);/.test(t));
 ok("重置跨源授权清缓存", /jvEmbyCacheClear/.test(t.slice(t.indexOf("async function jvResetXhrAuth"), t.indexOf("async function jvResetXhrAuth") + 900)));
 ok("版本号形状 x.y.z 或 x.y.z-test.N（只锁形状不锁值）", /\/\/ @version\s+\d+\.\d+\.\d+(-test\.\d+)?/.test(t));
 
@@ -42,7 +42,12 @@ const e = t.indexOf("// ===== V2-EMBY-DUP-END =====");
 if (s < 0 || e < 0) { console.error("BLOCK_NOT_FOUND"); process.exit(2); }
 const pfxStart = t.indexOf("const JV_CODE_PREFIX_ROWS");
 const pfxEnd = t.indexOf("function jvNormEnabled()");
-const code = t.slice(pfxStart, pfxEnd) + "\n" + t.slice(s, e);
+/* U-3 契约对齐：原 window.__jv* 状态迁入产物顶层 let。沙箱切片必须原样带上产物真实声明，
+   否则 jvEmbyCacheStore() 里的 jvU3_EmbyCache 未定义 → catch 返回 null，下方缓存行为断言全部失真。
+   这里只补变量名声明；Map 仍由真函数 jvEmbyCacheStore() 惰性 new Map()，不注入任何伪造值。 */
+const u3Decls = (t.match(/^let jvU3_[A-Za-z0-9_]+;$/gm) || []).join("\n");
+if (!u3Decls) { console.error("BLOCK_NOT_FOUND"); process.exit(2); }
+const code = u3Decls + "\n" + t.slice(pfxStart, pfxEnd) + "\n" + t.slice(s, e);
 
 let getCalls = 0, getImpl = null, fetchCalls = 0, fetchImpl = null;
 const mockWindow = {
@@ -54,9 +59,10 @@ const kw = () => {};
 
 let api;
 try {
-  api = new Function("window", "clog", "encodeURIComponent", "jvWarn", "jvInfo", "fetch", "URLSearchParams",
+  const jvPorts = { gmHttp: () => mockWindow.gmHttp };
+  api = new Function("window", "clog", "encodeURIComponent", "jvWarn", "jvInfo", "fetch", "URLSearchParams", "jvPorts",
     code + "\nreturn { jvEmbyCacheGet, jvEmbyCacheSet, jvEmbyCacheClear, jvEmbyCacheStore, jvEmbyGetTerm, jvEmbyGet, jvCheckEmby, jvEmbyCfg };"
-  )(mockWindow, { warn: kw, log: kw }, encodeURIComponent, kw, kw, mockFetch, URLSearchParams);
+  )(mockWindow, { warn: kw, log: kw }, encodeURIComponent, kw, kw, mockFetch, URLSearchParams, jvPorts);
 } catch (err) { console.error("EVAL_FAIL: " + err.message); process.exit(2); }
 
 const CFG = { root: "http://192.168.5.41:8096", seg: "/emby/Items", apiKey: "K" };

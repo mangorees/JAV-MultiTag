@@ -3,7 +3,7 @@
         variants 补齐、面板与日志头不再硬写版本号。 */
 const fs = require("fs");
 const path = require("path");
-const src = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(src, "utf8");
 
 let pass = 0, fail = 0;

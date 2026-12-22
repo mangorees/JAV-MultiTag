@@ -11,7 +11,7 @@
    红线：显示文本 / data-jv-code / 六态徽标 / EMBY / 本地库 key（fc2-<数字>）一律不动。 */
 const fs = require("fs");
 const path = require("path");
-const src = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(src, "utf8");
 
 let pass = 0, fail = 0;

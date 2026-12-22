@@ -3,7 +3,7 @@
    口径：只看 test/src 的静态文本契约 + 版本串，不锁历史版本号（218 §4.1）。 */
 const fs = require("fs");
 const path = require("path");
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 let pass = 0, fail = 0;
 function ok(label, cond, extra) {
@@ -80,7 +80,21 @@ ok("C1 219 D-2 纵向判据仍在", /var vert = \(r\.bottom > \(vh \|\| 0\) \+ 1
 ok("C2 219 D-3/D-4 通用兜底表仍在且被引用",
   /var JV_AVOID_GENERIC_SEL\s*=/.test(t) && (t.match(/JV_AVOID_GENERIC_SEL/g) || []).length >= 4);
 ok("C3 217 N-2-c 窄变体档位仍在（jv-entry-narrow）", /boxEl\.classList\.add\("jv-entry-narrow"\)/.test(t));
-ok("C4 未改动 state/ 与正式 src/（本门只读 test/src）", (SRC.indexOf(path.join("test", "src")) > 0 || SRC.indexOf(path.join("JAV-MultiTag-V2", "src")) > 0));
+/* 入口路径解析-白名单对齐（t1 裁定 A）：保留「不改 state/ 与正式 src/」契约文字与只读口径。
+   合法只读源是固定规则白名单（不随环境变量任意扩张，否则恒真）：
+   ① test/src；② 正式 JAV-MultiTag-V2/src；③ 本轮 arch/src 构建产物（须位于 arch/out 下且文件名为正式产物名）。
+   非白名单路径（含临时副本）必须判红，不伪造路径字符串。 */
+function c4IsAllowlistedReadonlySource(p) {
+  const abs = path.resolve(p);
+  const bases = [
+    path.resolve(__dirname, "..", "src"),
+    path.resolve(__dirname, "..", "..", "src"),
+  ];
+  if (bases.some((b) => abs.startsWith(b + path.sep))) return true;
+  const archOut = path.resolve(__dirname, "..", "..", "arch", "out");
+  return abs.startsWith(archOut + path.sep) && path.basename(abs) === "JAV-MultiTag-V2.user.js";
+}
+ok("C4 未改动 state/ 与正式 src/（本门只读 test/src）", c4IsAllowlistedReadonlySource(SRC));
 
 console.log("=== RESULT ===");
 console.log("pass=" + pass + " fail=" + fail);

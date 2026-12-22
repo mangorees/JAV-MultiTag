@@ -51,9 +51,19 @@ JAV-MultiTag-V2/test/tests/*.json
 # 体积大、可重新访问站点获得；只入库 .html 快照本身，不入库这些伴生素材
 JAV-MultiTag-V2/_参考资料/网站抓取/**/*_files/
 
-# 多模块开发期与测试版发布产物（2026-12-20 用户令「先止血」）：arch/src 多模块正式源码、arch/out 构建产物、dist/ 测试版发布留档，当前 0 跟踪不入库；正式版定稿后另行决定入库口径
-JAV-MultiTag-V2/arch/
-JAV-MultiTag-V2/dist/
+# 面向插件化的全量收口（2026-12-22，391 号批 1-B；依据 391 号施工计划与队长 t2 派工）：
+# 多模块正式源码与构建工具纳管；大体积一次性证据目录继续忽略；凭据忽略不放松（L8/L9）。
+JAV-MultiTag-V2/arch/*
+!JAV-MultiTag-V2/arch/src/
+!JAV-MultiTag-V2/arch/build.mjs
+!JAV-MultiTag-V2/arch/adapt/
+# arch/out 为历史快照 / 真机取证等大体积一次性证据，继续忽略；入库证据另以 arch/out/batch1/ 小文件与 392 号登记为准。
+JAV-MultiTag-V2/arch/out/
+# dist/ 仅纳管发布双附件与 SHA256 账本；其余历史副本与临时文件继续忽略。
+JAV-MultiTag-V2/dist/*
+!JAV-MultiTag-V2/dist/SHA256.txt
+!JAV-MultiTag-V2/dist/JAV-MultiTag.user.js
+!JAV-MultiTag-V2/dist/JAV-MultiTag.meta.js
 
 # 本机 / 编辑器
 .DS_Store

@@ -9,7 +9,7 @@
          3) 门 verify_v290_settings_copy.js:50-53 锁死的三段文案表达式必须原样保留 */
 const fs = require("fs");
 const path = require("path");
-const src = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(src, "utf8");
 
 let pass = 0, fail = 0;
@@ -74,7 +74,7 @@ ok("唤醒块存在", /if \(_jvBclEarly && !this\._jvActorWakePending && \(this\
 /* 224 批 A-2（test.9）：唤醒属「确实要重画」的路径，调用点改为 doFilter(true)（强制绕过轮级签名短路）。
    本门锁的语义是「唤醒复用 doFilter 的单飞闸，不自己并发写 DOM」，与是否传 force 无关，
    故正则放开参数：doFilter() 与 doFilter(true) 都放行。 */
-ok("唤醒走 doFilter（复用单飞闸，不自己并发写 DOM）", /try \{ _jvSelf\.doFilter\((?:true)?\); \} catch \(e\) \{\}/.test(t));
+ok("唤醒走 doFilter（复用单飞闸，不自己并发写 DOM）", /try \{ _jvSelf\.doFilter\((?:true)?\); \} catch \(e\) \{ (?:jvWarn\([^)]*\); )?\}/.test(t));
 ok("唤醒块在逐卡循环之后", t.indexOf("_jvBclEarly && !this._jvActorWakePending") > t.indexOf("await Promise.all(movieList.map((async ele =>"));
 ok("自愈扫描骨架完整（let _healed / try / each 三行都在）", /let _healed = 0;\s*\n\s*try \{\s*\n\s*\$\(this\.getSelector\(\)\.itemSelector\)\.each\(\(i, ele\) => \{/.test(t));
 ok("唤醒块在轮末自愈扫描之前", t.indexOf("_jvBclEarly && !this._jvActorWakePending") < t.indexOf("let _healed = 0;") && t.indexOf("let _healed = 0;") > 0);

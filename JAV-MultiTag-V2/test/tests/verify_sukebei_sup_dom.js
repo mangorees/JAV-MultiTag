@@ -99,7 +99,9 @@ global.NodeFilter = { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 };
 global.window = {};
 
 /* ---------- 从源码里抽出被测函数 ---------- */
-const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js'), 'utf8');
+const src = fs.readFileSync(path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js')), 'utf8');
+// U-3：原 window.__jv* 状态迁入脚本顶层 let；vm 沙箱从产物抽取真实声明段，不硬写真值
+const u3Decls = (src.match(/^let jvU3_[A-Za-z0-9_]+;$/gm) || []).join('\n');
 function grab(sig) {
     const i = src.indexOf(sig);
     if (i < 0) throw new Error('not found: ' + sig);
@@ -107,7 +109,9 @@ function grab(sig) {
     return src.slice(i, j + 2);
 }
 const body = [
+    u3Decls,
     'function jvCfgTruthy(v) { return v === YES || v === true || v === "true" || v === 1 || v === "1"; }',
+    'function jvWarn() {}', // U-3 后抽取函数的 catch 调用 jvWarn，vm 沙箱需空桩
     'const YES = "YES";',
     'function jvLinkCfg() { return { titleCodeLink: true, color: "#236ED0FF", existColor: "#2A7B5FFF" }; }',
     'function jvStateIcon() { return ""; }',

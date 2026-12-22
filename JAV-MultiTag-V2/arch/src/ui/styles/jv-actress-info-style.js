@@ -1,0 +1,2 @@
+/* t4 批2-A U-4 模块化 CSS-15；基线 features/detail/ActressInfoPlugin.js:17；注入 CSS 序列化 sha256=607F533D457E375CCBA3EF03D174E5F03CF72283B774BD27DFD324909EBA7A4C bytes=240 */
+const jvActressInfoStyle = `<style>.info-tag{background-color: #ecf5ff;display: inline-block;height: 32px;padding: 0 10px;line-height: 30px;font-size: 12px;color: #409eff;border: 1px solid #d9ecff;border-radius: 4px;box-sizing: border-box;white-space: nowrap;}</style>`;

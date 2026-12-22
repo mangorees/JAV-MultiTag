@@ -1,3 +1,4 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 /* F-11 专用门：三个搜索入口的番号归一化（jvSearchTerms）。
    规则来源：063 §四（用户 m05509「搜索的时候有没有做番号归一化」）。
    sukebei 实测（062 §5.11）：
@@ -9,7 +10,7 @@
    ⇒ 候选顺序必须把「站点真实写法」排前面。 */
 const fs = require("fs");
 const path = require("path");
-const src = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(src, "utf8");
 
 let pass = 0, fail = 0;

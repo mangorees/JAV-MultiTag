@@ -1,0 +1,4 @@
+/* t4 批2-A U-4 模块化 CSS-23；基线 features/list/FoldCategoryPlugin.js:8；注入 CSS 序列化 sha256=21F30146D7F960F5499141183C1DF332B1B15C34E83A7CFA84DF38F4027F67D4 bytes=630 */
+function jvBuildFoldCategoryStyle(__highlightedTagNumber__, __highlightedTagColor__) {
+    return `<style>#tags a.tag,.tags a.tag{position:relative;}.highlight-btn{position: absolute;top: -10px;right: -10px;background-color: #4CAF50;color: white;border: none;border-radius: 50%;width: 24px;height: 24px;font-size: 14px;line-height: 24px;text-align: center;cursor: pointer;box-shadow: 0 2px 4px rgba(0,0,0,0.2);display: none;z-index: 999;}/* 当父元素被高亮时，按钮变为其他颜色 */ .highlighted .highlight-btn{background-color: #FF5722;}/* 高亮状态下的标签样式 */ .highlighted{/* 浅黄色 */ border: ${__highlightedTagNumber__}px solid ${__highlightedTagColor__};}</style>`;
+}

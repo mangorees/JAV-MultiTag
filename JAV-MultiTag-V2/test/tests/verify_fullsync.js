@@ -1,3 +1,4 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 /* F-8 + F-9 专用门：全库同步 EMBY 入库状态。
    规则来源：063 §三（用户 m04444 拆两个按钮；m04546 / m04666 定稿覆盖规则）。
    实测底数（062 §4.4.4）：EMBY 105248 条 / 可解析番号 43510 / 本地库 43144 条
@@ -5,7 +6,7 @@
      / 全库拉取 limit=20000 并发 3 ≈ 6.4 秒（vs 逐条 193.3 分钟）。 */
 const fs = require("fs");
 const path = require("path");
-const src = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(src, "utf8");
 
 let pass = 0, fail = 0;
@@ -43,7 +44,7 @@ ok("分页并发用 jvMapLimit", /jvMapLimit\(starts, JV_FULLSYNC_CONCURRENCY/.t
 ok("索引按 jvCarCodeKey 归一", /const k = String\(jvCarCodeKey\(code\) \|\| ""\)/.test(t) || /jvCarCodeKey\(code\)/.test(t));
 ok("解析番号用 jvExtractCarCode", /jvExtractCarCode\(name\)/.test(t));
 ok("支持原生 fetch 通道", /if \(jvEmbyFetchUsable\(url\)\) \{/.test(t));
-ok("GM 通道兜底", /window\.gmHttp\.get\(String\(cfg\.root\)/.test(t));
+ok("GM 通道兜底", /(?:window\.gmHttp|jvPorts\.gmHttp\(\))\.get\(String\(cfg\.root\)/.test(t));
 
 console.log("=== F-9 覆盖规则接线 ===");
 ok("受保护判断用 JV_OVERWRITE_PROTECTED", /JV_OVERWRITE_PROTECTED\.indexOf\(st\) >= 0/.test(t));

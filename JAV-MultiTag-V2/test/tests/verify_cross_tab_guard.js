@@ -22,7 +22,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const DEFAULT_SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const DEFAULT_SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 /* --src=<path> / JV_GATE_SRC：对指定实现跑同一套断言（用于对沙箱实现、变异体做交叉验证。
    默认永远是仓内 src/，这样「未施工 src 如实红」的口径不会被参数悄悄绕过）。 */
 function pickSrc() {

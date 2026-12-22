@@ -1,7 +1,8 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 /* 第一梯队纯函数单元测试：从 src 抽取纯函数区块，mock 全局后断言关键样本 */
 const fs = require('fs');
 const path = require('path');
-const src = path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js'));
 const t = fs.readFileSync(src, 'utf8');
 // F-4：番号提取依赖新增的 JV_CODE_SEG / *_RE / NOISE_RE / jvCodeSegAccept，它们定义在 siteExtractCode 之前（不在 JV_CODE_PATTERNS 区块），必须一并抽取。
 const f4Start = t.indexOf('const JV_CODE_SEG');
@@ -52,7 +53,7 @@ eq('无page参数拼?', api.jvResortPageUrl('https://javdb.com/v?q=abc', 3), 'ht
 eq('有page参数replace', api.jvResortPageUrl('https://javdb.com/v?page=1', 5), 'https://javdb.com/v?page=5');
 
 console.log('=== 全局联动暴露 ===');
-eq('__jvCarCode 暴露', typeof mockWindow.__jvCarCode.key, 'function');
+eq('__JV_MT__.carCode 暴露', typeof mockWindow.__JV_MT__.carCode.key, 'function');
 
 console.log('=== RESULT ===');
 console.log('pass=' + pass + ' fail=' + fail);

@@ -4,10 +4,13 @@
 // 门用两种手段：源码结构断言（挂载点/按钮/回填/saveForm 收口都要在）+ 纯函数用 new Function 拆出来真跑数值断言
 // （体检、统计、意图日志、归因记录、分范围载荷、插件禁用集合），避免只剩正则可证。
 'use strict';
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 const fs = require('fs');
 const path = require('path');
 const SRC = process.env.JAVMT_SRC || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
 const s = fs.readFileSync(SRC, 'utf8');
+// U-3：原 window.__jv* 状态迁入脚本顶层 let；沙箱从产物抽取真实声明段，不硬写真值
+const u3Decls = (s.match(/^let jvU3_[A-Za-z0-9_]+;$/gm) || []).join('\n');
 let pass = 0, fail = 0;
 function ck(cond, name, detail) {
   if (cond) { pass++; console.log('  PASS ' + name + (detail ? '  | ' + detail : '')); }
@@ -46,11 +49,11 @@ ck(constantsSrc.length > 0, '本批常量区可截取');
 let hf = null;
 try {
   const lsStub = { _m: {}, getItem: function (k) { return Object.prototype.hasOwnProperty.call(this._m, k) ? this._m[k] : null; }, setItem: function (k, v) { this._m[k] = String(v); } };
-  const pure = constantsSrc + '\n'
+  const pure = u3Decls + '\n' + constantsSrc + '\n'
     + fnSrc('jvOpLogRead') + '\n' + fnSrc('jvOpLogAdd') + '\n' + fnSrc('jvOpLogDays') + '\n' + fnSrc('jvOpLogCount') + '\n'
     + fnSrc('jvPluginDisabledSet') + '\n' + fnSrc('jvHealthCheck') + '\n' + fnSrc('jvStatsCompute') + '\n' + fnSrc('jvRestoreScopePayload');
   const winStub = { __jvRestorePoint: null };
-  hf = new Function('localStorage', 'window', pure + '\nreturn { jvHealthCheck, jvStatsCompute, jvOpLogCount, jvPluginDisabledSet, jvRestoreScopePayload, jvOpLogAdd, jvOpLogDays, jvOpLogRead, JV_RESTORE_SCOPES };')(lsStub, winStub);
+  hf = new Function('localStorage', 'window', pure + '\nreturn { jvHealthCheck, jvStatsCompute, jvOpLogCount, jvPluginDisabledSet, jvRestoreScopePayload, jvOpLogAdd, jvOpLogDays, jvOpLogRead, JV_RESTORE_SCOPES, setU3RestorePoint: function(v){ jvU3_RestorePoint = v; } };')(lsStub, winStub);
   hf._win = winStub; hf._ls = lsStub;
 } catch (e) {
   console.log('  loadErr=' + e.message);
@@ -84,7 +87,7 @@ if (hf) {
   ck(Object.prototype.hasOwnProperty.call(st.byStatus, 'filter') && st.byStatus.filter === 0, '所有合法状态键都在（含 0）');
   ck(st.days7 && st.days30 && typeof st.days7 === 'object', '带近 7/30 天操作计数桶');
   ck(/屏蔽归因: /.test(slice('function jvStatsText(s) {', 'async function jvRestorePointMake')), '统计文本含「屏蔽归因」行');
-  ck(/window\.__jvBlockStats/.test(slice('async function jvStatsRun() {', '/* V3.7.0 批5 G-06')), '统计看板读取屏蔽归因计数');
+  ck(/jvU3_BlockStats/.test(slice('async function jvStatsRun() {', '/* V3.7.0 批5 G-06')), '统计看板读取屏蔽归因计数');
 
   console.log('=== 4. G-02 最小版意图日志 ===');
   ck(/const JV_OPLOG_KEY = "jv_oplog_v1"/.test(s) && /const JV_OPLOG_MAX = 200/.test(s), '意图日志键名与上限 200 存在');
@@ -102,24 +105,24 @@ if (hf) {
   ck(/function jvRestorePointMake\(\)/.test(s), 'jvRestorePointMake 存在');
   ck(/function jvRestoreScopePayload\(scopeId\)/.test(s), 'jvRestoreScopePayload 存在');
   ck(/function jvRestoreScopeApply\(scopeId, autoConfirm\)/.test(s), 'jvRestoreScopeApply 存在');
-  ck(/window\.__jvRestorePoint = \{ at: Date\.now\(\), atText: utils\.getNowStr\(\), data: data \}/.test(s), '恢复点只放本页内存');
+  ck(/jvU3_RestorePoint = \{ at: Date\.now\(\), atText: utils\.getNowStr\(\), data: data \}/.test(s), '恢复点只放本页内存');
   const makeSeg = slice('async function jvRestorePointMake() {', 'function jvRestoreScopePayload');
   ck(/exportDataSafe\(\)/.test(makeSeg), '恢复点走脱敏导出 exportDataSafe');
   ck(!/forage|setItem|localStorage/.test(makeSeg), '恢复点不写本地库/不写 localStorage（不进备份导出）');
   const applySeg = slice('async function jvRestoreScopeApply(scopeId, autoConfirm) {', 'function jvRestorePointDownload');
-  ck(/window\.__jvRestorePrev = await jvRestorePointMake\(\)/.test(applySeg), '恢复前自动另存当前数据为恢复点');
+  ck(/jvU3_RestorePrev = await jvRestorePointMake\(\)/.test(applySeg), '恢复前自动另存当前数据为恢复点');
   ck(/importDataSafe\(payload\)/.test(applySeg), '恢复走现有安全导入（白名单+校验+事务回滚）');
-  ck(/window\.__jvRestorePoint\) \{ show\.error\("请先点「创建恢复点」再恢复"\)/.test(applySeg), '未建恢复点拒绝恢复');
+  ck(/jvU3_RestorePoint\) \{ show\.error\("请先点「创建恢复点」再恢复"\)/.test(applySeg), '未建恢复点拒绝恢复');
   ck(/utils\.q\(null, "恢复范围/.test(applySeg), '非自动路径先二次确认');
   ck(/\{ label: "观影记录", keys: \["car_list"\] \}/.test(s), '范围表：观影记录 → car_list');
   ck(/keys: \["filter_keyword_title", "filter_keyword_review", "code_filter_rule_list"\]/.test(s), '范围表：筛选规则三键');
   ck(/keys: \["blacklist", "blacklist_car_list"\]/.test(s) && /keys: \["favorite_actresses", "highlighted_tags"\]/.test(s), '范围表：黑名单 / 收藏演员');
   ck(/keys: \["setting"\]/.test(s), '范围表：系统配置');
   ck(/id="jvRestorePointBtn"/.test(s) && /id="jvRestorePointDownloadBtn"/.test(s) && /id="jvRestoreScopeBtn"/.test(s) && /id="jvRestoreScope"/.test(s), '恢复点/下载/范围选择/恢复按钮齐全');
-  ck(/window\.__jvRestorePoint\.data/.test(s) || /JAV-MultiTag-restorepoint-/.test(s), '恢复点可下载为 json');
+  ck(/jvU3_RestorePoint\.data/.test(s) || /JAV-MultiTag-restorepoint-/.test(s), '恢复点可下载为 json');
   const payload = hf.jvRestoreScopePayload('records');
   ck(payload && Object.keys(payload).length === 0, '未建恢复点时范围载荷为空（不误写）');
-  hf._win.__jvRestorePoint = { at: 1, data: { car_list: [{ carNum: 'A' }], setting: { a: 1 }, filter_keyword_title: ['x'], extra: 1 } };
+  hf.setU3RestorePoint({ at: 1, data: { car_list: [{ carNum: 'A' }], setting: { a: 1 }, filter_keyword_title: ['x'], extra: 1 } });
   const pRecords = hf.jvRestoreScopePayload('records');
   ck(Object.keys(pRecords).length === 1 && Array.isArray(pRecords.car_list) && pRecords.car_list[0].carNum === 'A', '范围载荷只含该范围键（records → 仅 car_list）', JSON.stringify(Object.keys(pRecords)));
   const pSetting = hf.jvRestoreScopePayload('setting');
@@ -152,8 +155,8 @@ if (hf) {
   ck(Object.keys(hf.jvPluginDisabledSet({ disabledPlugins: '  , ; ' })).length === 0, '只有分隔符/空白 → 全部启用');
 
   console.log('=== 7. G-06 屏蔽归因 ===');
-  ck(/window\.__jvBlockStats = \{ codeRule: 0, keyword: 0, actor: 0, status: 0 \}/.test(s), '归因四类计数桶存在');
-  ck(/window\.__jvBlockReasons = \[\]/.test(s), '归因明细数组存在');
+  ck(/jvU3_BlockStats = \{ codeRule: 0, keyword: 0, actor: 0, status: 0 \}/.test(s), '归因四类计数桶存在');
+  ck(/jvU3_BlockReasons = \[\]/.test(s), '归因明细数组存在');
   ck(/function jvBlockReasonRecord\(kind, id, code\)/.test(s), 'jvBlockReasonRecord 存在');
   ck(/while \(arr\.length > 200\) arr\.shift\(\)/.test(s), '归因明细上限 200');
   ck(/function jvBlockReasonQuery\(code\)/.test(s), 'jvBlockReasonQuery 存在');

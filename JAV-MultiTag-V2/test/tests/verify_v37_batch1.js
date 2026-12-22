@@ -10,6 +10,8 @@ const fs = require('fs');
 const path = require('path');
 const SRC = process.env.JAVMT_SRC || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
 const s = fs.readFileSync(SRC, 'utf8');
+// U-3：原 window.__jvSyncMirror/__jvSyncTomb 迁入脚本顶层 let；沙箱从产物抽取真实声明段，不硬写真值
+const u3Decls = (s.match(/^let jvU3_[A-Za-z0-9_]+;$/gm) || []).join('\n');
 let pass = 0, fail = 0;
 function ck(cond, name, detail) {
   if (cond) { pass++; console.log('  PASS ' + name + (detail ? '  | ' + detail : '')); }
@@ -27,7 +29,7 @@ let P = null, loadErr = null;
 try {
   P = new Function('return (function(){' +
     'var setTimeout=function(){return 0;}, clearTimeout=function(){};' +
-    'var window={__jvSyncMirror:{},__jvSyncTomb:{}};' +
+    u3Decls + '\njvU3_SyncMirror={}, jvU3_SyncTomb={};\n' +
     'var __gmStore={};' +
     'var GM_setValue=function(k,v){__gmStore[k]=JSON.parse(JSON.stringify(v));};' +
     'var GM_getValue=function(k,d){return (k in __gmStore)?JSON.parse(JSON.stringify(__gmStore[k])):d;};' +

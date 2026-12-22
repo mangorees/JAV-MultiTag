@@ -5,8 +5,13 @@
 _stage/
 _work/
 
-# 出包目录（本地交付件，与既有 dist 做法一致：不入库）
-dist/
+# 出包目录（2026-12-22，391 号批 1-B：发布附件与哈希账本纳入 Git 管理）
+# 仅放行当前发布双附件与 SHA256.txt；其余历史副本与临时文件继续由根 .gitignore 的 dist/* 忽略。
+!dist/
+dist/*
+!dist/SHA256.txt
+!dist/JAV-MultiTag.user.js
+!dist/JAV-MultiTag.meta.js
 
 # test 线一次性产物（门日志 / CDP 探针），test/tests/_* 已由根 .gitignore 覆盖
 test/_*

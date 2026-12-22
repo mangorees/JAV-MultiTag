@@ -4,7 +4,7 @@
    + 门抽取边界与逐字串守卫（sync_combo/tiere_ui/tierc_pure/tier1_pure 不被破坏）。 */
 const fs = require('fs');
 const path = require('path');
-const src = path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js'));
 const t = fs.readFileSync(src, 'utf8');
 
 let pass = 0, fail = 0;
@@ -20,9 +20,9 @@ console.log('=== H批次 #6/#11 配置字段（jvLinkCfg 新增，默认零回�
    所以它默认不抢已开标签。V2 之前默认 true → 走 window.open(url, origin) → 具名标签被复用 → 后点的冲掉前一个。 */
 ok('R-38 openLinkInSameTab 默认 false（逐字对齐 JEL 源 L93）', /openLinkInSameTab: pick\("openLinkInSameTab", "openLinkInSameTab", false\)/.test(t));
 ok('R-38 一次性迁移把固化的旧 true 改回 false', /const JV_OPEN_TAB_MIGRATED_FLAG = "jv_open_tab_r38_migrated";/.test(t) && /s\.openLinkInSameTab = NO;/.test(t));
-ok('R-38 迁移在 jvLoadLinkSetting 内先跑后读设置（I-4 迁移已并入同处，间隔放宽）', /try \{ await jvMigrateOpenLinkInSameTab\(\); \} catch \(e\) \{\}[\s\S]{0,400}__jvLinkSettingCache = await storageManager\.getSetting\(\);/.test(t));
+ok('R-38 迁移在 jvLoadLinkSetting 内先跑后读设置（I-4 迁移已并入同处，间隔放宽）', /try \{ await jvMigrateOpenLinkInSameTab\(\); \} catch \(e\) \{ (?:jvWarn\([^)]*\); )?\}[\s\S]{0,400}__jvLinkSettingCache = await storageManager\.getSetting\(\);/.test(t));
 /* test.16 / I-4：FC2 模板迁移必须与 R-38 迁移同处、在读设置之前跑完。 */
-ok('I-4 FC2 模板迁移与 R-38 迁移同处且先于读设置', /try \{ await jvMigrateFc2Site\(\); \} catch \(e\) \{}[\s\S]{0,400}__jvLinkSettingCache = await storageManager\.getSetting\(\);/.test(t));
+ok('I-4 FC2 模板迁移与 R-38 迁移同处且先于读设置', /try \{ await jvMigrateFc2Site\(\); \} catch \(e\) \{ (?:jvWarn\([^)]*\); )?\}[\s\S]{0,400}__jvLinkSettingCache = await storageManager\.getSetting\(\);/.test(t));
 ok('R-38 迁移幂等（localStorage 标记为 1）', /localStorage\.setItem\(JV_OPEN_TAB_MIGRATED_FLAG, "1"\)/.test(t));
 ok('H-cfg secondaryModKey 默认 shift', /secondaryModKey: pick\("secondaryModKey", "secondaryModKey", "shift"\)/.test(t));
 ok('H-cfg selfModKey 默认 ctrl', /selfModKey: pick\("selfModKey", "selfModKey", "ctrl"\)/.test(t));
@@ -48,7 +48,7 @@ ok('H-tab self 模式 = 主站模板 + 后台新标签（不再强制当前页�
 console.log('=== H批次 #11 FC2正则 + 修饰键可配置 ===');
 ok('H-fc2 jvIsFc2 接收 cfg 第二参', /function jvIsFc2\(code, cfg\)/.test(t));
 ok('H-fc2 用可配置正则判定', /new RegExp\(src, "i"\)\.test\(String\(code\)\)/.test(t));
-ok('H-fc2 非法正则回落默认', /catch \(e\) \{ return \/\^fc2\[-_\]\?ppv\|\^fc2-\/i\.test\(String\(code\)\); \}/.test(t));
+ok('H-fc2 非法正则回落默认', /catch \(e\) \{ (?:jvWarn\([^)]*\); )?return \/\^fc2\[-_\]\?ppv\|\^fc2-\/i\.test\(String\(code\)\); \}/.test(t));
 ok('H-mod 定义 jvModPressed(e,name)', /function jvModPressed\(e, name\)/.test(t));
 ok('H-mod 支持 shift/alt/meta', /name === "shift"\) return !!.+shiftKey/.test(t) && /name === "alt"\) return/.test(t) && /name === "meta"\) return/.test(t));
 ok('H-mod ctrl 默认含 meta 兼容', /e\.ctrlKey \|\| e\.metaKey/.test(t));

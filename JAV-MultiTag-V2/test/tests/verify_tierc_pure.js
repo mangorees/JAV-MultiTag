@@ -1,7 +1,8 @@
+globalThis.jvWarn = globalThis.jvWarn || function(){}; // t1 原件对齐：new Function 切片内 catch 调用 jvWarn，独立求值需空桩
 /* 批次C纯函数单元测试：从 src 抽取「番号跳转配置」与「发行日期」两个独立区块，mock 全局后断言。 */
 const fs = require('fs');
 const path = require('path');
-const src = path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js'));
 const t = fs.readFileSync(src, 'utf8');
 
 // 区块一：jvLinkCfg / jvLoadLinkSetting / jvApplyColor（到 jvCreateLink 之前，含 JV_STATE_ICONS/jvStateIcon）
@@ -34,9 +35,10 @@ const mockStorage = { getSetting: () => Promise.resolve(mockSetting) };
 let api;
 try {
   const block = t.slice(s1, e1) + '\n' + t.slice(s2, e2);
-  api = new Function('window', 'storageManager', 'encodeURIComponent', 'decodeURIComponent',
+  const jvPorts = { gmHttp: () => mockWindow.gmHttp };
+  api = new Function('window', 'storageManager', 'encodeURIComponent', 'decodeURIComponent', 'jvPorts',
     block + '\nreturn { jvLinkCfg, jvLoadLinkSetting, jvApplyColor, jvParseReleaseDate, jvNormalizeDate, jvReadReleaseCache, jvWriteReleaseCache, jvQueryReleaseDate, JV_RELEASE_DATE_CACHE_KEY };'
-  )(mockWindow, mockStorage, encodeURIComponent, decodeURIComponent);
+  )(mockWindow, mockStorage, encodeURIComponent, decodeURIComponent, jvPorts);
 } catch (e) { console.error('EVAL_FAIL: ' + e.message); process.exit(2); }
 
 let pass = 0, fail = 0;

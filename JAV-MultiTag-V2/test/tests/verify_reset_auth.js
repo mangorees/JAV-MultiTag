@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const SRC = path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js");
+const SRC = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, "..", "src", "JAV-MultiTag-V2.user.js"));
 const t = fs.readFileSync(SRC, "utf8");
 
 let pass = 0, fail = 0;
@@ -36,18 +36,18 @@ ok("绑定有 try/catch 兜底", /\$\("#resetXhrAuthBtn"\)\.on\("click"[\s\S]{0,
 
 /* ---------- 3. 函数实现 ---------- */
 ok("定义 async function jvResetXhrAuth()", has("async function jvResetXhrAuth()"));
-ok("重置 __jvEmbyItemMap", /async function jvResetXhrAuth\(\)[\s\S]{0,400}__jvEmbyItemMap = new Map\(\)/.test(t));
+ok("重置 jvU3_EmbyItemMap", /async function jvResetXhrAuth\(\)[\s\S]{0,400}jvU3_EmbyItemMap = new Map\(\)/.test(t));
 ok("摘掉页面上已有的 svg.jv-svg", /async function jvResetXhrAuth\(\)[\s\S]{0,1400}querySelectorAll\("svg\.jv-svg"\)/.test(t));
 ok("摘掉时同步 removeAttribute(\"data-jv-emby\")", /async function jvResetXhrAuth\(\)[\s\S]{0,1200}removeAttribute\("data-jv-emby"\)/.test(t));
 ok("读设置（getSetting）", /async function jvResetXhrAuth\(\)[\s\S]{0,900}storageManager\.getSetting\(\)/.test(t));
-ok("走 jvEmbyCfg 取端点", /async function jvResetXhrAuth\(\)[\s\S]{0,1200}jvEmbyCfg\(/.test(t));
+ok("走 jvEmbyCfg 取端点", /async function jvResetXhrAuth\(\)[\s\S]{0,1400}jvEmbyCfg\(/.test(t));
 ok("用 jvEmbyQuery 拼查询", /async function jvResetXhrAuth\(\)[\s\S]{0,2600}jvEmbyQuery\(/.test(t));
 ok("原生 fetch 通道自检", /async function jvResetXhrAuth\(\)[\s\S]{0,3400}await fetch\(full/.test(t));
-ok("GM 代理通道自检（window.gmHttp.get）", /async function jvResetXhrAuth\(\)[\s\S]{0,4400}window\.gmHttp\.get\(/.test(t));
+ok("GM 代理通道自检（jvPorts.gmHttp().get）", /async function jvResetXhrAuth\(\)[\s\S]{0,4400}jvPorts\.gmHttp\(\)\.get\(/.test(t));
 ok("两条通道都记录耗时", /Date\.now\(\)/.test(t.slice(t.indexOf("async function jvResetXhrAuth()"), t.indexOf("async function jvResetXhrAuth()") + 2600)));
-ok("给出 TM「XHR 安全」清理指引", /XHR 安全/.test(t.slice(t.indexOf("async function jvResetXhrAuth()"), t.indexOf("async function jvResetXhrAuth()") + 3200)));
-ok("结果复制到剪贴板（GM_setClipboard）", /async function jvResetXhrAuth\(\)[\s\S]{0,3400}GM_setClipboard\(text\)/.test(t));
-ok("结果同时打到控制台", /async function jvResetXhrAuth\(\)[\s\S]{0,3600}console\.info\(/.test(t));
+ok("给出 TM「XHR 安全」清理指引", /XHR 安全/.test(t.slice(t.indexOf("async function jvResetXhrAuth()"), t.indexOf("async function jvResetXhrAuth()") + 3500)));
+ok("结果复制到剪贴板（GM_setClipboard）", /async function jvResetXhrAuth\(\)[\s\S]{0,3700}GM_setClipboard\(text\)/.test(t));
+ok("结果同时打到控制台", /async function jvResetXhrAuth\(\)[\s\S]{0,3800}console\.info\(/.test(t));
 ok("弹窗展示结果（utils.alert 或 show.ok 兜底）", /async function jvResetXhrAuth\(\)[\s\S]{0,4000}utils\.alert\(/.test(t));
 
 /* ---------- 4. 安全边界：不得改数据 ---------- */

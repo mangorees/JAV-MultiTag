@@ -2,7 +2,7 @@
    覆盖：空库/有数据/幂等三分支判定、值计数、逐表搬迁不覆盖、幂等标记、先搬后验计数、异常静默。 */
 const fs = require('fs');
 const path = require('path');
-const src = path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js');
+const src = path.resolve(process.env.JAVMT_SRC || process.env.JAVMT_S1_VIEW || path.join(__dirname, '..', 'src', 'JAV-MultiTag-V2.user.js'));
 const t = fs.readFileSync(src, 'utf8');
 
 const s = t.indexOf('// ===== V2-DB-MIGRATE-START =====');

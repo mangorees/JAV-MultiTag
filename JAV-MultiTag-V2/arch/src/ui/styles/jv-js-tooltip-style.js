@@ -1,0 +1,2 @@
+/* t4 批2-A U-4 模块化 CSS-12；基线 entry.js:14358；注入 CSS 序列化 sha256=951EF8E67FC0E71557B69046335B84768E6776E09E7B7138D527C675FD8F7877 bytes=361 */
+const jvJsTooltipStyle = `<style>.js-tooltip{/* 通用样式 */ position: fixed;padding: 8px 12px;border-radius: 6px;white-space: normal;max-width: 600px;pointer-events: none;font-size: 14px;line-height: 1.5;z-index: 9999999999;background: #F0FDF4;color: #166534;border: none;box-shadow: 0 6px 20px rgba(0,0,0,0.3);display: none;}.js-tooltip.is-active{display: block !important;}</style>`;

@@ -322,8 +322,8 @@ async function main() {
   ck(writeBody.length > 0 && !/jvImportNotifyAfterSuccess|jvWriteMirrorSetting|jvImportWithExclusiveLock|location\.reload|setting_ts|jvSyncOnWrite/.test(writeBody),
     '写回器体内无 delta/镜像/独占锁/重载/setting_ts 触发点');
   ck(writeBody.length > 0 && /noSync\s*:\s*true/.test(writeBody), '写回器全部走 noSync:true');
-  ck(writeBody.length > 0 && !/window\.__jvRestorePoint\s*=/.test(writeBody), '写回器不伪造 window.__jvRestorePoint');
-  ck(writeBody.length > 0 && /__jvRestorePrev\s*=\s*await\s+jvRestorePointMake\s*\(/.test(writeBody), '写回器用现成 jvRestorePointMake 存 __jvRestorePrev');
+  ck(writeBody.length > 0 && !/jvU3_RestorePoint\s*=/.test(writeBody), '写回器不伪造 jvU3_RestorePoint');
+  ck(writeBody.length > 0 && /jvU3_RestorePrev\s*=\s*await\s+jvRestorePointMake\s*\(/.test(writeBody), '写回器用现成 jvRestorePointMake 存 jvU3_RestorePrev');
   ck(writeBody.length > 0 && /jvReplaceCarListCore/.test(writeBody) && /jvSetItemCore/.test(writeBody), 'car_list 走 jvReplaceCarListCore，其余键走 jvSetItemCore');
   ck(writeBody.length > 0 && /forage\.getItem\s*\(/.test(writeBody), '写后读回');
 
@@ -370,12 +370,12 @@ async function main() {
   const cloudApply = bodyFrom('async function jvRestoreScopeApplyCloud(');
   ck(cloudApply.length > 0, 'jvRestoreScopeApplyCloud 定义存在');
   ck(cloudApply.length > 0 && !/importDataSafe/.test(cloudApply), '函数体内不出现 importDataSafe（无旧导入链 fallback）');
-  ck(cloudApply.length > 0 && !/window\.__jvRestorePoint\s*=/.test(cloudApply), '函数体内不写 window.__jvRestorePoint');
-  ck(cloudApply.length > 0 && /__jvRestorePrev\s*=\s*await\s+jvRestorePointMake\s*\(/.test(cloudApply), '恢复前另存 window.__jvRestorePrev = await jvRestorePointMake()');
+  ck(cloudApply.length > 0 && !/jvU3_RestorePoint\s*=/.test(cloudApply), '函数体内不写 jvU3_RestorePoint');
+  ck(cloudApply.length > 0 && /jvU3_RestorePrev\s*=\s*await\s+jvRestorePointMake\s*\(/.test(cloudApply), '恢复前另存 jvU3_RestorePrev = await jvRestorePointMake()');
   ck(cloudApply.length > 0 && /typeof jvCsWriteScopeNoSync !== "function"/.test(cloudApply) && /await jvCsWriteScopeNoSync\(scopeId, chk\.payload\)/.test(cloudApply), '必须走 jvCsWriteScopeNoSync（typeof 守卫 + await 调用）');
   ck(/async function jvCsWriteScopeNoSync\(scopeId, payload\) \{/.test(s), '9-B 写回器 jvCsWriteScopeNoSync 已落盘');
   const oldApply = slice('async function jvRestoreScopeApply(scopeId, autoConfirm) {', '/* === V3.7.0-test.14 批9 9-C：云端快照分范围恢复');
-  ck(oldApply.length > 0 && /window\.__jvRestorePrev = await jvRestorePointMake\(\);/.test(oldApply) && /await storageManager\.importDataSafe\(payload\);/.test(oldApply), '旧 jvRestoreScopeApply 原样保留（仍走 importDataSafe，仅本机恢复点用）');
+  ck(oldApply.length > 0 && /jvU3_RestorePrev = await jvRestorePointMake\(\);/.test(oldApply) && /await storageManager\.importDataSafe\(payload\);/.test(oldApply), '旧 jvRestoreScopeApply 原样保留（仍走 importDataSafe，仅本机恢复点用）');
   const scopesSrc = slice('const JV_CS_CLOUD_SCOPES = {', 'function jvCsCloudScopeInfo(scopeId) {');
   const CS = new Function(scopesSrc + '\n' + fnSrc('jvCsCloudScopeInfo') + '\n' + fnSrc('jvCsCloudPayloadCheck') + '\nreturn { info: jvCsCloudScopeInfo, check: jvCsCloudPayloadCheck, scopes: JV_CS_CLOUD_SCOPES };')();
   ck(CS.info('records').recoverable === true && CS.info('records').cloudKeys.join(',') === 'car_list', 'records 可恢复且仅 car_list');

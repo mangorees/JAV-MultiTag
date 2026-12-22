@@ -206,9 +206,9 @@ ck(count('/* 坏例 .movie-error{color:red} */', cssRule(".movie-error")) === 1,
 
 // M-8 / 134 R-5：Fc2By123AvPlugin 仅 isJavDb 注册，两处 getBean 后必须判空（不采纳 131「全局 getBean 为 0」，41 处里 39 处合法）
 {
-    const re = /const\s+fc2av\s*=\s*this\.getBean\("Fc2By123AvPlugin"\);\s*fc2av\s*\?\s*fc2av\.open123AvFc2Dialog/g;
+    const re = /const\s+fc2av\s*=\s*(?:this\.getBean|jvPorts\.pluginManager\(\)\.getBean)\("Fc2By123AvPlugin"\);\s*fc2av\s*\?\s*fc2av\.open123AvFc2Dialog/g;
     const hits = [...src.matchAll(re)];
-    ck(hits.length === 2 && count(src, /getBean\("Fc2By123AvPlugin"\)/g) === 2, "D-0g", "Fc2By123AvPlugin getBean 调用=" + count(src, /getBean\("Fc2By123AvPlugin"\)/g) + " 处，其中判空后调用=" + hits.length + "（期望 2/2）");
+    ck(hits.length === 2 && count(src, /(?:this\.getBean|jvPorts\.pluginManager\(\)\.getBean)\("Fc2By123AvPlugin"\)/g) === 2, "D-0g", "Fc2By123AvPlugin getBean 调用=" + count(src, /(?:this\.getBean|jvPorts\.pluginManager\(\)\.getBean)\("Fc2By123AvPlugin"\)/g) + " 处，其中判空后调用=" + hits.length + "（期望 2/2）");
     ck(!/this\.getBean\("Fc2By123AvPlugin"\)\.open123AvFc2Dialog/.test(src), "D-0g2", "不存在未判空直链 this.getBean(\"Fc2By123AvPlugin\").open123AvFc2Dialog");
 }
 // 同名活方法保护

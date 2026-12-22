@@ -75,7 +75,7 @@ before("B1-10 六态② 定义在 EMBY-DUP 区块之后", "// ===== V2-EMBY-DUP-
 // 1-4 ss 语义：还原而非重扫
 ok("B1-11 ss 只还原不重扫", /rescan:\s*function\(\)\{\s*if\(typeof jvRestoreLinks === 'function'\) jvRestoreLinks\(\)/.test(T),
   "058 #1 条款7 / 059 1-7：ss = 还原（拆回纯文本），再按 ee 重渲染");
-ok("B1-12 ss 收回渲染门禁", /try\s*\{\s*jvRenderArmed = false;\s*\}\s*catch\(e\)\s*\{\}/.test(T),
+ok("B1-12 ss 收回渲染门禁", /try\s*\{\s*jvRenderArmed = false;\s*\}\s*catch\(e\)\s*\{\s*(?:jvWarn\([^)]*\);\s*)?\}/.test(T),
   "不归零 jvRenderArmed 会被 MutationObserver 立刻按旧门禁回灌，还原等于没做");
 need("B1-13", "jvRestoreLinks", 3, "定义 1 + ss 动作 + 文档级还原路径");
 ok("B1-14 还原用 firstChild/normalize 语义", /replaceChild\(document\.createTextNode/.test(T) || /parent\.normalize\(\)/.test(T),
@@ -198,7 +198,7 @@ ok("B4-12 保留份数常量", /const JV_AUTO_BACKUP_KEEP = 3/.test(T), "058 §1
 need("B4-13", "enableAutoBackup", 4, "设置控件 + load 回填 + save 写回 + checkAutoBackup 门禁");
 ok("B4-14 自动备份默认关", /settingObj\.enableAutoBackup === YES\)/.test(T) || /enableAutoBackup === YES/.test(T),
   "059 §批 4 风险条：破坏性删除须用户单独确认，故默认 NO");
-ok("B4-15 调度器单例", /if \(window\.__jvAutoBackupTimer\) return/.test(T), "避免重复注册 interval");
+ok("B4-15 调度器单例", /if \(jvU3_AutoBackupTimer\) return/.test(T), "避免重复注册 interval");
 ok("B4-16 抢锁锁名与 TaskPlugin 不同", has('navigator.locks.request("jvAutoBackup"'),
   "复用 TaskPlugin 的锁会让三个定时任务与备份互相饿死");
 before("B4-17 时间戳只在成功后写", "if (fileName)", "jvBackupStateSet(lastKey",
